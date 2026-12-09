@@ -165,7 +165,13 @@ function readJsonBody(req) {
     req.on('end', () => {
       try {
         const raw = Buffer.concat(chunks).toString('utf8');
-        resolve(raw ? JSON.parse(raw) : {});
+        const parsed = raw ? JSON.parse(raw) : {};
+        if (parsed && parsed.encoded === true && typeof parsed.payload === 'string') {
+          const decoded = Buffer.from(parsed.payload, 'base64').toString('utf8');
+          resolve(JSON.parse(decoded));
+          return;
+        }
+        resolve(parsed);
       } catch {
         reject(new Error('INVALID_JSON'));
       }
@@ -252,6 +258,16 @@ async function runSingleExecution(exePath, input, timeLimitMs, childEnv) {
 }
 
 async function handleCppRun(body, compilerInfo) {
+  const language = typeof body.language === 'string' ? body.language.toLowerCase() : 'cpp';
+  if (language !== 'cpp') {
+    return {
+      statusCode: 400,
+      payload: {
+        error: `Local Judge hiện chỉ biên dịch C++17 (g++ -O2), chưa bật ngôn ngữ "${language}".`,
+      },
+    };
+  }
+
   const code = typeof body.code === 'string' ? body.code : '';
   if (!code.trim()) {
     return { statusCode: 400, payload: { error: 'Thiếu mã nguồn C++.' } };
@@ -291,25 +307,34 @@ async function handleCppRun(body, compilerInfo) {
       return {
         statusCode: 200,
         payload: {
+          language: 'cpp',
+          compiled: false,
+          compileError: msg.trim(),
           status: 'CE',
+          timeMs: 0,
           passed: 0,
           total: rawCases.length,
           compiler: compilerInfo.compiler,
           compilerError: msg.trim(),
+          testResults: [],
           results: [],
         },
       };
     }
 
     const results = [];
+    const testResults = [];
     let passed = 0;
+    let totalTimeMs = 0;
     let overallStatus = 'AC';
 
     for (let idx = 0; idx < rawCases.length; idx += 1) {
       const tc = rawCases[idx] || {};
       const input = typeof tc.input === 'string' ? tc.input : '';
       const hasExpected = typeof tc.expectedOutput === 'string';
+      const label = typeof tc.label === 'string' && tc.label ? tc.label : `Test ${idx + 1}`;
       const execResult = await runSingleExecution(exePath, input, timeLimitMs, childEnv);
+      totalTimeMs += execResult.runtimeMs;
 
       let tcStatus = 'AC';
       if (execResult.timedOut) {
@@ -336,16 +361,33 @@ async function handleCppRun(body, compilerInfo) {
         stderr: execResult.stderr,
         ...(hasExpected ? { expectedOutput: tc.expectedOutput } : {}),
       });
+
+      testResults.push({
+        index: idx + 1,
+        label,
+        input,
+        expectedOutput: hasExpected ? tc.expectedOutput : '',
+        actualOutput: execResult.stdout,
+        stderr: execResult.stderr,
+        status: tcStatus,
+        timeMs: execResult.runtimeMs,
+      });
     }
 
     return {
       statusCode: 200,
       payload: {
+        language: 'cpp',
+        compiled: true,
+        stdout: testResults[0]?.actualOutput ?? '',
+        stderr: testResults[0]?.stderr ?? '',
         status: overallStatus,
+        timeMs: totalTimeMs,
         passed,
         total: rawCases.length,
         timeLimitMs,
         compiler: compilerInfo.compiler,
+        testResults,
         results,
       },
     };
@@ -386,7 +428,22 @@ async function start() {
       return;
     }
 
-    if (req.method === 'POST' && (urlPath === '/api/cpp/run' || urlPath === '/run')) {
+    if (req.method === 'GET' && urlPath === '/api/code/capabilities') {
+      sendJson(req, res, 200, {
+        cpp: true,
+        python: false,
+        javascript: false,
+        versions: {
+          cpp: compilerInfo.version,
+        },
+      });
+      return;
+    }
+
+    if (
+      req.method === 'POST' &&
+      (urlPath === '/api/code/run' || urlPath === '/api/cpp/run' || urlPath === '/run')
+    ) {
       try {
         const body = await readJsonBody(req);
         const { statusCode, payload } = await handleCppRun(body, compilerInfo);

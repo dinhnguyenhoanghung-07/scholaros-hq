@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ScholarOS Icon">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#221F1C" />
+      <stop offset="100%" stop-color="#141312" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F5D799" />
+      <stop offset="100%" stop-color="#D4A44C" />
+    </linearGradient>
+  </defs>
+  <!-- Full-bleed dark editorial background for crisp maskable safe zone -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="28" y="28" width="456" height="456" rx="88" fill="none" stroke="#3A3631" stroke-width="4" />
+
+  <!-- Open editorial book silhouette inside central 76% safe zone -->
+  <g transform="translate(96, 126)">
+    <!-- Left page -->
+    <path
+      d="M16 32 C68 18, 124 24, 156 50 L156 238 C124 214, 68 208, 16 222 Z"
+      fill="#FAF9F6"
+    />
+    <!-- Right page -->
+    <path
+      d="M304 32 C252 18, 196 24, 164 50 L164 238 C196 214, 252 208, 304 222 Z"
+      fill="#EFECE4"
+    />
+    <!-- Spine shadow -->
+    <rect x="155" y="48" width="10" height="190" rx="5" fill="#1C1917" opacity="0.22" />
+    <!-- Subtle editorial lines on left page -->
+    <rect x="44" y="76" width="84" height="10" rx="5" fill="#1C1917" opacity="0.24" />
+    <rect x="44" y="106" width="72" height="10" rx="5" fill="#1C1917" opacity="0.18" />
+    <rect x="44" y="136" width="80" height="10" rx="5" fill="#1C1917" opacity="0.18" />
+    <!-- Subtle editorial lines on right page -->
+    <rect x="192" y="76" width="84" height="10" rx="5" fill="#1C1917" opacity="0.24" />
+    <rect x="192" y="106" width="68" height="10" rx="5" fill="#1C1917" opacity="0.18" />
+    <rect x="192" y="136" width="76" height="10" rx="5" fill="#1C1917" opacity="0.18" />
+  </g>
+
+  <!-- Warm gold spark emblem at top center -->
+  <path
+    d="M256 76 L266 106 L296 116 L266 126 L256 156 L246 126 L216 116 L246 106 Z"
+    fill="url(#gold)"
+  />
+</svg>

@@ -1,8 +1,19 @@
-# `app/client/` — Giao diện Frontend ScholarOS
+<div align="center">
+<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+</div>
 
-Thư mục này là nơi giải nén mã nguồn Frontend từ gói `scholaros.zip` xuất từ Google AI Studio (`Export -> Download as .zip file`).
+# Run and deploy your AI Studio app
 
-Sau khi anh bấm tải `scholaros.zip` về máy:
-1. Toàn bộ code Frontend (`src/`, `index.html`, `package.json`, `vite.config.ts`) sẽ được đặt tại đây.
-2. Kiểm tra quét sạch mọi chuỗi/biến Gemini API Key khỏi `client/`.
-3. Nối trực tiếp module chuẩn hóa dữ liệu tại `../shared/migrator.ts` (`schemaVersion: 2`, lọc sạch Key/PIN, tách media > 50KB) và trỏ `VITE_AI_PROXY_URL` sang `../worker-proxy/`, trỏ trình chấm C++ sang `http://127.0.0.1:4321` (`../local-judge/`).
+This contains everything you need to run your app locally.
+https://ai.studio/apps/49453196-350c-4b4e-ace3-1b88c2125445
+
+## Run Locally
+
+**Prerequisites:**  Node.js
+
+
+1. Install dependencies:
+   `npm install`
+2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+3. Run the app:
+   `npm run dev`

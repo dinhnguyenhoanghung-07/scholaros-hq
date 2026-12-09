@@ -1,0 +1,1132 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-serif: "Lora", Georgia, "Times New Roman", serif;
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    line-height: 1.6;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    line-height: 1.6;
+  }
+
+  .dark body {
+    letter-spacing: 0.01em;
+  }
+
+  h1, h2, .font-editorial {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+    letter-spacing: -0.012em;
+    line-height: 1.32;
+  }
+
+  html[data-heading-style="modern"] h1,
+  html[data-heading-style="modern"] h2,
+  html[data-heading-style="modern"] .font-editorial {
+    font-family: var(--font-sans);
+    letter-spacing: -0.015em;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+:root {
+  --text-secondary-readable: #57534e;
+  --mood-canvas: #f7f6f2;
+  --mood-sidebar: #f2f0ea;
+  --mood-surface: #ffffff;
+  --mood-surface-soft: #faf9f6;
+  --mood-surface-muted: #f3f1ec;
+  --mood-border: #e5e2d9;
+  --mood-border-soft: #efece6;
+  --mood-ink: #1c1917;
+  --mood-ink-muted: #57534e;
+  --mood-accent: #1c1917;
+}
+
+.dark {
+  --text-secondary-readable: #c7c2ba;
+  --mood-canvas: #0e131d;
+  --mood-sidebar: #111722;
+  --mood-surface: #161d2b;
+  --mood-surface-soft: #121824;
+  --mood-surface-muted: #1c2436;
+  --mood-border: #253045;
+  --mood-border-soft: #1e283b;
+  --mood-ink: #f1f5f9;
+  --mood-ink-muted: #b6c2d4;
+  --mood-accent: #e5c07b;
+}
+
+/* ============================================================================
+   4 Daily Mood Spaces ("Đổi gió mỗi ngày")
+   1. paper (default ☕ Giấy Ấm) — Warm library cream
+   2. moss (🌲 Rừng Rêu) — Calm light sage paper for deep C++ & Math focus
+   3. amber (🌅 Hổ Phách) — Warm sunlit afternoon honey-cream
+   4. starlight (🌌 Đêm Sao) — Deep midnight sapphire dark mode
+   ============================================================================ */
+
+html[data-mood="moss"] {
+  --text-secondary-readable: #3b5547;
+  --mood-canvas: #edf3ee;
+  --mood-sidebar: #e4ede6;
+  --mood-surface: #f8fbf9;
+  --mood-surface-soft: #f2f7f3;
+  --mood-surface-muted: #e5efe8;
+  --mood-border: #ceddd2;
+  --mood-border-soft: #dce8df;
+  --mood-ink: #13251b;
+  --mood-ink-muted: #3b5547;
+  --mood-accent: #1f4e37;
+}
+
+html[data-mood="amber"] {
+  --text-secondary-readable: #664c36;
+  --mood-canvas: #fbf3e6;
+  --mood-sidebar: #f5e9d6;
+  --mood-surface: #fffdf9;
+  --mood-surface-soft: #fdf7ec;
+  --mood-surface-muted: #f5e8d5;
+  --mood-border: #e6d3b8;
+  --mood-border-soft: #efe0ca;
+  --mood-ink: #271a0e;
+  --mood-ink-muted: #664c36;
+  --mood-accent: #8f4612;
+}
+
+html[data-mood="starlight"] {
+  --text-secondary-readable: #b8c4d6;
+  --mood-canvas: #0e131d;
+  --mood-sidebar: #111723;
+  --mood-surface: #161e2e;
+  --mood-surface-soft: #121927;
+  --mood-surface-muted: #1c263a;
+  --mood-border: #26334a;
+  --mood-border-soft: #1f2a3e;
+  --mood-ink: #f1f5f9;
+  --mood-ink-muted: #b8c4d6;
+  --mood-accent: #e5c07b;
+}
+
+/* Crisp WCAG AA secondary & caption text contrast across light and dark modes */
+.text-stone-400,
+.text-zinc-400,
+.text-neutral-400,
+.text-\[\#8A837A\],
+.text-\[\#9B958C\],
+.text-\[\#6B655E\] {
+  color: var(--text-secondary-readable);
+}
+
+.dark .text-stone-400,
+.dark .text-zinc-400,
+.dark .text-neutral-400,
+.dark .dark\:text-stone-400,
+.dark .dark\:text-zinc-400,
+.dark .dark\:text-neutral-400,
+.dark .dark\:text-\[\#9B958C\],
+.dark .dark\:text-\[\#8E887E\],
+.dark .dark\:text-\[\#8A837A\],
+.dark .text-\[\#8A837A\],
+.dark .text-\[\#9B958C\] {
+  color: var(--text-secondary-readable);
+}
+
+/* Moss (🌲 Rừng Rêu — Light sage paper) cohesive surface & contrast mapping */
+html[data-mood="moss"] body,
+html[data-mood="moss"] .bg-\[\#F7F6F2\],
+html[data-mood="moss"] .bg-\[\#F7F6F2\]\/95 {
+  background-color: var(--mood-canvas);
+}
+
+html[data-mood="moss"] .bg-\[\#F2F0EA\] {
+  background-color: var(--mood-sidebar);
+}
+
+html[data-mood="moss"] .bg-\[\#FFFFFF\],
+html[data-mood="moss"] .bg-white {
+  background-color: var(--mood-surface);
+}
+
+html[data-mood="moss"] .bg-\[\#FAF9F6\],
+html[data-mood="moss"] .bg-\[\#F7F4EE\] {
+  background-color: var(--mood-surface-soft);
+}
+
+html[data-mood="moss"] .bg-\[\#F3F1EC\],
+html[data-mood="moss"] .bg-\[\#EFECE6\],
+html[data-mood="moss"] .bg-\[\#EAE6DE\] {
+  background-color: var(--mood-surface-muted);
+}
+
+html[data-mood="moss"] .border-\[\#E5E2D9\],
+html[data-mood="moss"] .border-\[\#E6E2DA\],
+html[data-mood="moss"] .border-\[\#D8D3C8\] {
+  border-color: var(--mood-border);
+}
+
+html[data-mood="moss"] .border-\[\#EFECE6\],
+html[data-mood="moss"] .divide-\[\#EFECE6\] > :not(:last-child) {
+  border-color: var(--mood-border-soft);
+}
+
+html[data-mood="moss"] .text-\[\#1C1917\] {
+  color: var(--mood-ink);
+}
+
+html[data-mood="moss"] .text-stone-600,
+html[data-mood="moss"] .text-stone-700,
+html[data-mood="moss"] .text-\[\#5E5851\] {
+  color: var(--mood-ink-muted);
+}
+
+html[data-mood="moss"] .bg-\[\#1C1917\] {
+  background-color: var(--mood-accent);
+  color: #f4faf6;
+}
+
+html[data-mood="moss"] .hover\:bg-\[\#F3F1EC\]:hover,
+html[data-mood="moss"] .hover\:bg-\[\#E7E4DC\]\/65:hover,
+html[data-mood="moss"] .hover\:bg-\[\#FAF9F6\]:hover {
+  background-color: #dce8e0;
+}
+
+/* Amber (🌅 Hổ Phách — Warm sunlit afternoon) cohesive surface & contrast mapping */
+html[data-mood="amber"] body,
+html[data-mood="amber"] .bg-\[\#F7F6F2\],
+html[data-mood="amber"] .bg-\[\#F7F6F2\]\/95 {
+  background-color: var(--mood-canvas);
+}
+
+html[data-mood="amber"] .bg-\[\#F2F0EA\] {
+  background-color: var(--mood-sidebar);
+}
+
+html[data-mood="amber"] .bg-\[\#FFFFFF\],
+html[data-mood="amber"] .bg-white {
+  background-color: var(--mood-surface);
+}
+
+html[data-mood="amber"] .bg-\[\#FAF9F6\],
+html[data-mood="amber"] .bg-\[\#F7F4EE\] {
+  background-color: var(--mood-surface-soft);
+}
+
+html[data-mood="amber"] .bg-\[\#F3F1EC\],
+html[data-mood="amber"] .bg-\[\#EFECE6\],
+html[data-mood="amber"] .bg-\[\#EAE6DE\] {
+  background-color: var(--mood-surface-muted);
+}
+
+html[data-mood="amber"] .border-\[\#E5E2D9\],
+html[data-mood="amber"] .border-\[\#E6E2DA\],
+html[data-mood="amber"] .border-\[\#D8D3C8\] {
+  border-color: var(--mood-border);
+}
+
+html[data-mood="amber"] .border-\[\#EFECE6\],
+html[data-mood="amber"] .divide-\[\#EFECE6\] > :not(:last-child) {
+  border-color: var(--mood-border-soft);
+}
+
+html[data-mood="amber"] .text-\[\#1C1917\] {
+  color: var(--mood-ink);
+}
+
+html[data-mood="amber"] .text-stone-600,
+html[data-mood="amber"] .text-stone-700,
+html[data-mood="amber"] .text-\[\#5E5851\] {
+  color: var(--mood-ink-muted);
+}
+
+html[data-mood="amber"] .bg-\[\#1C1917\] {
+  background-color: var(--mood-accent);
+  color: #fffbf5;
+}
+
+html[data-mood="amber"] .hover\:bg-\[\#F3F1EC\]:hover,
+html[data-mood="amber"] .hover\:bg-\[\#E7E4DC\]\/65:hover,
+html[data-mood="amber"] .hover\:bg-\[\#FAF9F6\]:hover {
+  background-color: #efdfc7;
+}
+
+/* Starlight (🌌 Đêm Sao — Deep midnight dark) cohesive sapphire-slate surface & contrast mapping */
+html[data-mood="starlight"].dark body,
+html[data-mood="starlight"].dark .dark\:bg-\[\#121211\],
+html[data-mood="starlight"].dark .dark\:bg-\[\#121211\]\/95,
+html[data-mood="starlight"].dark .dark\:bg-\[\#141312\] {
+  background-color: var(--mood-canvas);
+}
+
+html[data-mood="starlight"].dark .dark\:bg-\[\#161614\],
+html[data-mood="starlight"].dark .dark\:bg-\[\#151513\] {
+  background-color: var(--mood-sidebar);
+}
+
+html[data-mood="starlight"].dark .dark\:bg-\[\#1A1A18\],
+html[data-mood="starlight"].dark .dark\:bg-\[\#1C1B19\] {
+  background-color: var(--mood-surface);
+}
+
+html[data-mood="starlight"].dark .dark\:bg-\[\#1E1C19\],
+html[data-mood="starlight"].dark .dark\:bg-\[\#23211E\],
+html[data-mood="starlight"].dark .dark\:bg-\[\#22201E\],
+html[data-mood="starlight"].dark .dark\:bg-\[\#24221F\] {
+  background-color: var(--mood-surface-muted);
+}
+
+html[data-mood="starlight"].dark .dark\:border-\[\#262623\],
+html[data-mood="starlight"].dark .dark\:border-\[\#2D2B28\],
+html[data-mood="starlight"].dark .dark\:border-\[\#2C2B28\],
+html[data-mood="starlight"].dark .dark\:border-\[\#2E2D29\],
+html[data-mood="starlight"].dark .dark\:border-\[\#34322E\] {
+  border-color: var(--mood-border);
+}
+
+html[data-mood="starlight"].dark .dark\:border-\[\#262422\],
+html[data-mood="starlight"].dark .dark\:divide-\[\#262422\] > :not(:last-child) {
+  border-color: var(--mood-border-soft);
+}
+
+html[data-mood="starlight"].dark .dark\:text-\[\#F2EFE9\] {
+  color: var(--mood-ink);
+}
+
+html[data-mood="starlight"].dark .dark\:text-stone-300 {
+  color: #cbd5e1;
+}
+
+html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#1F1F1C\]:hover,
+html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#22201E\]:hover,
+html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#24221F\]:hover,
+html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#262422\]:hover,
+html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#2A2825\]:hover {
+  background-color: #212c42;
+}
+
+/* Preserve crisp hover states on interactive muted text */
+.hover\:text-\[\#1C1917\]:hover,
+.hover\:text-stone-900:hover {
+  color: var(--mood-ink);
+}
+
+.dark .dark\:hover\:text-\[\#F2EFE9\]:hover,
+.dark .dark\:hover\:text-\[\#F4F1EA\]:hover,
+.dark .dark\:hover\:text-stone-100:hover {
+  color: #f1f5f9;
+}
+
+/* Minimum 12px readability floor for micro-labels and captions (excluding compact inline badges & kbd) */
+.text-\[10px\]:not(.leading-none):not(kbd),
+.text-\[11px\]:not(.leading-none):not(kbd) {
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+kbd {
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 600;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3D Flashcard Flip */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Subtle minimalist scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(107, 101, 94, 0.25);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(107, 101, 94, 0.45);
+}
+
+/* Crisp GPU-accelerated 180ms tab transition & drawer slide */
+@keyframes tabFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes drawerSlideIn {
+  from {
+    opacity: 0.6;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tab-view-enter {
+  animation: tabFadeSlideIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+.drawer-slide-in {
+  animation: drawerSlideIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* KaTeX math typesetting refinements */
+.katex {
+  font-size: 1.04em;
+}
+
+.katex-display {
+  margin: 0.35em 0 !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0.125rem;
+}
+
+.katex-display > .katex {
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   Knowledge Tree — Organic Botanical Animations (GPU-composited 60fps)
+   Only animates transform and opacity; respects prefers-reduced-motion.
+   ============================================================================ */
+
+@keyframes ktTrunkSway {
+  0%, 100% {
+    transform: rotate(-0.85deg);
+  }
+  38% {
+    transform: rotate(1.15deg);
+  }
+  70% {
+    transform: rotate(-0.35deg);
+  }
+}
+
+@keyframes ktCanopyLeft {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-1.35deg);
+  }
+  42% {
+    transform: translate3d(1.6px, -0.4px, 0) rotate(1.75deg);
+  }
+  74% {
+    transform: translate3d(-0.6px, 0.3px, 0) rotate(-0.65deg);
+  }
+}
+
+@keyframes ktCanopyMid {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-1.05deg);
+  }
+  46% {
+    transform: translate3d(1.2px, -0.5px, 0) rotate(1.35deg);
+  }
+  78% {
+    transform: translate3d(-0.4px, 0.2px, 0) rotate(-0.45deg);
+  }
+}
+
+@keyframes ktCanopyRight {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-1.15deg);
+  }
+  48% {
+    transform: translate3d(1.9px, -0.3px, 0) rotate(1.95deg);
+  }
+  80% {
+    transform: translate3d(-0.5px, 0.4px, 0) rotate(-0.5deg);
+  }
+}
+
+@keyframes ktCrownSway {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-1.5deg);
+  }
+  45% {
+    transform: translate3d(1.8px, -0.6px, 0) rotate(2.05deg);
+  }
+  75% {
+    transform: translate3d(-0.7px, 0.3px, 0) rotate(-0.7deg);
+  }
+}
+
+@keyframes ktSproutQuiver {
+  0%, 100% {
+    transform: rotate(-1.8deg);
+  }
+  35% {
+    transform: rotate(2.1deg);
+  }
+  65% {
+    transform: rotate(-0.9deg);
+  }
+  85% {
+    transform: rotate(1.2deg);
+  }
+}
+
+@keyframes ktGrassSwayA {
+  0%, 100% {
+    transform: rotate(-2.4deg);
+  }
+  48% {
+    transform: rotate(3.2deg);
+  }
+}
+
+@keyframes ktGrassSwayB {
+  0%, 100% {
+    transform: rotate(1.6deg);
+  }
+  52% {
+    transform: rotate(-2.8deg);
+  }
+}
+
+@keyframes ktVineSway {
+  0%, 100% {
+    transform: rotate(-2.2deg);
+  }
+  45% {
+    transform: rotate(2.8deg);
+  }
+  72% {
+    transform: rotate(-1.1deg);
+  }
+}
+
+/* Interactive Breeze Gust (~2.5s ripple across canopy, grass, and vines) */
+@keyframes ktGustCanopy {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  18% {
+    transform: translate3d(3.8px, -0.8px, 0) rotate(3.6deg);
+  }
+  38% {
+    transform: translate3d(1.8px, 0.4px, 0) rotate(1.2deg);
+  }
+  58% {
+    transform: translate3d(3.1px, -0.5px, 0) rotate(2.7deg);
+  }
+  78% {
+    transform: translate3d(-0.9px, 0.2px, 0) rotate(-1.0deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+}
+
+@keyframes ktGustGrass {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(8.5deg);
+  }
+  45% {
+    transform: rotate(3.2deg);
+  }
+  66% {
+    transform: rotate(6.4deg);
+  }
+  84% {
+    transform: rotate(-1.5deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes ktGustVine {
+  0% {
+    transform: rotate(0deg);
+  }
+  22% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(-3deg);
+  }
+  72% {
+    transform: rotate(-5.5deg);
+  }
+  88% {
+    transform: rotate(2deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes ktWindRibbon {
+  0% {
+    opacity: 0;
+    transform: translate3d(-44px, 4px, 0) scaleX(0.75);
+  }
+  24% {
+    opacity: 0.48;
+  }
+  72% {
+    opacity: 0.26;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(68px, -10px, 0) scaleX(1.1);
+  }
+}
+
+/* Sinusoidal S-curve Falling Leaves & Petals */
+@keyframes ktLeafFallA {
+  0% {
+    opacity: 0;
+    transform: translate3d(0px, 0px, 0) rotate(-12deg) scale(0.92);
+  }
+  12% {
+    opacity: 0.92;
+  }
+  32% {
+    transform: translate3d(18px, 34px, 0) rotate(24deg) scale(1);
+  }
+  56% {
+    transform: translate3d(-8px, 72px, 0) rotate(-20deg) scale(0.96);
+  }
+  80% {
+    opacity: 0.78;
+    transform: translate3d(20px, 108px, 0) rotate(32deg) scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(12px, 134px, 0) rotate(14deg) scale(0.84);
+  }
+}
+
+@keyframes ktLeafFallB {
+  0% {
+    opacity: 0;
+    transform: translate3d(0px, 0px, 0) rotate(10deg) scale(0.9);
+  }
+  14% {
+    opacity: 0.88;
+  }
+  36% {
+    transform: translate3d(-16px, 32px, 0) rotate(-26deg) scale(1);
+  }
+  62% {
+    transform: translate3d(16px, 76px, 0) rotate(22deg) scale(0.95);
+  }
+  84% {
+    opacity: 0.72;
+    transform: translate3d(-4px, 110px, 0) rotate(-18deg) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(10px, 132px, 0) rotate(18deg) scale(0.82);
+  }
+}
+
+@keyframes ktPetalFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0px, 0px, 0) rotate(0deg) scale(0.88);
+  }
+  14% {
+    opacity: 0.92;
+  }
+  34% {
+    transform: translate3d(24px, 28px, 0) rotate(38deg) scale(1);
+  }
+  60% {
+    transform: translate3d(6px, 68px, 0) rotate(-18deg) scale(0.98);
+  }
+  82% {
+    opacity: 0.72;
+    transform: translate3d(32px, 104px, 0) rotate(48deg) scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(24px, 132px, 0) rotate(24deg) scale(0.8);
+  }
+}
+
+/* Breeze-Triggered Extra Drifting Leaves/Petals */
+@keyframes ktGustLeafGlide {
+  0% {
+    opacity: 0;
+    transform: translate3d(0px, 0px, 0) rotate(-10deg) scale(0.9);
+  }
+  16% {
+    opacity: 0.95;
+  }
+  48% {
+    transform: translate3d(42px, 26px, 0) rotate(34deg) scale(1);
+  }
+  78% {
+    opacity: 0.72;
+    transform: translate3d(76px, 68px, 0) rotate(-16deg) scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(102px, 104px, 0) rotate(28deg) scale(0.8);
+  }
+}
+
+/* Atmospheric Lighting, Clouds, Dewdrop, Stars, Fireflies & Golden Fruits */
+@keyframes ktCloudDrift {
+  0% {
+    transform: translate3d(-16px, 0, 0);
+  }
+  50% {
+    transform: translate3d(20px, 0, 0);
+  }
+  100% {
+    transform: translate3d(-16px, 0, 0);
+  }
+}
+
+@keyframes ktSunbeamPulse {
+  0%, 100% {
+    opacity: 0.24;
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 0.44;
+    transform: translate3d(3px, 1px, 0);
+  }
+}
+
+@keyframes ktDewGlint {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes ktStarTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.86);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes ktFireflyFloatA {
+  0%, 100% {
+    opacity: 0.2;
+    transform: translate3d(0px, 0px, 0) scale(0.85);
+  }
+  28% {
+    opacity: 0.95;
+    transform: translate3d(11px, -10px, 0) scale(1.15);
+  }
+  56% {
+    opacity: 0.45;
+    transform: translate3d(-6px, -18px, 0) scale(0.9);
+  }
+  82% {
+    opacity: 0.88;
+    transform: translate3d(-12px, -5px, 0) scale(1.08);
+  }
+}
+
+@keyframes ktFireflyFloatB {
+  0%, 100% {
+    opacity: 0.25;
+    transform: translate3d(0px, 0px, 0) scale(0.88);
+  }
+  32% {
+    opacity: 0.92;
+    transform: translate3d(-12px, -9px, 0) scale(1.12);
+  }
+  64% {
+    opacity: 0.4;
+    transform: translate3d(8px, -16px, 0) scale(0.92);
+  }
+  86% {
+    opacity: 0.85;
+    transform: translate3d(14px, -4px, 0) scale(1.05);
+  }
+}
+
+@keyframes ktFruitGlow {
+  0%, 100% {
+    opacity: 0.5;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.14);
+  }
+}
+
+/* SVG Transform Pivot Helpers */
+.kt-pivot-bottom {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.kt-pivot-top {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+}
+
+.kt-pivot-center {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.kt-pivot-left {
+  transform-box: fill-box;
+  transform-origin: 10% 80%;
+}
+
+.kt-pivot-right {
+  transform-box: fill-box;
+  transform-origin: 90% 80%;
+}
+
+/* Ambient Motion Classes */
+.kt-sway-trunk {
+  animation: ktTrunkSway 7.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kt-sway-canopy-left {
+  animation: ktCanopyLeft 6.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kt-sway-canopy-mid {
+  animation: ktCanopyMid 7.5s ease-in-out -1.4s infinite;
+  will-change: transform;
+}
+
+.kt-sway-canopy-right {
+  animation: ktCanopyRight 6.9s ease-in-out -2.6s infinite;
+  will-change: transform;
+}
+
+.kt-sway-crown {
+  animation: ktCrownSway 5.9s ease-in-out -0.9s infinite;
+  will-change: transform;
+}
+
+.kt-sprout-quiver {
+  animation: ktSproutQuiver 5.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kt-grass-a {
+  animation: ktGrassSwayA 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kt-grass-b {
+  animation: ktGrassSwayB 6.1s ease-in-out -1.6s infinite;
+  will-change: transform;
+}
+
+.kt-grass-c {
+  animation: ktGrassSwayA 4.8s ease-in-out -2.9s infinite;
+  will-change: transform;
+}
+
+.kt-vine-sway {
+  animation: ktVineSway 6.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kt-vine-sway-delay {
+  animation: ktVineSway 7.4s ease-in-out -2.3s infinite;
+  will-change: transform;
+}
+
+/* Interactive Breeze Gust Overrides */
+.kt-gust-active .kt-sway-trunk {
+  animation: ktGustCanopy 2.5s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.kt-gust-active .kt-sway-canopy-left {
+  animation: ktGustCanopy 2.35s cubic-bezier(0.22, 1, 0.36, 1) 0.05s 1;
+}
+
+.kt-gust-active .kt-sway-canopy-mid {
+  animation: ktGustCanopy 2.45s cubic-bezier(0.22, 1, 0.36, 1) 0.14s 1;
+}
+
+.kt-gust-active .kt-sway-canopy-right {
+  animation: ktGustCanopy 2.55s cubic-bezier(0.22, 1, 0.36, 1) 0.24s 1;
+}
+
+.kt-gust-active .kt-sway-crown {
+  animation: ktGustCanopy 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.18s 1;
+}
+
+.kt-gust-active .kt-sprout-quiver {
+  animation: ktGustCanopy 2.2s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.kt-gust-active .kt-grass-a {
+  animation: ktGustGrass 2.2s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.kt-gust-active .kt-grass-b {
+  animation: ktGustGrass 2.35s cubic-bezier(0.22, 1, 0.36, 1) 0.12s 1;
+}
+
+.kt-gust-active .kt-grass-c {
+  animation: ktGustGrass 2.45s cubic-bezier(0.22, 1, 0.36, 1) 0.22s 1;
+}
+
+.kt-gust-active .kt-vine-sway,
+.kt-gust-active .kt-vine-sway-delay {
+  animation: ktGustVine 2.5s cubic-bezier(0.22, 1, 0.36, 1) 0.1s 1;
+}
+
+.kt-wind-ribbon {
+  animation: ktWindRibbon 1.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.kt-wind-ribbon-delay {
+  animation: ktWindRibbon 2.05s cubic-bezier(0.16, 1, 0.3, 1) 0.22s forwards;
+  will-change: transform, opacity;
+}
+
+.kt-leaf-fall-a {
+  animation: ktLeafFallA 8.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.kt-leaf-fall-b {
+  animation: ktLeafFallB 9.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.kt-petal-fall {
+  animation: ktPetalFall 10.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.kt-gust-leaf {
+  animation: ktGustLeafGlide 2.45s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.kt-cloud-slow {
+  animation: ktCloudDrift 42s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kt-cloud-slower {
+  animation: ktCloudDrift 56s ease-in-out -18s infinite;
+  will-change: transform;
+}
+
+.kt-sunbeam {
+  animation: ktSunbeamPulse 9.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.kt-sunbeam-delay {
+  animation: ktSunbeamPulse 11.2s ease-in-out -3.8s infinite;
+  will-change: transform, opacity;
+}
+
+.kt-dew-glint {
+  animation: ktDewGlint 4.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.kt-star-twinkle {
+  animation: ktStarTwinkle 5.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.kt-firefly-a {
+  animation: ktFireflyFloatA 7.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.kt-firefly-b {
+  animation: ktFireflyFloatB 8.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.kt-fruit-glow {
+  animation: ktFruitGlow 5.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes ktPhotoBreathe {
+  0%, 100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.045) translate3d(-0.5%, -0.35%, 0);
+  }
+}
+
+.kt-photo-breathe {
+  animation: ktPhotoBreathe 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Explicitly disable botanical motion for users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .kt-sway-trunk,
+  .kt-sway-canopy-left,
+  .kt-sway-canopy-mid,
+  .kt-sway-canopy-right,
+  .kt-sway-crown,
+  .kt-sprout-quiver,
+  .kt-grass-a,
+  .kt-grass-b,
+  .kt-grass-c,
+  .kt-vine-sway,
+  .kt-vine-sway-delay,
+  .kt-wind-ribbon,
+  .kt-wind-ribbon-delay,
+  .kt-leaf-fall-a,
+  .kt-leaf-fall-b,
+  .kt-petal-fall,
+  .kt-gust-leaf,
+  .kt-cloud-slow,
+  .kt-cloud-slower,
+  .kt-sunbeam,
+  .kt-sunbeam-delay,
+  .kt-dew-glint,
+  .kt-star-twinkle,
+  .kt-firefly-a,
+  .kt-firefly-b,
+  .kt-fruit-glow,
+  .kt-photo-breathe {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+   Weekly Digest Ultra — Clean A4 Print / Save as PDF layout
+   ============================================================================ */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body.printing-weekly-digest {
+    background: #ffffff !important;
+    color: #1c1917 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.printing-weekly-digest #root > div > *:not(.weekly-digest-print-backdrop) {
+    display: none !important;
+  }
+
+  body.printing-weekly-digest .weekly-digest-print-backdrop {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+  }
+
+  body.printing-weekly-digest .weekly-digest-print-root {
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #1c1917 !important;
+  }
+
+  body.printing-weekly-digest .weekly-digest-print-scroll {
+    overflow: visible !important;
+    max-height: none !important;
+    padding: 12px 0 !important;
+  }
+
+  body.printing-weekly-digest .weekly-digest-print-root section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+

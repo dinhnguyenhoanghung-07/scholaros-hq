@@ -1,0 +1,261 @@
+import { CloudSyncConfig, ScholarData, normalizeGeminiModelId } from '../types';
+
+export const LS_KEY = 'scholaros_state_v1';
+const IDB_NAME = 'ScholarOSDB';
+const IDB_STORE = 'snapshots';
+const IDB_KEY = 'primary';
+
+function migrateStoredScholarData(raw: ScholarData | null): {
+  data: ScholarData | null;
+  changed: boolean;
+} {
+  if (!raw) return { data: null, changed: false };
+  if (!raw.settings) return { data: raw, changed: false };
+
+  const prevModel = raw.settings.aiModel as unknown;
+  const nextModel = normalizeGeminiModelId(prevModel);
+  if (prevModel === nextModel) {
+    return { data: raw, changed: false };
+  }
+
+  return {
+    data: {
+      ...raw,
+      settings: {
+        ...raw.settings,
+        aiModel: nextModel,
+      },
+    },
+    changed: true,
+  };
+}
+
+export function buildCleanLearningSnapshot(
+  existing: ScholarData | null,
+  fallback: ScholarData
+): ScholarData {
+  const baseSettings = existing?.settings
+    ? {
+        ...fallback.settings,
+        ...existing.settings,
+        aiModel: normalizeGeminiModelId(existing.settings.aiModel),
+        cloudSync: {
+          ...fallback.settings.cloudSync,
+          ...(existing.settings.cloudSync || {}),
+        },
+      }
+    : {
+        ...fallback.settings,
+        aiModel: normalizeGeminiModelId(fallback.settings.aiModel),
+      };
+
+  return {
+    ...fallback,
+    version: existing?.version ?? fallback.version,
+    updatedAt: new Date().toISOString(),
+    notes: [],
+    library: [],
+    decks: [],
+    cards: [],
+    quizzes: [],
+    mistakes: [],
+    tasks: [],
+    goals: [],
+    schedule: [],
+    sessions: [],
+    reflections: [],
+    scratchpad: '',
+    settings: baseSettings,
+  };
+}
+
+function openIDB(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    try {
+      const request = window.indexedDB.open(IDB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export function loadLocalSyncFallback(): ScholarData | null {
+  try {
+    const raw = window.localStorage.getItem(LS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ScholarData;
+    const { data, changed } = migrateStoredScholarData(parsed);
+    if (data && changed) {
+      try {
+        window.localStorage.setItem(LS_KEY, JSON.stringify(data));
+      } catch {
+        // ignore quota errors during silent migration
+      }
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadFromIndexedDB(): Promise<ScholarData | null> {
+  const db = await openIDB();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.get(IDB_KEY);
+      req.onsuccess = () => {
+        const raw = (req.result as ScholarData) || null;
+        const { data } = migrateStoredScholarData(raw);
+        resolve(data);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function saveLocalData(data: ScholarData): Promise<void> {
+  const { data: migrated } = migrateStoredScholarData(data);
+  const payload = migrated || data;
+  try {
+    window.localStorage.setItem(LS_KEY, JSON.stringify(payload));
+  } catch {
+    // localStorage quota exceeded — IndexedDB still persists full payload
+  }
+
+  const db = await openIDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      store.put(payload, IDB_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export function validateSupabaseUrl(url: string): string | null {
+  try {
+    const trimmed = url.trim().replace(/\/+$/, '');
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Optional Lightweight Supabase PostgREST Sync
+ * Requires table `scholaros_snapshots (id text primary key, payload jsonb, updated_at timestamptz)`
+ */
+export async function pushToSupabase(config: CloudSyncConfig, data: ScholarData): Promise<void> {
+  const baseUrl = validateSupabaseUrl(config.supabaseUrl);
+  if (!baseUrl) {
+    throw new Error('URL Supabase không hợp lệ (phải bắt đầu bằng https://).');
+  }
+  const anonKey = config.supabaseAnonKey.trim();
+  const syncKey = config.syncKey.trim();
+  if (!anonKey || !syncKey) {
+    throw new Error('Vui lòng điền đầy đủ Supabase Anon Key và Mã đồng bộ (Sync ID).');
+  }
+
+  // Strip private credentials and lock hashes so sensitive data never leaves local device storage
+  const sanitizedPayload: ScholarData = {
+    ...data,
+    settings: {
+      ...data.settings,
+      geminiApiKey: '',
+      privacyLock: undefined,
+      cloudSync: {
+        supabaseUrl: '',
+        supabaseAnonKey: '',
+        syncKey: '',
+        autoSync: data.settings.cloudSync.autoSync,
+      },
+    },
+  };
+
+  const res = await fetch(`${baseUrl}/rest/v1/scholaros_snapshots`, {
+    method: 'POST',
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${anonKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates',
+    },
+    body: JSON.stringify({
+      id: syncKey,
+      payload: sanitizedPayload,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Đồng bộ lên đám mây thất bại (${res.status}): ${errText.slice(0, 140) || 'Kiểm tra bảng scholaros_snapshots và RLS.'}`);
+  }
+}
+
+export async function pullFromSupabase(config: CloudSyncConfig): Promise<ScholarData> {
+  const baseUrl = validateSupabaseUrl(config.supabaseUrl);
+  if (!baseUrl) {
+    throw new Error('URL Supabase không hợp lệ (phải bắt đầu bằng https://).');
+  }
+  const anonKey = config.supabaseAnonKey.trim();
+  const syncKey = config.syncKey.trim();
+  if (!anonKey || !syncKey) {
+    throw new Error('Vui lòng điền đầy đủ Supabase Anon Key và Mã đồng bộ (Sync ID).');
+  }
+
+  const encodedId = encodeURIComponent(syncKey);
+  const res = await fetch(`${baseUrl}/rest/v1/scholaros_snapshots?id=eq.${encodedId}&select=payload,updated_at`, {
+    method: 'GET',
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${anonKey}`,
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Tải dữ liệu từ đám mây thất bại (${res.status}).`);
+  }
+
+  const rows = (await res.json()) as Array<{ payload?: ScholarData; updated_at?: string }>;
+  if (!Array.isArray(rows) || rows.length === 0 || !rows[0].payload) {
+    throw new Error('Không tìm thấy bản sao lưu nào với Mã đồng bộ này trên Supabase.');
+  }
+
+  const pulled = rows[0].payload;
+  // Preserve local cloud sync credentials & auto-migrate legacy model IDs
+  return {
+    ...pulled,
+    settings: {
+      ...pulled.settings,
+      aiModel: normalizeGeminiModelId(pulled.settings?.aiModel),
+      cloudSync: {
+        ...config,
+        lastSyncedAt: new Date().toISOString(),
+      },
+    },
+  };
+}
