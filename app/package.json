@@ -1,0 +1,10 @@
+{
+  "name": "scholaros-hq-app",
+  "version": "2.0.0-sprint1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "judge": "node local-judge/server.mjs",
+    "test:smoke": "node --test shared/smoke.test.mjs"
+  }
+}
