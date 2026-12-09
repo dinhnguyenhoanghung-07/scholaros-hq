@@ -74,3 +74,11 @@
 1. **Đặt `scholaros-hq` làm Active Workspace trên Antigravity IDE:** Mở thư mục `C:\Users\LAPTOP\.gemini\antigravity\scratch\scholaros-hq` để tiện quản lý toàn bộ hồ sơ, prompt và code xuất từ AI Studio.
 2. **Kích hoạt 2–4 Grok Bots trên `grok.com`:** Tạo trước **`TOEIC 800+ Daily Drill`** (`06:30`) và **`Weekly Retro & Risk Check`** (`CN 21:00`) bằng prompt sẵn trong `grok_bots_response.md` để lấy nhịp ngay từ sáng mai.
 3. **Chuẩn bị Export mã nguồn ScholarOS về IDE (Sprint Tuần 1):** Tải gói source code từ Google AI Studio (`49453196-350c-4b4e-ace3-1b88c2125445`) đặt vào nhánh phát triển của `scholaros-hq` để Antigravity khởi tạo Git, tách `client/` + `local-judge/` + `worker-proxy/` đúng theo lộ trình 6 tuần (trong khi anh vẫn học bình thường trên link AI Studio hiện tại).
+
+---
+
+## 6. Ghi nhận Quyết định Bổ sung (`09/12/2026`) — Cơ chế Tự động *Daily Roadmap Drop* (Hướng 1)
+- **Thống nhất với anh Hưng:** Triển khai song song tại **Sprint Tuần 5** (cùng nút Quick-Import):
+  - **Tự động 100% trong ScholarOS bằng Google Gemini 4:** Mỗi ngày mở ScholarOS lần đầu, web tự đọc tiến độ lộ trình đang học (ví dụ `ENG101 TOEIC 0 → 800+` hoặc các môn/lộ trình mới anh sắp xếp từ những Bot khác của mình sau này) để **tự động xuất hiện sẵn 5 từ vựng / mục ôn mới tinh** ngay tại `Hôm nay` kèm **5 Thẻ nhớ SM-2**, không cần copy-paste thủ công và không tốn thêm phí xAI API.
+  - **Grok Bots trên `grok.com`:** Giữ vai trò nhắc lịch hằng ngày & bài luyện tập bổ trợ. Khi anh sắp xếp xong lộ trình từ các Bot khác, Antigravity sẽ tạo thêm môn mới trên ScholarOS và gắn chung cơ chế *Daily Roadmap Drop* tương tự.
+
