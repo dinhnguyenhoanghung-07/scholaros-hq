@@ -3,10 +3,88 @@ import { ChatThreadMessage } from '../types';
 export const TUTOR_OVERLAY_STORAGE_KEY = 'scholaros_tutor_stream_overlay_v1';
 export const TUTOR_OVERLAY_EVENT = 'scholaros:tutor-overlay-changed';
 
-type OverlayMap = Record<string, ChatThreadMessage[]>;
+export const CHAT_HISTORY_IDB_NAME = 'scholaros_chat_history_db';
+export const CHAT_HISTORY_IDB_VERSION = 1;
+export const OVERLAY_IDB_STORE = 'overlay_threads';
+export const CHAT_THREADS_IDB_STORE = 'chat_threads';
+const OVERLAY_IDB_KEY = 'all';
+
+export type OverlayMap = Record<string, ChatThreadMessage[]>;
+
+export interface TutorOverlayChangedDetail {
+  threadId?: string;
+  messages?: ChatThreadMessage[];
+  persisted?: boolean;
+}
 
 let lastMonotonicMs = 0;
 let memoryCache: OverlayMap | null = null;
+let idbPromise: Promise<IDBDatabase | null> | null = null;
+
+/**
+ * Shared IndexedDB handle for durable `Hỏi Em` chat threads and media-rich message history.
+ */
+export function openChatHistoryIDB(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return Promise.resolve(null);
+  }
+  if (idbPromise) return idbPromise;
+
+  idbPromise = new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open(CHAT_HISTORY_IDB_NAME, CHAT_HISTORY_IDB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(OVERLAY_IDB_STORE)) {
+          db.createObjectStore(OVERLAY_IDB_STORE);
+        }
+        if (!db.objectStoreNames.contains(CHAT_THREADS_IDB_STORE)) {
+          db.createObjectStore(CHAT_THREADS_IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  return idbPromise;
+}
+
+async function readOverlayFromIDB(): Promise<OverlayMap | null> {
+  const db = await openChatHistoryIDB();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(OVERLAY_IDB_STORE, 'readonly');
+      const store = tx.objectStore(OVERLAY_IDB_STORE);
+      const req = store.get(OVERLAY_IDB_KEY);
+      req.onsuccess = () => {
+        const val = req.result;
+        resolve(val && typeof val === 'object' && !Array.isArray(val) ? (val as OverlayMap) : null);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function writeOverlayToIDB(next: OverlayMap): Promise<void> {
+  const db = await openChatHistoryIDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(OVERLAY_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(OVERLAY_IDB_STORE);
+      store.put(next, OVERLAY_IDB_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
 
 /**
  * Generates a strictly monotonically increasing ISO timestamp string so rapid
@@ -26,7 +104,7 @@ function readLocalStorageOverlay(): OverlayMap {
     const raw = window.localStorage.getItem(TUTOR_OVERLAY_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as OverlayMap;
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
   }
@@ -39,18 +117,39 @@ function getCache(): OverlayMap {
   return memoryCache;
 }
 
-function stripHeavyMediaForLocalStorage(map: OverlayMap): OverlayMap {
+function compactMessageForLocalStorage(m: ChatThreadMessage): ChatThreadMessage {
+  const cleanAttachmentPreview =
+    typeof m.attachmentPreviewUrl === 'string' && m.attachmentPreviewUrl.length <= 4096
+      ? m.attachmentPreviewUrl
+      : undefined;
+  const cleanIllustrationUrl =
+    typeof m.illustrationUrl === 'string' && m.illustrationUrl.length <= 4096
+      ? m.illustrationUrl
+      : undefined;
+
+  return {
+    ...m,
+    attachmentPreviewUrl: cleanAttachmentPreview,
+    illustrationUrl: cleanIllustrationUrl,
+    pastedImages: undefined,
+    illustrationData: undefined,
+    videoData: undefined,
+    musicData: undefined,
+    ...(m.mediaKind ? { mediaKind: undefined } : {}),
+  };
+}
+
+export function compactMessagesForChatThread(messages: ChatThreadMessage[]): ChatThreadMessage[] {
+  return messages.map(compactMessageForLocalStorage);
+}
+
+function stripHeavyMediaForLocalStorage(map: OverlayMap, dropMediaMessages = false): OverlayMap {
   const compact: OverlayMap = {};
   for (const [tid, msgs] of Object.entries(map)) {
-    // Keep text messages in localStorage; large base64 media objects stay live in memory
-    // (and are already persisted durably in IndexedDB by their respective studios).
-    const filtered = msgs
-      .filter((m) => !m.mediaKind)
-      .map((m) => ({
-        ...m,
-        attachmentPreviewUrl: undefined,
-        pastedImages: undefined,
-      }));
+    if (!Array.isArray(msgs)) continue;
+    const filtered = (dropMediaMessages ? msgs.filter((m) => !m.mediaKind) : msgs).map(
+      compactMessageForLocalStorage
+    );
     if (filtered.length > 0) {
       compact[tid] = filtered;
     }
@@ -60,29 +159,28 @@ function stripHeavyMediaForLocalStorage(map: OverlayMap): OverlayMap {
 
 function persistCache(next: OverlayMap): void {
   if (typeof window === 'undefined') return;
+  // Always persist complete history (including images/videos/music & pasted screenshots) to IndexedDB
+  void writeOverlayToIDB(next);
+
   try {
-    // Try persisting text messages + small previews; never fail on large media payloads
-    const hasHeavyMedia = Object.values(next).some((msgs) =>
-      msgs.some((m) => Boolean(m.mediaKind))
-    );
-    const payload = hasHeavyMedia ? stripHeavyMediaForLocalStorage(next) : next;
-    window.localStorage.setItem(TUTOR_OVERLAY_STORAGE_KEY, JSON.stringify(payload));
+    const compactWithMediaMeta = stripHeavyMediaForLocalStorage(next, false);
+    window.localStorage.setItem(TUTOR_OVERLAY_STORAGE_KEY, JSON.stringify(compactWithMediaMeta));
   } catch {
     try {
       window.localStorage.setItem(
         TUTOR_OVERLAY_STORAGE_KEY,
-        JSON.stringify(stripHeavyMediaForLocalStorage(next))
+        JSON.stringify(stripHeavyMediaForLocalStorage(next, true))
       );
     } catch {
-      // Ignore storage quota errors safely
+      // IndexedDB still retains full conversation history even if 5MB localStorage is full
     }
   }
 }
 
-function emitOverlayChanged(): void {
+function emitOverlayChanged(detail?: TutorOverlayChangedDetail): void {
   if (typeof window === 'undefined') return;
   try {
-    window.dispatchEvent(new CustomEvent(TUTOR_OVERLAY_EVENT));
+    window.dispatchEvent(new CustomEvent<TutorOverlayChangedDetail>(TUTOR_OVERLAY_EVENT, { detail }));
   } catch {
     // Ignore event dispatch failures
   }
@@ -90,6 +188,39 @@ function emitOverlayChanged(): void {
 
 export function getTutorOverlaySnapshot(): OverlayMap {
   return getCache();
+}
+
+/**
+ * Hydrates the full `Hỏi Em` message history from IndexedDB and merges non-destructively
+ * with any messages currently in memory / localStorage.
+ */
+export async function hydrateTutorOverlayFromIDB(): Promise<OverlayMap> {
+  const idbMap = await readOverlayFromIDB();
+  const current = getCache();
+  if (!idbMap) return current;
+
+  const merged: OverlayMap = { ...current };
+  let changed = false;
+
+  for (const [tid, idbMsgs] of Object.entries(idbMap)) {
+    if (!Array.isArray(idbMsgs) || idbMsgs.length === 0) continue;
+    const existing = merged[tid] || [];
+    // Prefer richer IndexedDB messages when merging with compacted localStorage entries
+    const nextMsgs = mergeAndSortThreadMessages(existing, idbMsgs);
+    if (
+      nextMsgs.length !== existing.length ||
+      nextMsgs.some((m, i) => m !== existing[i])
+    ) {
+      merged[tid] = nextMsgs;
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    memoryCache = merged;
+    emitOverlayChanged({ persisted: false });
+  }
+  return merged;
 }
 
 /**
@@ -112,8 +243,16 @@ export function updateTutorOverlayThread(
   if (shouldPersist) {
     persistCache(nextMap);
   }
-  emitOverlayChanged();
+  emitOverlayChanged({ threadId, messages: nextList, persisted: shouldPersist });
   return nextMap;
+}
+
+export function replaceTutorOverlaySnapshot(nextMap: OverlayMap): OverlayMap {
+  const safeMap = nextMap && typeof nextMap === 'object' && !Array.isArray(nextMap) ? nextMap : {};
+  memoryCache = safeMap;
+  persistCache(safeMap);
+  emitOverlayChanged({ persisted: false });
+  return safeMap;
 }
 
 export function deleteTutorOverlayThread(threadId: string): OverlayMap {
@@ -123,8 +262,21 @@ export function deleteTutorOverlayThread(threadId: string): OverlayMap {
   delete nextMap[threadId];
   memoryCache = nextMap;
   persistCache(nextMap);
-  emitOverlayChanged();
+  emitOverlayChanged({ threadId, persisted: false });
   return nextMap;
+}
+
+export function clearAllTutorOverlay(): void {
+  memoryCache = {};
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(TUTOR_OVERLAY_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+  void writeOverlayToIDB({});
+  emitOverlayChanged({ persisted: false });
 }
 
 function getMessageSortMs(msg: ChatThreadMessage): number {

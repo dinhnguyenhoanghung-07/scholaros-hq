@@ -1,7 +1,17 @@
 import { ChatSubjectFilter, ChatThread, normalizeGeminiModelId } from '../types';
 import { createId } from './helpers';
+import {
+  CHAT_THREADS_IDB_STORE,
+  clearAllTutorOverlay,
+  compactMessagesForChatThread,
+  openChatHistoryIDB,
+} from './tutorOverlayStore';
 
-const CHAT_THREADS_KEY = 'chatThreads';
+export { compactMessagesForChatThread };
+
+export const CHAT_THREADS_KEY = 'chatThreads';
+export const ACTIVE_THREAD_ID_KEY = 'scholaros_active_chat_thread_v1';
+const CHAT_THREADS_IDB_KEY = 'threads';
 
 export function createNewChatThread(
   domain: ChatSubjectFilter = 'it',
@@ -22,6 +32,46 @@ function createEmptyStarterThread(): ChatThread {
   return createNewChatThread('general', 'Cuộc trò chuyện mới ✨');
 }
 
+function normalizeLoadedThreads(rawList: unknown): ChatThread[] {
+  if (!Array.isArray(rawList) || rawList.length === 0) return [];
+  return rawList
+    .filter(
+      (t): t is ChatThread =>
+        Boolean(t && typeof t.id === 'string' && typeof t.title === 'string' && Array.isArray(t.messages))
+    )
+    .filter(
+      (t) =>
+        !/1\s*\+\s*1|bằng mấy/i.test(t.title) &&
+        !t.messages.some((m) => /1\s*\+\s*1.*bằng mấy/i.test(m.content || ''))
+    )
+    .map((t) => ({
+      ...t,
+      messages: t.messages.map((m) => ({
+        ...m,
+        usedModel: m.usedModel ? normalizeGeminiModelId(m.usedModel) : undefined,
+      })),
+    }));
+}
+
+export function loadActiveThreadId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const val = window.localStorage.getItem(ACTIVE_THREAD_ID_KEY);
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveThreadId(threadId: string): void {
+  if (typeof window === 'undefined' || !threadId) return;
+  try {
+    window.localStorage.setItem(ACTIVE_THREAD_ID_KEY, threadId);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function loadChatThreads(): ChatThread[] {
   try {
     const raw = window.localStorage.getItem(CHAT_THREADS_KEY);
@@ -29,53 +79,74 @@ export function loadChatThreads(): ChatThread[] {
       return [createEmptyStarterThread()];
     }
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return [createEmptyStarterThread()];
-    }
-    const valid = parsed
-      .filter(
-        (t): t is ChatThread =>
-          Boolean(t && typeof t.id === 'string' && typeof t.title === 'string' && Array.isArray(t.messages))
-      )
-      .filter(
-        (t) =>
-          !/1\s*\+\s*1|bằng mấy/i.test(t.title) &&
-          !t.messages.some((m) => /1\s*\+\s*1.*bằng mấy/i.test(m.content || ''))
-      )
-      .map((t) => ({
-        ...t,
-        messages: t.messages.map((m) => ({
-          ...m,
-          usedModel: m.usedModel ? normalizeGeminiModelId(m.usedModel) : undefined,
-        })),
-      }));
+    const valid = normalizeLoadedThreads(parsed);
     return valid.length > 0 ? valid : [createEmptyStarterThread()];
   } catch {
     return [createEmptyStarterThread()];
   }
 }
 
+async function writeThreadsToIDB(threads: ChatThread[]): Promise<void> {
+  const db = await openChatHistoryIDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(CHAT_THREADS_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(CHAT_THREADS_IDB_STORE);
+      store.put(threads, CHAT_THREADS_IDB_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export async function hydrateChatThreadsFromIDB(): Promise<ChatThread[] | null> {
+  const db = await openChatHistoryIDB();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(CHAT_THREADS_IDB_STORE, 'readonly');
+      const store = tx.objectStore(CHAT_THREADS_IDB_STORE);
+      const req = store.get(CHAT_THREADS_IDB_KEY);
+      req.onsuccess = () => {
+        const valid = normalizeLoadedThreads(req.result);
+        resolve(valid.length > 0 ? valid : null);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 export function resetChatThreadsStorage(): ChatThread[] {
   const fresh = [createEmptyStarterThread()];
   if (typeof window !== 'undefined') {
     saveChatThreads(fresh);
-    try {
-      window.localStorage.removeItem('scholaros_tutor_stream_overlay_v1');
-      window.dispatchEvent(new CustomEvent('scholaros:tutor-overlay-changed'));
-    } catch {
-      // ignore
-    }
+    saveActiveThreadId(fresh[0].id);
+    clearAllTutorOverlay();
   }
   return fresh;
 }
 
 export function saveChatThreads(threads: ChatThread[]): void {
+  if (typeof window === 'undefined') return;
+  // Always persist complete threads durably to IndexedDB
+  void writeThreadsToIDB(threads);
+
+  const compactThreads = threads.map((t) => ({
+    ...t,
+    messages: compactMessagesForChatThread(t.messages),
+  }));
+
   try {
-    window.localStorage.setItem(CHAT_THREADS_KEY, JSON.stringify(threads));
+    window.localStorage.setItem(CHAT_THREADS_KEY, JSON.stringify(compactThreads));
   } catch {
-    // Strip heavy base64 preview URLs if localStorage quota is tight
+    // Strip non-empty message previews if localStorage 5MB quota is tight; IndexedDB retains full data
     try {
-      const compact = threads.map((t) => ({
+      const ultraCompact = compactThreads.map((t) => ({
         ...t,
         messages: t.messages.map((m) => ({
           ...m,
@@ -83,9 +154,9 @@ export function saveChatThreads(threads: ChatThread[]): void {
           illustrationUrl: undefined,
         })),
       }));
-      window.localStorage.setItem(CHAT_THREADS_KEY, JSON.stringify(compact));
+      window.localStorage.setItem(CHAT_THREADS_KEY, JSON.stringify(ultraCompact));
     } catch {
-      // Ignore storage failure cleanly
+      // IndexedDB still persists threads reliably
     }
   }
 }

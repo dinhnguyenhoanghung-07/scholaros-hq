@@ -4,6 +4,17 @@ import { COMPANION_STORAGE_KEY, COMPANION_UPDATED_EVENT } from './companionStora
 import { CUSTOM_LESSONS_STORAGE_KEY, CUSTOM_LESSONS_UPDATED_EVENT } from './customStudyPackStorage';
 import { CURRICULUM_DONE_DATES_LS_KEY, LESSON_PROGRESS_LS_KEY } from './subjectsStorage';
 import { GPA_UPDATED_EVENT } from './plannerToolsStorage';
+import {
+  ACTIVE_THREAD_ID_KEY,
+  CHAT_THREADS_KEY,
+  loadChatThreads,
+  saveChatThreads,
+} from './chatStorage';
+import {
+  OverlayMap,
+  TUTOR_OVERLAY_STORAGE_KEY,
+  replaceTutorOverlaySnapshot,
+} from './tutorOverlayStore';
 
 export const LAST_BACKUP_AT_KEY = 'scholaros_last_backup_at_v1';
 
@@ -24,7 +35,9 @@ export const BACKUP_STORAGE_KEYS = [
   'scholaros_google_defaults_dismissed_v1',
   'scholaros_mindmaps_v1',
   'scholaros_tutor_memory_v1',
-  'chatThreads',
+  CHAT_THREADS_KEY,
+  TUTOR_OVERLAY_STORAGE_KEY,
+  ACTIVE_THREAD_ID_KEY,
 ] as const;
 
 const ALLOWED_RESTORE_KEY_SET = new Set<string>(BACKUP_STORAGE_KEYS);
@@ -528,6 +541,15 @@ export async function restoreScholarOSBackup(
 
     await saveLocalData(nextScholarData);
     restoredKeys.push(LS_KEY);
+
+    if (storageMap[TUTOR_OVERLAY_STORAGE_KEY] && typeof storageMap[TUTOR_OVERLAY_STORAGE_KEY] === 'object') {
+      replaceTutorOverlaySnapshot(
+        stripSensitiveKeys(storageMap[TUTOR_OVERLAY_STORAGE_KEY]) as OverlayMap
+      );
+    }
+    if (storageMap[CHAT_THREADS_KEY]) {
+      saveChatThreads(loadChatThreads());
+    }
   } else if (validation.formatKind === 'legacy_scholar_data' && validation.legacyData) {
     nextScholarData = mergeRestoredScholarData(validation.legacyData, currentData);
     await saveLocalData(nextScholarData);

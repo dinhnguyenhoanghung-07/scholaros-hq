@@ -414,7 +414,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           'Nhấn Ctrl+V để dán thẳng ảnh chụp màn hình đề bài, đính kèm file PDF/code hoặc bấm micro để hỏi bằng giọng nói.',
           'Với mỗi câu trả lời hay, bấm 1 chạm để lưu sang Sổ tay hoặc chuyển thành Thẻ nhớ SM-2.',
         ],
-        tip: 'Bạn có thể tạo nhiều luồng chat riêng cho từng môn (CS101, ENG101, Toán...) để Em ghi nhớ mạch học mạch lạc.',
+        tip: 'Mọi tin nhắn, ảnh Ctrl+V và ảnh/video/nhạc AI trong Hỏi Em được lưu bền tự động vào IndexedDB (không mất khi F5/thoát tab). Khi học, nên mở link web trực tiếp ở tab riêng thay vì khung Preview nhỏ của AI Studio để trình duyệt không cô lập bộ nhớ.',
         targetTab: 'tutor',
         targetLabel: 'Trò chuyện cùng Em',
         keywords: ['hoi em', 'feynman', 'socratic', 'tra cuu web', 'ctrl+v', 'dan anh', 'giong noi'],
@@ -867,6 +867,16 @@ export const GUIDE_FAQ: GuideFaqItem[] = [
 ];
 
 export const GUIDE_CHANGELOG: GuideChangelogEntry[] = [
+  {
+    id: 'cl-2026-12-09-tutor-persist',
+    version: 'ScholarOS Ultra · Lưu bền Hỏi Em',
+    date: '09/12/2026',
+    title: 'Lưu bền 100% lịch sử Hỏi Em trên IndexedDB & Tự nhớ cuộc trò chuyện',
+    highlights: [
+      'Lưu song song toàn bộ lịch sử Hỏi Em (tin nhắn chữ, ảnh Ctrl+V và ảnh/video/nhạc AI) vào IndexedDB bền vững, không mất khi tải lại trang hoặc tràn giới hạn 5MB của localStorage.',
+      'Tự đồng bộ tiêu đề, số tin nhắn, ghi nhớ đúng cuộc trò chuyện vừa mở khi quay lại và gộp đầy đủ vào tệp sao lưu .scholaros.json.',
+    ],
+  },
   {
     id: 'cl-2026-12-09',
     version: 'ScholarOS Ultra · Cẩm nang & Tinh chỉnh',
