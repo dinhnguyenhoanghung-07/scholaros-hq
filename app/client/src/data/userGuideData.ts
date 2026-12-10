@@ -113,7 +113,7 @@ export interface GuideChangelogEntry {
 export const GUIDE_META: GuideMeta = {
   version: 'ScholarOS Ultra',
   lastUpdated: '10/12/2026',
-  totalFeaturesLabel: '7 nhóm tính năng · 14 không gian học · 100% dữ liệu thật',
+  totalFeaturesLabel: '7 nhóm tính năng · 15 không gian học · 100% dữ liệu thật',
   tagline:
     'Toàn bộ cách học, mẹo dùng mượt, chọn đúng AI Google Gemini 4 và phím tắt cần biết trong một trang gọn gàng.',
 };
@@ -442,14 +442,14 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         summary:
           'Dựng hình không gian Oxyz xoay 360°, nét đứt khuất, thiết diện cắt và đồ thị mặt cong z = f(x, y) siêu tiết kiệm, kèm Phòng thử nghiệm thế giới 3D Google Genie 4.',
         steps: [
-          'Bấm nút "AI 3D · Genie 4 🧊" cố định ngay trên thanh đầu trang mọi tab, trong Hỏi Em, trong Môn học hoặc cạnh Bảng trắng Toán.',
-          'Gặp đề Toán dài? Mở mục "Khoanh vùng" ở thanh điều hướng trái -> chọn "Khoanh vùng 3D" (hoặc nhấn Alt+3 / dán Ctrl+V trong Xưởng 3D) để Gemini 4 Vision đọc thẳng ảnh đề và dựng hình 3D xoay 360°.',
-          'Ở tab Hình Học 3D (Gemini 4): kéo xoay 360°, bật Xuyên thấu nhìn nét đứt, kéo thanh trượt mặt cắt z = t, chọn 6 mẫu sẵn, hoặc "Chụp góc 3D hỏi Em" / "Chèn thẻ 3D tương tác vào Hỏi Em".',
-          'Ở tab Google Genie 4 (Paid Tier): bước vào thế giới 3D thời gian thực bằng WASD với hộp cảnh báo cước (~$0.10/giây), tự ngắt an toàn (20–90s) và nút Dừng ngắt cước tức thì.',
+          'Bấm mục "Không gian 3D" ở thanh điều hướng trái (nhóm Nhịp học & Hệ thống), hoặc mở từ Hỏi Em, Môn học và Sổ tay Tri thức.',
+          'Gặp đề Toán dài? Mở "Khoanh vùng 3D" (Alt+3 / nút trong Không gian 3D hoặc Không gian Khoanh vùng / dán Ctrl+V) để Gemini 4 Vision đọc thẳng ảnh đề và dựng hình 3D xoay 360°.',
+          'Bố cục chia đôi thoáng mắt: bên trái là khung 3D tương tác lớn (kéo xoay 360°, Xuyên thấu, thanh trượt mặt cắt z = t, Chụp góc 3D hỏi Em); bên phải gồm khung Dựng hình, 6 mẫu Toán 3D mở nhanh và thẻ Công thức trọng tâm KaTeX.',
+          'Ở tab Google Genie 4 (Paid Tier): bước vào thế giới 3D thời gian thực bằng WASD với hộp cảnh báo cước (~$0.10/giây), tự ngắt an toàn (20–90s) và tự ngắt ngay khi rời tab.',
         ],
-        tip: 'Với hình học không gian hay mặt cầu Oxyz, hãy dùng tab Hình Học 3D (Gemini 4) vì giữ đúng tọa độ đỉnh, nét đứt và chỉ tốn dưới $0.01/hình.',
-        targetTab: 'tutor',
-        targetLabel: 'Mở Xưởng AI 3D',
+        tip: 'Với hình học không gian hay mặt cầu Oxyz, hãy dùng tab Hình Học 3D (Gemini 4) vì giữ đúng tọa độ đỉnh, nét đứt chống chồng nhãn và chỉ tốn dưới $0.01/hình.',
+        targetTab: 'studio3d',
+        targetLabel: 'Mở Không gian 3D',
         keywords: ['3d', 'toan 3d', 'genie 4', 'hinh hoc khong gian', 'oxyz', 'thiet dien', 'paraboloid', 'xuyen thau'],
       },
       {
@@ -812,8 +812,8 @@ export const GUIDE_AI_MATRIX: GuideAiEntry[] = [
     role: 'Dựng hình không gian, Oxyz & mặt cong tương tác',
     whenToUse: 'Hình chóp, lăng trụ, thiết diện nét đứt, mặt cầu/mặt phẳng Oxyz, vector tích có hướng và đồ thị z = f(x, y).',
     strength: 'Xoay 360°, Xuyên thấu, thanh trượt mặt cắt z = t, chụp góc 3D hỏi Em và chèn thẻ 3D lưu bền qua F5.',
-    targetTab: 'tutor',
-    targetLabel: 'Mở Xưởng 3D',
+    targetTab: 'studio3d',
+    targetLabel: 'Mở Không gian 3D',
     keywords: ['3d toan', 'oxyz', 'gemini 4 3d', 'thiet dien', 'net dut'],
   },
   {
@@ -824,7 +824,7 @@ export const GUIDE_AI_MATRIX: GuideAiEntry[] = [
     role: 'Mô phỏng thế giới 3D thời gian thực (Paid Tier)',
     whenToUse: 'Khi muốn trải nghiệm bước đi trực tiếp bằng WASD trong không gian 3D tương tác (yêu cầu Paid Tier, ~$0.10/giây).',
     strength: 'Tích hợp token ngắn hạn v1beta an toàn, tự ngắt theo giới hạn giây và nút dừng ngắt cước tức thì.',
-    targetTab: 'tutor',
+    targetTab: 'studio3d',
     targetLabel: 'Mở Genie 4 Lab',
     keywords: ['genie 4', 'world model', 'webrtc', 'paid tier', '3d'],
   },
@@ -948,10 +948,10 @@ export const GUIDE_CHANGELOG: GuideChangelogEntry[] = [
     date: '10/12/2026',
     title: 'Ra mắt AI 3D học Toán (Gemini 4 3D + Genie 4 Lab) & Khoanh vùng hỏi Em (Alt+S)',
     highlights: [
-      'Gắn nút "AI 3D · Genie 4 🧊" cố định ngay thanh đầu trang mọi tab (cạnh Tìm nhanh Ctrl+K & Hỏi Em) để phân biệt rõ ràng với Khoanh vùng 3D.',
-      'Tạo "Không gian Khoanh vùng" riêng trên thanh bên (gồm Khoanh vùng Hỏi Em Alt+S, Khoanh vùng 3D Alt+3 và kho lịch sử các vùng đã khoanh trong IndexedDB) giúp thanh đầu trang gọn thoáng.',
+      'Tách riêng "Không gian 3D" (Gemini 4 Hình Học 3D & Google Genie 4 Lab) thành một không gian toàn trang trên thanh điều hướng trái (gỡ khỏi thanh đầu trang để web gọn thoáng), với bố cục chia 2 cột rõ ràng, nền đặc tương phản cao ở cả Chế độ Sáng lẫn Tối.',
+      'Chống chồng chéo nhãn 3D tự động: tính khoảng tránh va chạm cho điểm đỉnh, cạnh, vector và nhãn mặt cắt (Đáy ABCD, Thiết diện MNPQ) bằng thẻ chữ bo góc dễ đọc.',
+      'Tạo "Không gian Khoanh vùng" riêng trên thanh bên (gồm Khoanh vùng Hỏi Em Alt+S, Khoanh vùng 3D Alt+3 và kho lịch sử các vùng đã khoanh trong IndexedDB).',
       'Nâng cấp Khoanh vùng 3D / Dán ảnh Ctrl+V bằng Gemini 4 Vision: đọc thẳng đề Toán dài từ ảnh chụp màn hình mà không phải gõ lại chữ.',
-      'Tích hợp Xưởng Hình Học 3D Toán (xoay 360°, Oxyz, nét đứt khuất, thiết diện, mặt cong z = f(x, y), Xuyên thấu, thanh trượt z = t, 6 mẫu sẵn) và Google Genie 4 World Lab (Paid Tier có tự ngắt cước an toàn).',
     ],
   },
   {

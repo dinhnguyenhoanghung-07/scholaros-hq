@@ -22,8 +22,117 @@ import { playSoftTap } from '../utils/audio';
 interface Math3DViewerCanvasProps {
   scene: Math3DSceneSpec;
   compact?: boolean;
+  workspaceMode?: boolean;
+  hideTheory?: boolean;
   onCaptureSnapshot?: (dataUrl: string, scene: Math3DSceneSpec) => void;
   onExpandStudio?: (scene: Math3DSceneSpec) => void;
+}
+
+interface LabelRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface PendingCanvasLabel {
+  priority: number;
+  anchorX: number;
+  anchorY: number;
+  preferDx: number;
+  preferDy: number;
+  text: string;
+  font: string;
+  accentColor?: string;
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number
+): void {
+  const r = Math.min(radius, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function rectsOverlap(a: LabelRect, b: LabelRect, pad = 3): boolean {
+  return !(
+    a.x + a.w + pad <= b.x ||
+    b.x + b.w + pad <= a.x ||
+    a.y + a.h + pad <= b.y ||
+    b.y + b.h + pad <= a.y
+  );
+}
+
+function placeLabelBox(
+  anchorX: number,
+  anchorY: number,
+  w: number,
+  h: number,
+  preferDx: number,
+  preferDy: number,
+  placedRects: LabelRect[],
+  cssW: number,
+  cssH: number
+): { x: number; y: number } {
+  const clampX = (x: number) => Math.max(8, Math.min(cssW - w - 8, x));
+  const clampY = (y: number) => Math.max(8, Math.min(cssH - h - 8, y));
+
+  const pLen = Math.hypot(preferDx, preferDy);
+  const nx = pLen > 0.01 ? preferDx / pLen : 0.7;
+  const ny = pLen > 0.01 ? preferDy / pLen : -0.7;
+
+  const dirs: Array<[number, number]> = [
+    [nx, ny],
+    [0.85, -0.55],
+    [-0.85, -0.55],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+    [0.7, 0.7],
+    [-0.7, 0.7],
+    [0, 1],
+  ];
+  const radii = [12, 22, 34, 48, 64];
+
+  for (const rad of radii) {
+    for (const [dx, dy] of dirs) {
+      const cx = anchorX + dx * rad;
+      const cy = anchorY + dy * rad;
+      const candidate: LabelRect = {
+        x: clampX(cx - (dx < -0.2 ? w : dx > 0.2 ? 0 : w / 2)),
+        y: clampY(cy - (dy < -0.2 ? h : dy > 0.2 ? 0 : h / 2)),
+        w,
+        h,
+      };
+      if (!placedRects.some((existing) => rectsOverlap(candidate, existing))) {
+        placedRects.push(candidate);
+        return { x: candidate.x, y: candidate.y };
+      }
+    }
+  }
+
+  const fallback: LabelRect = {
+    x: clampX(anchorX + nx * 16 - w / 2),
+    y: clampY(anchorY + ny * 16 - h / 2),
+    w,
+    h,
+  };
+  placedRects.push(fallback);
+  return { x: fallback.x, y: fallback.y };
 }
 
 interface ProjectedPoint {
@@ -78,6 +187,8 @@ function getHeightHeatColor(tNorm: number, alpha: number): string {
 export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
   scene,
   compact = false,
+  workspaceMode = false,
+  hideTheory = false,
   onCaptureSnapshot,
   onExpandStudio,
 }) => {
@@ -142,7 +253,7 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
     if (!canvas || !container) return;
     const rect = container.getBoundingClientRect();
     const cssW = Math.max(260, Math.floor(rect.width));
-    const cssH = compact ? 290 : 410;
+    const cssH = compact ? 290 : workspaceMode ? 480 : 410;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
 
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
@@ -199,6 +310,7 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
     };
 
     const drawItems: DrawItem[] = [];
+    const pendingLabels: PendingCanvasLabel[] = [];
 
     // 1. Optional Oxy grid at z = 0
     if (showGrid) {
@@ -379,9 +491,18 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
           c.lineWidth = 1.4;
           c.stroke();
           if (showLabels && label) {
-            c.fillStyle = dark ? '#E5E0D8' : '#1C1917';
-            c.font = '600 11px "Be Vietnam Pro", system-ui, sans-serif';
-            c.fillText(label, proj[1].sx - 28, proj[1].sy + 14);
+            const lx = (proj[0].sx + proj[1].sx) / 2;
+            const ly = Math.min(proj[0].sy, proj[1].sy) - 6;
+            pendingLabels.push({
+              priority: 2,
+              anchorX: lx,
+              anchorY: ly,
+              preferDx: 0.4,
+              preferDy: -0.9,
+              text: label,
+              font: '600 11px "Be Vietnam Pro", system-ui, sans-serif',
+              accentColor: color,
+            });
           }
           c.restore();
         },
@@ -581,10 +702,16 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
           c.stroke();
 
           if (showLabels && seg.label) {
-            c.setLineDash([]);
-            c.fillStyle = strokeColor;
-            c.font = '500 11px "Be Vietnam Pro", system-ui, sans-serif';
-            c.fillText(seg.label, (prA.sx + prB.sx) / 2 + 4, (prA.sy + prB.sy) / 2 - 4);
+            pendingLabels.push({
+              priority: 3,
+              anchorX: (prA.sx + prB.sx) / 2,
+              anchorY: (prA.sy + prB.sy) / 2,
+              preferDx: 0.5,
+              preferDy: -0.8,
+              text: seg.label,
+              font: '600 11px "Be Vietnam Pro", system-ui, sans-serif',
+              accentColor: seg.color,
+            });
           }
           c.restore();
         },
@@ -625,8 +752,16 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
             c.fill();
 
             if (showLabels && vec.label) {
-              c.font = '700 12px "Be Vietnam Pro", system-ui, sans-serif';
-              c.fillText(vec.label, prB.sx + 7, prB.sy - 5);
+              pendingLabels.push({
+                priority: 1,
+                anchorX: prB.sx,
+                anchorY: prB.sy,
+                preferDx: prB.sx - prA.sx,
+                preferDy: prB.sy - prA.sy,
+                text: vec.label,
+                font: '700 12px "Be Vietnam Pro", system-ui, sans-serif',
+                accentColor: vColor,
+              });
             }
             c.restore();
           },
@@ -640,44 +775,116 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
       item.draw(ctx);
     }
 
-    // 9. Vertex points & crisp floating labels on top
+    // 9. Vertex points & collision-free high-contrast pill labels on top
     const projectedPts = scene.points
       .map((pt) => ({ pt, pr: project(pt.coords) }))
       .sort((a, b) => a.pr.depth - b.pr.depth);
+
+    const centroidX =
+      projectedPts.length > 0
+        ? projectedPts.reduce((sum, item) => sum + item.pr.sx, 0) / projectedPts.length
+        : cssW / 2;
+    const centroidY =
+      projectedPts.length > 0
+        ? projectedPts.reduce((sum, item) => sum + item.pr.sy, 0) / projectedPts.length
+        : cssH / 2;
+
+    const placedRects: LabelRect[] = [
+      // Bottom corner HUD hint zone
+      { x: 8, y: cssH - 26, w: 260, h: 22 },
+      // Exclude vertex dot centers so labels never sit directly over a point
+      ...projectedPts.map(({ pr }) => ({ x: pr.sx - 6, y: pr.sy - 6, w: 12, h: 12 })),
+    ];
+    if (workspaceMode) {
+      placedRects.push({ x: 8, y: 8, w: Math.min(cssW - 16, 340), h: 42 });
+    }
 
     for (const { pt, pr } of projectedPts) {
       const dotColor = pt.color || (dark ? '#F59E0B' : '#B45309');
       ctx.save();
       ctx.beginPath();
-      ctx.arc(pr.sx, pr.sy, 4.2, 0, Math.PI * 2);
+      ctx.arc(pr.sx, pr.sy, 4.4, 0, Math.PI * 2);
       ctx.fillStyle = dotColor;
       ctx.fill();
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.5;
       ctx.strokeStyle = dark ? '#141312' : '#FFFFFF';
       ctx.stroke();
+      ctx.restore();
 
       if (showLabels && pt.label) {
-        ctx.font = '600 12px "Be Vietnam Pro", system-ui, sans-serif';
-        const tx = pr.sx + 7;
-        const ty = pr.sy - 6;
-        const tw = ctx.measureText(pt.label).width;
-        ctx.fillStyle = dark ? 'rgba(20,19,18,0.78)' : 'rgba(255,255,255,0.84)';
-        ctx.fillRect(tx - 3, ty - 11, tw + 6, 15);
-        ctx.fillStyle = dark ? '#F2EFE9' : '#1C1917';
-        ctx.fillText(pt.label, tx, ty);
+        pendingLabels.push({
+          priority: 0,
+          anchorX: pr.sx,
+          anchorY: pr.sy,
+          preferDx: pr.sx - centroidX,
+          preferDy: pr.sy - centroidY,
+          text: pt.label,
+          font: '700 12px "Be Vietnam Pro", system-ui, sans-serif',
+          accentColor: pt.color,
+        });
       }
-      ctx.restore();
+    }
+
+    if (showLabels && pendingLabels.length > 0) {
+      pendingLabels.sort((a, b) => a.priority - b.priority);
+      for (const lbl of pendingLabels) {
+        ctx.save();
+        ctx.font = lbl.font;
+        const tw = ctx.measureText(lbl.text).width;
+        const boxW = Math.ceil(tw + 12);
+        const boxH = 20;
+        const pos = placeLabelBox(
+          lbl.anchorX,
+          lbl.anchorY,
+          boxW,
+          boxH,
+          lbl.preferDx,
+          lbl.preferDy,
+          placedRects,
+          cssW,
+          cssH
+        );
+
+        const boxCenterX = pos.x + boxW / 2;
+        const boxCenterY = pos.y + boxH / 2;
+        if (Math.hypot(boxCenterX - lbl.anchorX, boxCenterY - lbl.anchorY) > 18) {
+          ctx.beginPath();
+          ctx.setLineDash([2, 2]);
+          ctx.strokeStyle = dark ? 'rgba(248,250,252,0.34)' : 'rgba(28,25,23,0.28)';
+          ctx.lineWidth = 1;
+          ctx.moveTo(lbl.anchorX, lbl.anchorY);
+          ctx.lineTo(boxCenterX, boxCenterY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        drawRoundedRectPath(ctx, pos.x, pos.y, boxW, boxH, 6);
+        ctx.fillStyle = dark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)';
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = lbl.accentColor
+          ? hexToRgba(lbl.accentColor, dark ? 0.55 : 0.42)
+          : dark
+          ? 'rgba(248, 250, 252, 0.18)'
+          : 'rgba(28, 25, 23, 0.16)';
+        ctx.stroke();
+
+        ctx.fillStyle = dark ? '#F8FAFC' : '#111827';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lbl.text, pos.x + 6, pos.y + boxH / 2 + 0.5);
+        ctx.restore();
+      }
     }
 
     // Corner HUD hint
     ctx.save();
-    ctx.fillStyle = dark ? 'rgba(242,239,233,0.48)' : 'rgba(28,25,23,0.48)';
+    ctx.fillStyle = dark ? 'rgba(242,239,233,0.52)' : 'rgba(28,25,23,0.52)';
     ctx.font = '500 10px "Be Vietnam Pro", system-ui, sans-serif';
     ctx.fillText('Kéo chuột để xoay 360° · Cuộn để thu phóng', 12, cssH - 10);
     ctx.restore();
 
     ctx.restore();
-  }, [compact, pitch, pointMap, scene, showAxes, showGrid, showLabels, sliderVal, xray, yaw, zoom]);
+  }, [compact, pitch, pointMap, scene, showAxes, showGrid, showLabels, sliderVal, workspaceMode, xray, yaw, zoom]);
 
   useEffect(() => {
     renderCanvas();
@@ -686,7 +893,15 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
   useEffect(() => {
     const onResize = () => renderCanvas();
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      observer = new ResizeObserver(() => renderCanvas());
+      observer.observe(containerRef.current);
+    }
+    return () => {
+      window.removeEventListener('resize', onResize);
+      observer?.disconnect();
+    };
   }, [renderCanvas]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -767,50 +982,95 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 flex-wrap">
-          {(['3d', 'oxy', 'oxz', 'oyz'] as const).map((view) => (
+        {!workspaceMode && (
+          <div className="flex items-center gap-1 flex-wrap">
+            {(['3d', 'oxy', 'oxz', 'oyz'] as const).map((view) => (
+              <button
+                key={view}
+                type="button"
+                onClick={() => setViewPreset(view)}
+                className="px-2 py-1 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[10px] font-semibold text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] uppercase cursor-pointer"
+                title={`Góc nhìn ${view.toUpperCase()}`}
+              >
+                {view === '3d' ? '3D chuẩn' : view}
+              </button>
+            ))}
             <button
-              key={view}
               type="button"
-              onClick={() => setViewPreset(view)}
-              className="px-2 py-1 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[10px] font-semibold text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] uppercase cursor-pointer"
-              title={`Góc nhìn ${view.toUpperCase()}`}
+              onClick={() => setZoom((z) => Math.min(2.6, Number((z + 0.15).toFixed(2))))}
+              className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
+              title="Phóng to"
+              aria-label="Phóng to"
             >
-              {view === '3d' ? '3D chuẩn' : view}
+              <ZoomIn className="w-3.5 h-3.5" />
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.min(2.6, Number((z + 0.15).toFixed(2))))}
-            className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
-            title="Phóng to"
-            aria-label="Phóng to"
-          >
-            <ZoomIn className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.15).toFixed(2))))}
-            className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
-            title="Thu nhỏ"
-            aria-label="Thu nhỏ"
-          >
-            <ZoomOut className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewPreset('3d')}
-            className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
-            title="Đặt lại góc nhìn 3D"
-            aria-label="Đặt lại góc nhìn 3D"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.15).toFixed(2))))}
+              className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
+              title="Thu nhỏ"
+              aria-label="Thu nhỏ"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewPreset('3d')}
+              className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
+              title="Đặt lại góc nhìn 3D"
+              aria-label="Đặt lại góc nhìn 3D"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Canvas stage */}
       <div ref={containerRef} className="relative w-full select-none">
+        {workspaceMode && (
+          <div className="absolute top-3 left-3 z-10 inline-flex items-center gap-1 flex-wrap px-2 py-1 rounded-xl bg-white/95 dark:bg-[#1C1B19]/95 border border-[#E6E2DA] dark:border-[#2D2B28] shadow-sm">
+            {(['3d', 'oxy', 'oxz', 'oyz'] as const).map((view) => (
+              <button
+                key={view}
+                type="button"
+                onClick={() => setViewPreset(view)}
+                className="px-2 py-1 rounded-lg border border-transparent hover:border-[#E6E2DA] dark:hover:border-[#2D2B28] bg-transparent hover:bg-[#FAF9F6] dark:hover:bg-[#262420] text-[10px] font-semibold text-[#1C1917] dark:text-[#F2EFE9] uppercase cursor-pointer"
+                title={`Góc nhìn ${view.toUpperCase()}`}
+              >
+                {view === '3d' ? '3D chuẩn' : view}
+              </button>
+            ))}
+            <span className="w-px h-4 bg-[#E6E2DA] dark:bg-[#2D2B28] mx-0.5" />
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(2.6, Number((z + 0.15).toFixed(2))))}
+              className="p-1 rounded-lg text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#FAF9F6] dark:hover:bg-[#262420] cursor-pointer"
+              title="Phóng to"
+              aria-label="Phóng to"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.15).toFixed(2))))}
+              className="p-1 rounded-lg text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#FAF9F6] dark:hover:bg-[#262420] cursor-pointer"
+              title="Thu nhỏ"
+              aria-label="Thu nhỏ"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewPreset('3d')}
+              className="p-1 rounded-lg text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#FAF9F6] dark:hover:bg-[#262420] cursor-pointer"
+              title="Đặt lại góc nhìn 3D"
+              aria-label="Đặt lại góc nhìn 3D"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
@@ -956,7 +1216,7 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
       </div>
 
       {/* Collapsible Explanation & KaTeX key formulas */}
-      {(scene.summary || (scene.keyFormulas && scene.keyFormulas.length > 0)) && (
+      {!hideTheory && (scene.summary || (scene.keyFormulas && scene.keyFormulas.length > 0)) && (
         <div className="border-t border-[#E6E2DA] dark:border-[#2D2B28]">
           <button
             type="button"

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookMarked,
   BookOpen,
+  Box,
   Calculator,
   CalendarClock,
   CalendarRange,
@@ -491,6 +492,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onClose();
           onOpenPlannerSubTab('gpa');
         },
+      },
+      {
+        id: 'ws-studio3d',
+        group: 'Không gian học tập',
+        title: 'Không gian AI 3D · Hình Học 3D & Genie 4',
+        description: 'Xưởng Toán 3D xoay 360°, Oxyz, nét đứt, mặt cong z = f(x, y) & Google Genie 4 Lab',
+        keywords: 'khong gian 3d toan 3d oxyz genie 4 studio3d hinh hoc khong gian',
+        icon: Box,
+        onSelect: go('studio3d'),
       },
       {
         id: 'ws-capture',

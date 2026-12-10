@@ -15,6 +15,7 @@ const TAB_LABEL_MAP: Record<string, string> = {
   quiz: 'Quiz',
   focus: 'Focus Studio',
   planner: 'Kế hoạch',
+  studio3d: 'Không gian 3D',
   capture: 'Không gian Khoanh vùng',
   guide: 'Hướng dẫn sử dụng',
 };

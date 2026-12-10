@@ -80,8 +80,8 @@ export const RegionCaptureHubView: React.FC<RegionCaptureHubViewProps> = ({
               Phân biệt rõ ràng 3 công cụ: <strong>Khoanh vùng Hỏi {companionName}</strong> (cắt đoạn
               lý thuyết/bài tập chưa hiểu để hỏi), <strong>Khoanh vùng 3D</strong> (Gemini 4 Vision đọc
               trực tiếp ảnh đề Toán dài và dựng mô hình 3D xoay 360°), còn{' '}
-              <strong>AI 3D · Genie 4</strong> ở thanh đầu trang là xưởng tạo mới 3D &amp; thế giới 3D
-              trực tiếp.
+              <strong>Không gian 3D (Gemini 4 &amp; Genie 4)</strong> ở thanh bên là xưởng tạo mới
+              3D &amp; thế giới 3D trực tiếp.
             </p>
           </div>
           <div className="text-[11px] px-3 py-2 rounded-xl bg-[#FAF9F6] dark:bg-[#141312] border border-[#E6E2DA] dark:border-[#2D2B28] text-[#57534E] dark:text-[#C7C2BA] space-y-1">

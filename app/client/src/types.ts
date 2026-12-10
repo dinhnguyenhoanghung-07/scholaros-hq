@@ -64,6 +64,7 @@ export type ActiveTab =
   | 'quiz'
   | 'focus'
   | 'planner'
+  | 'studio3d'
   | 'capture'
   | 'guide';
 
