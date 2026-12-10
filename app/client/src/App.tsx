@@ -20,6 +20,7 @@ import {
   PanelLeftOpen,
   Pause,
   Play,
+  Scissors,
   Search,
   Settings,
   Sparkles,
@@ -48,10 +49,12 @@ import {
   HeadingStylePreference,
   LearningGoal,
   LibraryResource,
+  Math3DSceneSpec,
   MistakeItem,
   Note,
   Quiz,
   QuizAttempt,
+  RegionCapturePayload,
   SM2Rating,
   ScholarData,
   StudyTask,
@@ -113,6 +116,8 @@ import {
   deleteTutorOverlayThread,
   hydrateTutorOverlayFromIDB,
   mergeAndSortThreadMessages,
+  nextMonotonicIso,
+  updateTutorOverlayThread,
 } from './utils/tutorOverlayStore';
 import { addDaysToDateStr, calculateSM2, getTodayDateStr, isCardDue } from './utils/sm2';
 import { createId, formatSecondsTimer } from './utils/helpers';
@@ -183,6 +188,7 @@ import type {
 import type { VoiceImprovementSavePayload } from './components/VoicePracticeView';
 import type { CppArenaTopicId } from './data/cppPracticeArenaData';
 import { CelebrationOverlay } from './components/CelebrationOverlay';
+import { RegionCaptureOverlay } from './components/RegionCaptureOverlay';
 import {
   isCelebrationSoundEnabled,
   playCelebrationChord,
@@ -243,6 +249,9 @@ const SettingsModal = lazy(() =>
 );
 const WeeklyReviewModal = lazy(() =>
   import('./components/WeeklyReviewModal').then((m) => ({ default: m.WeeklyReviewModal }))
+);
+const Math3DStudioModal = lazy(() =>
+  import('./components/Math3DStudioModal').then((m) => ({ default: m.Math3DStudioModal }))
 );
 const StudyPackImporterModal = lazy(() =>
   import('./components/StudyPackImporterModal').then((m) => ({
@@ -502,6 +511,13 @@ export default function App() {
   } | null>(null);
   const [pendingDrawerAttachment, setPendingDrawerAttachment] = useState<ChatAttachment | null>(null);
   const [pendingDrawerPrompt, setPendingDrawerPrompt] = useState<string | null>(null);
+  const [regionCaptureActive, setRegionCaptureActive] = useState(false);
+  const [regionCaptureHideDrawer, setRegionCaptureHideDrawer] = useState(false);
+  const [pendingTutorRegion, setPendingTutorRegion] = useState<RegionCapturePayload | null>(null);
+  const [pendingDrawerRegion, setPendingDrawerRegion] = useState<RegionCapturePayload | null>(null);
+  const [math3DStudioOpen, setMath3DStudioOpen] = useState(false);
+  const [math3DInitialPrompt, setMath3DInitialPrompt] = useState<string | undefined>(undefined);
+  const [math3DInitialScene, setMath3DInitialScene] = useState<Math3DSceneSpec | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -1087,6 +1103,10 @@ export default function App() {
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
         e.preventDefault();
         setDrawerOpen((v) => !v);
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyS') {
+        e.preventDefault();
+        setRegionCaptureHideDrawer(false);
+        setRegionCaptureActive((v) => !v);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         const target = e.target as HTMLElement | null;
         const isEditingText = Boolean(
@@ -3597,6 +3617,88 @@ export default function App() {
     [displayUser]
   );
 
+  const handleStartRegionCapture = useCallback(() => {
+    setRegionCaptureHideDrawer(false);
+    setRegionCaptureActive(true);
+  }, []);
+
+  const handleRegionCaptured = useCallback(
+    (payload: RegionCapturePayload) => {
+      setRegionCaptureActive(false);
+      setRegionCaptureHideDrawer(false);
+      if (activeTab === 'tutor') {
+        setPendingTutorRegion(payload);
+      } else {
+        setPendingDrawerRegion(payload);
+        setDrawerOpen(true);
+      }
+      showToast('Đã khoanh vùng — nhập câu hỏi của anh rồi bấm Gửi ✨');
+    },
+    [activeTab, showToast]
+  );
+
+  const handleOpenMath3DStudio = useCallback(
+    (initialPrompt?: string, initialScene?: Math3DSceneSpec | null) => {
+      setMath3DInitialPrompt(initialPrompt);
+      setMath3DInitialScene(initialScene || null);
+      setMath3DStudioOpen(true);
+    },
+    []
+  );
+
+  const handleInsertMath3DToTutor = useCallback(
+    (scene: Math3DSceneSpec) => {
+      if (!activeThread) return;
+      const nowIso = nextMonotonicIso();
+      const timeLabel = new Date().toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      const msg: ChatThreadMessage = {
+        id: createId('m3dmsg'),
+        role: 'assistant',
+        content: `Mô hình Toán 3D: ${scene.title}`,
+        timestamp: timeLabel,
+        createdAt: nowIso,
+        usedModel: (scene.usedModel as GeminiModelId | undefined) || 'gemini-4-neon',
+        mediaKind: 'math3d',
+        math3dData: scene,
+      };
+      updateTutorOverlayThread(activeThread.id, (prev) => [...prev, msg], true);
+      if (activeTab !== 'tutor') {
+        setDrawerOpen(true);
+      }
+    },
+    [activeThread, activeTab]
+  );
+
+  const handleCapture3DSnapshotToTutor = useCallback(
+    (snapshot: { imageDataUrl: string; title: string; summaryText: string }) => {
+      const base64 = snapshot.imageDataUrl.includes(',')
+        ? snapshot.imageDataUrl.split(',')[1] || ''
+        : '';
+      const payload: RegionCapturePayload = {
+        id: createId('reg3d'),
+        imageDataUrl: snapshot.imageDataUrl,
+        base64,
+        mimeType: 'image/png',
+        sizeBytes: Math.round((base64.length * 3) / 4),
+        width: 800,
+        height: 450,
+        extractedText: snapshot.summaryText,
+        sourceLabel: `Mô hình 3D · ${snapshot.title}`,
+        capturedAt: new Date().toISOString(),
+      };
+      if (activeTab === 'tutor') {
+        setPendingTutorRegion(payload);
+      } else {
+        setPendingDrawerRegion(payload);
+        setDrawerOpen(true);
+      }
+    },
+    [activeTab]
+  );
+
   const handleUpsertSubject = useCallback(
     (subj: SubjectItem) => {
       setSubjects((prev) => {
@@ -4207,6 +4309,20 @@ export default function App() {
               type="button"
               onClick={() => {
                 playSoftTap();
+                handleStartRegionCapture();
+              }}
+              aria-label="Khoanh vùng hỏi Em"
+              title="Khoanh vùng lý thuyết, công thức hoặc bài tập để hỏi Em (Alt+S)"
+              className="inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 px-2.5 py-1.5 rounded-lg border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+            >
+              <Scissors className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden lg:inline">Khoanh vùng</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSoftTap();
                 setDrawerOpen(true);
               }}
               title={`Mở nhanh gia sư ${displayCompanion} (Ctrl+J)`}
@@ -4331,6 +4447,10 @@ export default function App() {
               onToggleHintMode={handleToggleHintMode}
               onSaveReplyToNote={handleSaveReplyToNote}
               onCreateFlashcardFromReply={handleCreateFlashcardFromReply}
+              onStartRegionCapture={handleStartRegionCapture}
+              pendingRegionCapture={pendingTutorRegion}
+              onConsumePendingRegionCapture={() => setPendingTutorRegion(null)}
+              onOpenMath3DStudio={handleOpenMath3DStudio}
             />
           )}
 
@@ -4458,6 +4578,7 @@ export default function App() {
               onActiveContextChange={setSubjectContext}
               onOpenStudyPackImporter={handleOpenStudyPackImporter}
               onSaveMistakesAndCreateFlashcards={handleSaveMistakesAndCreateFlashcards}
+              onOpenMath3DStudio={(p) => handleOpenMath3DStudio(p)}
             />
           )}
 
@@ -4482,6 +4603,7 @@ export default function App() {
               onSendWhiteboardToTutor={handleSendWhiteboardToTutor}
               openLectureTranscriberKey={lectureTranscriberKey}
               onConsumeOpenLectureTranscriber={() => setLectureTranscriberKey(0)}
+              onOpenMath3DStudio={(p) => handleOpenMath3DStudio(p)}
             />
           )}
 
@@ -4835,6 +4957,7 @@ export default function App() {
             }, 180);
           }}
           onOpenTutorDrawer={() => setDrawerOpen(true)}
+          onStartRegionCapture={handleStartRegionCapture}
           onCollapsedChange={setDockCollapsed}
         />
       </div>
@@ -5131,6 +5254,11 @@ export default function App() {
             setPendingDrawerAttachment(null);
             setPendingDrawerPrompt(null);
           }}
+          hiddenWhileCapturing={regionCaptureActive && regionCaptureHideDrawer}
+          onStartRegionCapture={handleStartRegionCapture}
+          pendingRegionCapture={pendingDrawerRegion}
+          onConsumePendingRegionCapture={() => setPendingDrawerRegion(null)}
+          onOpenMath3DStudio={handleOpenMath3DStudio}
         />
       )}
 
@@ -5343,6 +5471,37 @@ export default function App() {
           )}
         </div>
       )}
+      {/* Global Quiet Region Capture ("Khoanh vùng hỏi Em" - Alt+S) */}
+      <RegionCaptureOverlay
+        open={regionCaptureActive}
+        activeTab={activeTab}
+        drawerOpen={drawerOpen}
+        hideDrawer={regionCaptureHideDrawer}
+        onToggleHideDrawer={() => setRegionCaptureHideDrawer((v) => !v)}
+        onCancel={() => {
+          setRegionCaptureActive(false);
+          setRegionCaptureHideDrawer(false);
+        }}
+        onCaptured={handleRegionCaptured}
+      />
+
+      {/* Google AI 3D Math Studio (Gemini 4 3D + Genie 4 World Lab) */}
+      {math3DStudioOpen && (
+        <Suspense fallback={null}>
+          <Math3DStudioModal
+            open={math3DStudioOpen}
+            onClose={() => setMath3DStudioOpen(false)}
+            initialPrompt={math3DInitialPrompt}
+            initialScene={math3DInitialScene}
+            subjectHint={subjectContext?.title}
+            aiModel={data.settings.aiModel || DEFAULT_GEMINI_MODEL}
+            companionName={displayCompanion}
+            onInsertSceneToTutor={handleInsertMath3DToTutor}
+            onCaptureSnapshotToTutor={handleCapture3DSnapshotToTutor}
+          />
+        </Suspense>
+      )}
+
       {/* Global Subtle Celebration Canvas + Warm Toast from Companion */}
       <CelebrationOverlay companionName={displayCompanion} />
     </div>

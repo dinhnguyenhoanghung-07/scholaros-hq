@@ -112,7 +112,7 @@ export interface GuideChangelogEntry {
 
 export const GUIDE_META: GuideMeta = {
   version: 'ScholarOS Ultra',
-  lastUpdated: '09/12/2026',
+  lastUpdated: '10/12/2026',
   totalFeaturesLabel: '7 nhóm tính năng · 13 không gian học · 100% dữ liệu thật',
   tagline:
     'Toàn bộ cách học, mẹo dùng mượt, chọn đúng AI Google Gemini 4 và phím tắt cần biết trong một trang gọn gàng.',
@@ -434,6 +434,39 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         targetTab: 'tutor',
         targetLabel: 'Mở Studio Ảnh',
         keywords: ['nano banana 3', 'anh 8k', 'rgba', 'svg', 'sua chu truc tiep', 'hex', 'gop y sua anh'],
+      },
+      {
+        id: 'ai-math-3d-genie4',
+        title: 'AI 3D cho Toán học: Gemini 4 Hình Học 3D & Google Genie 4 Lab',
+        badge: 'Mới',
+        summary:
+          'Dựng hình không gian Oxyz xoay 360°, nét đứt khuất, thiết diện cắt và đồ thị mặt cong z = f(x, y) siêu tiết kiệm, kèm Phòng thử nghiệm thế giới 3D Google Genie 4.',
+        steps: [
+          'Mở nút "Hình 3D Toán 🧊" trong Hỏi Em, trong từng bài học ở Môn học hoặc ngay cạnh Bảng trắng Toán.',
+          'Ở tab Hình Học 3D (Gemini 4): chọn 1 trong 6 mẫu sẵn (Chóp S.ABCD, Lăng trụ, Mặt cầu Oxyz, Tích có hướng, Paraboloid, Yên ngựa) hoặc gõ đề bài để AI dựng tọa độ 3D chính xác.',
+          'Kéo chuột để xoay 360°, bật chế độ Xuyên thấu nhìn cạnh khuất nét đứt, kéo thanh trượt mặt cắt z = t, rồi bấm "Chụp góc 3D hỏi Em" hoặc "Chèn thẻ 3D tương tác vào Hỏi Em".',
+          'Ở tab Google Genie 4 (Paid Tier): bước vào thế giới 3D thời gian thực bằng WASD với hộp cảnh báo cước (~$0.10/giây), tự ngắt an toàn (20–90s) và nút Dừng ngắt cước tức thì.',
+        ],
+        tip: 'Với hình học không gian hay mặt cầu Oxyz, hãy dùng tab Hình Học 3D (Gemini 4) vì giữ đúng tọa độ đỉnh, nét đứt và chỉ tốn dưới $0.01/hình.',
+        targetTab: 'tutor',
+        targetLabel: 'Mở Xưởng AI 3D',
+        keywords: ['3d', 'toan 3d', 'genie 4', 'hinh hoc khong gian', 'oxyz', 'thiet dien', 'paraboloid', 'xuyen thau'],
+      },
+      {
+        id: 'ai-region-capture',
+        title: 'Khoanh vùng hỏi Em (Alt+S): Khoanh chỗ chưa hiểu -> tự gắn vào ô chờ',
+        badge: 'Mới',
+        summary:
+          'Dù đang đọc lý thuyết, xem lời giải của Em, làm Quiz hay xem Sổ tay, chỉ cần bấm Khoanh vùng là ảnh vùng khoanh + công thức Toán tự gắn sẵn vào Hỏi Em.',
+        steps: [
+          'Bấm nút "Khoanh vùng" trên thanh đầu trang, trong thanh công cụ Hỏi Em, ở thanh Dock dưới hoặc nhấn phím tắt Alt+S.',
+          'Chọn kiểu "Kéo khung ▭" hoặc "Khoanh tròn ⭕", kéo quanh đoạn công thức/bài tập chưa hiểu rồi thả chuột.',
+          'Ảnh vùng khoanh và nội dung/LaTeX vừa quét tự động gắn sẵn vào ô nhắn Hỏi Em (và tự mở bảng Hỏi nhanh nếu bạn đang ở tab khác), con trỏ đặt sẵn để bạn gõ câu hỏi rồi mới bấm Gửi.',
+        ],
+        tip: 'Khi đang mở ngăn Hỏi Em bên phải mà cần khoanh vùng phía sau, bấm nút "Ẩn chat tạm" ngay trên thanh khoanh vùng ở đầu màn hình.',
+        targetTab: 'tutor',
+        targetLabel: 'Thử trong Hỏi Em',
+        keywords: ['khoanh vung', 'alt+s', 'cat anh', 'khong hieu', 'circle to ask', 'chup vung'],
       },
       {
         id: 'ai-studio-video-music',
@@ -771,9 +804,42 @@ export const GUIDE_AI_MATRIX: GuideAiEntry[] = [
     targetLabel: 'Mở Nghiên cứu sâu',
     keywords: ['deep research', 'nghien cuu sau', 'trich dan', 'bao cao'],
   },
+  {
+    id: 'studio-math-3d',
+    group: 'studio',
+    name: 'Gemini 4 Hình Học 3D',
+    tag: 'Toán 3D 360°',
+    role: 'Dựng hình không gian, Oxyz & mặt cong tương tác',
+    whenToUse: 'Hình chóp, lăng trụ, thiết diện nét đứt, mặt cầu/mặt phẳng Oxyz, vector tích có hướng và đồ thị z = f(x, y).',
+    strength: 'Xoay 360°, Xuyên thấu, thanh trượt mặt cắt z = t, chụp góc 3D hỏi Em và chèn thẻ 3D lưu bền qua F5.',
+    targetTab: 'tutor',
+    targetLabel: 'Mở Xưởng 3D',
+    keywords: ['3d toan', 'oxyz', 'gemini 4 3d', 'thiet dien', 'net dut'],
+  },
+  {
+    id: 'studio-genie-4',
+    group: 'studio',
+    name: 'Google Genie 4 (World Lab)',
+    tag: 'World Model 24fps',
+    role: 'Mô phỏng thế giới 3D thời gian thực (Paid Tier)',
+    whenToUse: 'Khi muốn trải nghiệm bước đi trực tiếp bằng WASD trong không gian 3D tương tác (yêu cầu Paid Tier, ~$0.10/giây).',
+    strength: 'Tích hợp token ngắn hạn v1beta an toàn, tự ngắt theo giới hạn giây và nút dừng ngắt cước tức thì.',
+    targetTab: 'tutor',
+    targetLabel: 'Mở Genie 4 Lab',
+    keywords: ['genie 4', 'world model', 'webrtc', 'paid tier', '3d'],
+  },
 ];
 
 export const GUIDE_SHORTCUTS: GuideShortcut[] = [
+  {
+    id: 'sc-alt-s',
+    keys: ['Alt', 'S'],
+    title: 'Khoanh vùng hỏi Em trên mọi trang',
+    description:
+      'Bật lớp kéo khung / khoanh tròn quanh công thức, đoạn lý thuyết hoặc bài tập chưa hiểu -> tự gắn ảnh & chữ vào ô Hỏi Em chờ bạn gõ câu hỏi.',
+    where: 'Mọi trang trong ScholarOS',
+    keywords: ['alt+s', 'khoanh vung', 'chup vung', 'circle'],
+  },
   {
     id: 'sc-cmd-k',
     keys: ['Ctrl', 'K'],
@@ -867,6 +933,18 @@ export const GUIDE_FAQ: GuideFaqItem[] = [
 ];
 
 export const GUIDE_CHANGELOG: GuideChangelogEntry[] = [
+  {
+    id: 'cl-2026-12-10-3d-region',
+    version: 'ScholarOS Ultra · AI 3D Toán & Khoanh vùng',
+    date: '10/12/2026',
+    title: 'Ra mắt AI 3D học Toán (Gemini 4 3D + Genie 4 Lab) & Khoanh vùng hỏi Em (Alt+S)',
+    highlights: [
+      'Tích hợp Xưởng Hình Học 3D Toán (Gemini 4 3D tương tác xoay 360°, hệ trục Oxyz, cạnh khuất nét đứt, thiết diện tô màu, mặt cong z = f(x, y), chế độ Xuyên thấu, thanh trượt z = t và 6 mẫu sẵn) dùng được ngay trong Hỏi Em, Môn học và Sổ tay Toán.',
+      'Thêm tab Phòng thử nghiệm Google Genie 4 (models/genie-4 WebRTC v1beta với token ngắn hạn bảo mật, cảnh báo giá Paid Tier ~$0.10/giây, tự ngắt an toàn 20–90s và nút Dừng ngắt cước tức thì).',
+      'Ra mắt Khoanh vùng hỏi Em (Alt+S) hoạt động toàn web với 2 chế độ Kéo khung & Khoanh tròn, tự cắt ảnh PNG và quét sẵn chữ/công thức KaTeX gắn vào ô Hỏi Em chờ bạn nhập câu hỏi.',
+      'Tối ưu vị trí thanh Focus thu gọn trên Mobile khi mở Hỏi Em để không che chip Trí nhớ.',
+    ],
+  },
   {
     id: 'cl-2026-12-09-tutor-persist',
     version: 'ScholarOS Ultra · Lưu bền Hỏi Em',

@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BookMarked,
   BookOpen,
+  Box,
   Brain,
   CalendarClock,
   Check,
@@ -846,6 +847,7 @@ interface SubjectsViewProps {
   onSaveMistakesAndCreateFlashcards?: (
     items: MistakeItem[]
   ) => { mistakesSaved: number; cardsCreated: number };
+  onOpenMath3DStudio?: (initialPrompt?: string) => void;
 }
 
 const COLOR_STYLES: Record<
@@ -949,6 +951,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   onActiveContextChange,
   onOpenStudyPackImporter,
   onSaveMistakesAndCreateFlashcards,
+  onOpenMath3DStudio,
 }) => {
   const todayStr = getTodayDateStr();
   const anh = userName || 'Anh';
@@ -3513,6 +3516,20 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                           <span>📄 Nhập PDF / Đề cương AI</span>
                         </button>
                       )}
+                      {isOpenMathSubject && onOpenMath3DStudio && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenMath3DStudio(
+                              `Minh họa 3D cho môn ${activeSubject.name} (${activeSubject.code})`
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-indigo-400/80 dark:border-indigo-700/70 bg-indigo-50/90 dark:bg-indigo-950/35 text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100 text-xs font-semibold cursor-pointer transition-colors"
+                        >
+                          <Box className="w-3.5 h-3.5" />
+                          <span>🧊 Mở Xưởng AI 3D Toán</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setCustomLessonFormOpen(true)}
@@ -5112,6 +5129,22 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                   <History className="w-3.5 h-3.5 shrink-0" />
                                   <span>Lịch sử ảnh ({illustrationHistoryCount}) 🖼️</span>
                                 </button>
+                                {onOpenMath3DStudio && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playSoftTap();
+                                      onOpenMath3DStudio(
+                                        `Vẽ mô hình 3D trực quan cho bài: ${activeLesson.title} (${activeSubject.code})`
+                                      );
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-300/80 dark:border-indigo-700/70 bg-indigo-50/90 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                    title="Mở Xưởng AI 3D Google (Gemini 4 3D & Genie 4)"
+                                  >
+                                    <Box className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Hình 3D Toán 🧊</span>
+                                  </button>
+                                )}
                               </div>
                             </div>
 

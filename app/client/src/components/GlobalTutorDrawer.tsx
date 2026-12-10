@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Box,
   Brain,
   Check,
   Code2,
@@ -22,6 +23,7 @@ import {
   Paperclip,
   Plus,
   RotateCcw,
+  Scissors,
   Send,
   Sparkles,
   Square,
@@ -36,7 +38,9 @@ import {
   DomainId,
   GeminiModelId,
   GeneratedVideoVersion,
+  Math3DSceneSpec,
   PastedImageData,
+  RegionCapturePayload,
   TutorContextInfo,
   TutorMemoryItem,
   TutorMode,
@@ -91,6 +95,7 @@ import {
   saveMusicTrack,
 } from '../utils/musicHistoryStorage';
 import { saveIllustrationRecord } from '../utils/illustrationHistoryStorage';
+import { Math3DViewerCanvas } from './Math3DViewerCanvas';
 import {
   TUTOR_OVERLAY_EVENT,
   getTutorOverlaySnapshot,
@@ -172,6 +177,11 @@ interface GlobalTutorDrawerProps {
   pendingAttachment?: ChatAttachment | null;
   pendingPrompt?: string | null;
   onConsumePendingDraft?: () => void;
+  hiddenWhileCapturing?: boolean;
+  onStartRegionCapture?: () => void;
+  pendingRegionCapture?: RegionCapturePayload | null;
+  onConsumePendingRegionCapture?: () => void;
+  onOpenMath3DStudio?: (initialPrompt?: string, initialScene?: Math3DSceneSpec | null) => void;
 }
 
 const CODE_LANGUAGES = ['cpp', 'python', 'typescript', 'javascript', 'html', 'sql', 'bash'];
@@ -351,6 +361,11 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
   pendingAttachment,
   pendingPrompt,
   onConsumePendingDraft,
+  hiddenWhileCapturing = false,
+  onStartRegionCapture,
+  pendingRegionCapture,
+  onConsumePendingRegionCapture,
+  onOpenMath3DStudio,
 }) => {
   // 4 Tutor Modes + Web Search + Streaming Overlay State (synced with TutorWorkspace)
   const [tutorMode, setTutorMode] = useState<TutorMode>(() => loadSavedTutorMode(hintMode));
@@ -366,6 +381,13 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState<ChatAttachment | null>(null);
   const [pastedImages, setPastedImages] = useState<PastedImageItem[]>([]);
+  const [regionCaptureMeta, setRegionCaptureMeta] = useState<{
+    id: string;
+    sourceLabel: string;
+    extractedText: string;
+  } | null>(null);
+  const [regionHighlight, setRegionHighlight] = useState(false);
+  const consumedRegionIdsRef = useRef<Set<string>>(new Set());
   const pastedImagesCountRef = useRef(0);
   pastedImagesCountRef.current = pastedImages.length;
   const appendClipboardImagesRef = useRef<(files: File[]) => Promise<void>>(async () => {});
@@ -476,6 +498,30 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
         if (pendingPrompt) setDraft(pendingPrompt);
         onConsumePendingDraft?.();
       }
+      if (pendingRegionCapture && !consumedRegionIdsRef.current.has(pendingRegionCapture.id)) {
+        consumedRegionIdsRef.current.add(pendingRegionCapture.id);
+        setPastedImages((prev) =>
+          [
+            {
+              id: pendingRegionCapture.id,
+              name: 'Vùng đã khoanh.png',
+              mimeType: pendingRegionCapture.mimeType,
+              data: pendingRegionCapture.base64,
+              previewUrl: pendingRegionCapture.imageDataUrl,
+              sizeBytes: pendingRegionCapture.sizeBytes,
+            },
+            ...prev.filter((item) => item.id !== pendingRegionCapture.id),
+          ].slice(0, MAX_PASTED_IMAGES)
+        );
+        setRegionCaptureMeta({
+          id: pendingRegionCapture.id,
+          sourceLabel: pendingRegionCapture.sourceLabel,
+          extractedText: pendingRegionCapture.extractedText,
+        });
+        setRegionHighlight(true);
+        window.setTimeout(() => setRegionHighlight(false), 1800);
+        onConsumePendingRegionCapture?.();
+      }
       requestAnimationFrame(() => inputRef.current?.focus());
     } else {
       try {
@@ -487,7 +533,15 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
       stopTutorSpeech();
       setSpeakingMsgId(null);
     }
-  }, [open, hintMode, pendingAttachment, pendingPrompt, onConsumePendingDraft]);
+  }, [
+    open,
+    hintMode,
+    pendingAttachment,
+    pendingPrompt,
+    onConsumePendingDraft,
+    pendingRegionCapture,
+    onConsumePendingRegionCapture,
+  ]);
 
   useEffect(() => {
     const container = messagesContainerRef.current;
@@ -816,6 +870,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
   const handleRemovePastedImage = (id: string) => {
     playSoftTap();
     setPastedImages((prev) => prev.filter((item) => item.id !== id));
+    setRegionCaptureMeta((prev) => (prev && prev.id === id ? null : prev));
   };
 
   const handleStopStreaming = () => {
@@ -827,6 +882,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
     text: string;
     attachment?: ChatAttachment;
     pastedList?: PastedImageItem[];
+    regionMeta?: { id: string; sourceLabel: string; extractedText: string } | null;
     includeContext: boolean;
   }) => {
     if (isBusySending) return;
@@ -834,6 +890,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
     const contextInfo = options.includeContext ? activeContext : null;
     const activeAttachment = options.attachment;
     const activePasted = options.pastedList || [];
+    const activeRegion = options.regionMeta || null;
 
     const userCreatedAt = nextMonotonicIso();
     const assistantCreatedAt = nextMonotonicIso();
@@ -862,6 +919,12 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
           : undefined,
       pastedImages:
         activePasted.length > 0 ? activePasted.map((img) => img.previewUrl) : undefined,
+      regionCaptureSnippet: activeRegion
+        ? {
+            sourceLabel: activeRegion.sourceLabel,
+            extractedText: activeRegion.extractedText,
+          }
+        : undefined,
       tutorMode,
     };
 
@@ -898,11 +961,15 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
     const controller = new AbortController();
     streamAbortRef.current = controller;
 
+    const messageForAI = activeRegion
+      ? `${options.text}\n\n[Vùng anh vừa khoanh trên màn hình · ${activeRegion.sourceLabel}]:\n${activeRegion.extractedText || '(Xem ảnh chụp vùng khoanh đính kèm)'}`
+      : options.text;
+
     try {
       const result = await streamTutorChat(
         {
           action: 'chat',
-          message: options.text,
+          message: messageForAI,
           noteTitle: contextInfo?.title || '',
           noteContent: contextInfo?.content || '',
           history: priorHistory,
@@ -1044,7 +1111,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
     if (e) e.preventDefault();
     if (isBusySending) return;
     const cleanText = draft.trim();
-    if (!cleanText && !attachment && pastedImages.length === 0) return;
+    if (!cleanText && !attachment && pastedImages.length === 0 && !regionCaptureMeta) return;
     if (isListening) {
       try {
         recognitionRef.current?.stop();
@@ -1055,8 +1122,9 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
     }
     onClearError();
     setLocalError(null);
-    const fallbackAttachMsg =
-      pastedImages.length > 0 && !attachment
+    const fallbackAttachMsg = regionCaptureMeta
+      ? 'Em giải thích chi tiết vùng anh vừa khoanh này giúp anh nhé ✨'
+      : pastedImages.length > 0 && !attachment
         ? `Em xem giúp anh ${pastedImages.length > 1 ? `${pastedImages.length} ảnh chụp màn hình` : 'ảnh chụp màn hình'} này nhé ✨`
         : attachment?.kind === 'text'
           ? `Em xem giúp anh tệp ${attachment.name} này nhé ✨`
@@ -1066,16 +1134,19 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
 
     const currentAttachment = attachment || undefined;
     const currentPasted = [...pastedImages];
+    const currentRegion = regionCaptureMeta;
 
     setDraft('');
     setAttachment(null);
     setPastedImages([]);
+    setRegionCaptureMeta(null);
     setAttachError(null);
 
     void sendStreamingMessage({
       text: cleanText || fallbackAttachMsg,
       attachment: currentAttachment,
       pastedList: currentPasted,
+      regionMeta: currentRegion,
       includeContext: Boolean(activeContext),
     });
   };
@@ -1675,7 +1746,14 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end overscroll-contain" role="dialog" aria-modal="true" aria-label={`Hỏi ${em} mọi lúc`}>
+    <div
+      className={`fixed inset-0 z-50 flex justify-end overscroll-contain ${
+        hiddenWhileCapturing ? 'hidden' : ''
+      }`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Hỏi ${em} mọi lúc`}
+    >
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/35 backdrop-blur-[2px] transition-opacity overscroll-contain"
@@ -2177,6 +2255,44 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
               );
             }
 
+            if (msg.mediaKind === 'math3d' && msg.math3dData) {
+              return (
+                <div key={msg.id} className="w-full">
+                  <Math3DViewerCanvas
+                    scene={msg.math3dData}
+                    compact
+                    onCaptureSnapshot={(dataUrl, sc) => {
+                      const base64 = dataUrl.split(',')[1] || '';
+                      const sizeBytes = Math.round((base64.length * 3) / 4);
+                      const capId = createId('m3dcap');
+                      setPastedImages((prev) =>
+                        [
+                          {
+                            id: capId,
+                            name: `Góc 3D · ${sc.title.slice(0, 24)}.png`,
+                            mimeType: 'image/png',
+                            data: base64,
+                            previewUrl: dataUrl,
+                            sizeBytes,
+                          },
+                          ...prev,
+                        ].slice(0, MAX_PASTED_IMAGES)
+                      );
+                      setRegionCaptureMeta({
+                        id: capId,
+                        sourceLabel: `Mô hình 3D: ${sc.title}`,
+                        extractedText: sc.prompt,
+                      });
+                      setRegionHighlight(true);
+                      window.setTimeout(() => setRegionHighlight(false), 1800);
+                      requestAnimationFrame(() => inputRef.current?.focus());
+                    }}
+                    onExpandStudio={(sc) => onOpenMath3DStudio?.(sc.prompt, sc)}
+                  />
+                </div>
+              );
+            }
+
             const isUser = msg.role === 'user';
             const prevUserMsg =
               !isUser && idx > 0 && displayMessages[idx - 1]?.role === 'user'
@@ -2188,7 +2304,11 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
             const modelLabel = !isUser ? formatAssistantModelLabel(em, msg) : null;
 
             return (
-              <div key={msg.id} className={`flex flex-col min-w-0 ${isUser ? 'items-end' : 'items-start'}`}>
+              <div
+                key={msg.id}
+                data-capture-source={isUser ? 'Hỏi Em · Câu hỏi' : 'Hỏi Em · Câu trả lời'}
+                className={`flex flex-col min-w-0 ${isUser ? 'items-end' : 'items-start'}`}
+              >
                 <div
                   className={`max-w-[92%] min-w-0 overflow-hidden rounded-xl px-3.5 py-2.5 text-sm shadow-[0_1px_2px_rgba(28,25,23,0.04)] ${
                     isUser
@@ -2201,6 +2321,11 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
                       {msg.contextLabel && (
                         <p className="text-[10px] opacity-75 border-b border-current/15 pb-1">
                           Kèm ngữ cảnh: {msg.contextLabel}
+                        </p>
+                      )}
+                      {msg.regionCaptureSnippet && (
+                        <p className="text-[10px] text-amber-200 dark:text-amber-700 font-medium">
+                          🎯 Khoanh vùng từ: {msg.regionCaptureSnippet.sourceLabel}
                         </p>
                       )}
                       {msg.attachmentPreviewUrl && (
@@ -2516,6 +2641,33 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
             })}
           </div>
 
+          {regionCaptureMeta && (
+            <div className="px-2.5 py-2 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 flex items-start justify-between gap-2 text-[11px]">
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-semibold text-amber-900 dark:text-amber-200">
+                  🎯 Đã khoanh từ <span className="underline">{regionCaptureMeta.sourceLabel}</span> — nhập câu hỏi rồi bấm Gửi
+                </p>
+                {regionCaptureMeta.extractedText && (
+                  <p className="text-amber-900/80 dark:text-amber-200/80 line-clamp-2">
+                    “{regionCaptureMeta.extractedText}”
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const rid = regionCaptureMeta.id;
+                  setRegionCaptureMeta(null);
+                  setPastedImages((prev) => prev.filter((item) => item.id !== rid));
+                }}
+                className="p-0.5 rounded text-amber-700 dark:text-amber-300 hover:bg-amber-200/50 cursor-pointer shrink-0"
+                aria-label="Bỏ vùng khoanh"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* Pasted Screenshots Preview (Ctrl+V) */}
           {pastedImages.length > 0 && (
             <div className="px-2.5 py-2 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] space-y-2">
@@ -2632,7 +2784,11 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
               }
             }}
             placeholder={`Hỏi ${emLower} · Ctrl+V dán ảnh chụp màn hình (Enter gửi)...`}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] placeholder:text-[#9B958C] focus:outline-none focus:border-[#1C1917] dark:focus:border-[#F2EFE9] resize-none"
+            className={`w-full px-3 py-2 text-sm rounded-lg border bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] placeholder:text-[#9B958C] focus:outline-none focus:border-[#1C1917] dark:focus:border-[#F2EFE9] resize-none transition-shadow ${
+              regionHighlight
+                ? 'border-amber-500 ring-2 ring-amber-400/40'
+                : 'border-[#E6E2DA] dark:border-[#2D2B28]'
+            }`}
           />
 
           <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -2794,6 +2950,34 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
                 )}
                 <span className="truncate">Tạo nhạc AI (Lyria 3.5)</span>
               </button>
+              {onStartRegionCapture && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSoftTap();
+                    onStartRegionCapture();
+                  }}
+                  className="h-7 inline-flex items-center gap-1 max-w-full px-2 rounded-lg border border-amber-400/80 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 text-[11px] font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Khoanh vùng chỗ chưa hiểu trên màn hình để gắn vào Hỏi Em (Alt+S)"
+                >
+                  <Scissors className="w-3 h-3 shrink-0" />
+                  <span>Khoanh vùng</span>
+                </button>
+              )}
+              {onOpenMath3DStudio && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSoftTap();
+                    onOpenMath3DStudio(draft.trim() || undefined);
+                  }}
+                  className="h-7 inline-flex items-center gap-1 max-w-full px-2 rounded-lg border border-indigo-300/80 dark:border-indigo-700/60 bg-indigo-50/80 dark:bg-indigo-950/30 text-[11px] font-medium text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100/80 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Mở Xưởng AI 3D Google cho Toán học (Gemini 4 3D & Genie 4)"
+                >
+                  <Box className="w-3 h-3 shrink-0" />
+                  <span>Hình 3D Toán</span>
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0 ml-auto">
@@ -2833,7 +3017,10 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
               ) : (
                 <button
                   type="submit"
-                  disabled={isBusySending || (!draft.trim() && !attachment && pastedImages.length === 0)}
+                  disabled={
+                    isBusySending ||
+                    (!draft.trim() && !attachment && pastedImages.length === 0 && !regionCaptureMeta)
+                  }
                   className="h-7 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-40 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />

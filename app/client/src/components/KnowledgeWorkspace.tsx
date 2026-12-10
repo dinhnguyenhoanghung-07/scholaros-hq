@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
+  Box,
   CalendarClock,
   Check,
   ChevronDown,
@@ -109,6 +110,7 @@ interface KnowledgeWorkspaceProps {
   onTutorOpenChange?: (open: boolean) => void;
   openLectureTranscriberKey?: number;
   onConsumeOpenLectureTranscriber?: () => void;
+  onOpenMath3DStudio?: (initialPrompt?: string) => void;
 }
 
 export const KnowledgeWorkspace: React.FC<KnowledgeWorkspaceProps> = ({
@@ -132,6 +134,7 @@ export const KnowledgeWorkspace: React.FC<KnowledgeWorkspaceProps> = ({
   onTutorOpenChange,
   openLectureTranscriberKey,
   onConsumeOpenLectureTranscriber,
+  onOpenMath3DStudio,
 }) => {
   const todayStr = getTodayDateStr();
   const anh = userName || 'Anh';
@@ -1188,6 +1191,21 @@ export const KnowledgeWorkspace: React.FC<KnowledgeWorkspaceProps> = ({
           ))}
         </div>
         <div className="flex items-center gap-2.5">
+          {onOpenMath3DStudio && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenMath3DStudio(
+                  activeNote?.title ? `Vẽ mô hình Toán 3D cho: ${activeNote.title}` : undefined
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-300/80 dark:border-indigo-700/70 bg-indigo-50/90 dark:bg-indigo-950/35 text-indigo-900 dark:text-indigo-200 text-xs font-semibold hover:bg-indigo-100 transition-colors whitespace-nowrap cursor-pointer"
+              title="Mở Xưởng Hình 3D Toán học (Gemini 4 3D & Genie 4)"
+            >
+              <Box className="w-3.5 h-3.5" />
+              <span>Xưởng Hình 3D 🧊</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

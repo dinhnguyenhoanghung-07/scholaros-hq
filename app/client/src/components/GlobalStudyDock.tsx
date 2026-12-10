@@ -11,6 +11,7 @@ import {
   Play,
   Repeat,
   RotateCcw,
+  Scissors,
   StickyNote,
   Volume2,
   VolumeX,
@@ -108,6 +109,7 @@ interface GlobalStudyDockProps {
   onOpenFocusFullscreen: () => void;
   onOpenFocusMusicStudio: () => void;
   onOpenTutorDrawer: () => void;
+  onStartRegionCapture?: () => void;
   onCollapsedChange?: (collapsed: boolean) => void;
 }
 
@@ -129,6 +131,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
   onOpenFocusFullscreen,
   onOpenFocusMusicStudio,
   onOpenTutorDrawer,
+  onStartRegionCapture,
   onCollapsedChange,
 }) => {
   const [isMobile, setIsMobile] = useState<boolean>(() => isMobileViewport());
@@ -364,7 +367,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
         ref={dockRef}
         className={`fixed ${
           isMobileTutorPill
-            ? 'top-[62px] right-2.5 left-auto'
+            ? 'bottom-[68px] right-2.5 left-auto'
             : 'bottom-[72px] right-3 left-3'
         } md:top-auto md:left-1/2 md:right-auto md:-translate-x-1/2 md:absolute md:bottom-3.5 z-30 pointer-events-none flex flex-col items-end md:items-center`}
         role="region"
@@ -1013,6 +1016,22 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
+
+          {onStartRegionCapture && (
+            <button
+              type="button"
+              onClick={() => {
+                playSoftTap();
+                setOpenPopover('none');
+                onStartRegionCapture();
+              }}
+              title="Khoanh vùng chỗ chưa hiểu để hỏi Em (Alt+S)"
+              aria-label="Khoanh vùng hỏi Em"
+              className="w-8 h-8 rounded-lg border border-amber-400/75 dark:border-amber-700/70 bg-amber-50/85 dark:bg-amber-950/35 inline-flex items-center justify-center text-amber-800 dark:text-amber-300 hover:bg-amber-100 transition-colors cursor-pointer shrink-0"
+            >
+              <Scissors className="w-3.5 h-3.5" />
+            </button>
+          )}
 
           <button
             type="button"

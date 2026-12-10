@@ -8104,6 +8104,262 @@ QUY TẮC:
     }
   });
 
+  // 16. Gemini 4 Interactive 3D Math Scene Generator (Oxyz, Polyhedra, Cross-sections, Surfaces)
+  app.post('/api/ai/math-3d', async (req: Request, res: Response) => {
+    try {
+      const { prompt, currentScene, subjectHint, model } = (req.body || {}) as {
+        prompt?: string;
+        currentScene?: Record<string, unknown>;
+        subjectHint?: string;
+        model?: string;
+      };
+
+      const cleanPrompt = String(prompt || '').trim().slice(0, 2000);
+      if (!cleanPrompt) {
+        res.status(400).json({ error: 'Vui lòng nhập mô tả hình Toán 3D cần dựng.' });
+        return;
+      }
+
+      const refineContext = currentScene
+        ? `\n\nMô hình 3D hiện tại (hãy giữ lại cấu trúc hợp lý và chỉnh sửa/bổ sung đúng theo yêu cầu mới):\n${JSON.stringify(currentScene).slice(0, 6000)}`
+        : '';
+
+      const result = await executeAI({
+        req,
+        requestedModel: model || 'gemini-4-neon',
+        systemInstruction:
+          'Em là chuyên gia Hình học không gian & Giải tích Oxyz. Nhiệm vụ: sinh JSON tọa độ 3D chính xác (hệ trục thuận tay phải: Ox hướng trước-trái, Oy hướng phải, Oz thẳng đứng hướng lên trên). Luôn dùng tọa độ số thực hợp lý quanh [-4, 4], đặt dashed: true cho cạnh khuất/đường cao/đường phụ, đặt isCrossSection: true và màu #10B981 hoặc #F59E0B cho thiết diện. Nếu là đồ thị hàm z = f(x, y), ghi surface.expression dùng + - * / ^, x, y, t, sin, cos, sqrt, abs, exp, pi. Viết summary & keyFormulas ngắn gọn bằng tiếng Việt kèm LaTeX $...$ / $$...$$.',
+        promptText: `Môn/Ngữ cảnh: ${String(subjectHint || 'Toán học 3D').slice(0, 120)}
+Yêu cầu vẽ 3D: "${cleanPrompt}"${refineContext}
+
+Hãy trả về JSON đầy đủ để dựng hình 3D tương tác chính xác và đẹp mắt.`,
+        geminiResponseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            title: { type: Type.STRING },
+            category: { type: Type.STRING },
+            axisBounds: { type: Type.NUMBER },
+            showAxes: { type: Type.BOOLEAN },
+            showGrid: { type: Type.BOOLEAN },
+            summary: { type: Type.STRING },
+            keyFormulas: { type: Type.ARRAY, items: { type: Type.STRING } },
+            points: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  label: { type: Type.STRING },
+                  coords: { type: Type.ARRAY, items: { type: Type.NUMBER } },
+                  color: { type: Type.STRING },
+                },
+                required: ['id', 'label', 'coords'],
+              },
+            },
+            segments: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  from: { type: Type.STRING },
+                  to: { type: Type.STRING },
+                  dashed: { type: Type.BOOLEAN },
+                  color: { type: Type.STRING },
+                  thickness: { type: Type.NUMBER },
+                  label: { type: Type.STRING },
+                },
+                required: ['from', 'to'],
+              },
+            },
+            faces: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  pointIds: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  color: { type: Type.STRING },
+                  opacity: { type: Type.NUMBER },
+                  isCrossSection: { type: Type.BOOLEAN },
+                  label: { type: Type.STRING },
+                },
+                required: ['pointIds'],
+              },
+            },
+            vectors: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  from: { type: Type.ARRAY, items: { type: Type.NUMBER } },
+                  to: { type: Type.ARRAY, items: { type: Type.NUMBER } },
+                  label: { type: Type.STRING },
+                  color: { type: Type.STRING },
+                },
+                required: ['from', 'to'],
+              },
+            },
+            spheres: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  center: { type: Type.ARRAY, items: { type: Type.NUMBER } },
+                  radius: { type: Type.NUMBER },
+                  color: { type: Type.STRING },
+                  label: { type: Type.STRING },
+                },
+                required: ['center', 'radius'],
+              },
+            },
+            planes: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  normal: { type: Type.ARRAY, items: { type: Type.NUMBER } },
+                  d: { type: Type.NUMBER },
+                  size: { type: Type.NUMBER },
+                  color: { type: Type.STRING },
+                  opacity: { type: Type.NUMBER },
+                  label: { type: Type.STRING },
+                },
+                required: ['normal', 'd'],
+              },
+            },
+            surface: {
+              type: Type.OBJECT,
+              properties: {
+                expression: { type: Type.STRING },
+                xRange: { type: Type.ARRAY, items: { type: Type.NUMBER } },
+                yRange: { type: Type.ARRAY, items: { type: Type.NUMBER } },
+                resolution: { type: Type.NUMBER },
+                color: { type: Type.STRING },
+                wireframe: { type: Type.BOOLEAN },
+                label: { type: Type.STRING },
+              },
+              required: ['expression'],
+            },
+            sliderParam: {
+              type: Type.OBJECT,
+              properties: {
+                label: { type: Type.STRING },
+                min: { type: Type.NUMBER },
+                max: { type: Type.NUMBER },
+                step: { type: Type.NUMBER },
+                initial: { type: Type.NUMBER },
+                unit: { type: Type.STRING },
+              },
+              required: ['label', 'min', 'max', 'step', 'initial'],
+            },
+          },
+          required: ['title', 'points', 'segments', 'faces'],
+        },
+      });
+
+      const parsed = safeJsonParse<Record<string, unknown>>(result.text, {});
+      if (!parsed || typeof parsed !== 'object' || !parsed.title) {
+        res.status(502).json({
+          error: 'AI trả về cấu trúc hình 3D chưa hợp lệ. Anh thử mô tả rõ hơn chút nhé.',
+        });
+        return;
+      }
+
+      res.json({
+        scene: {
+          ...parsed,
+          id: `m3d_${Date.now().toString(36)}`,
+          prompt: cleanPrompt,
+          usedModel: result.usedModel,
+          createdAt: new Date().toISOString(),
+        },
+        usedModel: result.usedModel,
+      });
+    } catch (err) {
+      const formatted = formatAIError(err, '/api/ai/math-3d');
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  // 17. Google Genie 4 Live World Ephemeral Session & Cancel Endpoints (v1beta Interactions API)
+  app.post('/api/ai/genie/session', async (req: Request, res: Response) => {
+    const keys = getGeminiApiKeys(req);
+    if (keys.length === 0) {
+      res.status(400).json({
+        error: 'Chưa cấu hình Gemini API key. Hãy thêm API key trong Cài đặt hoặc biến môi trường.',
+      });
+      return;
+    }
+
+    let lastErr: unknown = null;
+    for (const apiKey of keys) {
+      const serverAi = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+      try {
+        const interaction = await serverAi.interactions.create(
+          {
+            model: 'models/genie-4',
+            api_version: 'v1beta',
+          },
+          { timeout_ms: 30_000 }
+        );
+        try {
+          const tokenResp = await serverAi.interactions.authTokens.create(
+            interaction.id,
+            { api_version: 'v1beta' },
+            { timeout_ms: 30_000 }
+          );
+          res.json({
+            interactionId: interaction.id,
+            authToken: tokenResp.auth_token,
+          });
+          return;
+        } catch (tokenErr) {
+          await serverAi.interactions
+            .cancel(interaction.id, { api_version: 'v1beta' }, { timeout_ms: 15_000 })
+            .catch(() => {});
+          throw tokenErr;
+        }
+      } catch (err) {
+        lastErr = err;
+        if (isAuthOrKeyError(err)) {
+          continue;
+        }
+        break;
+      }
+    }
+
+    const formatted = formatAIError(lastErr, '/api/ai/genie/session');
+    res.status(formatted.status).json({ error: formatted.message });
+  });
+
+  app.post(
+    '/api/ai/genie/cancel',
+    express.text({ type: 'text/plain', limit: '64kb' }),
+    async (req: Request, res: Response) => {
+      try {
+        let parsedBody: Record<string, unknown> = {};
+        if (typeof req.body === 'string') {
+          parsedBody = safeJsonParse<Record<string, unknown>>(req.body, {});
+        } else if (req.body && typeof req.body === 'object') {
+          parsedBody = req.body as Record<string, unknown>;
+        }
+        const interactionId =
+          typeof parsedBody.interactionId === 'string' ? parsedBody.interactionId.trim() : '';
+        if (interactionId) {
+          const keys = getGeminiApiKeys(req);
+          if (keys[0]) {
+            const serverAi = new GoogleGenAI({ apiKey: keys[0], apiVersion: 'v1beta' });
+            await serverAi.interactions
+              .cancel(interactionId, { api_version: 'v1beta' }, { timeout_ms: 15_000 })
+              .catch(() => {});
+          }
+        }
+      } catch {
+        // Best-effort cleanup
+      }
+      res.json({ ok: true });
+    }
+  );
+
   const distPath = path.resolve(__dirname, 'dist');
   const distIndexPath = path.join(distPath, 'index.html');
   const hasDist = fs.existsSync(distIndexPath);

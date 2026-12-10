@@ -634,7 +634,106 @@ export interface ChatMusicTrack {
   createdAt: number;
 }
 
-export type ChatMessageMediaKind = 'illustration' | 'video' | 'music';
+export type ChatMessageMediaKind = 'illustration' | 'video' | 'music' | 'math3d';
+
+export interface Math3DPoint {
+  id: string;
+  label: string;
+  coords: [number, number, number];
+  color?: string;
+}
+
+export interface Math3DSegment {
+  from: string;
+  to: string;
+  dashed?: boolean;
+  color?: string;
+  thickness?: number;
+  label?: string;
+}
+
+export interface Math3DFace {
+  pointIds: string[];
+  color?: string;
+  opacity?: number;
+  isCrossSection?: boolean;
+  label?: string;
+}
+
+export interface Math3DVector {
+  from: [number, number, number];
+  to: [number, number, number];
+  label?: string;
+  color?: string;
+}
+
+export interface Math3DSphere {
+  center: [number, number, number];
+  radius: number;
+  color?: string;
+  label?: string;
+}
+
+export interface Math3DPlane {
+  normal: [number, number, number];
+  d: number; // ax + by + cz + d = 0
+  size?: number;
+  color?: string;
+  opacity?: number;
+  label?: string;
+}
+
+export interface Math3DSurface {
+  expression: string; // z = f(x, y, t)
+  xRange?: [number, number];
+  yRange?: [number, number];
+  resolution?: number;
+  color?: string;
+  wireframe?: boolean;
+  label?: string;
+}
+
+export interface Math3DSceneSpec {
+  id: string;
+  title: string;
+  category?: 'solid-geometry' | 'oxyz-analytic' | 'surface-function' | 'vector';
+  prompt: string;
+  summary?: string;
+  keyFormulas?: string[];
+  axisBounds?: number;
+  showAxes?: boolean;
+  showGrid?: boolean;
+  points: Math3DPoint[];
+  segments: Math3DSegment[];
+  faces: Math3DFace[];
+  vectors?: Math3DVector[];
+  spheres?: Math3DSphere[];
+  planes?: Math3DPlane[];
+  surface?: Math3DSurface;
+  sliderParam?: {
+    label: string;
+    min: number;
+    max: number;
+    step: number;
+    initial: number;
+    unit?: string;
+  };
+  usedModel?: string;
+  createdAt?: string;
+}
+
+export interface RegionCapturePayload {
+  id: string;
+  imageDataUrl: string;
+  base64: string;
+  mimeType: string;
+  sizeBytes: number;
+  width: number;
+  height: number;
+  extractedText: string;
+  sourceLabel: string;
+  capturedAt: string;
+}
 
 export interface ChatThreadMessage extends TutorMessage {
   createdAt: string;
@@ -646,6 +745,11 @@ export interface ChatThreadMessage extends TutorMessage {
   illustrationData?: ChatIllustrationItem;
   videoData?: ChatVideoItem;
   musicData?: ChatMusicTrack;
+  math3dData?: Math3DSceneSpec;
+  regionCaptureSnippet?: {
+    sourceLabel: string;
+    extractedText: string;
+  };
 }
 
 export type ChatSubjectFilter = DomainId | 'general';

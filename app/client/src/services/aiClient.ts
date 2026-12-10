@@ -6,6 +6,7 @@ import {
   DEFAULT_GEMINI_MODEL,
   GeminiModelId,
   LanguageCoachFeedback,
+  Math3DSceneSpec,
   PastedImageData,
   TutorMessage,
   TutorMode,
@@ -1424,6 +1425,81 @@ export async function ingestStudyPackAI(
       typeof data.extractedFileCount === 'number' ? data.extractedFileCount : undefined,
   };
 }
+
+export async function generateMath3DScene(params: {
+  prompt: string;
+  currentScene?: Math3DSceneSpec | null;
+  subjectHint?: string;
+  model?: GeminiModelId;
+}): Promise<{ scene: Math3DSceneSpec; usedModel?: UsedAIModelId }> {
+  const res = await fetch(resolveAiUrl('/api/ai/math-3d'), {
+    method: 'POST',
+    headers: buildAIHeaders(true),
+    body: JSON.stringify({
+      prompt: params.prompt,
+      currentScene: params.currentScene || undefined,
+      subjectHint: params.subjectHint,
+      model: params.model || getActiveGeminiModel(),
+    }),
+  });
+
+  const data = (await res.json().catch(() => ({}))) as {
+    scene?: Math3DSceneSpec;
+    usedModel?: string;
+    error?: string;
+  };
+
+  if (!res.ok || !data.scene) {
+    throw new Error(data.error || `Không thể dựng hình 3D lúc này (mã ${res.status}).`);
+  }
+
+  return {
+    scene: data.scene,
+    usedModel: data.usedModel ? normalizeGeminiModelId(data.usedModel) : undefined,
+  };
+}
+
+export async function createGenieSession(): Promise<{
+  interactionId: string;
+  authToken: string;
+}> {
+  const res = await fetch(resolveAiUrl('/api/ai/genie/session'), {
+    method: 'POST',
+    headers: buildAIHeaders(true),
+    body: JSON.stringify({}),
+  });
+
+  const data = (await res.json().catch(() => ({}))) as {
+    interactionId?: string;
+    authToken?: string;
+    error?: string;
+  };
+
+  if (!res.ok || !data.interactionId || !data.authToken) {
+    throw new Error(
+      data.error || `Không thể khởi tạo phiên Google Genie 4 (mã ${res.status}).`
+    );
+  }
+
+  return {
+    interactionId: data.interactionId,
+    authToken: data.authToken,
+  };
+}
+
+export async function cancelGenieSession(interactionId: string): Promise<void> {
+  if (!interactionId) return;
+  try {
+    await fetch(resolveAiUrl('/api/ai/genie/cancel'), {
+      method: 'POST',
+      headers: buildAIHeaders(true),
+      body: JSON.stringify({ interactionId }),
+    });
+  } catch {
+    // Best-effort cancellation
+  }
+}
+
 
 
 

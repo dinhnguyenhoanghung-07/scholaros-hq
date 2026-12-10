@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Box,
   Brain,
   Check,
   Code2,
@@ -23,6 +24,7 @@ import {
   Paperclip,
   Plus,
   RotateCcw,
+  Scissors,
   Search,
   Send,
   Sparkles,
@@ -41,7 +43,9 @@ import {
   DomainId,
   GeminiModelId,
   GeneratedVideoVersion,
+  Math3DSceneSpec,
   PastedImageData,
+  RegionCapturePayload,
   TutorContextInfo,
   TutorMemoryItem,
   TutorMode,
@@ -97,6 +101,7 @@ import {
   saveMusicTrack,
 } from '../utils/musicHistoryStorage';
 import { saveIllustrationRecord } from '../utils/illustrationHistoryStorage';
+import { Math3DViewerCanvas } from './Math3DViewerCanvas';
 import {
   TUTOR_OVERLAY_EVENT,
   deleteTutorOverlayThread,
@@ -176,6 +181,10 @@ interface TutorWorkspaceProps {
   onToggleHintMode?: () => void;
   onSaveReplyToNote: (replyContent: string, userQuestion?: string, domain?: DomainId) => void;
   onCreateFlashcardFromReply: (replyContent: string, userQuestion?: string, domain?: DomainId) => void;
+  onStartRegionCapture?: () => void;
+  pendingRegionCapture?: RegionCapturePayload | null;
+  onConsumePendingRegionCapture?: () => void;
+  onOpenMath3DStudio?: (initialPrompt?: string, initialScene?: Math3DSceneSpec | null) => void;
 }
 
 const SUBJECT_LABELS: Record<ChatSubjectFilter, string> = {
@@ -358,6 +367,10 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
   hintMode = false,
   onSaveReplyToNote,
   onCreateFlashcardFromReply,
+  onStartRegionCapture,
+  pendingRegionCapture,
+  onConsumePendingRegionCapture,
+  onOpenMath3DStudio,
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : false
@@ -407,6 +420,13 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState<ChatAttachment | null>(null);
   const [pastedImages, setPastedImages] = useState<PastedImageItem[]>([]);
+  const [regionCaptureMeta, setRegionCaptureMeta] = useState<{
+    id: string;
+    sourceLabel: string;
+    extractedText: string;
+  } | null>(null);
+  const [regionHighlight, setRegionHighlight] = useState(false);
+  const consumedRegionIdsRef = useRef<Set<string>>(new Set());
   const pastedImagesCountRef = useRef(0);
   pastedImagesCountRef.current = pastedImages.length;
   const appendClipboardImagesRef = useRef<(files: File[]) => Promise<void>>(async () => {});
@@ -823,7 +843,41 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
   const handleRemovePastedImage = (id: string) => {
     playSoftTap();
     setPastedImages((prev) => prev.filter((item) => item.id !== id));
+    setRegionCaptureMeta((prev) => (prev && prev.id === id ? null : prev));
   };
+
+  useEffect(() => {
+    if (!pendingRegionCapture) return;
+    if (consumedRegionIdsRef.current.has(pendingRegionCapture.id)) {
+      onConsumePendingRegionCapture?.();
+      return;
+    }
+    consumedRegionIdsRef.current.add(pendingRegionCapture.id);
+
+    setPastedImages((prev) =>
+      [
+        {
+          id: pendingRegionCapture.id,
+          name: 'Vùng đã khoanh.png',
+          mimeType: pendingRegionCapture.mimeType,
+          data: pendingRegionCapture.base64,
+          previewUrl: pendingRegionCapture.imageDataUrl,
+          sizeBytes: pendingRegionCapture.sizeBytes,
+        },
+        ...prev.filter((item) => item.id !== pendingRegionCapture.id),
+      ].slice(0, MAX_PASTED_IMAGES)
+    );
+    setRegionCaptureMeta({
+      id: pendingRegionCapture.id,
+      sourceLabel: pendingRegionCapture.sourceLabel,
+      extractedText: pendingRegionCapture.extractedText,
+    });
+    setRegionHighlight(true);
+    const timer = window.setTimeout(() => setRegionHighlight(false), 1800);
+    onConsumePendingRegionCapture?.();
+    requestAnimationFrame(() => inputRef.current?.focus());
+    return () => window.clearTimeout(timer);
+  }, [pendingRegionCapture, onConsumePendingRegionCapture]);
 
   const handleStopStreaming = () => {
     playSoftTap();
@@ -834,6 +888,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
     text: string;
     attachment?: ChatAttachment;
     pastedList?: PastedImageItem[];
+    regionMeta?: { id: string; sourceLabel: string; extractedText: string } | null;
     includeContext: boolean;
   }) => {
     if (isBusySending) return;
@@ -841,6 +896,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
     const contextInfo = options.includeContext ? activeContext : null;
     const activeAttachment = options.attachment;
     const activePasted = options.pastedList || [];
+    const activeRegion = options.regionMeta || null;
 
     const nowIso = nextMonotonicIso();
     const assistantIso = nextMonotonicIso();
@@ -869,6 +925,12 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
           : undefined,
       pastedImages:
         activePasted.length > 0 ? activePasted.map((img) => img.previewUrl) : undefined,
+      regionCaptureSnippet: activeRegion
+        ? {
+            sourceLabel: activeRegion.sourceLabel,
+            extractedText: activeRegion.extractedText,
+          }
+        : undefined,
       tutorMode,
     };
 
@@ -911,6 +973,12 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
             content: `[Em vừa sáng tác nhạc AI: ${m.musicData.title}]`,
           };
         }
+        if (m.mediaKind === 'math3d' && m.math3dData) {
+          return {
+            role: 'assistant' as const,
+            content: `[Mô hình Toán 3D: ${m.math3dData.title}]`,
+          };
+        }
         return {
           role: m.role,
           content: m.content,
@@ -933,11 +1001,15 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
     const controller = new AbortController();
     streamAbortRef.current = controller;
 
+    const messageForAI = activeRegion
+      ? `${options.text}\n\n[Vùng anh vừa khoanh trên màn hình · ${activeRegion.sourceLabel}]:\n${activeRegion.extractedText || '(Xem ảnh chụp vùng khoanh đính kèm)'}`
+      : options.text;
+
     try {
       const result = await streamTutorChat(
         {
           action: 'chat',
-          message: options.text,
+          message: messageForAI,
           noteTitle: contextInfo?.title || '',
           noteContent: contextInfo?.content || '',
           history: priorHistory,
@@ -1079,7 +1151,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
     if (e) e.preventDefault();
     if (isBusySending) return;
     const cleanText = draft.trim();
-    if (!cleanText && !attachment && pastedImages.length === 0) return;
+    if (!cleanText && !attachment && pastedImages.length === 0 && !regionCaptureMeta) return;
     if (isListening) {
       try {
         recognitionRef.current?.stop();
@@ -1091,8 +1163,9 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
     onClearError();
     setLocalError(null);
 
-    const fallbackAttachMsg =
-      pastedImages.length > 0
+    const fallbackAttachMsg = regionCaptureMeta
+      ? 'Em giải thích chi tiết vùng anh vừa khoanh này giúp anh nhé ✨'
+      : pastedImages.length > 0
         ? 'Em đọc giúp anh ảnh chụp màn hình này và giải thích chi tiết từng bước nhé ✨'
         : attachment?.kind === 'text'
           ? `Em xem và review giúp anh tệp ${attachment.name} này nhé ✨`
@@ -1102,16 +1175,19 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
 
     const sendingAttachment = attachment || undefined;
     const sendingPasted = [...pastedImages];
+    const sendingRegion = regionCaptureMeta;
 
     setDraft('');
     setAttachment(null);
     setPastedImages([]);
+    setRegionCaptureMeta(null);
     setAttachError(null);
 
     void sendStreamingMessage({
       text: cleanText || fallbackAttachMsg,
       attachment: sendingAttachment,
       pastedList: sendingPasted,
+      regionMeta: sendingRegion,
       includeContext: Boolean(activeContext),
     });
   };
@@ -2412,6 +2488,47 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                 );
               }
 
+              // 3b. Interactive 3D Math Model (Gemini 4 3D)
+              if (msg.mediaKind === 'math3d' && msg.math3dData) {
+                return (
+                  <div key={msg.id} className="flex flex-col items-start">
+                    <div className="max-w-[96%] sm:max-w-[88%] w-full">
+                      <Math3DViewerCanvas
+                        scene={msg.math3dData}
+                        compact
+                        onCaptureSnapshot={(dataUrl, sc) => {
+                          const base64 = dataUrl.split(',')[1] || '';
+                          const sizeBytes = Math.round((base64.length * 3) / 4);
+                          const capId = createId('m3dcap');
+                          setPastedImages((prev) =>
+                            [
+                              {
+                                id: capId,
+                                name: `Góc 3D · ${sc.title.slice(0, 28)}.png`,
+                                mimeType: 'image/png',
+                                data: base64,
+                                previewUrl: dataUrl,
+                                sizeBytes,
+                              },
+                              ...prev,
+                            ].slice(0, MAX_PASTED_IMAGES)
+                          );
+                          setRegionCaptureMeta({
+                            id: capId,
+                            sourceLabel: `Mô hình 3D: ${sc.title}`,
+                            extractedText: sc.prompt,
+                          });
+                          setRegionHighlight(true);
+                          window.setTimeout(() => setRegionHighlight(false), 1800);
+                          requestAnimationFrame(() => inputRef.current?.focus());
+                        }}
+                        onExpandStudio={(sc) => onOpenMath3DStudio?.(sc.prompt, sc)}
+                      />
+                    </div>
+                  </div>
+                );
+              }
+
               const isUser = msg.role === 'user';
               let prevUserMsg: string | undefined;
               if (!isUser) {
@@ -2428,7 +2545,11 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
               const safeSources = !isUser ? getSafeWebSources(msg.sources) : [];
 
               return (
-                <div key={msg.id} className={`flex flex-col min-w-0 ${isUser ? 'items-end' : 'items-start'}`}>
+                <div
+                  key={msg.id}
+                  data-capture-source={isUser ? 'Hỏi Em · Câu hỏi' : 'Hỏi Em · Câu trả lời'}
+                  className={`flex flex-col min-w-0 ${isUser ? 'items-end' : 'items-start'}`}
+                >
                   <div
                     className={`max-w-[94%] sm:max-w-[82%] min-w-0 overflow-hidden rounded-2xl px-3.5 sm:px-4 py-3 text-sm shadow-[0_1px_2px_rgba(28,25,23,0.04)] ${
                       isUser
@@ -2441,6 +2562,11 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                         {msg.contextLabel && (
                           <p className="text-[11px] opacity-75 border-b border-current/15 pb-1">
                             Kèm ngữ cảnh: {msg.contextLabel}
+                          </p>
+                        )}
+                        {msg.regionCaptureSnippet && (
+                          <p className="text-[11px] text-amber-200 dark:text-amber-700 font-medium">
+                            🎯 Khoanh vùng từ: {msg.regionCaptureSnippet.sourceLabel}
                           </p>
                         )}
                         {msg.pastedImages && msg.pastedImages.length > 0 && (
@@ -2754,6 +2880,33 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
               </div>
             )}
 
+            {regionCaptureMeta && (
+              <div className="px-3 py-2 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50/85 dark:bg-amber-950/35 flex items-start justify-between gap-2 text-xs">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold text-amber-900 dark:text-amber-200">
+                    🎯 Đã khoanh vùng từ <span className="underline">{regionCaptureMeta.sourceLabel}</span> — nhập câu hỏi của anh bên dưới rồi bấm Gửi
+                  </p>
+                  {regionCaptureMeta.extractedText && (
+                    <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80 line-clamp-2">
+                      “{regionCaptureMeta.extractedText}”
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rid = regionCaptureMeta.id;
+                    setRegionCaptureMeta(null);
+                    setPastedImages((prev) => prev.filter((item) => item.id !== rid));
+                  }}
+                  className="p-1 rounded text-amber-700 dark:text-amber-300 hover:bg-amber-200/50 cursor-pointer shrink-0"
+                  aria-label="Bỏ vùng khoanh"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
             {/* Pasted Screenshot Thumbnails Strip (Ctrl+V) */}
             {pastedImages.length > 0 && (
               <div className="px-3 py-2.5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] space-y-2">
@@ -2884,7 +3037,11 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                   }
                 }}
                 placeholder={`Nhắn ${emLower} hoặc Ctrl+V dán ảnh chụp màn hình (Enter gửi · Shift+Enter xuống dòng)...`}
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] placeholder:text-[#9B958C] focus:outline-none focus:border-[#1C1917] dark:focus:border-[#F2EFE9] resize-none"
+                className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] placeholder:text-[#9B958C] focus:outline-none focus:border-[#1C1917] dark:focus:border-[#F2EFE9] resize-none transition-shadow ${
+                  regionHighlight
+                    ? 'border-amber-500 ring-2 ring-amber-400/40'
+                    : 'border-[#E6E2DA] dark:border-[#2D2B28]'
+                }`}
               />
 
               <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
@@ -3057,6 +3214,36 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                     <span className="hidden sm:inline">Tạo nhạc AI (Lyria 3.5)</span>
                     <span className="sm:hidden">Nhạc AI</span>
                   </button>
+
+                  {onStartRegionCapture && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        onStartRegionCapture();
+                      }}
+                      className="h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-lg border border-amber-400/80 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                      title="Khoanh vùng lý thuyết, công thức hoặc bài tập trên màn hình để hỏi Em (Alt+S)"
+                    >
+                      <Scissors className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden sm:inline">Khoanh vùng</span>
+                    </button>
+                  )}
+
+                  {onOpenMath3DStudio && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        onOpenMath3DStudio(draft.trim() || undefined);
+                      }}
+                      className="h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-lg border border-indigo-300/80 dark:border-indigo-700/60 bg-indigo-50/80 dark:bg-indigo-950/30 text-xs font-medium text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100/80 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                      title="Mở Xưởng AI 3D Google cho Toán học (Gemini 4 3D & Genie 4)"
+                    >
+                      <Box className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden sm:inline">Hình 3D Toán</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5 ml-auto">
@@ -3096,7 +3283,10 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                   ) : (
                     <button
                       type="submit"
-                      disabled={isBusySending || (!draft.trim() && !attachment && pastedImages.length === 0)}
+                      disabled={
+                        isBusySending ||
+                        (!draft.trim() && !attachment && pastedImages.length === 0 && !regionCaptureMeta)
+                      }
                       className="h-8 inline-flex items-center gap-1.5 px-3.5 sm:px-4 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-40 cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />

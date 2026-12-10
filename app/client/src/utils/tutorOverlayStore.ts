@@ -127,6 +127,20 @@ function compactMessageForLocalStorage(m: ChatThreadMessage): ChatThreadMessage 
       ? m.illustrationUrl
       : undefined;
 
+  let compactMath3d: ChatThreadMessage['math3dData'] = undefined;
+  let keepMath3dKind = false;
+  if (m.mediaKind === 'math3d' && m.math3dData) {
+    try {
+      const serialized = JSON.stringify(m.math3dData);
+      if (serialized.length <= 32768) {
+        compactMath3d = m.math3dData;
+        keepMath3dKind = true;
+      }
+    } catch {
+      compactMath3d = undefined;
+    }
+  }
+
   return {
     ...m,
     attachmentPreviewUrl: cleanAttachmentPreview,
@@ -135,7 +149,12 @@ function compactMessageForLocalStorage(m: ChatThreadMessage): ChatThreadMessage 
     illustrationData: undefined,
     videoData: undefined,
     musicData: undefined,
-    ...(m.mediaKind ? { mediaKind: undefined } : {}),
+    math3dData: compactMath3d,
+    ...(keepMath3dKind
+      ? { mediaKind: 'math3d' as const }
+      : m.mediaKind
+        ? { mediaKind: undefined }
+        : {}),
   };
 }
 
