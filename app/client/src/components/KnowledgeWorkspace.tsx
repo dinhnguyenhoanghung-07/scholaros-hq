@@ -1212,7 +1212,7 @@ export const KnowledgeWorkspace: React.FC<KnowledgeWorkspaceProps> = ({
               setAudioDomain(activeNote?.domain || 'it');
               setAudioLectureModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-indigo-600 dark:text-white text-xs font-medium hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
           >
             <Mic className="w-3.5 h-3.5" />
             <span>Chép lời bài giảng 🎙️</span>

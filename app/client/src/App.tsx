@@ -4363,13 +4363,41 @@ export default function App() {
               type="button"
               onClick={() => {
                 playSoftTap();
+                handleStartRegionCapture('tutor');
+              }}
+              aria-label="Khoanh vùng Hỏi Em"
+              title="Khoanh vùng chỗ chưa hiểu để hỏi Em (Alt+S)"
+              className="inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 px-2 sm:px-2.5 py-1.5 rounded-lg border border-amber-300/90 dark:border-amber-700/75 bg-amber-50/90 dark:bg-amber-950/55 text-xs font-medium text-amber-950 dark:text-amber-200 hover:bg-amber-100/90 dark:hover:bg-amber-900/60 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+            >
+              <Scissors className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300 shrink-0" />
+              <span className="hidden lg:inline">Khoanh Hỏi {displayCompanion}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSoftTap();
+                handleStartRegionCapture('math3d');
+              }}
+              aria-label="Khoanh vùng 3D"
+              title="Khoanh vùng đề Toán dài để dựng hình 3D (Alt+3)"
+              className="inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 px-2 sm:px-2.5 py-1.5 rounded-lg border border-indigo-300/90 dark:border-indigo-700/75 bg-indigo-50/90 dark:bg-indigo-950/55 text-xs font-medium text-indigo-950 dark:text-indigo-200 hover:bg-indigo-100/90 dark:hover:bg-indigo-900/60 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+            >
+              <Box className="w-3.5 h-3.5 text-indigo-700 dark:text-indigo-300 shrink-0" />
+              <span className="hidden lg:inline">Khoanh 3D</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSoftTap();
                 setDrawerOpen(true);
               }}
               title={`Mở nhanh gia sư ${displayCompanion} (Ctrl+J)`}
               aria-label={`Hỏi ${displayCompanion}`}
-              className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#F7F6F2] dark:bg-[#F2EFE9] dark:text-[#121211] text-xs font-medium hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#F7F6F2] dark:bg-indigo-600 dark:text-white text-xs font-medium hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400 dark:text-amber-600 shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 text-amber-400 dark:text-amber-200 shrink-0" />
               <span>Hỏi {displayCompanion}</span>
             </button>
           </div>
@@ -4384,7 +4412,11 @@ export default function App() {
                   activeTab === 'tutor' ? 'pb-[118px]' : 'pb-16'
                 } ${dockCollapsed ? 'md:pb-0' : 'md:pb-16'} flex flex-col`
               : `flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain ${
-                  dockCollapsed ? 'pb-28 md:pb-16' : 'pb-36 md:pb-24'
+                  activeTab === 'focus'
+                    ? 'pb-20 md:pb-8'
+                    : dockCollapsed
+                      ? 'pb-28 md:pb-16'
+                      : 'pb-36 md:pb-28'
                 }`
           }
         >

@@ -565,7 +565,7 @@ export const KnowledgeTreeCard: React.FC<KnowledgeTreeCardProps> = ({
                       isText ? 'px-1.5 sm:px-2 py-0.5' : 'w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center'
                     } ${
                       isActive
-                        ? 'bg-white/92 text-[#1C1917] shadow-xs'
+                        ? 'bg-white/92 text-[#1C1917] dark:bg-slate-800/95 dark:text-amber-200 dark:border dark:border-amber-400/40 shadow-xs'
                         : 'text-[#FAF9F6]/88 hover:bg-white/15 hover:text-white'
                     }`}
                   >

@@ -394,7 +394,7 @@ export const GuideView: React.FC<GuideViewProps> = ({
             {/* Interactive Category Pills Bar — horizontal smooth scroll on Mobile */}
             {!isSearching && (
               <div
-                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1"
+                className="flex items-center md:flex-wrap gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar pb-1 -mx-1 px-1"
                 role="tablist"
                 aria-label="Chọn nhóm hướng dẫn"
               >

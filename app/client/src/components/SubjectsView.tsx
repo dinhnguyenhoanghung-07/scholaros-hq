@@ -3404,22 +3404,24 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-400/80 dark:border-emerald-700/70 bg-emerald-50/85 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100/90 dark:hover:bg-emerald-950/55 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
                     <Code2 className="w-3.5 h-3.5" />
-                    <span className="sm:hidden">Phòng luyện C++ (45+)</span>
-                    <span className="hidden sm:inline">Phòng luyện C++ (45+ bài &amp; AI vô hạn)</span>
+                    <span className="sm:hidden">Phòng luyện C++ (55)</span>
+                    <span className="hidden sm:inline">Phòng luyện C++ (55 bài &amp; AI vô hạn)</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setAlgoVisualizerOpen((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                    algoVisualizerOpen
-                      ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
-                      : 'border-amber-300/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 hover:bg-amber-100/80 dark:hover:bg-amber-900/40'
-                  }`}
-                >
-                  <Play className="w-3.5 h-3.5" />
-                  <span>{algoVisualizerOpen ? 'Ẩn mô phỏng thuật toán' : 'Mô phỏng Thuật toán'}</span>
-                </button>
+                {activeSubject.domain === 'it' && (
+                  <button
+                    type="button"
+                    onClick={() => setAlgoVisualizerOpen((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      algoVisualizerOpen
+                        ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                        : 'border-amber-300/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 hover:bg-amber-100/80 dark:hover:bg-amber-900/40'
+                    }`}
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>{algoVisualizerOpen ? 'Ẩn mô phỏng thuật toán' : 'Mô phỏng Thuật toán'}</span>
+                  </button>
+                )}
                 {onOpenStudyPackImporter && (
                   <button
                     type="button"
@@ -5004,7 +5006,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                   return (
                                     <div
                                       key={fKey}
-                                      className="rounded-xl border border-[#E6E2DA] dark:border-[#2E2C28] bg-[#FAF9F6]/80 dark:bg-[#161513] p-4 flex flex-col justify-between gap-2.5"
+                                      className="min-w-0 rounded-xl border border-[#E6E2DA] dark:border-[#2E2C28] bg-[#FAF9F6]/80 dark:bg-[#161513] p-4 flex flex-col justify-between gap-2.5"
                                     >
                                       <div className="flex items-start justify-between gap-2">
                                         <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] leading-snug">
@@ -5185,7 +5187,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                   <History className="w-3.5 h-3.5 shrink-0" />
                                   <span>Lịch sử ảnh ({illustrationHistoryCount}) 🖼️</span>
                                 </button>
-                                {onOpenMath3DStudio && (
+                                {onOpenMath3DStudio && activeSubject.domain !== 'language' && (
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -5901,7 +5903,9 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                       5. Cảnh báo lỗi hay gặp ⚠️
                                     </h3>
                                     <p className="text-[11px] text-orange-900/80 dark:text-orange-200/85">
-                                      Những bẫy kinh điển cần tránh khi lập trình & làm bài thi
+                                      {activeSubject.domain === 'language'
+                                        ? 'Những bẫy kinh điển cần tránh khi làm bài thi TOEIC & ngoại ngữ'
+                                        : 'Những bẫy kinh điển cần tránh khi lập trình & làm bài thi'}
                                     </p>
                                   </div>
                                 </div>
@@ -7804,18 +7808,20 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => setAlgoVisualizerOpen((v) => !v)}
-            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              algoVisualizerOpen
-                ? 'border-amber-600 bg-amber-50 text-amber-900 dark:border-amber-500 dark:bg-amber-950/40 dark:text-amber-200'
-                : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#A8A29E]'
-            }`}
-          >
-            <Play className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>{algoVisualizerOpen ? 'Ẩn mô phỏng' : 'Mô phỏng Thuật toán 🎬'}</span>
-          </button>
+          {(domainFilter === 'all' || domainFilter === 'it') && (
+            <button
+              type="button"
+              onClick={() => setAlgoVisualizerOpen((v) => !v)}
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                algoVisualizerOpen
+                  ? 'border-amber-600 bg-amber-50 text-amber-900 dark:border-amber-500 dark:bg-amber-950/40 dark:text-amber-200'
+                  : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#A8A29E]'
+              }`}
+            >
+              <Play className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span>{algoVisualizerOpen ? 'Ẩn mô phỏng' : 'Mô phỏng Thuật toán 🎬'}</span>
+            </button>
+          )}
         </div>
 
         <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#F2EFE9] dark:bg-[#1E1C19] border border-[#E6E2DA] dark:border-[#2D2B28] overflow-x-auto no-scrollbar max-w-full">

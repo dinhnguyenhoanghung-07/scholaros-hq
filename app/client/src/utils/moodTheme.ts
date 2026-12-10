@@ -114,8 +114,18 @@ export function saveMoodTheme(mood: MoodThemeId): void {
 export function applyMoodThemeToDocument(mood: MoodThemeId): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  root.classList.add('theme-switching');
   root.setAttribute('data-mood', mood);
   const isDark = mood === 'starlight';
   root.classList.toggle('dark', isDark);
   root.style.colorScheme = isDark ? 'dark' : 'light';
+  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        root.classList.remove('theme-switching');
+      });
+    });
+  } else {
+    root.classList.remove('theme-switching');
+  }
 }

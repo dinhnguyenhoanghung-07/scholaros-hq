@@ -31,7 +31,9 @@
   h1, h2, .font-editorial {
     font-family: var(--font-serif);
     text-wrap: balance;
-    letter-spacing: -0.012em;
+    letter-spacing: 0;
+    font-kerning: normal;
+    font-feature-settings: "kern" 1, "liga" 1;
     line-height: 1.32;
   }
 
@@ -307,7 +309,9 @@ html[data-mood="starlight"].dark .dark\:bg-\[\#151513\] {
 
 html[data-mood="starlight"].dark .dark\:bg-\[\#1A1A18\],
 html[data-mood="starlight"].dark .dark\:bg-\[\#1C1B19\],
-html[data-mood="starlight"].dark .bg-white {
+html[data-mood="starlight"].dark .bg-white:not([class*="dark:bg-"]),
+html[data-mood="starlight"].dark .bg-\[\#FFFFFF\]:not([class*="dark:bg-"]),
+html[data-mood="starlight"].dark .bg-\[\#FAF9F6\]:not([class*="dark:bg-"]) {
   background-color: var(--mood-surface);
 }
 
@@ -349,6 +353,12 @@ html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#24221F\]:hover,
 html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#262422\]:hover,
 html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#2A2825\]:hover {
   background-color: #212c42;
+}
+
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
 }
 
 /* Preserve crisp hover states on interactive muted text */

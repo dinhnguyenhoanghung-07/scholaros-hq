@@ -169,7 +169,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           'Bạn có thể học ngoại tuyến phần Sổ tay, Thẻ nhớ, Đề cương đã lưu và Đồng hồ Focus mà không cần kết nối mạng.',
           'Định kỳ vào Cài đặt tải bản sao lưu .scholaros.json về máy để giữ an toàn tuyệt đối khi đổi thiết bị.',
         ],
-        tip: 'Nhấn Ctrl+K ở bất kỳ đâu để mở Bảng tìm nhanh: nhảy tới mọi môn học, 45+ bài C++, ghi chú, thẻ SM-2 hoặc chủ đề hướng dẫn trong 1 giây.',
+        tip: 'Nhấn Ctrl+K ở bất kỳ đâu để mở Bảng tìm nhanh, hoặc bấm thẳng 2 nút "Khoanh Hỏi Em (Alt+S)" và "Khoanh 3D (Alt+3)" ngay cạnh ô Tìm nhanh trên thanh đầu trang.',
         targetTab: 'today',
         targetLabel: 'Về trang Hôm nay',
         keywords: ['bat dau', 'tong quan', 'du lieu that', 'rieng tu', 'offline', 'indexeddb'],
@@ -179,10 +179,10 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         title: 'Quy trình 1: Học bài mới mỗi ngày gọn gàng không quá tải',
         badge: 'Khuyên dùng',
         summary:
-          'Luồng học hằng ngày kết hợp Hôm nay -> Môn học -> Focus -> Hỏi Em giúp bạn duy trì nhịp đều mà không bị choáng ngợp.',
+          'Luồng học hằng ngày kết hợp Hôm nay -> Giáo trình -> Focus -> Hỏi Em giúp bạn duy trì nhịp đều mà không bị choáng ngợp.',
         steps: [
           'Mở Hôm nay, chọn tâm trạng hiện tại và bấm "Khởi động 2 phút siêu nhẹ" để vào guồng nhanh.',
-          'Sang Môn học, bấm "Bước tiếp theo cần học ngay" của môn ưu tiên để mở thẳng bài lý thuyết hoặc bài tập kế tiếp.',
+          'Sang Giáo trình, bấm "Bước tiếp theo cần học ngay" của giáo trình ưu tiên để mở thẳng bài lý thuyết hoặc bài tập kế tiếp.',
           'Bật Focus Studio (25<->5 hoặc 45<->10) kèm nhạc tập trung; gặp đoạn khó thì mở Hỏi Em (chế độ Feynman hoặc Socratic) để hiểu tận gốc.',
           'Cuối phiên, lưu lại 3 ý chính vào Sổ tay hoặc tạo nhanh Thẻ nhớ SM-2 để ghi nhớ dài hạn.',
         ],
@@ -198,7 +198,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         summary:
           'Dành cho slide trên lớp, ảnh chụp vở, file giáo trình Toán/Chuyên ngành hoặc tài liệu web cần chuyển nhanh thành bài tự học.',
         steps: [
-          'Vào Môn học, bấm nút "Nhập PDF / Đề cương AI" (hoặc gõ "PDF" trong Ctrl+K).',
+          'Vào Giáo trình, bấm nút "Nhập PDF / Đề cương AI" (hoặc gõ "PDF" trong Ctrl+K).',
           'Kéo thả tối đa 6 file (PDF, DOCX, PPTX, Ảnh, TXT, MD), nhấn Ctrl+V dán nhiều ảnh chụp hoặc dán link web / Google Docs.',
           'Chọn gộp thành 1 bài hoặc Tự tách 2–5 chương, xem trước & chỉnh sửa nội dung Markdown/KaTeX rồi bấm Lưu.',
           'Hệ thống tự động sinh đủ Bài học + Thẻ nhớ SM-2 + Quiz ôn tập và tự xếp lịch ôn lặp lại +1 / +3 / +7 / +14 ngày trong Kế hoạch.',
@@ -315,7 +315,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         title: 'Thanh Mục tiêu cuối cùng & "🎯 Bước tiếp theo cần học ngay"',
         badge: 'Khuyên dùng',
         summary:
-          'Mỗi môn học đều có thanh đo tiến độ thật hướng tới đích cuối cùng và nút chỉ thẳng bài học tiếp theo để không tốn thời gian nghĩ hôm nay học gì.',
+          'Mỗi giáo trình đều có thanh đo tiến độ thật hướng tới đích cuối cùng và nút chỉ thẳng bài học tiếp theo để không tốn thời gian nghĩ hôm nay học gì.',
         steps: [
           'Các môn đã có lộ trình tích hợp sẵn V2: ENG101 TOEIC 0->800+ (4 chặng · 12 bài + 4 bài Kiểm tra qua Chặng = 111 câu trắc nghiệm), CS101 C++ V2 (12 bài từ Nền tảng -> Hash unordered_map -> Quay lui & DP · 38 quiz bẫy + 36 bài code + 55 bài Arena; OOP tách sang CS102), WEB202 (8 bài) và SELF01 Phương pháp tự học (5 bài).',
           'Mỗi bài học giờ vừa có Kiểm tra nhanh tự chấm (Rubric 10 + nút 1 chạm Lưu câu sai vào Sổ lỗi sai & tạo Thẻ SM-2) vừa có Bài tập Code g++ -O2.',
@@ -351,7 +351,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         steps: [
           'Kéo thả tối đa 6 file cùng lúc (PDF, DOCX, PPTX, Ảnh, TXT, MD), nhấn Ctrl+V dán nhiều ảnh chụp bảng/slide, hoặc dán link web / Google Docs.',
           'Chọn chế độ đóng gói: "Gộp thành 1 bài" cho chủ đề ngắn hoặc "Tự tách 2–5 chương" cho đề cương dài.',
-          'Xem trước bản nháp AI sinh ra, chỉnh sửa tiêu đề/nội dung nếu cần rồi bấm Lưu để thêm thẳng vào môn học kèm lịch ôn +1/+3/+7/+14 ngày.',
+          'Xem trước bản nháp AI sinh ra, chỉnh sửa tiêu đề/nội dung nếu cần rồi bấm Lưu để thêm thẳng vào giáo trình kèm lịch ôn +1/+3/+7/+14 ngày.',
         ],
         tip: 'Có thể vừa tải 1 file PDF slide vừa dán thêm 2 ảnh chụp ví dụ trên bảng bằng Ctrl+V trong cùng một lần nhập để AI tổng hợp trọn vẹn hơn.',
         targetTab: 'subjects',
@@ -458,7 +458,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         summary:
           'Dựng hình không gian Oxyz xoay 360°, nét đứt khuất, thiết diện cắt và đồ thị mặt cong z = f(x, y) siêu tiết kiệm, kèm Phòng thử nghiệm thế giới 3D Google Genie 4.',
         steps: [
-          'Bấm mục "Không gian 3D" ở thanh điều hướng trái (nhóm Nhịp học & Hệ thống), hoặc mở từ Hỏi Em, Môn học và Sổ tay Tri thức.',
+          'Bấm mục "Không gian 3D" ở thanh điều hướng trái (nhóm Nhịp học & Hệ thống), hoặc mở từ Hỏi Em, Giáo trình và Sổ tay Tri thức.',
           'Gặp đề Toán dài? Mở "Khoanh vùng 3D" (Alt+3 / nút trong Không gian 3D hoặc Không gian Khoanh vùng / dán Ctrl+V) để Gemini 4 Vision đọc thẳng ảnh đề và dựng hình 3D xoay 360°.',
           'Bố cục chia đôi thoáng mắt: bên trái là khung 3D tương tác lớn (kéo xoay 360°, Xuyên thấu, thanh trượt mặt cắt z = t, Chụp góc 3D hỏi Em); bên phải gồm khung Dựng hình, 6 mẫu Toán 3D mở nhanh và thẻ Công thức trọng tâm KaTeX.',
           'Ở tab Google Genie 4 (Paid Tier): bước vào thế giới 3D thời gian thực bằng WASD với hộp cảnh báo cước (~$0.10/giây), tự ngắt an toàn (20–90s) và tự ngắt ngay khi rời tab.',
@@ -931,7 +931,7 @@ export const GUIDE_FAQ: GuideFaqItem[] = [
     id: 'faq-math-import',
     question: 'Cách nhập bài cho 2 môn Toán (MATH101 Giải tích & MATH201 Toán rời rạc) như thế nào?',
     answer:
-      'Vì chương trình Toán mỗi trường và từng giảng viên có thứ tự chương khác nhau, MATH101 và MATH201 được thiết kế mở sẵn chờ bạn nhập đúng tài liệu mình đang học. Bạn chỉ cần vào Môn học -> chọn MATH101 hoặc MATH201 -> bấm "Nhập PDF / Đề cương AI", thả file PDF/Slide hoặc nhấn Ctrl+V dán ảnh chụp đề cương và chọn "Tự tách 2–5 chương". AI sẽ sinh đủ bài học công thức KaTeX, Thẻ nhớ SM-2, Quiz và xếp sẵn lịch ôn +1/+3/+7/+14 ngày.',
+      'Vì chương trình Toán mỗi trường và từng giảng viên có thứ tự chương khác nhau, MATH101 và MATH201 được thiết kế mở sẵn chờ bạn nhập đúng tài liệu mình đang học. Bạn chỉ cần vào Giáo trình -> chọn MATH101 hoặc MATH201 -> bấm "Nhập PDF / Đề cương AI", thả file PDF/Slide hoặc nhấn Ctrl+V dán ảnh chụp đề cương và chọn "Tự tách 2–5 chương". AI sẽ sinh đủ bài học công thức KaTeX, Thẻ nhớ SM-2, Quiz và xếp sẵn lịch ôn +1/+3/+7/+14 ngày.',
     keywords: ['mon toan', 'math101', 'math201', 'giai tich', 'toan roi rac', 'nhap de cuong'],
   },
   {

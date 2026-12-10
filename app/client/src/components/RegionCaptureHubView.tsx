@@ -64,7 +64,7 @@ export const RegionCaptureHubView: React.FC<RegionCaptureHubViewProps> = ({
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-28 space-y-6">
       {/* Header / Overview */}
       <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 shadow-[0_2px_10px_rgba(28,25,23,0.03)] space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">

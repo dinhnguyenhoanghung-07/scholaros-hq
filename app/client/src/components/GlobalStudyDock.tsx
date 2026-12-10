@@ -306,7 +306,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className="mb-2 w-full max-w-xl rounded-2xl border border-[#3F6B4E]/45 dark:border-[#7EA88B]/45 bg-[#FFFFFF]/96 dark:bg-[#1A1A18]/96 backdrop-blur-md shadow-[0_10px_28px_rgba(28,25,23,0.16)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.55)] overflow-hidden"
+        className="pointer-events-auto mb-2 w-full max-w-xl rounded-2xl border border-[#3F6B4E]/45 dark:border-[#7EA88B]/45 bg-[#FFFFFF]/96 dark:bg-[#1A1A18]/96 backdrop-blur-md shadow-[0_10px_28px_rgba(28,25,23,0.16)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.55)] overflow-hidden"
       >
         <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
@@ -358,6 +358,11 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
       </div>
     );
   };
+
+  // Focus Studio Ultra already provides full Pomodoro controls; hide bottom dock on Focus tab
+  if (activeTab === 'focus') {
+    return null;
+  }
 
   // Collapsed Pill Mode (Desktop bottom-center of active workspace or Mobile compact corner pill)
   if (collapsed) {
@@ -433,7 +438,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
   return (
     <div
       ref={dockRef}
-      className="fixed bottom-[70px] inset-x-2.5 max-w-[calc(100vw-1.25rem)] md:absolute md:inset-x-auto md:bottom-3.5 md:left-1/2 md:-translate-x-1/2 md:max-w-[calc(100%-1.5rem)] lg:max-w-[calc(100vw-2rem)] z-30 pointer-events-auto flex flex-col items-center"
+      className="fixed bottom-[70px] inset-x-2.5 max-w-[calc(100vw-1.25rem)] md:absolute md:inset-x-auto md:bottom-3.5 md:left-1/2 md:-translate-x-1/2 md:w-max md:max-w-[calc(100%-1.5rem)] z-30 pointer-events-none flex flex-col items-center"
       role="region"
       aria-label="Bảng dưới học tập toàn hệ thống"
     >
@@ -442,7 +447,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
 
       {/* Contextual Popovers anchored directly above the dock */}
       {openPopover === 'scratchpad' && (
-        <div className="mb-2 w-full max-w-md rounded-2xl border border-[#E2DDD4] dark:border-[#32302C] bg-[#FFFFFF]/98 dark:bg-[#1A1A18]/98 backdrop-blur-md shadow-2xl p-4 space-y-2.5">
+        <div className="pointer-events-auto mb-2 w-full max-w-md rounded-2xl border border-[#E2DDD4] dark:border-[#32302C] bg-[#FFFFFF]/98 dark:bg-[#1A1A18]/98 backdrop-blur-md shadow-2xl p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <StickyNote className="w-4 h-4 text-[#57524C] dark:text-[#B5AFA5] shrink-0" />
@@ -490,7 +495,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
       )}
 
       {openPopover === 'breathing' && (
-        <div className="mb-2 w-full max-w-xs rounded-2xl border border-[#E2DDD4] dark:border-[#32302C] bg-[#FFFFFF]/98 dark:bg-[#1A1A18]/98 backdrop-blur-md shadow-2xl p-4 space-y-2">
+        <div className="pointer-events-auto mb-2 w-full max-w-xs rounded-2xl border border-[#E2DDD4] dark:border-[#32302C] bg-[#FFFFFF]/98 dark:bg-[#1A1A18]/98 backdrop-blur-md shadow-2xl p-4 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
               🧘 Hít thở thư giãn 4-4-4 (60s)
@@ -509,7 +514,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
       )}
 
       {openPopover === 'audio' && (
-        <div className="mb-2 w-full max-w-sm rounded-2xl border border-[#E2DDD4] dark:border-[#32302C] bg-[#FFFFFF]/98 dark:bg-[#1A1A18]/98 backdrop-blur-md shadow-2xl p-4 space-y-3.5 max-h-[75vh] overflow-y-auto">
+        <div className="pointer-events-auto mb-2 w-full max-w-sm rounded-2xl border border-[#E2DDD4] dark:border-[#32302C] bg-[#FFFFFF]/98 dark:bg-[#1A1A18]/98 backdrop-blur-md shadow-2xl p-4 space-y-3.5 max-h-[75vh] overflow-y-auto">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
               Chuông báo, Luân phiên &amp; Âm thanh
@@ -794,8 +799,8 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
         </div>
       )}
 
-      {/* Main Floating Glass Study Dock Bar — responsive on Tablet 768px-1100px without clipping 25:00 or Hỏi Em */}
-      <div className="w-full md:w-auto max-w-full flex flex-wrap md:flex-nowrap items-center justify-between md:justify-center gap-1 sm:gap-1.5 xl:gap-2 px-2 sm:px-2.5 xl:px-3.5 py-1.5 sm:py-2 rounded-2xl border border-[#E2DDD4] dark:border-[#32302C] bg-[#FFFFFF]/92 dark:bg-[#1A1A18]/92 backdrop-blur-md shadow-[0_8px_28px_rgba(28,25,23,0.11)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.48)] overflow-x-auto no-scrollbar">
+      {/* Main Floating Glass Study Dock Bar — responsive inside main workspace without overflowing sidebar or right edge */}
+      <div className="pointer-events-auto w-full md:w-auto max-w-full flex flex-wrap md:flex-nowrap items-center justify-between md:justify-center gap-1 sm:gap-1.5 xl:gap-2 px-2 sm:px-2.5 xl:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#E2DDD4] dark:border-[#32302C] bg-[#FFFFFF]/95 dark:bg-[#161E2E]/96 backdrop-blur-md shadow-[0_8px_28px_rgba(28,25,23,0.11)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.48)] overflow-x-auto no-scrollbar">
         {/* Zone 1: Live Timer + Compact Auto-Cycle Label + Play/Pause + Reset */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <div
@@ -906,8 +911,8 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
             title={`Tiếng tích-tắc (${currentVoiceMeta.label} · ${Math.round(audioPrefs.tickVolume * 100)}%) — bấm để bật/tắt`}
             className={`h-8 px-2 rounded-lg border text-xs inline-flex items-center gap-1 transition-all whitespace-nowrap cursor-pointer ${
               audioPrefs.pomodoroTickEnabled
-                ? 'border-[#1C1917] bg-[#1C1917]/8 dark:border-[#F2EFE9]/70 dark:bg-[#F2EFE9]/12 text-[#1C1917] dark:text-[#F2EFE9] font-medium'
-                : 'border-[#E6E2DA] dark:border-[#2E2D29] text-[#6B655E] dark:text-[#9B958C] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F]'
+                ? 'border-[#1C1917] bg-[#1C1917]/10 dark:border-amber-400/60 dark:bg-amber-950/50 text-[#1C1917] dark:text-amber-100 font-medium'
+                : 'border-[#E6E2DA] dark:border-[#2E384B] text-[#6B655E] dark:text-[#CBD5E1] hover:bg-[#F3F1EC] dark:hover:bg-[#1E293B]'
             }`}
           >
             <span aria-hidden="true">🕰️</span>
@@ -1042,7 +1047,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
             }}
             title={`Hỏi ${companionName} (Ctrl+J)`}
             aria-label={`Hỏi ${companionName}`}
-            className="h-8 px-2 rounded-lg border border-[#E6E2DA] dark:border-[#2E2D29] inline-flex items-center gap-1 text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] transition-colors whitespace-nowrap cursor-pointer shrink-0"
+            className="h-8 px-2 rounded-lg border border-[#E6E2DA] dark:border-[#2E384B] bg-[#FAF9F6] dark:bg-[#1C2436] inline-flex items-center gap-1 text-xs font-medium text-[#1C1917] dark:text-[#F1F5F9] hover:bg-[#F3F1EC] dark:hover:bg-[#243049] transition-colors whitespace-nowrap cursor-pointer shrink-0"
           >
             <MessageCircleHeart className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
             <span className="hidden lg:inline">Hỏi {companionName}</span>
