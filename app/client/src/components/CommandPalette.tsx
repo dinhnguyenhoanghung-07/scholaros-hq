@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   BookMarked,
   BookOpen,
   Box,
@@ -77,6 +78,8 @@ export interface CommandPaletteProps {
   onOpenSubjectLesson: (subjectId: string, lessonId?: string) => void;
   onOpenCppProblem: (problemId: string, topicId: CppArenaTopicId) => void;
   onOpenGuideTopic?: (category: GuideCategoryId | 'all', query?: string) => void;
+  onStartRegionCaptureTutor?: () => void;
+  onStartRegionCapture3D?: () => void;
 }
 
 interface PaletteItem {
@@ -182,6 +185,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onOpenSubjectLesson,
   onOpenCppProblem,
   onOpenGuideTopic,
+  onStartRegionCaptureTutor,
+  onStartRegionCapture3D,
 }) => {
   const [query, setQuery] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -228,6 +233,40 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const quickCommands = useMemo<PaletteItem[]>(() => {
     const isLight = data.settings.theme === 'light';
     return [
+      ...(onStartRegionCaptureTutor
+        ? [
+            {
+              id: 'cmd-capture-tutor',
+              group: 'Lệnh nhanh',
+              title: `Khoanh vùng Hỏi ${companionName} (Chụp màn hình hỏi ngay)`,
+              description: `Kéo khung hoặc khoanh tròn chỗ đang thắc mắc -> gắn sẵn ảnh & công thức vào Hỏi ${companionName}`,
+              shortcut: 'Alt+S',
+              keywords: 'khoanh vung hoi em chup man hinh thac mac cat anh alt+s',
+              icon: Scissors,
+              onSelect: () => {
+                onClose();
+                onStartRegionCaptureTutor();
+              },
+            },
+          ]
+        : []),
+      ...(onStartRegionCapture3D
+        ? [
+            {
+              id: 'cmd-capture-3d',
+              group: 'Lệnh nhanh',
+              title: 'Khoanh vùng 3D (Đọc đề Toán dựng hình 360°)',
+              description: 'Khoanh thẳng đề bài Toán Oxyz/Hình học dài để Gemini 4 Vision dựng mô hình 3D xoay 360°',
+              shortcut: 'Alt+3',
+              keywords: 'khoanh vung 3d doc de toan oxyz gemini 4 vision alt+3',
+              icon: Box,
+              onSelect: () => {
+                onClose();
+                onStartRegionCapture3D();
+              },
+            },
+          ]
+        : []),
       {
         id: 'cmd-focus-25',
         group: 'Lệnh nhanh',
@@ -361,11 +400,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'ws-subjects',
         group: 'Không gian học tập',
-        title: 'Môn học & Giáo trình',
-        description: `${subjects.length} môn học · Giáo trình CS101, Toán, bài PDF và Phòng luyện C++`,
-        keywords: 'mon hoc giao trinh cs101 math101 web202 eng101 self01 subjects',
+        title: 'Giáo trình & Lộ trình',
+        description: `${subjects.length} giáo trình · CS101 C++, ENG101 TOEIC, Toán, bài PDF và Phòng luyện C++`,
+        keywords: 'giao trinh mon hoc cs101 math101 web202 eng101 self01 subjects',
         icon: GraduationCap,
         onSelect: go('subjects'),
+      },
+      {
+        id: 'ws-skills',
+        group: 'Không gian học tập',
+        title: 'Phát triển kỹ năng',
+        description: 'Khu vực rèn kỹ năng mềm, tư duy, công cụ & bài tập thực hành tự cập nhật',
+        keywords: 'phat trien ky nang mem giao tiep thuyet trinh tu duy phan bien git linux skills',
+        icon: Award,
+        onSelect: go('skills'),
       },
       {
         id: 'ws-tutor',
@@ -613,7 +661,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ) {
         subjectMatches.push({
           id: `subj-${subj.id}`,
-          group: 'Môn học',
+          group: 'Giáo trình',
           title: `${subj.code} · ${subj.name}`,
           description: `${DOMAIN_MAP[subj.domain].shortLabel} · ${subj.credits} tín chỉ`,
           icon: GraduationCap,
@@ -860,6 +908,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onOpenDeck,
     onStartQuiz,
     onOpenGuideTopic,
+    onStartRegionCaptureTutor,
+    onStartRegionCapture3D,
   ]);
 
   // Group items preserving order while tracking flat index for keyboard nav
@@ -951,6 +1001,43 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           <kbd className="text-[11px] font-mono text-[#8A837A] shrink-0">ESC</kbd>
         </div>
 
+        {/* 1-Click Quick Capture Strip inside Search */}
+        {(onStartRegionCaptureTutor || onStartRegionCapture3D) && (
+          <div className="px-4 py-2.5 border-b border-[#E5E2D9] dark:border-[#262623] bg-[#F3F1EC]/75 dark:bg-[#1C1B19] flex flex-wrap items-center gap-2 shrink-0">
+            <span className="text-[11px] font-semibold text-[#57534E] dark:text-[#A8A29E]">
+              Thắc mắc khúc đang xem?
+            </span>
+            {onStartRegionCaptureTutor && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onStartRegionCaptureTutor();
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700/70 bg-[#FFFBEB] dark:bg-[#261E10] text-[11px] font-semibold text-amber-950 dark:text-amber-200 hover:bg-amber-100/80 dark:hover:bg-amber-950/60 cursor-pointer"
+              >
+                <Scissors className="w-3 h-3" />
+                <span>Khoanh vùng Hỏi {companionName}</span>
+                <kbd className="font-mono text-[10px] opacity-75">Alt+S</kbd>
+              </button>
+            )}
+            {onStartRegionCapture3D && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onStartRegionCapture3D();
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-300 dark:border-indigo-700/70 bg-indigo-50 dark:bg-indigo-950/50 text-[11px] font-semibold text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer"
+              >
+                <Box className="w-3 h-3" />
+                <span>Khoanh vùng 3D</span>
+                <kbd className="font-mono text-[10px] opacity-75">Alt+3</kbd>
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Results List — Clean 2-line rows grouped by category */}
         <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-4">
           {items.length === 0 ? (
@@ -959,7 +1046,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 Không tìm thấy kết quả khớp với “{query}”
               </p>
               <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
-                Thử gõ tên bài C++ (vd: Kadane, số nguyên tố), môn học, tiêu đề ghi chú hoặc lệnh như Focus, PDF, GPA.
+                Thử gõ tên bài C++ (vd: Kadane, số nguyên tố), giáo trình, kỹ năng, tiêu đề ghi chú hoặc lệnh như Focus, PDF, GPA.
               </p>
             </div>
           ) : (

@@ -1,7 +1,15 @@
 import { CodeLanguage, CodeTestCase, DomainId } from '../types';
 import { CPP_PART1_LESSONS } from './cppPart1Data';
 import { CPP_PART2_LESSONS } from './cppPart2Data';
+import {
+  CPP_LESSON_QUIZ_SUPPLEMENTS,
+  CPP_V2_EXTRA_LESSONS,
+} from './cppCurriculumV2Expansion';
 import { TOEIC_CURRICULUM_LESSONS } from './toeicCurriculumData';
+import {
+  TOEIC_LESSON_EXTRA_MCQS,
+  TOEIC_STAGE_CHECKPOINT_LESSONS,
+} from './toeicCurriculumV2Expansion';
 import {
   SELF01_CURRICULUM_LESSONS,
   WEB202_CURRICULUM_LESSONS,
@@ -97,7 +105,7 @@ export const CURRICULUM_TRACKS: CurriculumTrack[] = [
     icon: '💻',
     domain: 'it',
     description:
-      '10 bài học chuẩn lộ trình 5 chặng từ Nền tảng C++, Điều khiển luồng, Hàm & Đệ quy, Mảng 1D/2D Toàn tập đến Chuỗi ký tự, Con trỏ & STL — có trình biên dịch g++ chấm test case thật.',
+      '12 bài học V2 theo 6 chặng (Nền tảng → STL → Hash unordered_map → Quay lui, Memo & DP; OOP tách sang CS102): 38 quiz bẫy WA/TLE/RE + 36 bài code chấm g++ -O2.',
   },
   {
     id: 'toeic',
@@ -106,7 +114,7 @@ export const CURRICULUM_TRACKS: CurriculumTrack[] = [
     icon: '🌿',
     domain: 'language',
     description:
-      'Lộ trình 4 chặng · 12 bài học chuyên sâu từ Mất gốc (0) → 450 → 650 → 750 → 800+ TOEIC kèm phân tích bẫy A/B/C/D, sơ đồ tư duy và bài trắc nghiệm tự chấm ngay trong bài.',
+      'Lộ trình 4 chặng V2 · 12 bài chuyên sâu + 4 bài Kiểm tra qua Chặng (450 / 650 / 750 / 800+): tổng 111 câu trắc nghiệm tự chấm, phân tích bẫy A/B/C/D & đồng bộ SM-2.',
   },
   {
     id: 'web',
@@ -146,13 +154,35 @@ export const CURRICULUM_TRACKS: CurriculumTrack[] = [
   },
 ];
 
-export const CURRICULUM_LESSONS: CurriculumLesson[] = [
-  // ==================== TRACK 1: C++ (10 BÀI — 5 CHẶNG, BẢO TOÀN 100%) ====================
+const CPP_LESSONS_WITH_QUIZZES: CurriculumLesson[] = [
   ...CPP_PART1_LESSONS,
   ...CPP_PART2_LESSONS,
+].map((lesson) => {
+  const extraQuizzes = CPP_LESSON_QUIZ_SUPPLEMENTS[lesson.id];
+  if (!extraQuizzes || extraQuizzes.length === 0) return lesson;
+  return {
+    ...lesson,
+    exercises: [...extraQuizzes, ...lesson.exercises],
+  };
+});
 
-  // ==================== TRACK 2: ENG101 · TIẾNG ANH TOEIC 0 -> 800+ (12 BÀI — 4 CHẶNG) ====================
-  ...TOEIC_CURRICULUM_LESSONS,
+const TOEIC_LESSONS_EXPANDED: CurriculumLesson[] = TOEIC_CURRICULUM_LESSONS.map((lesson) => {
+  const extra = TOEIC_LESSON_EXTRA_MCQS[lesson.id];
+  if (!extra || extra.length === 0) return lesson;
+  return {
+    ...lesson,
+    exercises: [...lesson.exercises, ...extra],
+  };
+});
+
+export const CURRICULUM_LESSONS: CurriculumLesson[] = [
+  // ==================== TRACK 1: C++ V2 (12 BÀI · 38 QUIZ + 36 BÀI CODE g++ -O2) ====================
+  ...CPP_LESSONS_WITH_QUIZZES,
+  ...CPP_V2_EXTRA_LESSONS,
+
+  // ==================== TRACK 2: ENG101 · TOEIC 0 -> 800+ V2 (12 BÀI + 4 CHECKPOINT = 111 CÂU) ====================
+  ...TOEIC_LESSONS_EXPANDED,
+  ...TOEIC_STAGE_CHECKPOINT_LESSONS,
 
   // ==================== TRACK 3: WEB202 · LẬP TRÌNH WEB & HỆ THỐNG (8 BÀI — 4 CHẶNG) ====================
   ...WEB202_CURRICULUM_LESSONS,

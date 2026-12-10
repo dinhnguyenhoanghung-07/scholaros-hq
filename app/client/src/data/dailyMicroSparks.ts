@@ -24,7 +24,7 @@ export const DAILY_MICRO_SPARKS: readonly DailyMicroSparkItem[] = [
     theme: 'Nhịp học bền bỉ',
     challengeTitle: 'Giải hoặc đọc đề 1 bài C++ nhỏ trong 3 phút',
     challengeDetail: 'Mở Phòng luyện C++, đọc kỹ input/output của 1 bài chưa AC và phác ý tưởng trên giấy nháp.',
-    actionLabel: 'Mở Môn học & C++',
+    actionLabel: 'Mở Giáo trình & C++',
     targetTab: 'subjects',
   },
   {
@@ -112,9 +112,9 @@ export const DAILY_MICRO_SPARKS: readonly DailyMicroSparkItem[] = [
     id: 'spark-11',
     quote: 'Kỹ năng lập trình giống như mài kiếm: mỗi ngày đi thêm vài đường nhỏ, đến lúc thi hay làm dự án sẽ tự khắc sắc bén.',
     theme: 'Rèn nghề mỗi ngày',
-    challengeTitle: 'Xem lại 1 bài giáo trình trong Môn học',
+    challengeTitle: 'Xem lại 1 bài học trong Giáo trình',
     challengeDetail: 'Mở 1 bài học đang dở và đọc lại phần tóm tắt trọng tâm trong 3 phút.',
-    actionLabel: 'Mở Môn học',
+    actionLabel: 'Mở Giáo trình',
     targetTab: 'subjects',
   },
   {
@@ -194,8 +194,8 @@ export const DAILY_MICRO_SPARKS: readonly DailyMicroSparkItem[] = [
     quote: 'Toán học và thuật toán không đòi hỏi thiên tài — chúng đòi hỏi sự trung thực trước từng bước suy luận.',
     theme: 'Tư duy Chặt chẽ',
     challengeTitle: 'Ôn lại 1 định lý hoặc công thức trọng tâm',
-    challengeDetail: 'Mở Môn học và kiểm tra xem anh có thể tự suy ra công thức mà không cần nhìn lại không.',
-    actionLabel: 'Mở Môn học',
+    challengeDetail: 'Mở Giáo trình và kiểm tra xem anh có thể tự suy ra công thức mà không cần nhìn lại không.',
+    actionLabel: 'Mở Giáo trình',
     targetTab: 'subjects',
   },
   {
@@ -303,7 +303,7 @@ export const DAILY_MICRO_SPARKS: readonly DailyMicroSparkItem[] = [
     theme: 'Kiên trì sâu rễ',
     challengeTitle: 'Thực hiện 1 hành động học thật bất kỳ hôm nay',
     challengeDetail: 'Một bài C++, vài thẻ SM-2 hay 1 phiên Focus — tất cả đều đang nuôi Cây Sồi lớn lên.',
-    actionLabel: 'Mở Môn học',
+    actionLabel: 'Mở Giáo trình',
     targetTab: 'subjects',
   },
 ] as const;

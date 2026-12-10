@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GoogleGenAI } from '@google/genai';
 import {
   AlertTriangle,
@@ -6,23 +6,39 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Bookmark,
+  BookmarkCheck,
   BookOpen,
   Box,
   Camera,
   Check,
+  Copy,
   Globe,
+  History,
   Image as ImageIcon,
   Loader2,
+  NotebookPen,
+  Ruler,
   Scissors,
   Send,
   Sparkles,
   Square,
+  Trash2,
+  Undo2,
   Upload,
   Wand2,
   X,
 } from 'lucide-react';
 import { GeminiModelId, Math3DSceneSpec, RegionCapturePayload } from '../types';
 import { MATH_3D_PRESETS, sanitizeMath3DScene } from '../utils/math3dEngine';
+import {
+  SavedMath3DScene,
+  buildMath3DNoteMarkdown,
+  computeSegmentMetrics,
+  deleteSavedMath3DScene,
+  loadSavedMath3DScenes,
+  saveMath3DScene,
+} from '../utils/math3dHistoryStorage';
 import { Math3DViewerCanvas } from './Math3DViewerCanvas';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import {
@@ -59,9 +75,11 @@ export interface Math3DWorkspaceViewProps {
     title: string;
     summaryText: string;
   }) => void;
+  onSaveSceneToNotes?: (payload: { title: string; content: string }) => void;
 }
 
 type StudioTab = 'math3d' | 'genie4';
+type InspectorTab = 'create' | 'metrics' | 'saved';
 
 const GENIE_KEY_MAP: Record<string, string> = {
   KeyW: 'key_w',
@@ -110,8 +128,10 @@ export const Math3DWorkspaceView: React.FC<Math3DWorkspaceViewProps> = ({
   companionName,
   onInsertSceneToTutor,
   onCaptureSnapshotToTutor,
+  onSaveSceneToNotes,
 }) => {
   const [activeTab, setActiveTab] = useState<StudioTab>('math3d');
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('create');
 
   // --- Tab 1: Gemini 4 Math 3D state ---
   const [prompt, setPrompt] = useState(
@@ -123,11 +143,65 @@ export const Math3DWorkspaceView: React.FC<Math3DWorkspaceViewProps> = ({
   const [currentScene, setCurrentScene] = useState<Math3DSceneSpec>(
     () => initialScene || MATH_3D_PRESETS[0]
   );
+  const [sceneHistory, setSceneHistory] = useState<Math3DSceneSpec[]>([]);
+  const [savedScenes, setSavedScenes] = useState<SavedMath3DScene[]>(() =>
+    loadSavedMath3DScenes()
+  );
   const [generating3D, setGenerating3D] = useState(false);
   const [math3dError, setMath3dError] = useState<string | null>(null);
   const [insertedToast, setInsertedToast] = useState(false);
+  const [savedToast, setSavedToast] = useState(false);
+  const [copiedFormulaToast, setCopiedFormulaToast] = useState(false);
+  const [savedNoteToast, setSavedNoteToast] = useState(false);
   const problemFileInputRef = useRef<HTMLInputElement | null>(null);
   const consumedCaptureIdsRef = useRef<Set<string>>(new Set());
+
+  const segmentMetrics = useMemo(() => computeSegmentMetrics(currentScene), [currentScene]);
+  const isCurrentSaved = useMemo(
+    () => savedScenes.some((item) => item.id === currentScene.id),
+    [savedScenes, currentScene.id]
+  );
+
+  const commitSceneUpdate = useCallback((nextScene: Math3DSceneSpec) => {
+    setCurrentScene((prev) => {
+      if (prev.id !== nextScene.id || prev.points.length !== nextScene.points.length) {
+        setSceneHistory((hist) => [prev, ...hist].slice(0, 12));
+      }
+      return nextScene;
+    });
+  }, []);
+
+  const handleUndoScene = () => {
+    if (sceneHistory.length === 0) return;
+    playSoftTap();
+    const [previous, ...rest] = sceneHistory;
+    setSceneHistory(rest);
+    setCurrentScene(previous);
+    setPrompt(previous.prompt || prompt);
+  };
+
+  const handleSaveCurrentScene = () => {
+    playSoftTap();
+    const nextList = saveMath3DScene(currentScene);
+    setSavedScenes(nextList);
+    setSavedToast(true);
+    window.setTimeout(() => setSavedToast(false), 2000);
+  };
+
+  const handleDeleteSavedScene = (id: string) => {
+    playSoftTap();
+    setSavedScenes(deleteSavedMath3DScene(id));
+  };
+
+  const handleCopyMarkdownMetrics = async () => {
+    try {
+      await navigator.clipboard.writeText(buildMath3DNoteMarkdown(currentScene));
+      setCopiedFormulaToast(true);
+      window.setTimeout(() => setCopiedFormulaToast(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   // --- Tab 2: Google Genie 4 Paid World Lab state ---
   const [geniePrompt, setGeniePrompt] = useState(GENIE_WORLD_PRESETS[0].prompt);
@@ -318,7 +392,7 @@ export const Math3DWorkspaceView: React.FC<Math3DWorkspaceViewProps> = ({
       model: aiModel,
     })
       .then((resp) => {
-        setCurrentScene(sanitizeMath3DScene(resp.scene, derivedPrompt));
+        commitSceneUpdate(sanitizeMath3DScene(resp.scene, derivedPrompt));
       })
       .catch((err) => {
         setMath3dError(
@@ -333,6 +407,7 @@ export const Math3DWorkspaceView: React.FC<Math3DWorkspaceViewProps> = ({
   }, [
     initialProblemCapture,
     onConsumeInitialProblemCapture,
+    commitSceneUpdate,
     subjectHint,
     aiModel,
   ]);
@@ -354,7 +429,7 @@ export const Math3DWorkspaceView: React.FC<Math3DWorkspaceViewProps> = ({
         subjectHint,
         model: aiModel,
       });
-      setCurrentScene(sanitizeMath3DScene(resp.scene, clean || 'Mô hình 3D từ ảnh đề bài'));
+      commitSceneUpdate(sanitizeMath3DScene(resp.scene, clean || 'Mô hình 3D từ ảnh đề bài'));
     } catch (err) {
       setMath3dError(
         err instanceof Error ? err.message : 'Không tạo được hình 3D lúc này. Anh thử lại nhé.'
@@ -550,7 +625,7 @@ export const Math3DWorkspaceView: React.FC<Math3DWorkspaceViewProps> = ({
   return (
     <div
       onPaste={handlePasteProblemImage}
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 text-[#1C1917] dark:text-[#F2EFE9]"
+      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 space-y-5 text-[#1C1917] dark:text-[#F2EFE9]"
     >
       {/* Calm Workspace Header Card — 100% Solid Surface */}
       <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 sm:p-5 shadow-[0_2px_10px_rgba(28,25,23,0.04)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -617,14 +692,54 @@ export const Math3DWorkspaceView: React.FC<Math3DWorkspaceViewProps> = ({
       </section>
 
       {activeTab === 'math3d' ? (
-        /* TAB 1: Side-by-side 2-Column 3D Workspace (Clean Left Canvas + Right Inspector) */
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.45fr)_330px] lg:grid-cols-[minmax(0,1.5fr)_380px] gap-5 items-start">
-          {/* Left Column: Large Interactive 3D Stage */}
+        /* TAB 1: Side-by-side 2-Column 3D Workspace (Clean Left Canvas + Right Tabbed Inspector) */
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.45fr)_340px] lg:grid-cols-[minmax(0,1.5fr)_395px] gap-5 items-start">
+          {/* Left Column: Large Interactive 3D Stage + Compact Formula Strip */}
           <div className="space-y-3 min-w-0">
             <Math3DViewerCanvas
               scene={currentScene}
               workspaceMode
               hideTheory
+              extraToolbarAction={
+                <div className="inline-flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleSaveCurrentScene}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
+                      isCurrentSaved || savedToast
+                        ? 'border-emerald-400/80 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-100'
+                        : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#1C1917] dark:text-[#F2EFE9] hover:border-indigo-400'
+                    }`}
+                    title="Lưu mô hình 3D vào kho riêng trên máy để mở lại sau"
+                  >
+                    {savedToast || isCurrentSaved ? (
+                      <BookmarkCheck className="w-3 h-3" />
+                    ) : (
+                      <Bookmark className="w-3 h-3" />
+                    )}
+                    <span>{savedToast ? 'Đã lưu 3D' : isCurrentSaved ? 'Đã lưu' : 'Lưu hình 3D'}</span>
+                  </button>
+                  {onInsertSceneToTutor && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        onInsertSceneToTutor(currentScene);
+                        setInsertedToast(true);
+                        window.setTimeout(() => setInsertedToast(false), 2000);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-100 text-[11px] font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/70 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 whitespace-nowrap"
+                    >
+                      {insertedToast ? <Check className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
+                      <span>
+                        {insertedToast
+                          ? `Đã chèn vào ${companionName}`
+                          : `Chèn thẻ 3D vào ${companionName}`}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              }
               onCaptureSnapshot={(dataUrl, sc) => {
                 onCaptureSnapshotToTutor({
                   imageDataUrl: dataUrl,
@@ -634,195 +749,25 @@ export const Math3DWorkspaceView: React.FC<Math3DWorkspaceViewProps> = ({
               }}
             />
 
-            {onInsertSceneToTutor && (
-              <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 shadow-[0_1px_4px_rgba(28,25,23,0.03)]">
-                <span className="text-xs text-[#6B655E] dark:text-[#9B958C]">
-                  Góc nhìn đang xem có thể chụp ảnh nhanh hoặc chèn nguyên khối 3D vào cuộc trò chuyện với {companionName}.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSoftTap();
-                    onInsertSceneToTutor(currentScene);
-                    setInsertedToast(true);
-                    window.setTimeout(() => setInsertedToast(false), 2000);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-100 text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 whitespace-nowrap"
-                >
-                  {insertedToast ? <Check className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
-                  <span>
-                    {insertedToast
-                      ? `Đã chèn thẻ 3D vào ${companionName}`
-                      : `Chèn thẻ 3D vào ${companionName}`}
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: Solid High-Contrast Inspector Panel */}
-          <aside className="space-y-4 min-w-0">
-            {/* Card 1: Gemini 4 Prompt + Khoanh vùng 3D */}
-            <form
-              onSubmit={(e) => void handleGenerateMath3D(e)}
-              className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 space-y-3 shadow-[0_2px_10px_rgba(28,25,23,0.04)]"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#B8B2A8]">
-                  Dựng hình từ đề Toán
-                </h3>
-                <span className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">
-                  &lt;$0.01/hình · Hỗ trợ Ctrl+V
-                </span>
-              </div>
-
-              <textarea
-                rows={3}
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Gõ đề bài Oxyz, hình chóp, thiết diện... hoặc bấm Khoanh vùng 3D / dán ảnh đề (Ctrl+V)"
-                className="w-full px-3 py-2.5 text-sm rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] placeholder:text-[#8A837A] dark:placeholder:text-[#78716C] focus:outline-none focus:border-indigo-500 resize-y"
-              />
-
-              <button
-                type="submit"
-                disabled={generating3D || (!prompt.trim() && !problemImage)}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-semibold disabled:opacity-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-              >
-                {generating3D ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Wand2 className="w-4 h-4" />
-                )}
-                <span>{generating3D ? 'Đang dựng mô hình 3D...' : 'Dựng hình 3D (Gemini 4)'}</span>
-              </button>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSoftTap();
-                    onRequestRegionCaptureFor3D();
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700/80 bg-[#FFFBEB] dark:bg-[#261E10] text-amber-950 dark:text-amber-200 hover:bg-amber-100/80 dark:hover:bg-amber-950/60 text-xs font-semibold cursor-pointer"
-                  title="Quay lại trang đang học và khoanh thẳng đề Toán dài"
-                >
-                  <Scissors className="w-3.5 h-3.5 shrink-0" />
-                  <span>Khoanh vùng 3D</span>
-                </button>
-
-                <input
-                  ref={problemFileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void attachProblemImageFile(f);
-                    e.target.value = '';
-                  }}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => problemFileInputRef.current?.click()}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] text-xs font-medium cursor-pointer"
-                  title="Tải ảnh đề bài Toán từ máy"
-                >
-                  <Upload className="w-3.5 h-3.5 shrink-0" />
-                  <span>Chọn ảnh đề</span>
-                </button>
-              </div>
-
-              {problemImage && (
-                <div className="px-3 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700/70 bg-indigo-50 dark:bg-indigo-950/40 flex items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <img
-                      src={problemImage.previewUrl}
-                      alt={problemImage.label}
-                      className="w-11 h-9 rounded-lg object-cover border border-indigo-200 dark:border-indigo-700 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <p className="font-semibold text-indigo-950 dark:text-indigo-100 truncate inline-flex items-center gap-1">
-                        <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{problemImage.label}</span>
-                      </p>
-                      {problemImage.extractedText && (
-                        <p className="text-[11px] text-indigo-900/80 dark:text-indigo-200/85 truncate">
-                          {problemImage.extractedText}
-                        </p>
-                      )}
-                    </div>
+            {(currentScene.summary || (currentScene.keyFormulas && currentScene.keyFormulas.length > 0)) && (
+              <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 space-y-2.5 shadow-[0_2px_10px_rgba(28,25,23,0.04)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#B8B2A8]">
+                    <BookOpen className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>Giải thích hình học &amp; Công thức trọng tâm</span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setProblemImage(null)}
-                    className="p-1 rounded text-indigo-800 dark:text-indigo-200 hover:bg-indigo-200/60 dark:hover:bg-indigo-800/50 cursor-pointer shrink-0"
-                    aria-label="Gỡ ảnh đề bài"
+                    onClick={() => {
+                      playSoftTap();
+                      setInspectorTab('metrics');
+                    }}
+                    className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    Xem bảng tọa độ &amp; độ dài →
                   </button>
                 </div>
-              )}
-
-              <label className="flex items-start gap-2 pt-0.5 text-xs text-[#57534E] dark:text-[#C7C2BA] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={refineMode}
-                  onChange={(e) => setRefineMode(e.target.checked)}
-                  className="mt-0.5 accent-indigo-600 rounded"
-                />
-                <span>Chỉnh sửa nối tiếp trên hình hiện tại (thêm nét đứt / thiết diện / điểm phụ)</span>
-              </label>
-
-              {math3dError && (
-                <div className="p-3 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/45 text-xs text-rose-900 dark:text-rose-100">
-                  {math3dError}
-                </div>
-              )}
-            </form>
-
-            {/* Card 2: 6 Presets */}
-            <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 space-y-2.5 shadow-[0_2px_10px_rgba(28,25,23,0.04)]">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#B8B2A8]">
-                  6 Mẫu Toán 3D mở nhanh (0đ)
-                </h3>
-                <span className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">1 chạm</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-1.5">
-                {MATH_3D_PRESETS.map((preset) => {
-                  const selected = currentScene.id === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        playSoftTap();
-                        setCurrentScene(preset);
-                        setPrompt(preset.prompt);
-                        setMath3dError(null);
-                      }}
-                      className={`px-3 py-2 rounded-xl border text-left text-xs font-medium transition-all cursor-pointer ${
-                        selected
-                          ? 'border-indigo-500 bg-indigo-50 text-indigo-950 dark:bg-indigo-950/55 dark:text-indigo-100 dark:border-indigo-400'
-                          : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] hover:border-indigo-400'
-                      }`}
-                    >
-                      <span className="line-clamp-2 leading-snug">{preset.title}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Card 3: Always-Visible Clear Theory & KaTeX Formula Card */}
-            {(currentScene.summary || (currentScene.keyFormulas && currentScene.keyFormulas.length > 0)) && (
-              <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 space-y-2.5 shadow-[0_2px_10px_rgba(28,25,23,0.04)]">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#B8B2A8]">
-                  <BookOpen className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                  <span>Giải thích &amp; Công thức trọng tâm</span>
-                </div>
-                <div className="text-xs text-[#292524] dark:text-[#E5E0D8] space-y-2.5 leading-relaxed">
+                <div className="text-xs text-[#292524] dark:text-[#E5E0D8] space-y-2 leading-relaxed">
                   {currentScene.summary && <MarkdownRenderer content={currentScene.summary} compact />}
                   {currentScene.keyFormulas && currentScene.keyFormulas.length > 0 && (
                     <div className="p-3 rounded-xl bg-[#FAF9F6] dark:bg-[#141312] border border-[#E6E2DA] dark:border-[#2D2B28] space-y-1.5">
@@ -832,6 +777,394 @@ export const Math3DWorkspaceView: React.FC<Math3DWorkspaceViewProps> = ({
                     </div>
                   )}
                 </div>
+              </section>
+            )}
+          </div>
+
+          {/* Right Column: Clean 3-Tab Solid High-Contrast Inspector Panel */}
+          <aside className="space-y-3 min-w-0">
+            {/* Compact Inspector Sub-Tabs */}
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312]">
+              <button
+                type="button"
+                onClick={() => {
+                  playSoftTap();
+                  setInspectorTab('create');
+                }}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer truncate ${
+                  inspectorTab === 'create'
+                    ? 'bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] shadow-sm border border-[#E6E2DA] dark:border-[#2D2B28]'
+                    : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+                }`}
+              >
+                Dựng &amp; Mẫu
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSoftTap();
+                  setInspectorTab('metrics');
+                }}
+                className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer truncate ${
+                  inspectorTab === 'metrics'
+                    ? 'bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] shadow-sm border border-[#E6E2DA] dark:border-[#2D2B28]'
+                    : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+                }`}
+              >
+                <Ruler className="w-3 h-3 shrink-0" />
+                <span className="truncate">Tọa độ ({currentScene.points.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSoftTap();
+                  setInspectorTab('saved');
+                }}
+                className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer truncate ${
+                  inspectorTab === 'saved'
+                    ? 'bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] shadow-sm border border-[#E6E2DA] dark:border-[#2D2B28]'
+                    : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+                }`}
+              >
+                <History className="w-3 h-3 shrink-0" />
+                <span className="truncate">Đã lưu ({savedScenes.length})</span>
+              </button>
+            </div>
+
+            {inspectorTab === 'create' && (
+              <>
+                {/* Card 1: Gemini 4 Prompt + Khoanh vùng 3D */}
+                <form
+                  onSubmit={(e) => void handleGenerateMath3D(e)}
+                  className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 space-y-3 shadow-[0_2px_10px_rgba(28,25,23,0.04)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#B8B2A8]">
+                      Dựng hình từ đề Toán
+                    </h3>
+                    <span className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">
+                      &lt;$0.01/hình · Ctrl+V
+                    </span>
+                  </div>
+
+                  <textarea
+                    rows={3}
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    placeholder="Gõ đề bài Oxyz, hình chóp, thiết diện... hoặc bấm Khoanh vùng 3D / dán ảnh đề (Ctrl+V)"
+                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] placeholder:text-[#8A837A] dark:placeholder:text-[#78716C] focus:outline-none focus:border-indigo-500 resize-y"
+                  />
+
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      disabled={generating3D || (!prompt.trim() && !problemImage)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-semibold disabled:opacity-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    >
+                      {generating3D ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Wand2 className="w-4 h-4" />
+                      )}
+                      <span>{generating3D ? 'Đang dựng mô hình 3D...' : 'Dựng hình 3D (Gemini 4)'}</span>
+                    </button>
+                    {sceneHistory.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleUndoScene}
+                        className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:border-indigo-400 cursor-pointer"
+                        title="Quay lại mô hình 3D trước đó"
+                      >
+                        <Undo2 className="w-3.5 h-3.5" />
+                        <span>Hoàn tác</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        onRequestRegionCaptureFor3D();
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700/80 bg-[#FFFBEB] dark:bg-[#261E10] text-amber-950 dark:text-amber-200 hover:bg-amber-100/80 dark:hover:bg-amber-950/60 text-xs font-semibold cursor-pointer"
+                      title="Quay lại trang đang học và khoanh thẳng đề Toán dài"
+                    >
+                      <Scissors className="w-3.5 h-3.5 shrink-0" />
+                      <span>Khoanh vùng 3D</span>
+                    </button>
+
+                    <input
+                      ref={problemFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void attachProblemImageFile(f);
+                        e.target.value = '';
+                      }}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => problemFileInputRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] text-xs font-medium cursor-pointer"
+                      title="Tải ảnh đề bài Toán từ máy"
+                    >
+                      <Upload className="w-3.5 h-3.5 shrink-0" />
+                      <span>Chọn ảnh đề</span>
+                    </button>
+                  </div>
+
+                  {problemImage && (
+                    <div className="px-3 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700/70 bg-indigo-50 dark:bg-indigo-950/40 flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <img
+                          src={problemImage.previewUrl}
+                          alt={problemImage.label}
+                          className="w-11 h-9 rounded-lg object-cover border border-indigo-200 dark:border-indigo-700 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-indigo-950 dark:text-indigo-100 truncate inline-flex items-center gap-1">
+                            <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{problemImage.label}</span>
+                          </p>
+                          {problemImage.extractedText && (
+                            <p className="text-[11px] text-indigo-900/80 dark:text-indigo-200/85 truncate">
+                              {problemImage.extractedText}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setProblemImage(null)}
+                        className="p-1 rounded text-indigo-800 dark:text-indigo-200 hover:bg-indigo-200/60 dark:hover:bg-indigo-800/50 cursor-pointer shrink-0"
+                        aria-label="Gỡ ảnh đề bài"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  <label className="flex items-start gap-2 pt-0.5 text-xs text-[#57534E] dark:text-[#C7C2BA] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={refineMode}
+                      onChange={(e) => setRefineMode(e.target.checked)}
+                      className="mt-0.5 accent-indigo-600 rounded"
+                    />
+                    <span>Chỉnh sửa nối tiếp trên hình hiện tại (thêm nét đứt / thiết diện / điểm phụ)</span>
+                  </label>
+
+                  {math3dError && (
+                    <div className="p-3 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/45 text-xs text-rose-900 dark:text-rose-100">
+                      {math3dError}
+                    </div>
+                  )}
+                </form>
+
+                {/* Card 2: 6 Presets */}
+                <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 space-y-2.5 shadow-[0_2px_10px_rgba(28,25,23,0.04)]">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#B8B2A8]">
+                      6 Mẫu Toán 3D mở nhanh (0đ)
+                    </h3>
+                    <span className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">1 chạm</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-1.5">
+                    {MATH_3D_PRESETS.map((preset) => {
+                      const selected = currentScene.id === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            playSoftTap();
+                            commitSceneUpdate(preset);
+                            setPrompt(preset.prompt);
+                            setMath3dError(null);
+                          }}
+                          className={`px-3 py-2 rounded-xl border text-left text-xs font-medium transition-all cursor-pointer ${
+                            selected
+                              ? 'border-indigo-500 bg-indigo-50 text-indigo-950 dark:bg-indigo-950/55 dark:text-indigo-100 dark:border-indigo-400'
+                              : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] hover:border-indigo-400'
+                          }`}
+                        >
+                          <span className="line-clamp-2 leading-snug">{preset.title}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </>
+            )}
+
+            {inspectorTab === 'metrics' && (
+              <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 space-y-4 shadow-[0_2px_10px_rgba(28,25,23,0.04)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#B8B2A8]">
+                    Tọa độ Oxyz &amp; Độ dài tự tính
+                  </h3>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyMarkdownMetrics()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[11px] font-medium text-[#1C1917] dark:text-[#F2EFE9] cursor-pointer"
+                    >
+                      {copiedFormulaToast ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                      <span>{copiedFormulaToast ? 'Đã chép' : 'Chép MD'}</span>
+                    </button>
+                    {onSaveSceneToNotes && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSoftTap();
+                          onSaveSceneToNotes({
+                            title: `3D · ${currentScene.title}`,
+                            content: buildMath3DNoteMarkdown(currentScene),
+                          });
+                          setSavedNoteToast(true);
+                          window.setTimeout(() => setSavedNoteToast(false), 2200);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-[11px] font-semibold cursor-pointer"
+                      >
+                        {savedNoteToast ? <Check className="w-3 h-3" /> : <NotebookPen className="w-3 h-3" />}
+                        <span>{savedNoteToast ? 'Đã lưu Sổ tay' : 'Lưu Sổ tay'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Vertices Coordinates */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold text-[#57534E] dark:text-[#B8B2A8]">
+                    Các đỉnh ({currentScene.points.length})
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5 max-h-44 overflow-y-auto pr-0.5">
+                    {currentScene.points.map((pt) => (
+                      <div
+                        key={pt.id}
+                        className="px-2.5 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] flex items-center justify-between gap-1.5 text-[11px]"
+                      >
+                        <span className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                          {pt.label}
+                        </span>
+                        <span className="font-mono text-[#57534E] dark:text-[#C7C2BA] tabular-nums">
+                          ({pt.coords.map((v) => (Number.isInteger(v) ? v : Number(v.toFixed(2)))).join('; ')})
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Segment Lengths & Midpoints */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold text-[#57534E] dark:text-[#B8B2A8]">
+                    Độ dài đoạn thẳng &amp; Trung điểm ({segmentMetrics.length})
+                  </p>
+                  {segmentMetrics.length === 0 ? (
+                    <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
+                      Mô hình dạng mặt cong / điểm độc lập chưa có đoạn thẳng nối.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
+                      {segmentMetrics.map((sm) => (
+                        <div
+                          key={sm.id}
+                          className="px-2.5 py-2 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] flex items-center justify-between gap-2 text-[11px]"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[#1C1917] dark:text-[#F2EFE9] truncate">
+                              {sm.label} {sm.dashed ? '· nét đứt' : ''}
+                            </p>
+                            <p className="text-[10px] font-mono text-[#6B655E] dark:text-[#9B958C]">
+                              M = {sm.midpoint}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0 font-mono tabular-nums">
+                            <p className="font-semibold text-indigo-700 dark:text-indigo-300">
+                              {sm.lengthExact}
+                            </p>
+                            <p className="text-[10px] text-[#6B655E] dark:text-[#9B958C]">
+                              ≈ {sm.lengthDecimal}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {inspectorTab === 'saved' && (
+              <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 space-y-3 shadow-[0_2px_10px_rgba(28,25,23,0.04)]">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#B8B2A8]">
+                    Kho mô hình 3D đã lưu
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={handleSaveCurrentScene}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Bookmark className="w-3 h-3" />
+                    <span>Lưu hình hiện tại</span>
+                  </button>
+                </div>
+
+                {savedScenes.length === 0 ? (
+                  <div className="p-5 rounded-xl border border-dashed border-[#D8D3C8] dark:border-[#34322E] text-center space-y-2">
+                    <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
+                      Chưa có mô hình 3D nào được lưu trên máy. Khi gặp hình chóp hay bài toán Oxyz hay, anh bấm <strong>Lưu hình 3D</strong> để mở lại nhanh sau này nhé.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-[420px] overflow-y-auto pr-0.5">
+                    {savedScenes.map((item) => {
+                      const active = currentScene.id === item.id;
+                      return (
+                        <div
+                          key={item.id}
+                          className={`p-3 rounded-xl border flex items-start justify-between gap-2 ${
+                            active
+                              ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40'
+                              : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playSoftTap();
+                              commitSceneUpdate(item.scene);
+                              setPrompt(item.scene.prompt || '');
+                              setMath3dError(null);
+                            }}
+                            className="flex-1 min-w-0 text-left space-y-1 cursor-pointer"
+                          >
+                            <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] line-clamp-2">
+                              {item.title}
+                            </p>
+                            <p className="text-[10.5px] text-[#6B655E] dark:text-[#9B958C] tabular-nums">
+                              {item.scene.points.length} đỉnh · {item.scene.segments.length} đoạn ·{' '}
+                              {new Date(item.savedAt).toLocaleDateString('vi-VN')}
+                            </p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSavedScene(item.id)}
+                            className="p-1.5 rounded-lg text-[#8A837A] hover:text-rose-600 cursor-pointer shrink-0"
+                            aria-label="Xóa mô hình 3D đã lưu"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </section>
             )}
           </aside>

@@ -115,9 +115,7 @@ export function applyMoodThemeToDocument(mood: MoodThemeId): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.setAttribute('data-mood', mood);
-  if (mood === 'starlight') {
-    root.classList.add('dark');
-  } else {
-    root.classList.remove('dark');
-  }
+  const isDark = mood === 'starlight';
+  root.classList.toggle('dark', isDark);
+  root.style.colorScheme = isDark ? 'dark' : 'light';
 }

@@ -57,6 +57,7 @@ export type ActiveTab =
   | 'research'
   | 'voice'
   | 'subjects'
+  | 'skills'
   | 'notes'
   | 'library'
   | 'google'
@@ -834,6 +835,36 @@ export interface SubjectItem {
   customLessons: SubjectCustomLesson[];
   matchKeywords: string[];
   createdAt: string;
+}
+
+export type SkillCategory =
+  | 'communication'
+  | 'thinking'
+  | 'productivity'
+  | 'tech-tools'
+  | 'career'
+  | 'other';
+
+export interface SkillMilestone {
+  id: string;
+  title: string;
+  note?: string;
+  completed: boolean;
+  createdAt: string;
+}
+
+export interface SkillTrack {
+  id: string;
+  name: string;
+  category: SkillCategory;
+  targetOutcome: string;
+  description: string;
+  icon: string;
+  colorToken: SubjectColorToken;
+  milestones: SkillMilestone[];
+  practiceLog: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export type VoiceCoachScenario =

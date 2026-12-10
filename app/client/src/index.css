@@ -154,6 +154,26 @@ html[data-mood="starlight"] {
   color: var(--text-secondary-readable);
 }
 
+/* Paper (☕ Giấy Ấm — Explicit light restoration when leaving Dark Mode) */
+html[data-mood="paper"]:not(.dark) body,
+html[data-mood="paper"]:not(.dark) .bg-\[\#F7F6F2\],
+html[data-mood="paper"]:not(.dark) .bg-\[\#F7F6F2\]\/95 {
+  background-color: var(--mood-canvas);
+}
+
+html[data-mood="paper"]:not(.dark) .bg-\[\#F2F0EA\] {
+  background-color: var(--mood-sidebar);
+}
+
+html[data-mood="paper"]:not(.dark) .bg-\[\#FFFFFF\],
+html[data-mood="paper"]:not(.dark) .bg-white {
+  background-color: var(--mood-surface);
+}
+
+html[data-mood="paper"]:not(.dark) .text-\[\#1C1917\] {
+  color: var(--mood-ink);
+}
+
 /* Moss (🌲 Rừng Rêu — Light sage paper) cohesive surface & contrast mapping */
 html[data-mood="moss"] body,
 html[data-mood="moss"] .bg-\[\#F7F6F2\],
@@ -286,8 +306,13 @@ html[data-mood="starlight"].dark .dark\:bg-\[\#151513\] {
 }
 
 html[data-mood="starlight"].dark .dark\:bg-\[\#1A1A18\],
-html[data-mood="starlight"].dark .dark\:bg-\[\#1C1B19\] {
+html[data-mood="starlight"].dark .dark\:bg-\[\#1C1B19\],
+html[data-mood="starlight"].dark .bg-white {
   background-color: var(--mood-surface);
+}
+
+html[data-mood="starlight"].dark .text-\[\#1C1917\]:not(.dark\:text-\[\#121211\]):not(.dark\:text-\[\#141312\]) {
+  color: var(--mood-ink);
 }
 
 html[data-mood="starlight"].dark .dark\:bg-\[\#1E1C19\],

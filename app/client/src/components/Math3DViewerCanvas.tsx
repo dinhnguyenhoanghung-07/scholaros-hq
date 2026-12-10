@@ -7,9 +7,12 @@ import {
   Eye,
   Grid,
   Maximize2,
+  Minimize2,
+  Moon,
   Play,
   Pause,
   RotateCcw,
+  Sun,
   Tag,
   ZoomIn,
   ZoomOut,
@@ -24,6 +27,7 @@ interface Math3DViewerCanvasProps {
   compact?: boolean;
   workspaceMode?: boolean;
   hideTheory?: boolean;
+  extraToolbarAction?: React.ReactNode;
   onCaptureSnapshot?: (dataUrl: string, scene: Math3DSceneSpec) => void;
   onExpandStudio?: (scene: Math3DSceneSpec) => void;
 }
@@ -189,6 +193,7 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
   compact = false,
   workspaceMode = false,
   hideTheory = false,
+  extraToolbarAction,
   onCaptureSnapshot,
   onExpandStudio,
 }) => {
@@ -203,6 +208,11 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
   const [showLabels, setShowLabels] = useState(true);
   const [xray, setXray] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
+  const [stageTheme, setStageTheme] = useState<'auto' | 'dark' | 'light'>('auto');
+  const [appIsDark, setAppIsDark] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false
+  );
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [sliderVal, setSliderVal] = useState<number>(
     scene.sliderParam ? scene.sliderParam.initial : 0
   );
@@ -222,6 +232,28 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
       setSliderVal(scene.sliderParam.initial);
     }
   }, [scene]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const syncDark = () => {
+      setAppIsDark(document.documentElement.classList.contains('dark'));
+    };
+    syncDark();
+    const obs = new MutationObserver(syncDark);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-mood'] });
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isFullscreen]);
 
   useEffect(() => {
     if (!autoRotate) return;
@@ -253,7 +285,13 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
     if (!canvas || !container) return;
     const rect = container.getBoundingClientRect();
     const cssW = Math.max(260, Math.floor(rect.width));
-    const cssH = compact ? 290 : workspaceMode ? 480 : 410;
+    const cssH = isFullscreen
+      ? Math.max(480, Math.floor((typeof window !== 'undefined' ? window.innerHeight : 760) - 180))
+      : compact
+      ? 290
+      : workspaceMode
+      ? 450
+      : 410;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
 
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
@@ -266,17 +304,16 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dark =
-      typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+    const dark = stageTheme === 'dark' ? true : stageTheme === 'light' ? false : appIsDark;
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Subtle paper / slate gradient backdrop
+    // Crisp architectural paper or deep midnight 3D stage gradient
     const bgGrad = ctx.createLinearGradient(0, 0, 0, cssH);
     if (dark) {
-      bgGrad.addColorStop(0, '#161513');
-      bgGrad.addColorStop(1, '#100F0E');
+      bgGrad.addColorStop(0, '#0F172A');
+      bgGrad.addColorStop(1, '#111827');
     } else {
       bgGrad.addColorStop(0, '#FDFCF9');
       bgGrad.addColorStop(1, '#F5F2EB');
@@ -399,6 +436,7 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
       }
     }
 
+    const crossSectionEdgeZones: LabelRect[] = [];
     // 3. Polyhedron & Cross-section faces
     for (const face of scene.faces) {
       const pts: [number, number, number][] = [];
@@ -408,6 +446,18 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
       }
       if (pts.length < 3) continue;
       const proj = pts.map(project);
+      if (face.isCrossSection) {
+        for (let idx = 0; idx < proj.length; idx++) {
+          const pCur = proj[idx];
+          const pNxt = proj[(idx + 1) % proj.length];
+          crossSectionEdgeZones.push({
+            x: (pCur.sx + pNxt.sx) / 2 - 7,
+            y: (pCur.sy + pNxt.sy) / 2 - 7,
+            w: 14,
+            h: 14,
+          });
+        }
+      }
       const avgDepth = proj.reduce((sum, p) => sum + p.depth, 0) / proj.length;
       const fillColor = face.color || (face.isCrossSection ? '#10B981' : '#6366F1');
       const alpha = xray
@@ -706,8 +756,8 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
               priority: 3,
               anchorX: (prA.sx + prB.sx) / 2,
               anchorY: (prA.sy + prB.sy) / 2,
-              preferDx: 0.5,
-              preferDy: -0.8,
+              preferDx: -1,
+              preferDy: -0.25,
               text: seg.label,
               font: '600 11px "Be Vietnam Pro", system-ui, sans-serif',
               accentColor: seg.color,
@@ -792,8 +842,9 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
     const placedRects: LabelRect[] = [
       // Bottom corner HUD hint zone
       { x: 8, y: cssH - 26, w: 260, h: 22 },
-      // Exclude vertex dot centers so labels never sit directly over a point
+      // Exclude vertex dot centers & cross-section edge midpoints so labels never sit over dots or MNPQ borders
       ...projectedPts.map(({ pr }) => ({ x: pr.sx - 6, y: pr.sy - 6, w: 12, h: 12 })),
+      ...crossSectionEdgeZones,
     ];
     if (workspaceMode) {
       placedRects.push({ x: 8, y: 8, w: Math.min(cssW - 16, 340), h: 42 });
@@ -884,7 +935,23 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
     ctx.restore();
 
     ctx.restore();
-  }, [compact, pitch, pointMap, scene, showAxes, showGrid, showLabels, sliderVal, workspaceMode, xray, yaw, zoom]);
+  }, [
+    appIsDark,
+    compact,
+    isFullscreen,
+    pitch,
+    pointMap,
+    scene,
+    showAxes,
+    showGrid,
+    showLabels,
+    sliderVal,
+    stageTheme,
+    workspaceMode,
+    xray,
+    yaw,
+    zoom,
+  ]);
 
   useEffect(() => {
     renderCanvas();
@@ -967,10 +1034,40 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
     }
   };
 
+  const resolvedStageDark =
+    stageTheme === 'dark' ? true : stageTheme === 'light' ? false : appIsDark;
+
+  const handleCanvasKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    const step = 0.1;
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setAutoRotate(false);
+      setYaw((y) => y - step);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setAutoRotate(false);
+      setYaw((y) => y + step);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setAutoRotate(false);
+      setPitch((p) => Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, p + step)));
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setAutoRotate(false);
+      setPitch((p) => Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, p - step)));
+    }
+  };
+
   return (
-    <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden shadow-[0_2px_10px_rgba(28,25,23,0.04)]">
+    <div
+      className={
+        isFullscreen
+          ? 'fixed inset-3 sm:inset-5 z-50 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] flex flex-col overflow-hidden shadow-2xl'
+          : 'rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden shadow-[0_2px_10px_rgba(28,25,23,0.04)]'
+      }
+    >
       {/* Header bar */}
-      <div className="px-3.5 py-2.5 border-b border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#161513] flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3.5 py-2.5 border-b border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#161513] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200 border border-indigo-200/80 dark:border-indigo-800/60">
@@ -982,52 +1079,59 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
           </div>
         </div>
 
-        {!workspaceMode && (
-          <div className="flex items-center gap-1 flex-wrap">
-            {(['3d', 'oxy', 'oxz', 'oyz'] as const).map((view) => (
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {workspaceMode && (
+            <span className="text-[10.5px] font-mono px-2 py-0.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA]">
+              {scene.points.length} đỉnh · {scene.segments.length} đoạn · {scene.faces.length} mặt
+            </span>
+          )}
+          {!workspaceMode && (
+            <>
+              {(['3d', 'oxy', 'oxz', 'oyz'] as const).map((view) => (
+                <button
+                  key={view}
+                  type="button"
+                  onClick={() => setViewPreset(view)}
+                  className="px-2 py-1 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[10px] font-semibold text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] uppercase cursor-pointer"
+                  title={`Góc nhìn ${view.toUpperCase()}`}
+                >
+                  {view === '3d' ? '3D chuẩn' : view}
+                </button>
+              ))}
               <button
-                key={view}
                 type="button"
-                onClick={() => setViewPreset(view)}
-                className="px-2 py-1 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[10px] font-semibold text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] uppercase cursor-pointer"
-                title={`Góc nhìn ${view.toUpperCase()}`}
+                onClick={() => setZoom((z) => Math.min(2.6, Number((z + 0.15).toFixed(2))))}
+                className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
+                title="Phóng to"
+                aria-label="Phóng to"
               >
-                {view === '3d' ? '3D chuẩn' : view}
+                <ZoomIn className="w-3.5 h-3.5" />
               </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.min(2.6, Number((z + 0.15).toFixed(2))))}
-              className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
-              title="Phóng to"
-              aria-label="Phóng to"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.15).toFixed(2))))}
-              className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
-              title="Thu nhỏ"
-              aria-label="Thu nhỏ"
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewPreset('3d')}
-              className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
-              title="Đặt lại góc nhìn 3D"
-              aria-label="Đặt lại góc nhìn 3D"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.15).toFixed(2))))}
+                className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
+                title="Thu nhỏ"
+                aria-label="Thu nhỏ"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewPreset('3d')}
+                className="p-1.5 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#22201D] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] cursor-pointer"
+                title="Đặt lại góc nhìn 3D"
+                aria-label="Đặt lại góc nhìn 3D"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Canvas stage */}
-      <div ref={containerRef} className="relative w-full select-none">
+      <div ref={containerRef} className="relative w-full select-none flex-1 min-h-0">
         {workspaceMode && (
           <div className="absolute top-3 left-3 z-10 inline-flex items-center gap-1 flex-wrap px-2 py-1 rounded-xl bg-white/95 dark:bg-[#1C1B19]/95 border border-[#E6E2DA] dark:border-[#2D2B28] shadow-sm">
             {(['3d', 'oxy', 'oxz', 'oyz'] as const).map((view) => (
@@ -1051,6 +1155,9 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
+            <span className="text-[10px] font-mono tabular-nums text-[#57534E] dark:text-[#C7C2BA] px-0.5">
+              {Math.round(zoom * 100)}%
+            </span>
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.15).toFixed(2))))}
@@ -1069,16 +1176,35 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
+            <span className="w-px h-4 bg-[#E6E2DA] dark:bg-[#2D2B28] mx-0.5" />
+            <button
+              type="button"
+              onClick={() => {
+                playSoftTap();
+                setIsFullscreen((v) => !v);
+              }}
+              className="p-1 rounded-lg text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#FAF9F6] dark:hover:bg-[#262420] cursor-pointer"
+              title={isFullscreen ? 'Thu nhỏ khung 3D (Esc)' : 'Phóng toàn màn hình 3D'}
+              aria-label={isFullscreen ? 'Thu nhỏ khung 3D' : 'Phóng toàn màn hình 3D'}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
+            </button>
           </div>
         )}
         <canvas
           ref={canvasRef}
+          tabIndex={0}
+          onKeyDown={handleCanvasKeyDown}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onWheel={handleWheel}
-          className="block w-full cursor-grab active:cursor-grabbing touch-none"
+          className="block w-full cursor-grab active:cursor-grabbing touch-none focus:outline-none"
         />
         {capturedToast && (
           <div className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold shadow-md">
@@ -1172,9 +1298,26 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
             {autoRotate ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
             <span>Xoay</span>
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              playSoftTap();
+              setStageTheme(resolvedStageDark ? 'light' : 'dark');
+            }}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border cursor-pointer ${
+              resolvedStageDark
+                ? 'border-slate-500/70 bg-slate-900 text-slate-100'
+                : 'border-[#E6E2DA] bg-[#FAF9F6] text-[#1C1917]'
+            }`}
+            title="Đổi nền sân khấu 3D (Nền đêm sâu <-> Giấy sáng) độc lập với giao diện web"
+          >
+            {resolvedStageDark ? <Moon className="w-3 h-3" /> : <Sun className="w-3 h-3" />}
+            <span>{resolvedStageDark ? 'Nền đêm' : 'Nền sáng'}</span>
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {extraToolbarAction}
           {onCaptureSnapshot && (
             <button
               type="button"

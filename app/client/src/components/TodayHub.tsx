@@ -1692,7 +1692,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
             <div className="pt-5 border-t border-[#EFECE6] dark:border-[#262422] space-y-3.5">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                  Môn học của {anhLower}
+                  Giáo trình của {anhLower}
                 </h3>
                 <button
                   type="button"
@@ -1706,13 +1706,13 @@ export const TodayHub: React.FC<TodayHubProps> = ({
 
               {activeSubjects.length === 0 ? (
                 <div className="py-3 flex items-center justify-between gap-3 text-xs text-[#6B655E] dark:text-[#9B958C]">
-                  <span>Chưa có môn học nào trong lộ trình của {anhLower}.</span>
+                  <span>Chưa có giáo trình nào trong lộ trình của {anhLower}.</span>
                   <button
                     type="button"
                     onClick={() => onNavigate('subjects')}
                     className="font-medium text-[#1C1917] dark:text-[#F2EFE9] underline underline-offset-4 whitespace-nowrap cursor-pointer"
                   >
-                    Thêm môn học
+                    Thêm giáo trình
                   </button>
                 </div>
               ) : (

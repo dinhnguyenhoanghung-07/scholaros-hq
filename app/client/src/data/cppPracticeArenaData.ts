@@ -9,6 +9,8 @@ export type CppArenaTopicId =
   | 'two-pointers-window'
   | 'strings-advanced'
   | 'struct-stl'
+  | 'hash-unordered'
+  | 'backtrack-memo'
   | 'matrix-backtrack-dp';
 
 export type CppArenaDifficulty = 'easy' | 'medium' | 'hard';
@@ -94,17 +96,31 @@ export const CPP_ARENA_TOPICS: CppArenaTopicMeta[] = [
   },
   {
     id: 'struct-stl',
-    stageLabel: 'Chặng 8',
-    shortLabel: 'Struct & STL',
-    title: 'Struct, Sắp xếp tùy chỉnh & STL',
-    description: 'So sánh struct với std::sort và ứng dụng vector, map, set, stack chuẩn C++17.',
+    stageLabel: 'Chặng 8a',
+    shortLabel: 'Struct & 5 STL lõi',
+    title: 'Struct, Comparator & 5 STL cốt lõi',
+    description: 'Strict Weak Ordering std::sort cùng vector, pair, map/set, stack/queue & priority_queue.',
+  },
+  {
+    id: 'hash-unordered',
+    stageLabel: 'Chặng 8b',
+    shortLabel: 'Hash & unordered_map',
+    title: 'Bảng băm unordered_map & Custom Hash chống TLE',
+    description: 'Two Sum O(N), Prefix Sum + Hash, nén khóa 64-bit và chống Hash Collision bằng splitmix64.',
+  },
+  {
+    id: 'backtrack-memo',
+    stageLabel: 'Chặng 9a',
+    shortLabel: 'Quay lui & Memo',
+    title: 'Quay lui (Backtracking) & Đệ quy có nhớ',
+    description: 'Sinh tập con, hoán vị, cắt tỉa nhánh cận và Top-down Memoization (memo = -1).',
   },
   {
     id: 'matrix-backtrack-dp',
-    stageLabel: 'Chặng 9',
-    shortLabel: 'Ma trận, Quay lui & DP',
-    title: 'Ma trận nâng cao, Quay lui & Quy hoạch động',
-    description: 'Nhân ma trận, duyệt xoắn ốc, loang DFS/BFS đếm đảo, sinh hoán vị và Balo 0/1.',
+    stageLabel: 'Chặng 9b',
+    shortLabel: 'Bottom-up DP & Contest',
+    title: 'Ma trận nâng cao, Bottom-up DP & Contest',
+    description: 'Nhân ma trận, BFS/DFS đếm đảo, Balo 0/1 duyệt ngược, Coin Change & LIS.',
   },
 ];
 
@@ -117,7 +133,9 @@ export const CPP_ARENA_TOPIC_MAP: Record<CppArenaTopicId, CppArenaTopicMeta> = {
   'two-pointers-window': CPP_ARENA_TOPICS[5],
   'strings-advanced': CPP_ARENA_TOPICS[6],
   'struct-stl': CPP_ARENA_TOPICS[7],
-  'matrix-backtrack-dp': CPP_ARENA_TOPICS[8],
+  'hash-unordered': CPP_ARENA_TOPICS[8],
+  'backtrack-memo': CPP_ARENA_TOPICS[9],
+  'matrix-backtrack-dp': CPP_ARENA_TOPICS[10],
 };
 
 export const CPP_ARENA_PROBLEMS: CppArenaProblem[] = [
@@ -3569,5 +3587,659 @@ int main() {
 }
 `,
     complexity: 'Thời gian $O(N \\cdot W)$, Bộ nhớ $O(W)$',
+  },
+
+  // ============================================================================
+  // CHẶNG 8b — HASH TABLE & BẪY UNORDERED_MAP (4 BÀI)
+  // ============================================================================
+  {
+    id: 'cpp-s8b-01',
+    order: 46,
+    title: 'Đếm cặp tổng bằng K (Hash Table O(N))',
+    topic: 'hash-unordered',
+    difficulty: 'easy',
+    statement:
+      'Cho $n$ số nguyên ($1 \\le n \\le 10^5$, $|a_i| \\le 10^9$) và số nguyên $K$. Đếm số cặp chỉ số $(i < j)$ thỏa $a_i + a_j = K$.',
+    inputFormat: 'Dòng 1 chứa $n, K$. Dòng 2 chứa $n$ số nguyên.',
+    outputFormat: 'Một số nguyên `long long` là số cặp tìm được.',
+    constraints: '$1 \\le n \\le 10^5$, $|a_i|, |K| \\le 10^9$. Phải dùng `CustomHash` + `reserve`.',
+    starterCode: `#include <iostream>
+#include <unordered_map>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n; long long k;
+    if (!(cin >> n >> k)) return 0;
+    // TODO: Đếm cặp i < j có a[i] + a[j] == k
+    return 0;
+}
+`,
+    sampleInput: '5 6\n1 5 7 -1 5',
+    sampleOutput: '3',
+    testCases: [
+      { label: 'Mẫu chuẩn', input: '5 6\n1 5 7 -1 5', expectedOutput: '3' },
+      { label: 'Toàn phần tử giống nhau', input: '4 10\n5 5 5 5', expectedOutput: '6' },
+      { label: 'Số âm lớn', input: '6 0\n-1000000000 1000000000 0 0 -1000000000 1000000000', expectedOutput: '5' },
+    ],
+    hints: [
+      'Dùng `unordered_map<long long, long long>` với `reserve(n * 2)`.',
+      'Khi đọc `x`, cộng `cnt[k - x]` vào đáp án (dùng `.find()` để tránh chèn rác) trước rồi mới `cnt[x]++`.',
+      'Gắn `CustomHash splitmix64` để chống test hack hash collision.',
+    ],
+    solutionCode: `#include <iostream>
+#include <unordered_map>
+#include <chrono>
+using namespace std;
+
+struct CustomHash {
+    static uint64_t splitmix64(uint64_t x) {
+        x += 0x9e3779b97f4a7c15ULL;
+        x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+        x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+        return x ^ (x >> 31);
+    }
+    size_t operator()(uint64_t x) const {
+        static const uint64_t R = chrono::steady_clock::now().time_since_epoch().count();
+        return splitmix64(x + R);
+    }
+};
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n; long long k;
+    if (!(cin >> n >> k)) return 0;
+    unordered_map<long long, long long, CustomHash> cnt;
+    cnt.reserve(static_cast<size_t>(n) * 2 + 1);
+    long long ans = 0;
+    for (int i = 0; i < n; ++i) {
+        long long x; cin >> x;
+        auto it = cnt.find(k - x);
+        if (it != cnt.end()) ans += it->second;
+        cnt[x]++;
+    }
+    cout << ans << "\\n";
+    return 0;
+}
+`,
+    complexity: 'Thời gian $O(N)$, Bộ nhớ $O(N)$',
+  },
+  {
+    id: 'cpp-s8b-02',
+    order: 47,
+    title: 'Đếm số đoạn con có tổng đúng bằng K (Prefix + Hash)',
+    topic: 'hash-unordered',
+    difficulty: 'medium',
+    statement:
+      'Cho mảng $n$ số nguyên ($1 \\le n \\le 10^5$, có thể chứa số âm) và số $K$. Hãy đếm **số lượng đoạn con liên tiếp `[L..R]`** có tổng phần tử đúng bằng $K$.',
+    inputFormat: 'Dòng 1: $n, K$. Dòng 2: $n$ số nguyên.',
+    outputFormat: 'Một số `long long` là số lượng đoạn con thỏa mãn.',
+    constraints: '$|a_i| \\le 10^9$. Có số âm nên Two Pointers KHÔNG dùng được!',
+    starterCode: `#include <iostream>
+#include <unordered_map>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n; long long k;
+    if (!(cin >> n >> k)) return 0;
+    // TODO: Prefix Sum + unordered_map lưu tần suất pref đã xuất hiện
+    return 0;
+}
+`,
+    sampleInput: '5 0\n1 -1 1 -1 1',
+    sampleOutput: '6',
+    testCases: [
+      { label: 'Xen kẽ 1, -1 tổng 0', input: '5 0\n1 -1 1 -1 1', expectedOutput: '6' },
+      { label: 'Mảng toàn 0', input: '4 0\n0 0 0 0', expectedOutput: '10' },
+      { label: 'Số âm và K bất kỳ', input: '5 7\n3 4 7 2 -3', expectedOutput: '2' },
+    ],
+    hints: [
+      'Gọi `pref` là tổng từ đầu đến `i`. Tổng đoạn `(j..i]` bằng `K` tương đương `pref[j] = pref - K`.',
+      'Khởi tạo `cnt[0] = 1` ngay trước vòng lặp (đại diện đoạn bắt đầu từ vị trí 0).',
+      'Dùng `.find(pref - k)` cộng vào `ans` trước khi tăng `cnt[pref]++`.',
+    ],
+    solutionCode: `#include <iostream>
+#include <unordered_map>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n; long long k;
+    if (!(cin >> n >> k)) return 0;
+    unordered_map<long long, long long> cnt;
+    cnt.reserve(static_cast<size_t>(n) * 2 + 1);
+    cnt[0] = 1;
+    long long pref = 0, ans = 0;
+    for (int i = 0; i < n; ++i) {
+        long long x; cin >> x;
+        pref += x;
+        auto it = cnt.find(pref - k);
+        if (it != cnt.end()) ans += it->second;
+        cnt[pref]++;
+    }
+    cout << ans << "\\n";
+    return 0;
+}
+`,
+    complexity: 'Thời gian $O(N)$, Bộ nhớ $O(N)$',
+  },
+  {
+    id: 'cpp-s8b-03',
+    order: 48,
+    title: 'Đoạn con liên tiếp dài nhất không trùng phần tử',
+    topic: 'hash-unordered',
+    difficulty: 'medium',
+    statement:
+      'Cho $n$ số nguyên ($1 \\le n \\le 10^5$, $|a_i| \\le 10^9$). Tìm độ dài đoạn con liên tiếp dài nhất sao cho mọi giá trị trong đoạn xuất hiện tối đa 1 lần.',
+    inputFormat: 'Dòng 1: $n$. Dòng 2: $n$ số nguyên.',
+    outputFormat: 'Độ dài lớn nhất tìm được.',
+    constraints: 'Giá trị tới $10^9$ nên không thể dùng mảng đánh dấu `cnt[10^9]`.',
+    starterCode: `#include <iostream>
+#include <unordered_map>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n;
+    if (!(cin >> n)) return 0;
+    // TODO: Cửa sổ trượt + unordered_map lastPos
+    return 0;
+}
+`,
+    sampleInput: '8\n1 2 1 3 2 7 4 2',
+    sampleOutput: '5',
+    testCases: [
+      { label: 'Mẫu chuẩn', input: '8\n1 2 1 3 2 7 4 2', expectedOutput: '5' },
+      { label: 'Toàn khác nhau', input: '4\n10 20 30 40', expectedOutput: '4' },
+      { label: 'Toàn giống nhau', input: '4\n7 7 7 7', expectedOutput: '1' },
+    ],
+    hints: [
+      'Duy trì cửa sổ `[left..right]` và `unordered_map<long long, int> lastPos`.',
+      'Khi thấy `x` có `lastPos[x] >= left`, cập nhật `left = lastPos[x] + 1`.',
+      'Cập nhật `lastPos[x] = right` và `best = max(best, right - left + 1)`.',
+    ],
+    solutionCode: `#include <iostream>
+#include <unordered_map>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n;
+    if (!(cin >> n)) return 0;
+    unordered_map<long long, int> lastPos;
+    lastPos.reserve(static_cast<size_t>(n) * 2 + 1);
+    int left = 0, best = 0;
+    for (int right = 0; right < n; ++right) {
+        long long x; cin >> x;
+        auto it = lastPos.find(x);
+        if (it != lastPos.end() && it->second >= left) left = it->second + 1;
+        lastPos[x] = right;
+        best = max(best, right - left + 1);
+    }
+    cout << best << "\\n";
+    return 0;
+}
+`,
+    complexity: 'Thời gian $O(N)$, Bộ nhớ $O(N)$',
+  },
+  {
+    id: 'cpp-s8b-04',
+    order: 49,
+    title: 'Đếm số điểm lưới 2D phân biệt (Nén Pair 64-bit)',
+    topic: 'hash-unordered',
+    difficulty: 'easy',
+    statement:
+      'Cho $n$ tọa độ nguyên $(x_i, y_i)$ ($|x_i|, |y_i| \\le 10^9$). Có nhiều điểm trùng nhau. Hãy đếm xem có bao nhiêu **tọa độ phân biệt** mà không dùng `std::set` $O(N\\log N)$.',
+    inputFormat: 'Dòng 1: $n$. $n$ dòng sau mỗi dòng gồm 2 số $x_i, y_i$.',
+    outputFormat: 'Một số nguyên là số điểm phân biệt.',
+    constraints: '$1 \\le n \\le 10^5$, chú ý tọa độ có thể âm.',
+    starterCode: `#include <iostream>
+#include <unordered_set>
+#include <cstdint>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n;
+    if (!(cin >> n)) return 0;
+    // TODO: Nén (x, y) sang uint64_t bằng uint32_t rồi đưa vào unordered_set
+    return 0;
+}
+`,
+    sampleInput: '5\n-3 5\n1 2\n-3 5\n0 -1\n1 2',
+    sampleOutput: '3',
+    testCases: [
+      { label: 'Có điểm trùng và âm', input: '5\n-3 5\n1 2\n-3 5\n0 -1\n1 2', expectedOutput: '3' },
+      { label: 'Bẫy dấu âm trên y', input: '3\n1 -1\n0 -1\n1 -1', expectedOutput: '2' },
+    ],
+    hints: [
+      '`unordered_set<pair<int,int>>` không biên dịch được nếu thiếu hàm băm cho `pair`.',
+      'Nén thành số 64-bit không dấu: `(uint64_t(uint32_t(x)) << 32) | uint32_t(y)`.',
+      'Phải ép `uint32_t(y)` trước để tránh bit dấu của số âm lấp đầy 32 bit cao.',
+    ],
+    solutionCode: `#include <iostream>
+#include <unordered_set>
+#include <cstdint>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n;
+    if (!(cin >> n)) return 0;
+    unordered_set<uint64_t> seen;
+    seen.reserve(static_cast<size_t>(n) * 2 + 1);
+    for (int i = 0; i < n; ++i) {
+        int x, y; cin >> x >> y;
+        uint64_t key = (static_cast<uint64_t>(static_cast<uint32_t>(x)) << 32) |
+                        static_cast<uint32_t>(y);
+        seen.insert(key);
+    }
+    cout << seen.size() << "\\n";
+    return 0;
+}
+`,
+    complexity: 'Thời gian $O(N)$, Bộ nhớ $O(N)$',
+  },
+
+  // ============================================================================
+  // CHẶNG 9a — QUAY LUI (BACKTRACKING) & ĐỆ QUY CÓ NHỚ (3 BÀI)
+  // ============================================================================
+  {
+    id: 'cpp-s9a-01',
+    order: 50,
+    title: 'Quay lui: Đếm số tập con tổng bằng S',
+    topic: 'backtrack-memo',
+    difficulty: 'easy',
+    statement:
+      'Cho $n$ số nguyên dương ($1 \\le n \\le 20$) và tổng mục tiêu $S$. Đếm số tập con có tổng đúng bằng $S$ bằng Quay lui + cắt tỉa nhánh cận.',
+    inputFormat: 'Dòng 1: $n, S$. Dòng 2: $n$ số nguyên dương.',
+    outputFormat: 'Số lượng tập con có tổng bằng $S$.',
+    constraints: '$S = 0$ tính tập rỗng là `1` cách.',
+    starterCode: `#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n; long long S;
+    if (!(cin >> n >> S)) return 0;
+    vector<long long> a(n);
+    for (int i = 0; i < n; ++i) cin >> a[i];
+    // TODO: Quay lui dfs(idx, curSum)
+    return 0;
+}
+`,
+    sampleInput: '4 5\n1 2 3 2',
+    sampleOutput: '3',
+    testCases: [
+      { label: 'Mẫu chuẩn', input: '4 5\n1 2 3 2', expectedOutput: '3' },
+      { label: 'Tổng S = 0', input: '3 0\n1 2 3', expectedOutput: '1' },
+      { label: 'Không có cách nào', input: '3 10\n2 2 2', expectedOutput: '0' },
+    ],
+    hints: [
+      'Ở mỗi phần tử `a[idx]`, thử 2 nhánh: không chọn và chọn.',
+      'Nếu `curSum > S` (vì mọi phần tử $> 0$), return cắt tỉa ngay.',
+      'Tại `idx == n`, tăng đáp án nếu `curSum == S`.',
+    ],
+    solutionCode: `#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n; long long S;
+    if (!(cin >> n >> S)) return 0;
+    vector<long long> a(n);
+    for (int i = 0; i < n; ++i) cin >> a[i];
+    long long ans = 0;
+    auto dfs = [&](auto& self, int idx, long long cur) -> void {
+        if (cur > S) return;
+        if (idx == n) {
+            if (cur == S) ans++;
+            return;
+        }
+        self(self, idx + 1, cur);
+        self(self, idx + 1, cur + a[idx]);
+    };
+    dfs(dfs, 0, 0);
+    cout << ans << "\\n";
+    return 0;
+}
+`,
+    complexity: 'Thời gian $O(2^N)$ với $N \\le 20$',
+  },
+  {
+    id: 'cpp-s9a-02',
+    order: 51,
+    title: 'Quay lui sinh mọi dãy ngoặc đúng độ dài 2N',
+    topic: 'backtrack-memo',
+    difficulty: 'medium',
+    statement:
+      'Cho số nguyên $n$ ($1 \\le n \\le 8$). Hãy liệt kê theo **thứ tự từ điển** tất cả các xâu dấu ngoặc hợp lệ gồm đúng $n$ dấu `(` và $n$ dấu `)`.',
+    inputFormat: 'Một số nguyên $n$.',
+    outputFormat: 'Mỗi xâu ngoặc hợp lệ trên một dòng theo thứ tự từ điển (kí tự `(` nhỏ hơn `)`).',
+    constraints: '$1 \\le n \\le 8$.',
+    starterCode: `#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    int n;
+    if (!(cin >> n)) return 0;
+    // TODO: Quay lui theo dõi số ngoặc mở (open < n) và đóng (close < open)
+    return 0;
+}
+`,
+    sampleInput: '2',
+    sampleOutput: '(())\n()()',
+    testCases: [
+      { label: 'n = 2', input: '2', expectedOutput: '(())\n()()' },
+      { label: 'n = 3', input: '3', expectedOutput: '((()))\n(()())\n(())()\n()(())\n()()()' },
+    ],
+    hints: [
+      'Duy trì 2 bộ đếm: `open` (số `(` đã đặt) và `close` (số `)` đã đặt).',
+      'Thử đặt `(` trước (nếu `open < n`) rồi hoàn tác `pop_back()`, sau đó mới thử `)` (chỉ khi `close < open`).',
+      'Nhờ thứ tự `(` trước `)` nên kết quả tự động đúng thứ tự từ điển!',
+    ],
+    solutionCode: `#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    int n;
+    if (!(cin >> n)) return 0;
+    string cur;
+    auto dfs = [&](auto& self, int open, int close) -> void {
+        if (static_cast<int>(cur.size()) == 2 * n) {
+            cout << cur << "\\n";
+            return;
+        }
+        if (open < n) {
+            cur.push_back('(');
+            self(self, open + 1, close);
+            cur.pop_back();
+        }
+        if (close < open) {
+            cur.push_back(')');
+            self(self, open, close + 1);
+            cur.pop_back();
+        }
+    };
+    dfs(dfs, 0, 0);
+    return 0;
+}
+`,
+    complexity: 'Thời gian $O(\\frac{4^N}{\\sqrt{N}})$ (số Catalan)',
+  },
+  {
+    id: 'cpp-s9a-03',
+    order: 52,
+    title: 'Đệ quy có nhớ (Memoization): Đường đi lưới tránh vật cản',
+    topic: 'backtrack-memo',
+    difficulty: 'medium',
+    statement:
+      'Cho lưới $m \\times n$ ($1 \\le m, n \\le 100$) gồm `.` (đi được) và `#` (tường chắn). Từ ô `(0, 0)` chỉ được đi xuống hoặc sang phải. Đếm số đường đi tới `(m-1, n-1)` chia dư $10^9 + 7$ bằng Top-down DP (`memo = -1`).',
+    inputFormat: 'Dòng 1: $m, n$. $m$ dòng sau mỗi dòng $n$ ký tự `.` hoặc `#`.',
+    outputFormat: 'Số đường đi modulo $10^9 + 7$.',
+    constraints: 'Nếu ô `(0,0)` hoặc `(m-1,n-1)` là `#`, đáp án là `0`.',
+    starterCode: `#include <iostream>
+#include <vector>
+#include <string>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int m, n;
+    if (!(cin >> m >> n)) return 0;
+    vector<string> grid(m);
+    for (int i = 0; i < m; ++i) cin >> grid[i];
+    // TODO: Đệ quy có nhớ khởi tạo memo = -1
+    return 0;
+}
+`,
+    sampleInput: '3 3\n...\n.#.\n...',
+    sampleOutput: '2',
+    testCases: [
+      { label: 'Lưới 3x3 có 1 vật cản giữa', input: '3 3\n...\n.#.\n...', expectedOutput: '2' },
+      { label: 'Đích bị chặn', input: '2 2\n..\n.#', expectedOutput: '0' },
+      { label: 'Không có vật cản 3x4', input: '3 4\n....\n....\n....', expectedOutput: '10' },
+    ],
+    hints: [
+      'Khởi tạo bảng `memo[m][n]` toàn **`-1`** (vì 0 đường đi là giá trị hợp lệ nếu bị chặn!).',
+      'Nếu `grid[r][c] == \'#\'` -> trả ngay `0`. Nếu `(r, c) == (m-1, n-1)` -> trả `1`.',
+      'Trả về `(dfs(r+1, c) + dfs(r, c+1)) % MOD` và lưu lại vào `memo[r][c]`.',
+    ],
+    solutionCode: `#include <iostream>
+#include <vector>
+#include <string>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int m, n;
+    if (!(cin >> m >> n)) return 0;
+    vector<string> grid(m);
+    for (int i = 0; i < m; ++i) cin >> grid[i];
+    const long long MOD = 1000000007LL;
+    vector<vector<long long>> memo(m, vector<long long>(n, -1));
+    auto dfs = [&](auto& self, int r, int c) -> long long {
+        if (r >= m || c >= n || grid[r][c] == '#') return 0;
+        if (r == m - 1 && c == n - 1) return 1;
+        if (memo[r][c] != -1) return memo[r][c];
+        long long res = (self(self, r + 1, c) + self(self, r, c + 1)) % MOD;
+        return memo[r][c] = res;
+    };
+    cout << dfs(dfs, 0, 0) << "\\n";
+    return 0;
+}
+`,
+    complexity: 'Thời gian $O(m \\cdot n)$, Bộ nhớ $O(m \\cdot n)$',
+  },
+
+  // ============================================================================
+  // CHẶNG 9b — BOTTOM-UP DP & CONTEST BỔ SUNG (3 BÀI -> TỔNG ARENA 55 BÀI)
+  // ============================================================================
+  {
+    id: 'cpp-s9b-01',
+    order: 53,
+    title: 'Đổi xu tối thiểu (Unbounded Coin Change)',
+    topic: 'matrix-backtrack-dp',
+    difficulty: 'medium',
+    statement:
+      'Cho $n$ mệnh giá xu và tổng tiền $S$ ($1 \\le S \\le 10^4$). Mỗi mệnh giá dùng không giới hạn số lần. Tìm số đồng xu tối thiểu để đổi đúng $S$ (hoặc `-1` nếu không thể).',
+    inputFormat: 'Dòng 1: $n, S$. Dòng 2: $n$ số nguyên dương.',
+    outputFormat: 'Số xu ít nhất hoặc `-1`.',
+    constraints: '$1 \\le n \\le 100, 1 \\le S \\le 10^4$.',
+    starterCode: `#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n, S;
+    if (!(cin >> n >> S)) return 0;
+    vector<int> coins(n);
+    for (int i = 0; i < n; ++i) cin >> coins[i];
+    // TODO: Bottom-up DP duyệt xuôi dp[x]
+    return 0;
+}
+`,
+    sampleInput: '3 6\n1 3 4',
+    sampleOutput: '2',
+    testCases: [
+      { label: 'Bẫy tham lam (1,3,4 đổi 6 = 3+3)', input: '3 6\n1 3 4', expectedOutput: '2' },
+      { label: 'Không thể đổi', input: '2 7\n2 4', expectedOutput: '-1' },
+      { label: 'Mệnh giá chuẩn', input: '3 11\n1 2 5', expectedOutput: '3' },
+    ],
+    hints: [
+      'Khởi tạo `vector<int> dp(S + 1, 1e9); dp[0] = 0;`.',
+      'Với mỗi `c`, duyệt XUÔI `x` từ `c` đến `S` vì một đồng xu được phép dùng nhiều lần.',
+      'Nếu `dp[S] >= 1e9` thì in `-1`.',
+    ],
+    solutionCode: `#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n, S;
+    if (!(cin >> n >> S)) return 0;
+    vector<int> coins(n);
+    for (int i = 0; i < n; ++i) cin >> coins[i];
+    const int INF = 1e9;
+    vector<int> dp(S + 1, INF);
+    dp[0] = 0;
+    for (int c : coins) {
+        for (int x = c; x <= S; ++x) {
+            dp[x] = min(dp[x], dp[x - c] + 1);
+        }
+    }
+    cout << (dp[S] >= INF ? -1 : dp[S]) << "\\n";
+    return 0;
+}
+`,
+    complexity: 'Thời gian $O(n \\cdot S)$, Bộ nhớ $O(S)$',
+  },
+  {
+    id: 'cpp-s9b-02',
+    order: 54,
+    title: 'Dãy con tăng nghiêm ngặt dài nhất (LIS)',
+    topic: 'matrix-backtrack-dp',
+    difficulty: 'medium',
+    statement:
+      'Cho mảng $n$ số nguyên ($1 \\le n \\le 2000$). Tìm độ dài dãy con tăng nghiêm ngặt dài nhất.',
+    inputFormat: 'Dòng 1: $n$. Dòng 2: $n$ số nguyên.',
+    outputFormat: 'Độ dài LIS.',
+    constraints: 'Phần tử đứng sau phải **lớn hơn hẳn** (`>`) phần tử đứng trước.',
+    starterCode: `#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n;
+    if (!(cin >> n)) return 0;
+    vector<long long> a(n);
+    for (int i = 0; i < n; ++i) cin >> a[i];
+    // TODO: Bottom-up DP O(N^2) tính LIS
+    return 0;
+}
+`,
+    sampleInput: '6\n10 9 2 5 3 7',
+    sampleOutput: '3',
+    testCases: [
+      { label: 'Mẫu chuẩn', input: '6\n10 9 2 5 3 7', expectedOutput: '3' },
+      { label: 'Giảm dần', input: '4\n8 6 4 2', expectedOutput: '1' },
+      { label: 'Bằng nhau toàn bộ', input: '4\n5 5 5 5', expectedOutput: '1' },
+    ],
+    hints: [
+      'Đặt `dp[i]` = độ dài dãy tăng dài nhất kết thúc tại `i`, ban đầu mọi `dp[i] = 1`.',
+      'Với mỗi `j < i`: nếu `a[j] < a[i]` thì `dp[i] = max(dp[i], dp[j] + 1)`.',
+      'Kết quả là giá trị lớn nhất trên toàn mảng `dp`.',
+    ],
+    solutionCode: `#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n;
+    if (!(cin >> n)) return 0;
+    vector<long long> a(n);
+    for (int i = 0; i < n; ++i) cin >> a[i];
+    vector<int> dp(n, 1);
+    int ans = 0;
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < i; ++j) {
+            if (a[j] < a[i]) dp[i] = max(dp[i], dp[j] + 1);
+        }
+        ans = max(ans, dp[i]);
+    }
+    cout << ans << "\\n";
+    return 0;
+}
+`,
+    complexity: 'Thời gian $O(N^2)$, Bộ nhớ $O(N)$',
+  },
+  {
+    id: 'cpp-s9b-03',
+    order: 55,
+    title: 'Trộm nhà không liền kề (House Robber 1D DP)',
+    topic: 'matrix-backtrack-dp',
+    difficulty: 'easy',
+    statement:
+      'Có $n$ ngôi nhà trên một dãy phố, nhà $i$ có lượng tiền $a_i$ ($0 \\le a_i \\le 10^9$). Bạn không được chọn hai nhà đứng sát cạnh nhau. Tìm tổng tiền lớn nhất có thể lấy.',
+    inputFormat: 'Dòng 1: $n$ ($1 \\le n \\le 10^5$). Dòng 2: $n$ số nguyên.',
+    outputFormat: 'Một số `long long` là tổng lớn nhất.',
+    constraints: 'Chú ý tổng vượt `int` 32-bit.',
+    starterCode: `#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n;
+    if (!(cin >> n)) return 0;
+    // TODO: Quy hoạch động tối ưu O(1) bộ nhớ (take, skip)
+    return 0;
+}
+`,
+    sampleInput: '5\n2 7 9 3 1',
+    sampleOutput: '12',
+    testCases: [
+      { label: 'Mẫu (2 + 9 + 1 = 12)', input: '5\n2 7 9 3 1', expectedOutput: '12' },
+      { label: 'Chỉ 1 nhà', input: '1\n42', expectedOutput: '42' },
+      { label: 'Số lớn tràn int', input: '4\n1000000000 5 5 1000000000', expectedOutput: '2000000000' },
+    ],
+    hints: [
+      'Đặt `dp[i]` = tổng lớn nhất xét tới nhà `i`: lựa chọn giữ nguyên `dp[i-1]` (bỏ nhà `i`) hoặc `dp[i-2] + a[i]` (chọn nhà `i`).',
+      'Chỉ cần 2 biến `prev2 = 0, prev1 = 0` duyệt tuyến tính $O(N)$ với $O(1)$ RAM.',
+      'Dùng `long long` cho tổng.',
+    ],
+    solutionCode: `#include <iostream>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n;
+    if (!(cin >> n)) return 0;
+    long long prev2 = 0, prev1 = 0;
+    for (int i = 0; i < n; ++i) {
+        long long x; cin >> x;
+        long long cur = max(prev1, prev2 + x);
+        prev2 = prev1;
+        prev1 = cur;
+    }
+    cout << prev1 << "\\n";
+    return 0;
+}
+`,
+    complexity: 'Thời gian $O(N)$, Bộ nhớ $O(1)$',
   },
 ];

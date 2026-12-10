@@ -588,11 +588,11 @@ export function computeSubjectGoalSnapshot(
       {
         id: 'cpp-goal-4',
         order: 4,
-        label: 'STL & Thành thạo C++',
-        shortLabel: 'STL & Đích',
-        markerLabel: 'STL & Thành thạo',
-        chapterIds: ['ch5'],
-        arenaTopics: ['struct-stl', 'matrix-backtrack-dp'],
+        label: 'STL, Hash & Quy hoạch động V2',
+        shortLabel: 'STL & Đích V2',
+        markerLabel: 'STL, Hash & DP',
+        chapterIds: ['ch5', 'ch6'],
+        arenaTopics: ['struct-stl', 'hash-unordered', 'backtrack-memo', 'matrix-backtrack-dp'],
       },
     ];
 

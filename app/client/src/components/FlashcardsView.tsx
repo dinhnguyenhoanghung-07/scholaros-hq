@@ -193,6 +193,14 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   const [mode, setMode] = useState<'overview' | 'study' | 'manage' | 'roleplay'>('overview');
   const [practiceMode, setPracticeMode] = useState<PracticeMode>('sm2');
   const [domainFilter, setDomainFilter] = useState<DomainId | 'all' | 'mistakes'>('all');
+  const [dailyCapEnabled, setDailyCapEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return window.localStorage.getItem('scholaros_sm2_daily_cap_v1') !== 'false';
+    } catch {
+      return true;
+    }
+  });
 
   // Study Session State
   const [studyQueue, setStudyQueue] = useState<string[]>([]);
@@ -382,13 +390,27 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
     setSpeechError(null);
   };
 
+  const MAX_NEW_CARDS_PER_SESSION = 15;
+  const MAX_REVIEW_CARDS_PER_SESSION = 90;
+
   const startStudyDeck = (deckId: string, reviewAll = false, initialPractice: PracticeMode = 'sm2') => {
     const list =
       deckId === MISTAKE_VIRTUAL_DECK_ID
         ? cards.filter(isMistakeCard)
         : cards.filter((c) => c.deckId === deckId);
     const due = list.filter((c) => isCardDue(c, todayStr));
-    const queue = (reviewAll || due.length === 0 ? list : due).map((c) => c.id);
+    const pool = reviewAll || due.length === 0 ? list : due;
+
+    let queueCards = pool;
+    if (!reviewAll && dailyCapEnabled) {
+      // Anti-Burnout V2 order: Error Log / Mistake cards first, then active reviews (<= 90 total), new cards capped at 15/day
+      const mistakeQueue = pool.filter((c) => isMistakeCard(c));
+      const reviewQueue = pool.filter((c) => !isMistakeCard(c) && c.repetitions > 0);
+      const newQueue = pool.filter((c) => !isMistakeCard(c) && c.repetitions === 0).slice(0, MAX_NEW_CARDS_PER_SESSION);
+      queueCards = [...mistakeQueue, ...reviewQueue, ...newQueue].slice(0, MAX_REVIEW_CARDS_PER_SESSION);
+    }
+
+    const queue = queueCards.map((c) => c.id);
     setSelectedDeckId(deckId);
     setStudyQueue(queue);
     setStudyIndex(0);
@@ -1917,8 +1939,9 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         </div>
       </div>
 
-      {/* Domain filter tabs */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* Domain filter tabs + Anti-Burnout Daily Cap Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={() => setDomainFilter('all')}
@@ -1956,6 +1979,30 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             {d.icon} {d.label}
           </button>
         ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setDailyCapEnabled((prev) => {
+              const next = !prev;
+              try {
+                window.localStorage.setItem('scholaros_sm2_daily_cap_v1', String(next));
+              } catch {
+                // ignore storage errors
+              }
+              return next;
+            });
+          }}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
+            dailyCapEnabled
+              ? 'border-emerald-300 dark:border-emerald-700/70 bg-emerald-50 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
+              : 'border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#57534E] dark:text-[#A8A29E]'
+          }`}
+          title="Giới hạn tối đa 15 thẻ mới & 90 thẻ ôn/lượt học (ưu tiên thẻ #so-loi-sai trước)"
+        >
+          <span>{dailyCapEnabled ? '🛡️ Khóa trần SM-2: ≤15 mới / ≤90 ôn' : '🛡️ Đã tắt khóa trần SM-2'}</span>
+        </button>
       </div>
 
       {/* Dedicated Mistake-Bank SM-2 Filter View */}

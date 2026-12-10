@@ -62,8 +62,8 @@ const MOCK_EXAM_SUBJECTS: MockExamSubjectDef[] = [
   {
     id: 'CS101',
     shortLabel: 'CS101 C++',
-    label: 'CS101 · Lập trình C++ (Bài 1 → Mảng 2D & STL)',
-    subtitle: 'Kiểu dữ liệu, toán tử, vòng lặp, hàm & tham chiếu, mảng 1D, mảng 2D ma trận, chuỗi & STL.',
+    label: 'CS101 · Lập trình C++ V2 (Nền tảng → Hash & DP)',
+    subtitle: 'Kiểu dữ liệu, vòng lặp, hàm, mảng 1D/2D, chuỗi, STL, unordered_map & Quay lui / Quy hoạch động.',
     domain: 'it',
     icon: '💻',
   },
@@ -94,8 +94,8 @@ const MOCK_EXAM_SUBJECTS: MockExamSubjectDef[] = [
   {
     id: 'ENG101',
     shortLabel: 'ENG101',
-    label: 'ENG101 · Tiếng Anh TOEIC (0 → 800+)',
-    subtitle: 'Part 5 Ngữ pháp/Từ loại/Liên từ, Part 6 Email/Thông báo, Collocations công sở & Part 7 Đọc hiểu chuẩn 800+ TOEIC.',
+    label: 'ENG101 · Tiếng Anh TOEIC V2 (0 → 800+)',
+    subtitle: 'Reduced forms, Skip & Recover Part 3–4, Part 5–6 Ngữ pháp/Collocations & Part 7 Đọc hiểu 75p chuẩn 800+.',
     domain: 'language',
     icon: '🌿',
   },
@@ -462,6 +462,259 @@ const STANDARD_MOCK_BANK: BankQuestion[] = [
     ],
     1,
     '`p` lưu địa chỉ của `x`; toán tử giải tham chiếu `*p` truy cập trực tiếp giá trị tại địa chỉ đó nên biến `x` nhận giá trị `42`.'
+  ),
+  // ==================== CS101 V2 Bổ sung (+20 câu Chặng 3–9b & Bẫy thực chiến) ====================
+  mkBankQ(
+    'mock-cs-31',
+    'CS101',
+    'Vì sao `unordered_map<long long, int>` mặc định đôi khi bị **TLE O(N²)** khi nộp lên hệ thống chấm dù độ phức tạp trung bình là $O(1)$?',
+    [
+      'Vì quên gọi `sort` trước khi chèn',
+      'Do test gài các khóa trùng bucket (hash collision) khiến thao tác tìm kiếm thoái hóa thành $O(N)$; cần gắn `CustomHash (splitmix64)` + `reserve()`',
+      'Vì `unordered_map` chỉ chứa được tối đa $10^4$ phần tử',
+      'Do tràn ngăn xếp đệ quy Call Stack',
+    ],
+    1,
+    'Hàm băm số nguyên mặc định của `g++` dễ bị tấn công anti-hash làm dồn nhiều khóa vào 1 bucket.'
+  ),
+  mkBankQ(
+    'mock-cs-32',
+    'CS101',
+    'Đoạn code `unordered_map` trên lưới 2D nào dưới đây **KHÔNG biên dịch được** trong C++17 chuẩn (chưa tự viết hàm băm)?',
+    [
+      '`unordered_map<string, int> mp;`',
+      '`unordered_map<pair<int, int>, int> mp;`',
+      '`unordered_map<uint64_t, int> mp;`',
+      '`map<pair<int, int>, int> mp;`',
+    ],
+    1,
+    'C++ chuẩn chưa cài sẵn `std::hash<pair<int, int>>`. Phải dùng `std::map<pair<int,int>, int>` hoặc nén cặp số sang `uint64_t`.'
+  ),
+  mkBankQ(
+    'mock-cs-33',
+    'CS101',
+    'Với bài toán **Balo 0/1** dùng mảng 1 chiều `dp[cap]` (mỗi món chỉ chọn tối đa 1 lần), vòng lặp `cap` PHẢI chạy theo thứ tự nào?',
+    [
+      'Duyệt xuôi từ `w[i]` lên `W`',
+      'Duyệt ngược từ `W` giảm về `w[i]` để tránh lấy lặp cùng 1 món nhiều lần',
+      'Chỉ duyệt các số `cap` chẵn',
+      'Chạy từ `0` đến `n`',
+    ],
+    1,
+    'Duyệt xuôi sẽ biến Balo 0/1 thành Balo vô hạn (Unbounded Knapsack). Balo 0/1 bắt buộc duyệt ngược `--cap`.'
+  ),
+  mkBankQ(
+    'mock-cs-34',
+    'CS101',
+    'Khi dùng Đệ quy có nhớ (`memo[][]`) cho bài toán đếm số đường đi trên lưới có vật cản, giá trị khởi tạo ban đầu an toàn cho bảng `memo` là gì?',
+    [
+      '`0` (vì số đường đi tối thiểu là 0)',
+      '`-1` (giá trị lính canh ngoài miền kết quả để phân biệt trạng thái chưa tính với trạng thái có 0 đường đi)',
+      '`INT_MAX`',
+      'Không cần khởi tạo vì vector tự động đúng',
+    ],
+    1,
+    'Nếu khởi tạo `0`, các nhánh thực sự bị tường chắn có 0 cách đi sẽ không được cache và gây TLE $O(2^N)$.'
+  ),
+  mkBankQ(
+    'mock-cs-35',
+    'CS101',
+    'Trong quay lui (`backtracking`) sinh hoán vị/xâu ngoặc với `cur.push_back(c)`, nếu quên `cur.pop_back()` sau lời gọi đệ quy thì lỗi gì xảy ra?',
+    [
+      'Chỉ biên dịch chậm hơn',
+      'Dữ liệu nhánh trước rò sang nhánh anh em làm sai kết quả và tràn kích thước xâu `cur`',
+      'Chạy thành công ở mọi test $N$ chẵn',
+      'Tự động loại bỏ phần tử trùng',
+    ],
+    1,
+    'Mọi biến dùng chung trong backtracking phải được hoàn tác đối xứng ngay sau lời gọi đệ quy.'
+  ),
+  mkBankQ(
+    'mock-cs-36',
+    'CS101',
+    'Comparator `bool cmp(const Node& a, const Node& b) { return a.val <= b.val; }` trong `std::sort` có thể gây ra lỗi gì khi $N$ lớn?',
+    [
+      'Chạy nhanh hơn `<`',
+      'Crash **Runtime Error (RE)** vì vi phạm luật Strict Weak Ordering (`cmp(x, x)` phải luôn là `false`, cấm `<=` / `>=`)',
+      'Chỉ sort sai 1 phần tử cuối',
+      'Không có lỗi gì, giống hệt `<`',
+    ],
+    1,
+    'STL bắt buộc quan hệ so sánh nghiêm ngặt (`<` hoặc `>`). Khi 2 khóa bằng nhau, comparator PHẢI trả về `false`.'
+  ),
+  mkBankQ(
+    'mock-cs-37',
+    'CS101',
+    'Trong Binary Search trên đoạn `[l, r]`, đoạn mã nào dưới đây có nguy cơ **lặp vô hạn TLE**?',
+    [
+      '`int mid = l + (r - l) / 2; if (ok(mid)) { ans = mid; r = mid - 1; } else l = mid + 1;`',
+      '`int mid = (l + r) / 2; if (ok(mid)) l = mid; else r = mid - 1;` (khi `l + 1 == r` và `ok(mid)` đúng!)',
+      'Chạy vòng lặp `for (int step = 0; step < 80; ++step)` trên `double`',
+      'Dùng `std::lower_bound(a.begin(), a.end(), x)`',
+    ],
+    1,
+    'Khi `r == l + 1`, `(l + r) / 2 == l`, nếu gán `l = mid` thì `l` đứng yên mãi mãi gây TLE.'
+  ),
+  mkBankQ(
+    'mock-cs-38',
+    'CS101',
+    'Khi tìm kiếm nhị phân trên số thực (`double` — Binary Search on Answer), cách nào an toàn nhất để không bao giờ bị lặp vô hạn `while (r - l > 1e-9)` do sai số IEEE 754?',
+    [
+      'Dùng điều kiện `while (l != r)`',
+      'Dùng số lần chia đôi cố định `for (int it = 0; it < 80; ++it)` (đạt độ chính xác $2^{-80} < 10^{-24}$)',
+      'Làm tròn `mid` sang `int`',
+      'So sánh `fabs(l - r) == 0`',
+    ],
+    1,
+    'Sau 80–100 vòng lặp chia đôi, khoảng `[l, r]` co lại nhỏ hơn sai số máy của `double` mà vẫn đảm bảo luôn kết thúc đúng $O(1)$ bước.'
+  ),
+  mkBankQ(
+    'mock-cs-39',
+    'CS101',
+    'Với `int a = 200000, b = 300000;`, biểu thức nào tính đúng tích $6\\cdot 10^{10}$ không bị tràn số?',
+    [
+      '`long long c = a * b;`',
+      '`long long c = 1LL * a * b;`',
+      '`long long c = (long long)(a * b);`',
+      '`int c = 1LL * a * b;`',
+    ],
+    1,
+    'Phải đặt `1LL *` ở bên trái để toán tử nhân thực hiện trên kiểu `long long` ngay từ đầu.'
+  ),
+  mkBankQ(
+    'mock-cs-40',
+    'CS101',
+    'Đoạn `map<int, int> mp;` đang lưu $10^5$ khóa. Nếu viết `if (mp[x] == 1)` để kiểm tra các khóa `x` chưa hề có trong `mp`, hậu quả gì xảy ra?',
+    [
+      'Không đổi kích thước `mp`',
+      'Tự động chèn thêm `{x, 0}` vào `mp` cho mọi truy vấn chưa từng xuất hiện, tốn RAM & thời gian; nên dùng `mp.count(x)` hoặc `mp.find(x)`',
+      'Báo lỗi `out_of_range`',
+      'Trả về `true` nếu `x` chưa tồn tại',
+    ],
+    1,
+    'Chỉ khi muốn khởi tạo/cộng dồn mới dùng `mp[x]`; khi chỉ kiểm tra/tìm kiếm hãy dùng `find()` hoặc `count()`.'
+  ),
+  mkBankQ(
+    'mock-cs-41',
+    'CS101',
+    'Vì sao kỹ thuật **Two Pointers (Cửa sổ trượt)** KHÔNG thể dùng trực tiếp để tìm đoạn con dài nhất có tổng $\\le K$ nếu mảng có **số âm**?',
+    [
+      'Vì số âm tốn gấp đôi bộ nhớ `int`',
+      'Vì có số âm làm mất tính đơn điệu (khi kéo `right` sang phải tổng có thể giảm thay vì chỉ tăng), dễ bỏ sót nghiệm; cần đổi sang **Prefix Sum + Hash/Binary Search/Monotonic Deque**',
+      'Vì vòng `while` không đọc được số âm',
+      'Vì Two Pointers chỉ chạy trên chuỗi ký tự',
+    ],
+    1,
+    'Two Pointers cần tính chất đơn điệu: mở rộng phải chỉ làm giá trị đi theo một chiều, thu hẹp trái làm đi theo chiều ngược lại.'
+  ),
+  mkBankQ(
+    'mock-cs-42',
+    'CS101',
+    'Nếu đề cho đồ thị/mảng có $N = 2\\cdot 10^6$ phần tử, khai báo `int a[2000000];` **bên trong hàm `main()`** thường gây lỗi gì ngay khi chạy?',
+    [
+      'Compilation Error (CE)',
+      'Runtime Error (Stack Overflow) vì tràn bộ nhớ Stack (~1–8MB); cần đưa ra ngoài `main()` (Global) hoặc dùng `std::vector` (Heap)',
+      'Wrong Answer toàn bộ test chẵn',
+      'Time Limit Exceeded',
+    ],
+    1,
+    'Bộ nhớ cục bộ trong hàm nằm trên Stack rất nhỏ; mảng $> 10^5$ luôn phải đặt ở Global hoặc trong `vector`.'
+  ),
+  mkBankQ(
+    'mock-cs-43',
+    'CS101',
+    'Giá trị của biểu thức `((5 & 3) | (1 << 2))` trong C++ là bao nhiêu?',
+    ['`3`', '`5`', '`7`', '`1`'],
+    1,
+    '`5 = 101_2`, `3 = 011_2` -> `5 & 3 = 001_2 = 1`; `1 << 2 = 100_2 = 4`; `1 | 4 = 101_2 = 5`.',
+    { language: 'cpp', snippet: 'int mask = (5 & 3) | (1 << 2);\ncout << mask;' }
+  ),
+  mkBankQ(
+    'mock-cs-44',
+    'CS101',
+    'Khi hàm đệ quy giải bài toán lớn $N = 10^5$ có khả năng tràn Stack, giải pháp chuẩn của Chặng 9b là gì?',
+    [
+      'Viết lại bằng vòng lặp **Bottom-up DP** để loại bỏ hoàn toàn lời gọi hàm lồng nhau',
+      'Đổi hết sang `float`',
+      'Thêm từ khóa `inline` cho hàm đệ quy',
+      'Dùng `endl` trong đệ quy',
+    ],
+    0,
+    'Bottom-up DP dùng vòng `for` lặp tuyến tính không tiêu tốn Call Stack và có thể tối ưu bộ nhớ cuộn (1D).'
+  ),
+  mkBankQ(
+    'mock-cs-45',
+    'CS101',
+    'Khi tính hiệu hai biểu thức đồng dư `(a - b) % MOD` với `MOD = 1000000007` và `0 <= a, b < MOD`, công thức nào tránh số âm chuẩn xác nhất?',
+    [
+      '`(a - b) % MOD`',
+      '`((a - b) % MOD + MOD) % MOD`',
+      '`abs(a - b) % MOD`',
+      '`(b - a) % MOD`',
+    ],
+    1,
+    'Khi `a < b`, `(a - b) % MOD` ra số âm trên C++; cộng `MOD` rồi `% MOD` lần nữa đảm bảo kết quả luôn thuộc `[0, MOD - 1]`.'
+  ),
+  mkBankQ(
+    'mock-cs-46',
+    'CS101',
+    'Vì sao **Stress-testing** (viết 1 code trâu Quay lui đối chiếu 1000 test nhỏ $N \\le 7$ với code DP/Tham lam) lại cực kỳ hiệu quả khi bị WA?',
+    [
+      'Giúp code chạy nhanh gấp 100 lần trên hệ thống chấm',
+      'Tự động phát hiện chính xác test case biên nhỏ nhất làm thuật toán tối ưu sai mà không cần đoán mò',
+      'Tự động sửa lỗi cú pháp C++',
+      'Thay thế hoàn toàn bước đọc đề',
+    ],
+    1,
+    'So sánh `solveBrute` (chắc chắn đúng với N nhỏ) và `solveFast` giúp lòi ra ngay góc biên off-by-one hoặc giả định tham lam sai.'
+  ),
+  mkBankQ(
+    'mock-cs-47',
+    'CS101',
+    'Cho `priority_queue<int, vector<int>, greater<int>> pq;` (Min-Heap). Nếu gọi `pq.push(5); pq.push(2); pq.push(9); cout << pq.top();`, giá trị in ra là gì?',
+    ['`9`', '`2`', '`5`', 'Lỗi biên dịch'],
+    1,
+    '`greater<int>` biến `priority_queue` mặc định (Max-Heap) thành **Min-Heap**, nên `.top()` luôn là phần tử nhỏ nhất (`2`).',
+    { language: 'cpp', snippet: 'priority_queue<int, vector<int>, greater<int>> pq;\npq.push(5); pq.push(2); pq.push(9);\ncout << pq.top();' }
+  ),
+  mkBankQ(
+    'mock-cs-48',
+    'CS101',
+    'Khi chấm trên file test tạo từ Windows (`\\r\\n`), câu lệnh `getline(cin, s)` đọc một dòng cuối bị dư `\'\\r\'` làm `s == "YES"` trả về `false`. Xử lý chuẩn ngay sau khi đọc là gì?',
+    [
+      '`reverse(s.begin(), s.end());`',
+      '`if (!s.empty() && s.back() == \'\\r\') s.pop_back();`',
+      '`s += \'\\n\';`',
+      'Bỏ qua không dùng `std::string`',
+    ],
+    1,
+    'Xóa `\'\\r\'` ở cuối chuỗi giúp code an toàn hoàn toàn trước sự khác biệt giữa kết thúc dòng CRLF (Windows) và LF (Linux).'
+  ),
+  mkBankQ(
+    'mock-cs-49',
+    'CS101',
+    'Với `vector<int> v = {10, 20, 30, 40};`, câu lệnh nào nối chuỗi hoặc mở rộng dung lượng trước để đạt hiệu năng $O(1)$ amortized khi chèn $N$ lần?',
+    [
+      '`v.insert(v.begin(), x);` lặp $N$ lần',
+      '`v.reserve(n);` rồi `v.push_back(x);`',
+      '`s = x + s;` trên string lặp $N$ lần',
+      'Truyền `vector<int> v` không có `&` vào hàm đệ quy',
+    ],
+    1,
+    '`v.insert(v.begin(), x)` tốn $O(N)$ mỗi lần nên thành $O(N^2)$; còn `reserve` + `push_back` tốn $O(1)$ amortized.'
+  ),
+  mkBankQ(
+    'mock-cs-50',
+    'CS101',
+    'Trong giai đoạn giải bài Medium (`CS101`), nguyên tắc chống "ảo giác năng lực" của **C++ Algo Coach** là gì trước khi xem code mẫu?',
+    [
+      'Nhờ AI viết ngay full code để học thuộc lòng',
+      'Tự chạy bảng vết **Dry-run Trace Table** trên 1 test nhỏ hoặc tự nêu giả thuyết lỗi `WA/TLE/RE` rồi mới xin gợi ý từng nấc',
+      'Chỉ đọc lý thuyết mà không cần nộp bài lên trình chấm `g++ -O2`',
+      'Làm liên tục 10 bài Medium mỗi tối không nghỉ',
+    ],
+    1,
+    'Tự chạy tay Trace Table và tự chẩn đoán lỗi giúp rèn tư duy thuật toán thật; tối đa 1 bài Medium mới/ngày theo nhịp Focus 25↔5.'
   ),
 
   // ==================== MATH101: Giải tích 1 (30 câu) ====================
@@ -1648,6 +1901,177 @@ const STANDARD_MOCK_BANK: BankQuestion[] = [
     1,
     'Đảo ngữ với `Not only` đứng đầu câu: `Not only + trợ động từ (did) + S (the supplier) + V nguyên mẫu (lower), but S also + V`.'
   ),
+  // ==================== ENG101 V2 Bổ sung (+20 câu Reduced Forms, Skip & Recover, Collocation, 800+) ====================
+  mkBankQ(
+    'mock-eng-31',
+    'ENG101',
+    '[Part 5 · Thức giả định 800+] The compliance officer recommended that every branch ______ a mock cybersecurity audit before July.',
+    ['conducts', 'conduct', 'conducted', 'to conduct'],
+    1,
+    'Sau `recommend / insist / suggest / demand + that + S`, động từ luôn ở dạng nguyên mẫu không `to` (`conduct`).'
+  ),
+  mkBankQ(
+    'mock-eng-32',
+    'ENG101',
+    '[Part 5 · Cụm danh từ & Giới từ] ______ the unexpected shortage of shipping containers, the factory maintained a 97% on-time dispatch rate.',
+    ['Although', 'Despite', 'Because', 'Whereas'],
+    1,
+    'Sau chỗ trống chỉ là cụm danh từ ("the unexpected shortage..."), không có mệnh đề chia thì nên chọn giới từ `Despite`.'
+  ),
+  mkBankQ(
+    'mock-eng-33',
+    'ENG101',
+    '[Part 5 · Từ dễ nhầm] All registered summit participants will receive a ______ digital handbook valued at $49.',
+    ['complementary', 'complimentary', 'comparable', 'competitive'],
+    1,
+    '`complimentary` (chữ `i`) nghĩa là **miễn phí tặng kèm**; còn `complementary` (chữ `e`) nghĩa là bổ sung tương hỗ.'
+  ),
+  mkBankQ(
+    'mock-eng-34',
+    'ENG101',
+    '[Part 5 · Đại từ quan hệ sau giới từ] The vendor ______ we awarded the annual catering contract has served downtown firms for over fifteen years.',
+    ['to that', 'to whom', 'which', 'who'],
+    1,
+    '`award [contract] TO [vendor]`: khi đưa giới từ `to` lên trước đại từ quan hệ không dùng `that`; chỉ có `to whom` hợp lệ ngữ pháp trong 4 phương án.'
+  ),
+  mkBankQ(
+    'mock-eng-35',
+    'ENG101',
+    '[Part 5 · Tính từ đuôi -ly] Regular ______ maintenance inspections prevent costly downtime on the main packaging line.',
+    ['month', 'monthly', 'months', 'monthlong'],
+    1,
+    '`monthly` là tính từ đuôi `-ly` mang nghĩa "hàng tháng", đứng trước cụm danh từ `maintenance inspections`.'
+  ),
+  mkBankQ(
+    'mock-eng-36',
+    'ENG101',
+    '[Part 5 · Đảo ngữ điều kiện loại 3] ______ the procurement team verified the Customs code on Friday, the cargo would have cleared customs yesterday.',
+    ['If', 'Had', 'Should', 'Were'],
+    1,
+    'Đảo ngữ điều kiện loại 3 bỏ `If`: `Had + S (the procurement team) + V3 (verified)..., S + would have V3`.'
+  ),
+  mkBankQ(
+    'mock-eng-37',
+    'ENG101',
+    '[Track A · Reduced Forms Nghe] Trong hội thoại Part 3 nói nhanh: *"We coulda saved twenty minutes if we\'d taken the express shuttle."* Cụm *"coulda"* là viết/đọc nuốt của cụm nào?',
+    ['could not', 'could have', 'could be', 'could you'],
+    1,
+    'Trong phát âm tự nhiên tiếng Anh-Mỹ: `could have` $\\rightarrow$ `coulda` (`/ˈkʊd.ə/`), `should have` $\\rightarrow$ `shoulda`, `would have` $\\rightarrow$ `woulda`.'
+  ),
+  mkBankQ(
+    'mock-eng-38',
+    'ENG101',
+    '[Part 3–4 · Skip & Recover] Khi đang làm Part 3 mà bạn vô tình nghe sót đáp án câu đầu của một đoạn 3 câu, chiến thuật đúng nhất là gì?',
+    [
+      'Dừng 20 giây suy nghĩ lại câu vừa lỡ',
+      'Bỏ qua ngay câu lỡ (chọn tạm 1 ô), tập trung nghe bắt ngay 2 câu sau và giữ 8s đọc trước cho cụm kế tiếp',
+      'Nghe hết cả đề rồi quay lại khoanh Part 3',
+      'Để trống cả cụm 3 câu đó',
+    ],
+    1,
+    'Kỷ luật **Skip & Recover** bảo toàn tối đa số câu dễ phía sau và tránh sập dây chuyền tâm lý.'
+  ),
+  mkBankQ(
+    'mock-eng-39',
+    'ENG101',
+    '[Part 5 · Collocation Công sở] Every subcontractor must adhere ______ the workplace safety standards outlined in Appendix C.',
+    ['with', 'to', 'by', 'for'],
+    1,
+    'Nhớ cặp giới từ: `adhere TO = comply WITH = abide BY`.'
+  ),
+  mkBankQ(
+    'mock-eng-40',
+    'ENG101',
+    '[Part 5 · Liên từ điều kiện] Guests may access the executive lounge ______ they present a valid boarding pass and loyalty card.',
+    ['unless', 'provided that', 'otherwise', 'nevertheless'],
+    1,
+    '`provided that = as long as` ("miễn là / với điều kiện là").'
+  ),
+  mkBankQ(
+    'mock-eng-41',
+    'ENG101',
+    '[Part 5 · Mệnh đề danh ngữ sau giới từ] The board is still debating ______ to expand into two Southeast Asian markets this autumn.',
+    ['if', 'whether', 'that', 'what'],
+    1,
+    'Trước `to V` (`whether to expand`) và sau giới từ luôn dùng **`whether`**, không dùng `if` hay `that`.'
+  ),
+  mkBankQ(
+    'mock-eng-42',
+    'ENG101',
+    '[Part 5 · Nhấn mạnh so sánh] The newly calibrated laser sensors operate ______ more accurately than the older optical models.',
+    ['very', 'far', 'so', 'such'],
+    1,
+    'Chỉ dùng `much / far / even / significantly / slightly` trước so sánh hơn (`more accurately`), cấm dùng `very`.'
+  ),
+  mkBankQ(
+    'mock-eng-43',
+    'ENG101',
+    '[Part 5 · Phân biệt Since + Quá khứ] Since the downtown subway extension opened in January, foot traffic at our flagship store ______ steadily.',
+    ['grows', 'grew', 'has grown', 'had grown'],
+    2,
+    '`Since + Mệnh đề Quá khứ đơn` luôn đi với **Hiện tại hoàn thành (`has grown`)** ở mệnh đề chính.'
+  ),
+  mkBankQ(
+    'mock-eng-44',
+    'ENG101',
+    '[Part 5 · Đuôi danh từ đặc biệt] Written ______ from your department head is required before transferring unused budget to Q4.',
+    ['approve', 'approval', 'approved', 'approving'],
+    1,
+    'Sau tính từ `Written` cần Danh từ làm chủ ngữ -> `approval` (sự chấp thuận).'
+  ),
+  mkBankQ(
+    'mock-eng-45',
+    'ENG101',
+    '[Part 5 · Giới từ 800+] ______ receipt of the signed lease, our property manager will hand over the electronic keycards.',
+    ['Upon', 'During', 'While', 'Whereas'],
+    0,
+    '`Upon + Danh từ (receipt / arrival / submission)` = Ngay khi nhận được / Ngay khi hoàn tất.'
+  ),
+  mkBankQ(
+    'mock-eng-46',
+    'ENG101',
+    '[Part 6 · Chọn từ vựng tài chính] Strong export demand allowed GreenGrid Corp. to double its operating profit ______ in the third quarter.',
+    ['margin', 'border', 'edge', 'curb'],
+    0,
+    '`profit margin` (biên lợi nhuận) là cụm thuật ngữ kinh tế xuất hiện rất thường xuyên ở Part 6–7.'
+  ),
+  mkBankQ(
+    'mock-eng-47',
+    'ENG101',
+    '[Quản lý 75p Reading] Để không bị thiếu giờ cho 3 đoạn kép/ba cuối Part 7, bạn nên hoàn thành xong toàn bộ 46 câu Part 5 & Part 6 trong khoảng bao nhiêu phút?',
+    ['35 phút', 'Tối đa 18 phút (Part 5: 10p · Part 6: 8p)', '45 phút', '55 phút'],
+    1,
+    'Phân bổ chuẩn 800+: Part 5 (10p) + Part 6 (8p) + Part 7 đơn (25p) + Part 7 kép/ba (30p) + kiểm tra (2p) = 75 phút.'
+  ),
+  mkBankQ(
+    'mock-eng-48',
+    'ENG101',
+    '[Part 5 · Cụm phân từ rút gọn] ______ by independent engineers last month, the prototype passed every thermal stress test.',
+    ['Inspecting', 'Inspected', 'To inspect', 'Having inspect'],
+    1,
+    'Chủ ngữ `the prototype` là vật chịu tác động "được kiểm định bởi kỹ sư" $\\Rightarrow$ rút gọn bị động **`Inspected`**.'
+  ),
+  mkBankQ(
+    'mock-eng-49',
+    'ENG101',
+    '[Part 5 · Từ nối nguyên nhân] ______ strict aviation regulations, spare lithium batteries may only travel inside carry-on baggage.',
+    ['Due to', 'Because', 'Despite', 'In case of'],
+    0,
+    '`Due to + Cụm Danh từ` ("Do các quy định hàng không nghiêm ngặt...").'
+  ),
+  mkBankQ(
+    'mock-eng-50',
+    'ENG101',
+    '[Anti-Burnout SM-2] Khi ôn bộ thẻ TOEIC hằng ngày, ngưỡng trần khoa học (Daily Cap) giúp đạt 800+ bền vững mà không bị kiệt sức (>100 thẻ/ngày) là gì?',
+    [
+      'Nạp 80 thẻ từ mới mỗi tối và bỏ qua Error Log',
+      'Tối đa **12–15 thẻ mới/ngày**, tổng thẻ ôn $\\le 80$–$90$/ngày, ưu tiên hàng đầu cho **Error Log & Paraphrase Part 7**',
+      'Chỉ ôn Flashcard 1 tháng 1 lần',
+      'Xóa toàn bộ thẻ sai khỏi bộ nhớ',
+    ],
+    1,
+    'Chốt theo đồng thuận V2: kiểm soát đầu vào `12–15` thẻ mới/ngày và ưu tiên vá đúng các câu sai thật từ Error Log.'
+  ),
 ];
 
 export interface MistakeLessonTarget {
@@ -1660,6 +2084,22 @@ export interface MistakeLessonTarget {
 
 function matchCppOrderFromText(text: string): number | null {
   if (!text) return null;
+  // 0a. Backtracking / Memoization / Bottom-up DP / Stress-test -> Bài 12
+  if (
+    /(quay lui|backtrack|hoán vị|dãy ngoặc|memoization|đệ quy có nhớ|memo\s*=|quy hoạch động|\bdp\[|balo|knapsack|coin change|đổi xu|stress[\s-]*test|\blis\b)/i.test(
+      text
+    )
+  ) {
+    return 12;
+  }
+  // 0b. Hash Table / unordered_map / CustomHash -> Bài 11
+  if (
+    /(unordered_map|unordered_set|hash collision|custom\s*hash|splitmix64|\breserve\(|load_factor|bảng băm)/i.test(
+      text
+    )
+  ) {
+    return 11;
+  }
   // 1. Mảng 2 chiều / ma trận / đường chéo / dx, dy -> Bài 8
   if (
     /(mảng 2 chiều|mảng hai chiều|2d array|ma trận|đường chéo|row-major|a\[i\]\[j\]|\bdx\b|\bdy\b|4 ô kề|tam giác trên|hàng cột)/i.test(
@@ -2318,6 +2758,41 @@ export const QuizView: React.FC<QuizViewProps> = ({
     };
 
     startQuiz(mockQuiz, { forceShuffle: false, isMock: true });
+  };
+
+  const handleQuickCurriculumQuiz = (trackId: 'cpp' | 'toeic') => {
+    const isCpp = trackId === 'cpp';
+    const trackLessons = CURRICULUM_LESSONS.filter((l) => l.trackId === trackId);
+    const pool = trackLessons.flatMap((l) =>
+      l.exercises
+        .filter((ex) => Boolean(ex.mcqExercise))
+        .map((ex) => ({ lesson: l, ex, mcq: ex.mcqExercise! }))
+    );
+    if (pool.length === 0) return;
+
+    const picked = shuffleArray(pool).slice(0, 10);
+    const questions: QuizQuestion[] = picked.map(({ lesson, ex, mcq }, idx) => ({
+      id: `${ex.id}-${idx}`,
+      type: 'single',
+      question: `[${lesson.title.split(':')[0]}] ${mcq.passage ? `${mcq.passage}\n\n` : ''}${ex.prompt}`,
+      options: [...mcq.options],
+      correctIndex: mcq.correctIndex,
+      explanation: `${mcq.optionExplanations[mcq.correctIndex]}${mcq.takeaway ? ` · Mẹo: ${mcq.takeaway}` : ''}`,
+    }));
+
+    const created: Quiz = {
+      id: createId('currq'),
+      title: isCpp
+        ? `Quiz nhanh C++ V2 từ Giáo trình (${questions.length} câu)`
+        : `Quiz nhanh TOEIC 0→800+ từ Giáo trình (${questions.length} câu)`,
+      domain: isCpp ? 'it' : 'language',
+      timeLimitMinutes: isCpp ? 12 : 10,
+      questions,
+      attempts: [],
+      createdAt: todayStr,
+    };
+    onCreateQuiz(created);
+    startQuiz(created, { forceShuffle: false });
   };
 
   const handleStartMistakeRetest = () => {
@@ -4038,7 +4513,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                   Thi thử 45–60 phút ⏱️
                 </h2>
                 <p className="mt-1 text-sm text-[#57534E] dark:text-[#A8A29E] leading-relaxed">
-                  Ngân hàng {STANDARD_MOCK_BANK.length} câu hỏi chuẩn 5 môn (riêng CS101 phủ từ C++ Bài 1 → Mảng 2D &amp; STL). Đồng hồ đếm ngược cảnh báo cam dưới 5 phút, bảng điều hướng 1..N, chấm thang 10 và đồng bộ câu sai sang Thẻ nhớ SM-2 trong 1 chạm.
+                  Ngân hàng {STANDARD_MOCK_BANK.length} câu hỏi chuẩn 5 môn (CS101 50 câu phủ Bài 1 → Hash/DP &amp; ENG101 50 câu TOEIC 0→800+). Đồng hồ đếm ngược cảnh báo cam dưới 5 phút, bảng điều hướng 1..N, chấm thang 10 và đồng bộ câu sai sang Thẻ nhớ SM-2 trong 1 chạm.
                 </p>
               </div>
             </div>
@@ -4203,9 +4678,38 @@ export const QuizView: React.FC<QuizViewProps> = ({
         </div>
       )}
 
-      {/* SUBTAB 1: QUIZ LIST + SCORE HISTORY CHART */}
+      {/* SUBTAB 1: QUIZ LIST + QUICK CURRICULUM LAUNCHER + SCORE HISTORY CHART */}
       {subTab === 'quizzes' && (
         <div className="space-y-6">
+          {/* 1-Click Curriculum Quiz Generator (CS101 C++ V2 & ENG101 TOEIC V2) */}
+          <section className="p-4 sm:p-5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Trình tạo Quiz nhanh từ Giáo trình V2</span>
+              </div>
+              <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A8A29E]">
+                Rút ngẫu nhiên 10 câu bẫy trọng tâm từ 12 bài C++ (38 quiz) hoặc 16 bài TOEIC (111 quiz) để kiểm tra nhanh bất kỳ lúc nào.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleQuickCurriculumQuiz('cpp')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] hover:border-indigo-400 cursor-pointer"
+              >
+                <span>💻 Quiz 10 câu C++ V2</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickCurriculumQuiz('toeic')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold hover:opacity-90 cursor-pointer"
+              >
+                <span>🌿 Quiz 10 câu TOEIC 0→800+</span>
+              </button>
+            </div>
+          </section>
+
           {recentAttemptsHistory.length > 0 && (
             <section className="p-5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">

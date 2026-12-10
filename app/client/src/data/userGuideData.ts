@@ -133,9 +133,9 @@ export const GUIDE_QUICK_START: GuideQuickStartStep[] = [
     title: 'Học theo lộ trình hoặc Nhập PDF bằng AI',
     durationLabel: 'Bước học chính',
     description:
-      'Vào Môn học, bám thẳng nút "Bước tiếp theo cần học ngay" trên từng môn (TOEIC, C++, Web, Tự học) hoặc kéo thả PDF/Slide/Đề cương để AI tách bài + Thẻ nhớ + Quiz.',
+      'Vào Giáo trình, bám thẳng nút "Bước tiếp theo cần học ngay" trên từng giáo trình (TOEIC, C++, Web, Tự học) hoặc kéo thả PDF/Slide/Đề cương để AI tách bài + Thẻ nhớ + Quiz.',
     targetTab: 'subjects',
-    targetLabel: 'Mở Môn học',
+    targetLabel: 'Mở Giáo trình',
   },
   {
     stepNumber: '03',
@@ -304,8 +304,8 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
   {
     id: 'subjects',
     order: 3,
-    title: 'Môn học, Lộ trình Mục tiêu & Phòng luyện C++ 45+',
-    shortTitle: 'Môn học & C++',
+    title: 'Giáo trình, Lộ trình Mục tiêu & Phòng luyện C++ 55 bài',
+    shortTitle: 'Giáo trình & C++',
     iconName: 'graduation',
     description:
       'Theo dõi tiến độ mục tiêu từng môn, nhập PDF/Đề cương bằng AI Pro và luyện 45+ bài C++ chấm g++ thật.',
@@ -317,14 +317,30 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         summary:
           'Mỗi môn học đều có thanh đo tiến độ thật hướng tới đích cuối cùng và nút chỉ thẳng bài học tiếp theo để không tốn thời gian nghĩ hôm nay học gì.',
         steps: [
-          'Các môn đã có lộ trình tích hợp sẵn: ENG101 TOEIC 0->800+ (4 chặng · 12 bài), CS101 C++ (10 bài lý thuyết + 45+ bài code), WEB202 (8 bài) và SELF01 Phương pháp tự học (5 bài).',
-          'Hai môn MATH101 (Giải tích) và MATH201 (Toán rời rạc) được để mở sẵn khung môn, chờ bạn tự nhập đề cương/slide theo đúng giáo trình trường mình.',
+          'Các môn đã có lộ trình tích hợp sẵn V2: ENG101 TOEIC 0->800+ (4 chặng · 12 bài + 4 bài Kiểm tra qua Chặng = 111 câu trắc nghiệm), CS101 C++ V2 (12 bài từ Nền tảng -> Hash unordered_map -> Quay lui & DP · 38 quiz bẫy + 36 bài code + 55 bài Arena; OOP tách sang CS102), WEB202 (8 bài) và SELF01 Phương pháp tự học (5 bài).',
+          'Mỗi bài học giờ vừa có Kiểm tra nhanh tự chấm (Rubric 10 + nút 1 chạm Lưu câu sai vào Sổ lỗi sai & tạo Thẻ SM-2) vừa có Bài tập Code g++ -O2.',
           'Bấm trực tiếp nút "🎯 Bước tiếp theo cần học ngay" trên thẻ môn để nhảy thẳng tới đúng bài kế tiếp chưa hoàn thành.',
         ],
         tip: 'Khi bạn đánh dấu hoàn thành bài học hoặc giải AC bài C++, phần trăm mục tiêu, độ sẵn sàng thi và Bản đồ nhiệt 365 ngày tự đồng bộ ngay lập tức.',
         targetTab: 'subjects',
-        targetLabel: 'Mở Môn học',
-        keywords: ['mon hoc', 'lo trinh', 'muc tieu', 'toeic', 'eng101', 'cs101', 'web202', 'self01', 'math101', 'math201'],
+        targetLabel: 'Mở Giáo trình',
+        keywords: ['giao trinh', 'mon hoc', 'lo trinh', 'muc tieu', 'toeic', 'eng101', 'cs101', 'web202', 'self01', 'math101', 'math201'],
+      },
+      {
+        id: 'skills-hub-overview',
+        title: 'Phát triển kỹ năng (Khu vực mở tự cập nhật)',
+        badge: 'Mới',
+        summary:
+          'Không gian riêng tách khỏi giáo trình chính để bạn cập nhật dần các kỹ năng mềm, tư duy, giao tiếp, thuyết trình và công cụ nghề nghiệp theo từng cột mốc thật.',
+        steps: [
+          'Mở mục "Phát triển kỹ năng" ngay dưới Giáo trình trên thanh điều hướng trái (hoặc menu Thêm / Ctrl+K).',
+          'Bấm "Thêm kỹ năng mới" (hoặc chọn mẫu gợi ý điền nhanh) để tạo thẻ kỹ năng, tự thêm các cột mốc rèn luyện và viết nhật ký thực hành.',
+          'Bấm "Hỏi Em lập lộ trình" hoặc "Focus 25p luyện kỹ năng" để biến lý thuyết kỹ năng thành thói quen đều đặn mỗi tuần.',
+        ],
+        tip: 'Mặc định giữ 0% dữ liệu giả — chỉ ghi nhận tiến độ khi bạn thực sự thêm và đánh dấu hoàn thành cột mốc.',
+        targetTab: 'skills',
+        targetLabel: 'Mở Phát triển kỹ năng',
+        keywords: ['phat trien ky nang', 'ky nang mem', 'thuyet trinh', 'giao tiep', 'tu duy'],
       },
       {
         id: 'subjects-pdf-importer',
@@ -344,19 +360,19 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
       },
       {
         id: 'subjects-cpp-arena',
-        title: 'Phòng luyện C++ 45+ bài (Chấm g++ -O2 thật, 9 chặng)',
+        title: 'Phòng luyện C++ 55 bài (Chấm g++ -O2 thật, 11 chặng V2)',
         badge: 'Mới',
         summary:
-          'Môi trường luyện thuật toán C++ chuyên sâu với trình biên dịch g++ -O2 thật, tô màu cú pháp và công cụ phân tích từng bước chạy.',
+          'Môi trường luyện thuật toán C++ chuyên sâu với 55 bài thực chiến theo 11 chặng (bao gồm Chặng 8b Hash Table & Chặng 9a/9b Quay lui, Memo, Bottom-up DP) trên trình biên dịch g++ -O2.',
         steps: [
-          'Vào môn CS101 -> chuyển sang tab "Phòng luyện C++" để chọn bài theo 9 chặng từ Cơ bản đến Nâng cao.',
+          'Vào môn CS101 -> chuyển sang tab "Phòng luyện C++" để chọn bài từ Chặng 1 đến Chặng 9b.',
           'Viết code trong trình soạn có tô màu cú pháp, nhấn Ctrl+Enter để biên dịch & chấm bộ test thật ngay tức thì.',
           'Dùng "Custom Input" để tự nhập bộ test riêng, bật "Code Trace" xem mô phỏng dòng chạy biến, hoặc bấm "AI Sinh bài mới" để luyện thêm bài cùng chủ đề.',
         ],
-        tip: 'Bạn có thể tìm thẳng tên bài C++ (ví dụ: Kadane, số nguyên tố, quy hoạch động) từ bảng Ctrl+K để mở ngay vào trình chấm.',
+        tip: 'Bạn có thể tìm thẳng tên bài C++ (ví dụ: Kadane, unordered_map, Balo 0/1, số nguyên tố) từ bảng Ctrl+K để mở ngay vào trình chấm.',
         targetTab: 'subjects',
         targetLabel: 'Vào Phòng luyện C++',
-        keywords: ['c++', 'cpp', 'g++', '45 bai', '9 chang', 'custom input', 'code trace', 'ai sinh bai', 'ctrl+enter'],
+        keywords: ['c++', 'cpp', 'g++', '55 bai', 'hash', 'dp', 'quay lui', 'custom input', 'code trace', 'ctrl+enter'],
       },
       {
         id: 'subjects-cpp-contest',
@@ -459,9 +475,9 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         summary:
           'Tách gọn thành một Không gian Khoanh vùng riêng trên thanh bên (giúp thanh đầu trang thoáng đẹp) và lưu lại kho ảnh đã khoanh để tái sử dụng bất kỳ lúc nào.',
         steps: [
-          'Mở mục "Khoanh vùng" trên thanh điều hướng trái, bấm nút Khoanh vùng trong Hỏi Em / Dock dưới, hoặc nhấn nhanh Alt+S (Hỏi Em) / Alt+3 (Khoanh vùng 3D) ở mọi trang.',
-          'Chọn kiểu "Kéo khung ▭" hoặc "Khoanh tròn ⭕" và đích đến ("Hỏi Em" hoặc "Khoanh vùng 3D"), kéo quanh đoạn công thức/đề bài rồi thả chuột.',
-          'Nếu chọn Hỏi Em: ảnh và chữ/LaTeX gắn sẵn vào ô chờ câu hỏi (hoặc bấm "Khoanh vùng 3D" ngay trên banner); nếu chọn "Khoanh vùng 3D": Gemini 4 Vision tự đọc ảnh đề và dựng mô hình 3D xoay 360°.',
+          'Mở mục "Tìm nhanh (Ctrl+K)" ngay thanh đầu trang -> bấm trực tiếp 1 trong 2 nút "Khoanh vùng Hỏi Em (Alt+S)" hoặc "Khoanh vùng 3D (Alt+3)" ngay dưới ô tìm kiếm (hoặc gõ từ khóa "khoanh" và nhấn Enter).',
+          'Ngoài ra vẫn có thể mở mục "Khoanh vùng" trên thanh điều hướng trái hoặc nhấn thẳng Alt+S / Alt+3 ở bất kỳ trang nào.',
+          'Nếu chọn Hỏi Em: ảnh và chữ/LaTeX gắn sẵn vào ô chờ câu hỏi; nếu chọn Khoanh vùng 3D: Gemini 4 Vision tự đọc ảnh đề và dựng mô hình 3D xoay 360°.',
         ],
         tip: 'Toàn bộ các lần khoanh được lưu vào Kho vùng khoanh (IndexedDB) trong Không gian Khoanh vùng để anh gửi lại sang Hỏi Em hoặc Khoanh vùng 3D chỉ với 1 chạm.',
         targetTab: 'capture',
@@ -582,9 +598,9 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         summary:
           'Kết hợp lặp lại ngắt quãng SM-2 chống quên với bài kiểm tra trắc nghiệm/điền khuyết/đọc kết quả code để kiểm chứng trí nhớ chủ động.',
         steps: [
-          'Vào Thẻ nhớ SM-2, mở bộ thẻ có thẻ đến hạn, tự nhớ câu trả lời rồi lật thẻ và chọn mức độ trung thực (Quên · Khó · Tốt · Dễ).',
+          'Vào Thẻ nhớ SM-2, mở bộ thẻ có thẻ đến hạn (mặc định bật Khóa trần chống quá tải ≤ 15 thẻ mới & ≤ 90 thẻ ôn/ngày, ưu tiên #so-loi-sai).',
           'Thuật toán SM-2 tự tính chính xác ngày ôn kế tiếp — thẻ dễ sẽ giãn xa, thẻ hay quên sẽ quay lại sớm.',
-          'Sang Quiz để làm đề tính giờ; mọi câu làm sai tự động ghi nhận vào "Sổ lỗi sai" để bạn ôn vá cho đến khi đánh dấu đã khắc phục.',
+          'Sang tab Quiz để bấm "Quiz 10 câu C++ V2" / "Quiz 10 câu TOEIC 0→800+" từ giáo trình hoặc vào Phòng Thi thử 50 câu chuẩn môn CS101 / ENG101; mọi câu sai tự lưu vào Sổ lỗi sai.',
         ],
         tip: 'Thẻ ngoại ngữ hỗ trợ hiển thị phiên âm IPA và phát âm chuẩn giúp bạn vừa nhớ nghĩa vừa nhớ cách đọc.',
         targetTab: 'flashcards',
@@ -947,12 +963,13 @@ export const GUIDE_CHANGELOG: GuideChangelogEntry[] = [
     version: 'ScholarOS Ultra · AI 3D Toán & Khoanh vùng',
     date: '10/12/2026',
     title: 'Ra mắt AI 3D học Toán (Gemini 4 3D + Genie 4 Lab) & Khoanh vùng hỏi Em (Alt+S)',
-    highlights: [
-      'Tách riêng "Không gian 3D" (Gemini 4 Hình Học 3D & Google Genie 4 Lab) thành một không gian toàn trang trên thanh điều hướng trái (gỡ khỏi thanh đầu trang để web gọn thoáng), với bố cục chia 2 cột rõ ràng, nền đặc tương phản cao ở cả Chế độ Sáng lẫn Tối.',
-      'Chống chồng chéo nhãn 3D tự động: tính khoảng tránh va chạm cho điểm đỉnh, cạnh, vector và nhãn mặt cắt (Đáy ABCD, Thiết diện MNPQ) bằng thẻ chữ bo góc dễ đọc.',
-      'Tạo "Không gian Khoanh vùng" riêng trên thanh bên (gồm Khoanh vùng Hỏi Em Alt+S, Khoanh vùng 3D Alt+3 và kho lịch sử các vùng đã khoanh trong IndexedDB).',
-      'Nâng cấp Khoanh vùng 3D / Dán ảnh Ctrl+V bằng Gemini 4 Vision: đọc thẳng đề Toán dài từ ảnh chụp màn hình mà không phải gõ lại chữ.',
-    ],
+        highlights: [
+          'Đổi tên mục "Môn học" thành "Giáo trình" và bổ sung không gian mới "Phát triển kỹ năng" (100% dữ liệu thật, mở sẵn để cập nhật dần cột mốc & nhật ký rèn luyện).',
+          'Nâng cấp giao diện Không gian 3D: thanh inspector 3 tab gọn thoáng (Dựng & Mẫu / Tọa độ Oxyz & Độ dài tự tính / Mô hình Đã lưu), nút đổi Nền đêm <-> Nền sáng trên sân khấu 3D, phóng toàn màn hình 3D, Hoàn tác (Undo) & Lưu sang Sổ tay.',
+          'Nâng cấp trọn bộ Giáo trình V2 cho CS101 C++ (12 bài · 38 quiz bẫy WA/TLE/RE + 36 bài code + 55 bài Phòng luyện C++ + 50 câu thi thử; tách OOP sang CS102) và ENG101 TOEIC 0→800+ (12 bài + 4 bài Kiểm tra qua Chặng = 111 câu trắc nghiệm + 50 câu thi thử).',
+          'Nâng cấp Trình đọc bài học: hiển thị đồng thời Kiểm tra nhanh Quiz A/B/C/D (Rubric 10 + 1 chạm lưu câu sai sang Sổ lỗi sai & SM-2) cùng Bài tập Code g++ -O2; bổ sung trình tạo Quiz nhanh 10 câu từ giáo trình & Khóa trần chống quá tải SM-2 (≤ 15 mới / ≤ 90 ôn).',
+          'Tích hợp 2 nút "Khoanh vùng Hỏi Em (Alt+S)" & "Khoanh vùng 3D (Alt+3)" ngay trong hộp Tìm nhanh (Ctrl+K) và sửa triệt để Dark Mode / Focus Dock.',
+        ],
   },
   {
     id: 'cl-2026-12-09-tutor-persist',

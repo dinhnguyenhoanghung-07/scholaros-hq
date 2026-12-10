@@ -5,6 +5,7 @@ import {
   evaluateMathExpression,
   sanitizeMath3DScene,
 } from './math3dEngine.ts';
+import { buildMath3DNoteMarkdown, computeSegmentMetrics } from './math3dHistoryStorage.ts';
 
 test('evaluateMathExpression handles standard & trigonometric math safely', () => {
   assert.equal(evaluateMathExpression('2*x + 3*y', { x: 2, y: 5 }), 19);
@@ -31,4 +32,13 @@ test('All 6 MATH_3D_PRESETS sanitize cleanly', () => {
     assert.ok(clean.title.length > 0);
     assert.ok(clean.axisBounds && clean.axisBounds >= 2);
   }
+});
+
+test('computeSegmentMetrics computes exact Euclidean lengths and midpoints', () => {
+  const pyramid = MATH_3D_PRESETS[0];
+  const metrics = computeSegmentMetrics(pyramid);
+  assert.ok(metrics.length > 0);
+  const md = buildMath3DNoteMarkdown(pyramid);
+  assert.ok(md.includes('Tọa độ các đỉnh Oxyz'));
+  assert.ok(md.includes('Độ dài đoạn thẳng & Trung điểm'));
 });

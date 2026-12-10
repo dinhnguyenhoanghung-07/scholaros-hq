@@ -1170,9 +1170,12 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     practice: true,
   });
 
-  // Inline Self-Graded MCQ Quiz state (for TOEIC, WEB202, SELF01 lessons)
+  // Inline Self-Graded MCQ Quiz state (for C++, TOEIC, WEB202, SELF01 lessons)
   const [mcqSelections, setMcqSelections] = useState<Record<string, number>>({});
   const [mcqGradedLessons, setMcqGradedLessons] = useState<Record<string, boolean>>({});
+  const [mcqMistakesSavedMap, setMcqMistakesSavedMap] = useState<
+    Record<string, { mistakesSaved: number; cardsCreated: number }>
+  >({});
 
   // Inline CurriculumCodeLab panel state & refs
   const codeLabRef = useRef<HTMLDivElement | null>(null);
@@ -1452,6 +1455,9 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       ? mcqItems.map((e) => e.id)
       : correctIds;
 
+    const prevEntry = lessonProgressMap[lesson.id] || EMPTY_LESSON_PROGRESS;
+    const mergedPassedNext = Array.from(new Set([...prevEntry.passedExerciseIds, ...idsToMarkPassed]));
+
     updateLessonProgress(lesson.id, (cur) => {
       const mergedPassed = Array.from(new Set([...cur.passedExerciseIds, ...idsToMarkPassed]));
       const prevBest = typeof cur.mcqBestScore === 'number' ? cur.mcqBestScore : 0;
@@ -1464,9 +1470,13 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       };
     });
 
-    if (completedPracticeMilestone && lesson.kind === 'curriculum' && !lesson.completed) {
-      const curProg = lessonProgressMap[lesson.id] || EMPTY_LESSON_PROGRESS;
-      if (curProg.theoryRead && curProg.examplesDone && curProg.mindmapDone) {
+    const hasNonMcqExercises = lesson.exercises.some((e) => !e.mcqExercise);
+    const allDoneNow = hasNonMcqExercises
+      ? mergedPassedNext.length >= lesson.exercises.length
+      : completedPracticeMilestone;
+
+    if (allDoneNow && lesson.kind === 'curriculum' && !lesson.completed) {
+      if (prevEntry.theoryRead && prevEntry.examplesDone && prevEntry.mindmapDone) {
         onToggleCurriculumLesson(lesson.id);
         if (activeSubject) {
           triggerGoalCompletionCelebration({
@@ -1477,6 +1487,46 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
         }
       }
     }
+  };
+
+  const handleSaveWrongMcqToMistakes = (lesson: ReaderLessonItem, mcqExercises: CurriculumExercise[]) => {
+    if (!onSaveMistakesAndCreateFlashcards || !activeSubject) return;
+    const wrongItems: MistakeItem[] = [];
+    for (const ex of mcqExercises) {
+      const mcq = ex.mcqExercise;
+      if (!mcq) continue;
+      const selected = mcqSelections[ex.id];
+      if (selected === mcq.correctIndex) continue;
+      const optionLetters = ['A', 'B', 'C', 'D'] as const;
+      const selectedText =
+        typeof selected === 'number' ? `${optionLetters[selected]}. ${mcq.options[selected]}` : '(Bỏ trống)';
+      const correctText = `${optionLetters[mcq.correctIndex]}. ${mcq.options[mcq.correctIndex]}`;
+      const explainParts = [
+        mcq.optionExplanations[mcq.correctIndex],
+        mcq.takeaway ? `Mẹo nhớ: ${mcq.takeaway}` : '',
+      ].filter(Boolean);
+      wrongItems.push({
+        id: createId('mst'),
+        source: 'quiz',
+        sourceId: ex.id,
+        domain: activeSubject.domain,
+        sourceTitle: `${activeSubject.code} · ${lesson.shortTitle} · ${ex.title}`,
+        prompt: mcq.passage ? `${mcq.passage}\n\n${ex.prompt}` : ex.prompt,
+        userWrongAnswer: selectedText,
+        correctAnswer: correctText,
+        explanation: explainParts.join(' · '),
+        lapseCount: 1,
+        resolved: false,
+        createdAt: getTodayDateStr(),
+      });
+    }
+    if (wrongItems.length === 0) return;
+    const res = onSaveMistakesAndCreateFlashcards(wrongItems);
+    playSuccessChime();
+    setMcqMistakesSavedMap((prev) => ({
+      ...prev,
+      [lesson.id]: res,
+    }));
   };
 
   const handleRetryLessonMcq = (lesson: ReaderLessonItem) => {
@@ -1813,7 +1863,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
         id: `lesson-${lesson.id}`,
         title: lesson.shortTitle || lesson.title,
         source: 'lesson',
-        sourceLabel: `Môn học · ${lesson.title}`,
+        sourceLabel: `Giáo trình · ${lesson.title}`,
         lessonId: lesson.id,
         activeVersionIndex: nextActiveIndex,
         versions: nextVersions,
@@ -1910,7 +1960,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
         id: `lesson-${lesson.id}`,
         title: lesson.shortTitle || lesson.title,
         source: 'lesson',
-        sourceLabel: `Môn học · ${lesson.title}`,
+        sourceLabel: `Giáo trình · ${lesson.title}`,
         lessonId: lesson.id,
         activeVersionIndex: nextActiveIndex,
         versions: nextVersions,
@@ -2136,8 +2186,8 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       onActiveContextChange({
         id: 'subjects-overview',
         kind: 'subject',
-        label: 'Tổng quan Môn học',
-        title: `Danh sách ${subjects.length} môn học của ${anhLower}`,
+        label: 'Tổng quan Giáo trình',
+        title: `Danh sách ${subjects.length} giáo trình của ${anhLower}`,
         content: subjects
           .map((s) => {
             const p = getSubjectLessonProgress(s, completedCurriculumIds);
@@ -2590,7 +2640,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
       onClick={() => setModalOpen(false)}
       role="dialog"
       aria-modal="true"
-      aria-label={editingSubjectId ? 'Chỉnh sửa môn học' : 'Thêm môn học mới'}
+      aria-label={editingSubjectId ? 'Chỉnh sửa giáo trình' : 'Thêm giáo trình mới'}
     >
       <form
         onSubmit={handleSaveSubjectModal}
@@ -2599,7 +2649,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
       >
         <div className="px-5 py-4 border-b border-[#E6E2DA] dark:border-[#2D2B28] flex items-center justify-between">
           <h2 className="text-base font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
-            {editingSubjectId ? 'Cập nhật môn học' : 'Thêm môn học mới ✨'}
+            {editingSubjectId ? 'Cập nhật giáo trình' : 'Thêm giáo trình mới ✨'}
           </h2>
           <button
             type="button"
@@ -2614,7 +2664,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
               <label className="block text-xs text-[#6B655E] dark:text-[#9B958C] mb-1">
-                Tên môn học
+                Tên giáo trình
               </label>
               <input
                 type="text"
@@ -2768,7 +2818,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             type="submit"
             className="px-4 py-2 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium cursor-pointer"
           >
-            {editingSubjectId ? 'Lưu thay đổi' : 'Tạo môn học'}
+            {editingSubjectId ? 'Lưu thay đổi' : 'Tạo giáo trình'}
           </button>
         </div>
       </form>
@@ -3145,7 +3195,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Tất cả môn học</span>
+            <span>Tất cả giáo trình</span>
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -3938,16 +3988,19 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                       const isIllustrating = illustratingLessonId === activeLesson.id;
                       const isRevisingIllust = revisingLessonId === activeLesson.id;
 
-                      const easyCount = activeLesson.exercises.filter(
+                      const practiceExercisesAll = activeLesson.exercises.filter(
+                        (e) => !e.mcqExercise
+                      );
+                      const easyCount = practiceExercisesAll.filter(
                         (e) => e.difficulty === 'easy'
                       ).length;
-                      const mediumCount = activeLesson.exercises.filter(
+                      const mediumCount = practiceExercisesAll.filter(
                         (e) => e.difficulty === 'medium'
                       ).length;
-                      const hardCount = activeLesson.exercises.filter(
+                      const hardCount = practiceExercisesAll.filter(
                         (e) => e.difficulty === 'hard'
                       ).length;
-                      const filteredExercises = activeLesson.exercises.filter((ex) =>
+                      const filteredExercises = practiceExercisesAll.filter((ex) =>
                         exerciseDifficultyFilter === 'all'
                           ? true
                           : ex.difficulty === exerciseDifficultyFilter
@@ -3957,6 +4010,9 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                         activeLesson,
                         lessonProgressMap[activeLesson.id]
                       );
+                      const practicePassedCount = practiceExercisesAll.filter((ex) =>
+                        activeLessonProg.passedExerciseIds.includes(ex.id)
+                      ).length;
                       const mindMapData = extractLessonMindMapData(activeLesson);
                       const exercisesDoneAll =
                         activeLessonProg.totalExercises > 0 &&
@@ -5226,7 +5282,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                       id: `lesson-${activeLesson.id}`,
                                       title: activeLesson.shortTitle || activeLesson.title,
                                       source: 'lesson',
-                                      sourceLabel: `Môn học · ${activeLesson.title}`,
+                                      sourceLabel: `Giáo trình · ${activeLesson.title}`,
                                       lessonId: activeLesson.id,
                                       activeVersionIndex: idx,
                                       versions: cur.versions,
@@ -5264,7 +5320,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                       id: `lesson-${activeLesson.id}`,
                                       title: activeLesson.shortTitle || activeLesson.title,
                                       source: 'lesson',
-                                      sourceLabel: `Môn học · ${activeLesson.title}`,
+                                      sourceLabel: `Giáo trình · ${activeLesson.title}`,
                                       lessonId: activeLesson.id,
                                       activeVersionIndex: cur.activeIndex,
                                       versions: nextVersions,
@@ -5873,455 +5929,494 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                             </section>
                           )}
 
-                          {/* KHỐI 6 — Bài tập phân tầng (C++ / Tự luận) hoặc Trắc nghiệm tự chấm (TOEIC / WEB202 / SELF01) */}
+                          {/* KHỐI 6 — Kiểm tra nhanh Trắc nghiệm A/B/C/D (6A) & Bài tập Code phân tầng (6B) */}
                           {activeLesson.exercises.length > 0 && (() => {
                             const mcqExercises = activeLesson.exercises.filter((ex) =>
                               Boolean(ex.mcqExercise)
                             );
-                            const isMcqLesson = mcqExercises.length > 0;
-
-                            if (isMcqLesson) {
-                              const isGraded = Boolean(mcqGradedLessons[activeLesson.id]);
-                              const totalMcq = mcqExercises.length;
-                              const answeredCount = mcqExercises.filter(
-                                (ex) => typeof mcqSelections[ex.id] === 'number'
-                              ).length;
-                              const currentCorrectCount = isGraded
-                                ? mcqExercises.filter(
-                                    (ex) =>
-                                      mcqSelections[ex.id] === ex.mcqExercise?.correctIndex
-                                  ).length
+                            const hasMcq = mcqExercises.length > 0;
+                            const hasPractice = practiceExercisesAll.length > 0;
+                            const isGraded = Boolean(mcqGradedLessons[activeLesson.id]);
+                            const totalMcq = mcqExercises.length;
+                            const answeredCount = mcqExercises.filter(
+                              (ex) => typeof mcqSelections[ex.id] === 'number'
+                            ).length;
+                            const currentCorrectCount = isGraded
+                              ? mcqExercises.filter(
+                                  (ex) =>
+                                    mcqSelections[ex.id] === ex.mcqExercise?.correctIndex
+                                ).length
+                              : 0;
+                            const wrongMcqCount = isGraded ? totalMcq - currentCorrectCount : 0;
+                            const currentPct =
+                              totalMcq > 0
+                                ? Math.round((currentCorrectCount / totalMcq) * 100)
                                 : 0;
-                              const currentPct =
-                                totalMcq > 0
-                                  ? Math.round((currentCorrectCount / totalMcq) * 100)
-                                  : 0;
-                              const storedBest =
-                                lessonProgressMap[activeLesson.id]?.mcqBestScore;
-                              const storedTotal =
-                                lessonProgressMap[activeLesson.id]?.mcqTotal || totalMcq;
-                              const optionLetters = ['A', 'B', 'C', 'D'] as const;
+                            const rubric10 =
+                              totalMcq > 0
+                                ? ((currentCorrectCount / totalMcq) * 10).toFixed(1)
+                                : '0.0';
+                            const storedBest =
+                              lessonProgressMap[activeLesson.id]?.mcqBestScore;
+                            const storedTotal =
+                              lessonProgressMap[activeLesson.id]?.mcqTotal || totalMcq;
+                            const savedInfo = mcqMistakesSavedMap[activeLesson.id];
+                            const optionLetters = ['A', 'B', 'C', 'D'] as const;
 
-                              return (
-                                <section
-                                  id={`lesson-exercises-${activeLesson.id}`}
-                                  className="scroll-mt-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden"
-                                >
-                                  <div className="px-5 sm:px-6 py-4 border-b border-[#EFECE6] dark:border-[#262422] bg-[#FAF9F6] dark:bg-[#181715] flex flex-wrap items-center justify-between gap-3">
-                                    <div className="flex items-center gap-2.5">
-                                      <span className="w-7 h-7 rounded-lg bg-emerald-600/12 dark:bg-emerald-400/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                                        <Target className="w-4 h-4" />
-                                      </span>
-                                      <div>
-                                        <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                                          {activeSubject.curriculumTrackId === 'toeic'
-                                            ? '6. Bài luyện thực chiến TOEIC (Tự chấm điểm)'
-                                            : '6. Bài luyện trắc nghiệm kiểm tra hiểu bài'}
-                                        </h3>
-                                        <p className="text-[11px] text-stone-600 dark:text-stone-300">
-                                          <span className="font-sans tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                                            {totalMcq} câu hỏi
-                                          </span>
-                                          {' · '}
-                                          {typeof storedBest === 'number' ? (
-                                            <>
-                                              Điểm cao nhất:{' '}
-                                              <span className="font-sans tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
-                                                {storedBest}/{storedTotal}
-                                              </span>
-                                              {' · '}
-                                            </>
-                                          ) : null}
-                                          {activeLessonProg.passedCount >= totalMcq
-                                            ? 'Đã hoàn thành mốc Thực hành'
-                                            : 'Hoàn tất hoặc đạt từ 60% để mở khóa mốc Thực hành'}
-                                        </p>
+                            return (
+                              <div
+                                id={`lesson-exercises-${activeLesson.id}`}
+                                className="scroll-mt-6 space-y-5"
+                              >
+                                {hasMcq && (
+                                  <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
+                                    <div className="px-5 sm:px-6 py-4 border-b border-[#EFECE6] dark:border-[#262422] bg-[#FAF9F6] dark:bg-[#181715] flex flex-wrap items-center justify-between gap-3">
+                                      <div className="flex items-center gap-2.5">
+                                        <span className="w-7 h-7 rounded-lg bg-emerald-600/12 dark:bg-emerald-400/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                                          <Target className="w-4 h-4" />
+                                        </span>
+                                        <div>
+                                          <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                                            {activeSubject.curriculumTrackId === 'toeic'
+                                              ? '6. Kiểm tra & Luyện thực chiến TOEIC (Tự chấm điểm)'
+                                              : hasPractice
+                                              ? '6A. Kiểm tra nhanh bẫy kiến thức (Quiz tự chấm · Rubric 10)'
+                                              : '6. Bài luyện trắc nghiệm kiểm tra hiểu bài'}
+                                          </h3>
+                                          <p className="text-[11px] text-stone-600 dark:text-stone-300">
+                                            <span className="font-sans tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                                              {totalMcq} câu hỏi
+                                            </span>
+                                            {' · '}
+                                            {typeof storedBest === 'number' ? (
+                                              <>
+                                                Điểm cao nhất:{' '}
+                                                <span className="font-sans tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                                                  {storedBest}/{storedTotal} ({((storedBest / Math.max(1, storedTotal)) * 10).toFixed(1)}/10)
+                                                </span>
+                                                {' · '}
+                                              </>
+                                            ) : null}
+                                            {mcqExercises.every((ex) =>
+                                              activeLessonProg.passedExerciseIds.includes(ex.id)
+                                            )
+                                              ? 'Đã hoàn thành phần Quiz của bài'
+                                              : 'Đạt ≥ 60% (6.0/10) hoặc hoàn tất để ghi nhận tiến độ'}
+                                          </p>
+                                        </div>
                                       </div>
+
+                                      {isGraded && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setMcqMistakesSavedMap((prev) => {
+                                              const next = { ...prev };
+                                              delete next[activeLesson.id];
+                                              return next;
+                                            });
+                                            handleRetryLessonMcq(activeLesson);
+                                          }}
+                                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#1C1917] dark:hover:border-[#F2EFE9] transition-colors cursor-pointer"
+                                        >
+                                          <RotateCcw className="w-3.5 h-3.5" />
+                                          <span>Làm lại bài kiểm tra</span>
+                                        </button>
+                                      )}
                                     </div>
 
-                                    {isGraded && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleRetryLessonMcq(activeLesson)}
-                                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#1C1917] dark:hover:border-[#F2EFE9] transition-colors cursor-pointer"
-                                      >
-                                        <RotateCcw className="w-3.5 h-3.5" />
-                                        <span>Làm lại bài luyện</span>
-                                      </button>
-                                    )}
-                                  </div>
+                                    <div className="p-5 sm:p-6 space-y-5">
+                                      {mcqExercises.map((ex, qIdx) => {
+                                        const mcq = ex.mcqExercise!;
+                                        const tier = EXERCISE_TIER_STYLES[ex.difficulty];
+                                        const selectedIdx = mcqSelections[ex.id];
+                                        const hasSelected = typeof selectedIdx === 'number';
+                                        const isCorrect =
+                                          isGraded && selectedIdx === mcq.correctIndex;
+                                        const showHint = Boolean(expandedHints[ex.id]);
 
-                                  <div className="p-5 sm:p-6 space-y-5">
-                                    {mcqExercises.map((ex, qIdx) => {
-                                      const mcq = ex.mcqExercise!;
-                                      const tier = EXERCISE_TIER_STYLES[ex.difficulty];
-                                      const selectedIdx = mcqSelections[ex.id];
-                                      const hasSelected = typeof selectedIdx === 'number';
-                                      const isCorrect =
-                                        isGraded && selectedIdx === mcq.correctIndex;
-                                      const showHint = Boolean(expandedHints[ex.id]);
-
-                                      return (
-                                        <div
-                                          key={ex.id}
-                                          id={`lesson-exercise-${ex.id}`}
-                                          className={`scroll-mt-6 p-4 sm:p-5 rounded-xl border transition-colors space-y-4 ${
-                                            isGraded
-                                              ? isCorrect
-                                                ? 'border-emerald-300/90 dark:border-emerald-800/70 bg-emerald-50/30 dark:bg-emerald-950/15'
-                                                : 'border-rose-300/90 dark:border-rose-800/70 bg-rose-50/25 dark:bg-rose-950/15'
-                                              : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6]/65 dark:bg-[#151412]'
-                                          }`}
-                                        >
-                                          {/* Metadata line — zero-pill separators */}
-                                          <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                                              <span className="font-sans tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                                                Câu {String(qIdx + 1).padStart(2, '0')}
-                                              </span>
-                                              {mcq.partLabel && (
-                                                <>
-                                                  <span className="text-stone-400" aria-hidden="true">
-                                                    ·
-                                                  </span>
-                                                  <span className="font-medium text-stone-600 dark:text-stone-300">
-                                                    {mcq.partLabel}
-                                                  </span>
-                                                </>
-                                              )}
-                                              <span className="text-stone-400" aria-hidden="true">
-                                                ·
-                                              </span>
-                                              <span className={`font-semibold ${tier.textCls}`}>
-                                                Mức: {tier.label}
-                                              </span>
-                                            </div>
-
-                                            {isGraded && (
-                                              <span
-                                                className={`inline-flex items-center gap-1 text-xs font-semibold ${
-                                                  isCorrect
-                                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                                    : 'text-rose-700 dark:text-rose-400'
-                                                }`}
-                                              >
-                                                {isCorrect ? (
+                                        return (
+                                          <div
+                                            key={ex.id}
+                                            id={`lesson-exercise-${ex.id}`}
+                                            className={`scroll-mt-6 p-4 sm:p-5 rounded-xl border transition-colors space-y-4 ${
+                                              isGraded
+                                                ? isCorrect
+                                                  ? 'border-emerald-300/90 dark:border-emerald-800/70 bg-emerald-50/30 dark:bg-emerald-950/15'
+                                                  : 'border-rose-300/90 dark:border-rose-800/70 bg-rose-50/25 dark:bg-rose-950/15'
+                                                : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6]/65 dark:bg-[#151412]'
+                                            }`}
+                                          >
+                                            {/* Metadata line */}
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                                                <span className="font-sans tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                                                  Câu {String(qIdx + 1).padStart(2, '0')}
+                                                </span>
+                                                {mcq.partLabel && (
                                                   <>
-                                                    <CheckCircle2 className="w-4 h-4" />
-                                                    <span>Chính xác</span>
-                                                  </>
-                                                ) : (
-                                                  <>
-                                                    <XCircle className="w-4 h-4" />
-                                                    <span>
-                                                      Đáp án đúng: {optionLetters[mcq.correctIndex]}
+                                                    <span className="text-stone-400" aria-hidden="true">·</span>
+                                                    <span className="font-medium text-stone-600 dark:text-stone-300">
+                                                      {mcq.partLabel}
                                                     </span>
                                                   </>
                                                 )}
-                                              </span>
-                                            )}
-                                          </div>
+                                                <span className="text-stone-400" aria-hidden="true">·</span>
+                                                <span className={`font-semibold ${tier.textCls}`}>
+                                                  Mức: {tier.label}
+                                                </span>
+                                              </div>
 
-                                          {/* Optional Reading / Email / Notice Passage */}
-                                          {mcq.passage && (
-                                            <div className="p-3.5 sm:p-4 rounded-xl border border-[#DFDBD2] dark:border-[#32302C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs sm:text-[13.5px] leading-relaxed text-[#292524] dark:text-[#E5E0D8] [&>div>p]:my-1.5">
+                                              {isGraded && (
+                                                <span
+                                                  className={`inline-flex items-center gap-1 text-xs font-semibold ${
+                                                    isCorrect
+                                                      ? 'text-emerald-700 dark:text-emerald-400'
+                                                      : 'text-rose-700 dark:text-rose-400'
+                                                  }`}
+                                                >
+                                                  {isCorrect ? (
+                                                    <>
+                                                      <CheckCircle2 className="w-4 h-4" />
+                                                      <span>Chính xác</span>
+                                                    </>
+                                                  ) : (
+                                                    <>
+                                                      <XCircle className="w-4 h-4" />
+                                                      <span>Đáp án đúng: {optionLetters[mcq.correctIndex]}</span>
+                                                    </>
+                                                  )}
+                                                </span>
+                                              )}
+                                            </div>
+
+                                            {mcq.passage && (
+                                              <div className="p-3.5 sm:p-4 rounded-xl border border-[#DFDBD2] dark:border-[#32302C] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs sm:text-[13.5px] leading-relaxed text-[#292524] dark:text-[#E5E0D8] [&>div>p]:my-1.5">
+                                                <MarkdownRenderer
+                                                  content={mcq.passage}
+                                                  compact
+                                                  inlineCodeStyle={lessonInlineCodeStyle}
+                                                />
+                                              </div>
+                                            )}
+
+                                            <div className="text-sm sm:text-[15px] font-medium text-[#1C1917] dark:text-[#F2EFE9] leading-relaxed [&>div>p]:my-1">
                                               <MarkdownRenderer
-                                                content={mcq.passage}
+                                                content={ex.prompt}
                                                 compact
                                                 inlineCodeStyle={lessonInlineCodeStyle}
                                               />
                                             </div>
-                                          )}
 
-                                          {/* Question Stem */}
-                                          <div className="text-sm sm:text-[15px] font-medium text-[#1C1917] dark:text-[#F2EFE9] leading-relaxed [&>div>p]:my-1">
-                                            <MarkdownRenderer
-                                              content={ex.prompt}
-                                              compact
-                                              inlineCodeStyle={lessonInlineCodeStyle}
-                                            />
-                                          </div>
+                                            <div
+                                              role="radiogroup"
+                                              aria-label={`Các đáp án cho câu ${qIdx + 1}`}
+                                              className="grid grid-cols-1 gap-2"
+                                            >
+                                              {mcq.options.map((opt, optIdx) => {
+                                                const isSelected = selectedIdx === optIdx;
+                                                const isRightOption = optIdx === mcq.correctIndex;
 
-                                          {/* 4 Clickable Options (≥ 44px touch target) */}
-                                          <div
-                                            role="radiogroup"
-                                            aria-label={`Các đáp án cho câu ${qIdx + 1}`}
-                                            className="grid grid-cols-1 gap-2"
-                                          >
-                                            {mcq.options.map((opt, optIdx) => {
-                                              const isSelected = selectedIdx === optIdx;
-                                              const isRightOption = optIdx === mcq.correctIndex;
+                                                let optionCls =
+                                                  'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#292524] dark:text-[#E5E0D8] hover:border-[#A8A29E] dark:hover:border-[#57534E]';
+                                                let letterCls =
+                                                  'border-[#D8D3C8] dark:border-[#3A3733] bg-[#FAF9F6] dark:bg-[#161513] text-[#57534E] dark:text-[#B5AFA6]';
 
-                                              let optionCls =
-                                                'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#292524] dark:text-[#E5E0D8] hover:border-[#A8A29E] dark:hover:border-[#57534E]';
-                                              let letterCls =
-                                                'border-[#D8D3C8] dark:border-[#3A3733] bg-[#FAF9F6] dark:bg-[#161513] text-[#57534E] dark:text-[#B5AFA6]';
-
-                                              if (!isGraded && isSelected) {
-                                                optionCls =
-                                                  'border-[#1C1917] dark:border-[#F2EFE9] bg-[#F5F2EB] dark:bg-[#252320] text-[#1C1917] dark:text-[#F2EFE9]';
-                                                letterCls =
-                                                  'border-[#1C1917] dark:border-[#F2EFE9] bg-[#1C1917] dark:bg-[#F2EFE9] text-[#FAF9F6] dark:text-[#141312]';
-                                              } else if (isGraded) {
-                                                if (isRightOption) {
+                                                if (!isGraded && isSelected) {
                                                   optionCls =
-                                                    'border-emerald-500 dark:border-emerald-500/80 bg-emerald-50/85 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100';
+                                                    'border-[#1C1917] dark:border-[#F2EFE9] bg-[#F5F2EB] dark:bg-[#252320] text-[#1C1917] dark:text-[#F2EFE9]';
                                                   letterCls =
-                                                    'border-emerald-600 bg-emerald-600 text-white dark:bg-emerald-500 dark:text-[#141312]';
-                                                } else if (isSelected && !isRightOption) {
-                                                  optionCls =
-                                                    'border-rose-500 dark:border-rose-500/80 bg-rose-50/85 dark:bg-rose-950/40 text-rose-950 dark:text-rose-100';
-                                                  letterCls =
-                                                    'border-rose-600 bg-rose-600 text-white dark:bg-rose-500 dark:text-[#141312]';
-                                                } else {
-                                                  optionCls =
-                                                    'border-[#EFECE6] dark:border-[#262422] bg-[#FFFFFF]/60 dark:bg-[#191816]/60 text-stone-500 dark:text-stone-400';
-                                                }
-                                              }
-
-                                              return (
-                                                <button
-                                                  key={optIdx}
-                                                  type="button"
-                                                  role="radio"
-                                                  aria-checked={isSelected}
-                                                  disabled={isGraded}
-                                                  onClick={() =>
-                                                    handleSelectMcqOption(
-                                                      activeLesson.id,
-                                                      ex.id,
-                                                      optIdx
-                                                    )
+                                                    'border-[#1C1917] dark:border-[#F2EFE9] bg-[#1C1917] dark:bg-[#F2EFE9] text-[#FAF9F6] dark:text-[#141312]';
+                                                } else if (isGraded) {
+                                                  if (isRightOption) {
+                                                    optionCls =
+                                                      'border-emerald-500 dark:border-emerald-500/80 bg-emerald-50/85 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100';
+                                                    letterCls =
+                                                      'border-emerald-600 bg-emerald-600 text-white dark:bg-emerald-500 dark:text-[#141312]';
+                                                  } else if (isSelected && !isRightOption) {
+                                                    optionCls =
+                                                      'border-rose-500 dark:border-rose-500/80 bg-rose-50/85 dark:bg-rose-950/40 text-rose-950 dark:text-rose-100';
+                                                    letterCls =
+                                                      'border-rose-600 bg-rose-600 text-white dark:bg-rose-500 dark:text-[#141312]';
+                                                  } else {
+                                                    optionCls =
+                                                      'border-[#EFECE6] dark:border-[#262422] bg-[#FFFFFF]/60 dark:bg-[#191816]/60 text-stone-500 dark:text-stone-400';
                                                   }
-                                                  className={`min-h-[44px] w-full px-3.5 py-2.5 rounded-xl border text-left transition-colors flex items-start gap-3 ${optionCls} ${
-                                                    isGraded ? 'cursor-default' : 'cursor-pointer'
-                                                  }`}
-                                                >
-                                                  <span
-                                                    className={`w-6 h-6 rounded-lg border font-sans text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5 ${letterCls}`}
+                                                }
+
+                                                return (
+                                                  <button
+                                                    key={optIdx}
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={isSelected}
+                                                    disabled={isGraded}
+                                                    onClick={() =>
+                                                      handleSelectMcqOption(
+                                                        activeLesson.id,
+                                                        ex.id,
+                                                        optIdx
+                                                      )
+                                                    }
+                                                    className={`min-h-[44px] w-full px-3.5 py-2.5 rounded-xl border text-left transition-colors flex items-start gap-3 ${optionCls} ${
+                                                      isGraded ? 'cursor-default' : 'cursor-pointer'
+                                                    }`}
                                                   >
-                                                    {optionLetters[optIdx]}
+                                                    <span
+                                                      className={`w-6 h-6 rounded-lg border font-sans text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5 ${letterCls}`}
+                                                    >
+                                                      {optionLetters[optIdx]}
+                                                    </span>
+                                                    <span className="flex-1 text-xs sm:text-[13.5px] leading-relaxed">
+                                                      {opt}
+                                                    </span>
+                                                    {isGraded && isRightOption && (
+                                                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-1" />
+                                                    )}
+                                                    {isGraded && isSelected && !isRightOption && (
+                                                      <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-1" />
+                                                    )}
+                                                  </button>
+                                                );
+                                              })}
+                                            </div>
+
+                                            {!isGraded && ex.hint && (
+                                              <div className="space-y-2 pt-0.5">
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setExpandedHints((p) => ({
+                                                      ...p,
+                                                      [ex.id]: !p[ex.id],
+                                                    }))
+                                                  }
+                                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-medium text-[#57534E] dark:text-[#B5AFA6] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] transition-colors cursor-pointer"
+                                                >
+                                                  <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                                                  <span>
+                                                    {showHint ? 'Ẩn gợi ý chiến thuật' : 'Xem gợi ý nhanh'}
                                                   </span>
-                                                  <span className="flex-1 text-xs sm:text-[13.5px] leading-relaxed">
-                                                    {opt}
-                                                  </span>
-                                                  {isGraded && isRightOption && (
-                                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-1" />
-                                                  )}
-                                                  {isGraded && isSelected && !isRightOption && (
-                                                    <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-1" />
+                                                  {showHint ? (
+                                                    <ChevronUp className="w-3 h-3" />
+                                                  ) : (
+                                                    <ChevronDown className="w-3 h-3" />
                                                   )}
                                                 </button>
-                                              );
-                                            })}
-                                          </div>
 
-                                          {/* Hint Toggle before grading */}
-                                          {!isGraded && ex.hint && (
-                                            <div className="space-y-2 pt-0.5">
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  setExpandedHints((p) => ({
-                                                    ...p,
-                                                    [ex.id]: !p[ex.id],
-                                                  }))
-                                                }
-                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-medium text-[#57534E] dark:text-[#B5AFA6] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] transition-colors cursor-pointer"
-                                              >
-                                                <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-                                                <span>
-                                                  {showHint ? 'Ẩn gợi ý chiến thuật' : 'Xem gợi ý nhanh'}
-                                                </span>
-                                                {showHint ? (
-                                                  <ChevronUp className="w-3 h-3" />
-                                                ) : (
-                                                  <ChevronDown className="w-3 h-3" />
-                                                )}
-                                              </button>
-
-                                              {showHint && (
-                                                <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-xs text-amber-950 dark:text-amber-100 [&>div>p]:my-0">
-                                                  <MarkdownRenderer
-                                                    content={ex.hint}
-                                                    compact
-                                                    inlineCodeStyle={lessonInlineCodeStyle}
-                                                  />
-                                                </div>
-                                              )}
-                                            </div>
-                                          )}
-
-                                          {/* Detailed Per-Option A/B/C/D Explanation after grading */}
-                                          {isGraded && (
-                                            <div className="p-4 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] space-y-3">
-                                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE6] dark:border-[#262422] pb-2">
-                                                <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                                                  Phân tích chi tiết từng đáp án A · B · C · D
-                                                </p>
-                                                {!hasSelected && (
-                                                  <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                                                    Chưa chọn đáp án ở lượt này
-                                                  </span>
+                                                {showHint && (
+                                                  <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-xs text-amber-950 dark:text-amber-100 [&>div>p]:my-0">
+                                                    <MarkdownRenderer
+                                                      content={ex.hint}
+                                                      compact
+                                                      inlineCodeStyle={lessonInlineCodeStyle}
+                                                    />
+                                                  </div>
                                                 )}
                                               </div>
+                                            )}
 
-                                              <ul className="space-y-2">
-                                                {mcq.optionExplanations.map((exp, expIdx) => {
-                                                  const isRightExp = expIdx === mcq.correctIndex;
-                                                  const wasPickedWrong =
-                                                    selectedIdx === expIdx && !isRightExp;
-                                                  return (
-                                                    <li
-                                                      key={expIdx}
-                                                      className={`flex items-start gap-2.5 p-2.5 rounded-lg text-xs leading-relaxed ${
-                                                        isRightExp
-                                                          ? 'bg-emerald-50/75 dark:bg-emerald-950/30 text-emerald-950 dark:text-emerald-100'
-                                                          : wasPickedWrong
-                                                            ? 'bg-rose-50/75 dark:bg-rose-950/30 text-rose-950 dark:text-rose-100'
-                                                            : 'bg-[#FAF9F6] dark:bg-[#161513] text-[#57534E] dark:text-[#B5AFA6]'
-                                                      }`}
-                                                    >
-                                                      <span
-                                                        className={`font-sans font-bold shrink-0 ${
+                                            {isGraded && (
+                                              <div className="p-4 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] space-y-3">
+                                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE6] dark:border-[#262422] pb-2">
+                                                  <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                                                    Phân tích chi tiết từng đáp án A · B · C · D
+                                                  </p>
+                                                  {!hasSelected && (
+                                                    <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                                                      Chưa chọn đáp án ở lượt này
+                                                    </span>
+                                                  )}
+                                                </div>
+
+                                                <ul className="space-y-2">
+                                                  {mcq.optionExplanations.map((exp, expIdx) => {
+                                                    const isRightExp = expIdx === mcq.correctIndex;
+                                                    const wasPickedWrong =
+                                                      selectedIdx === expIdx && !isRightExp;
+                                                    return (
+                                                      <li
+                                                        key={expIdx}
+                                                        className={`flex items-start gap-2.5 p-2.5 rounded-lg text-xs leading-relaxed ${
                                                           isRightExp
-                                                            ? 'text-emerald-700 dark:text-emerald-400'
+                                                            ? 'bg-emerald-50/75 dark:bg-emerald-950/30 text-emerald-950 dark:text-emerald-100'
                                                             : wasPickedWrong
-                                                              ? 'text-rose-700 dark:text-rose-400'
-                                                              : 'text-stone-500 dark:text-stone-400'
+                                                              ? 'bg-rose-50/75 dark:bg-rose-950/30 text-rose-950 dark:text-rose-100'
+                                                              : 'bg-[#FAF9F6] dark:bg-[#161513] text-[#57534E] dark:text-[#B5AFA6]'
                                                         }`}
                                                       >
-                                                        {optionLetters[expIdx]}.
-                                                      </span>
-                                                      <span className="flex-1">{exp}</span>
-                                                    </li>
-                                                  );
-                                                })}
-                                              </ul>
+                                                        <span
+                                                          className={`font-sans font-bold shrink-0 ${
+                                                            isRightExp
+                                                              ? 'text-emerald-700 dark:text-emerald-400'
+                                                              : wasPickedWrong
+                                                                ? 'text-rose-700 dark:text-rose-400'
+                                                                : 'text-stone-500 dark:text-stone-400'
+                                                          }`}
+                                                        >
+                                                          {optionLetters[expIdx]}.
+                                                        </span>
+                                                        <span className="flex-1">{exp}</span>
+                                                      </li>
+                                                    );
+                                                  })}
+                                                </ul>
 
-                                              {mcq.takeaway && (
-                                                <div className="pt-2 border-t border-[#EFECE6] dark:border-[#262422] text-xs text-[#292524] dark:text-[#E5E0D8]">
-                                                  <span className="font-semibold text-amber-800 dark:text-amber-300">
-                                                    Mẹo nhớ nhanh:{' '}
-                                                  </span>
-                                                  <span>{mcq.takeaway}</span>
-                                                </div>
-                                              )}
-                                            </div>
-                                          )}
-                                        </div>
-                                      );
-                                    })}
-
-                                    {/* Grade / Result Action Footer */}
-                                    <div className="pt-2 border-t border-[#EFECE6] dark:border-[#262422] flex flex-wrap items-center justify-between gap-3">
-                                      {!isGraded ? (
-                                        <>
-                                          <p className="text-xs text-stone-600 dark:text-stone-300">
-                                            Đã chọn{' '}
-                                            <span className="font-sans tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                                              {answeredCount}/{totalMcq}
-                                            </span>{' '}
-                                            câu · Chọn xong rồi bấm chấm điểm để xem giải thích từng bẫy A/B/C/D.
-                                          </p>
-                                          <button
-                                            type="button"
-                                            disabled={answeredCount === 0}
-                                            onClick={() => handleGradeLessonMcq(activeLesson)}
-                                            className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs sm:text-sm font-semibold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
-                                          >
-                                            <CheckCircle2 className="w-4 h-4" />
-                                            <span>Chấm điểm & Xem giải thích chi tiết</span>
-                                          </button>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <div className="flex items-center gap-3">
-                                            <span
-                                              className={`w-10 h-10 rounded-xl flex items-center justify-center font-sans tabular-nums text-sm font-bold shrink-0 ${
-                                                currentPct >= 60
-                                                  ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300'
-                                                  : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                              }`}
-                                            >
-                                              {currentCorrectCount}/{totalMcq}
-                                            </span>
-                                            <div>
-                                              <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9] tabular-nums">
-                                                Kết quả lượt này: {currentCorrectCount}/{totalMcq} câu đúng ({currentPct}%)
-                                              </p>
-                                              <p className="text-xs text-stone-600 dark:text-stone-300">
-                                                {currentPct >= 60 || answeredCount === totalMcq
-                                                  ? 'Đã đồng bộ điểm thật & đánh dấu hoàn thành mốc Thực hành của bài này.'
-                                                  : 'Xem kỹ phần giải thích A/B/C/D phía trên rồi bấm Làm lại để đạt trên 60%.'}
-                                              </p>
-                                            </div>
+                                                {mcq.takeaway && (
+                                                  <div className="pt-2 border-t border-[#EFECE6] dark:border-[#262422] text-xs text-[#292524] dark:text-[#E5E0D8]">
+                                                    <span className="font-semibold text-amber-800 dark:text-amber-300">
+                                                      Mẹo nhớ nhanh:{' '}
+                                                    </span>
+                                                    <span>{mcq.takeaway}</span>
+                                                  </div>
+                                                )}
+                                              </div>
+                                            )}
                                           </div>
-                                          <button
-                                            type="button"
-                                            onClick={() => handleRetryLessonMcq(activeLesson)}
-                                            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#1C1917] dark:border-[#F2EFE9] text-[#1C1917] dark:text-[#F2EFE9] text-xs sm:text-sm font-semibold hover:bg-[#1C1917] hover:text-[#FAF9F6] dark:hover:bg-[#F2EFE9] dark:hover:text-[#141312] transition-colors cursor-pointer"
-                                          >
-                                            <RotateCcw className="w-4 h-4" />
-                                            <span>Làm lại bài luyện</span>
-                                          </button>
-                                        </>
-                                      )}
-                                    </div>
-                                  </div>
-                                </section>
-                              );
-                            }
+                                        );
+                                      })}
 
-                            return (
-                              <section
-                                id={`lesson-exercises-${activeLesson.id}`}
-                                className="scroll-mt-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden"
-                              >
-                                <div className="px-5 sm:px-6 py-4 border-b border-[#EFECE6] dark:border-[#262422] bg-[#FAF9F6] dark:bg-[#181715] flex flex-wrap items-center justify-between gap-3">
-                                  <div className="flex items-center gap-2.5">
-                                    <span className="w-7 h-7 rounded-lg bg-emerald-600/12 dark:bg-emerald-400/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                                      <Target className="w-4 h-4" />
-                                    </span>
-                                    <div>
-                                      <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                                        {activeLesson.kind === 'imported'
-                                          ? 'Bài tập thực hành (Dễ · Vừa · Khó)'
-                                          : '6. Bài tập phân tầng (Dễ · Vừa · Khó)'}
-                                      </h3>
-                                        <p className="text-[11px] text-stone-600 dark:text-stone-300">
-                                          Đã đạt{' '}
-                                          <span className="font-sans tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
-                                            {activeLessonProg.passedCount}/{activeLessonProg.totalExercises}
-                                          </span>{' '}
-                                          bài tập ·{' '}
-                                          {activeLesson.kind === 'imported'
-                                            ? 'Tự giải rồi bấm Mở gợi ý hoặc Lời giải chi tiết KaTeX để đối chiếu'
-                                            : 'Chạy đạt 100% Test Case sẽ tự động đánh dấu hoàn thành'}
-                                        </p>
+                                      {/* Grade / Result Action Footer */}
+                                      <div className="pt-2 border-t border-[#EFECE6] dark:border-[#262422] flex flex-wrap items-center justify-between gap-3">
+                                        {!isGraded ? (
+                                          <>
+                                            <p className="text-xs text-stone-600 dark:text-stone-300">
+                                              Đã chọn{' '}
+                                              <span className="font-sans tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                                                {answeredCount}/{totalMcq}
+                                              </span>{' '}
+                                              câu · Chọn xong rồi bấm chấm điểm để xem giải thích từng bẫy A/B/C/D.
+                                            </p>
+                                            <button
+                                              type="button"
+                                              disabled={answeredCount === 0}
+                                              onClick={() => handleGradeLessonMcq(activeLesson)}
+                                              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs sm:text-sm font-semibold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
+                                            >
+                                              <CheckCircle2 className="w-4 h-4" />
+                                              <span>Chấm điểm &amp; Xem giải thích chi tiết</span>
+                                            </button>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <div className="flex items-center gap-3">
+                                              <span
+                                                className={`px-2.5 h-10 rounded-xl flex items-center justify-center font-sans tabular-nums text-sm font-bold shrink-0 ${
+                                                  Number(rubric10) >= 8
+                                                    ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300'
+                                                    : currentPct >= 60
+                                                    ? 'bg-indigo-600/15 text-indigo-700 dark:text-indigo-300'
+                                                    : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                                }`}
+                                              >
+                                                {currentCorrectCount}/{totalMcq} · {rubric10}/10
+                                              </span>
+                                              <div>
+                                                <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9] tabular-nums">
+                                                  Kết quả: {currentCorrectCount}/{totalMcq} câu ({currentPct}% · Rubric {rubric10}/10)
+                                                </p>
+                                                <p className="text-xs text-stone-600 dark:text-stone-300">
+                                                  {Number(rubric10) >= 8
+                                                    ? 'Đạt chuẩn qua chặng Rubric ≥ 8.0/10 — rất chắc kiến thức!'
+                                                    : currentPct >= 60 || answeredCount === totalMcq
+                                                    ? 'Đã ghi nhận phần Quiz. Nên ôn thêm để đạt chuẩn Rubric ≥ 8.0/10.'
+                                                    : 'Xem kỹ phần giải thích A/B/C/D rồi làm lại để đạt trên 60%.'}
+                                                </p>
+                                              </div>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                              {wrongMcqCount > 0 && onSaveMistakesAndCreateFlashcards && (
+                                                <button
+                                                  type="button"
+                                                  disabled={Boolean(savedInfo)}
+                                                  onClick={() =>
+                                                    handleSaveWrongMcqToMistakes(activeLesson, mcqExercises)
+                                                  }
+                                                  className={`min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer disabled:cursor-default ${
+                                                    savedInfo
+                                                      ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-200'
+                                                      : 'border-amber-400/80 dark:border-amber-700/70 bg-[#FFFBEB] dark:bg-[#261E10] text-amber-950 dark:text-amber-200 hover:bg-amber-100/80 dark:hover:bg-amber-950/60'
+                                                  }`}
+                                                >
+                                                  <ShieldAlert className="w-4 h-4" />
+                                                  <span>
+                                                    {savedInfo
+                                                      ? `Đã lưu ${savedInfo.mistakesSaved} lỗi & ${savedInfo.cardsCreated} thẻ SM-2`
+                                                      : `Lưu ${wrongMcqCount} câu sai → Sổ lỗi sai & SM-2`}
+                                                  </span>
+                                                </button>
+                                              )}
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setMcqMistakesSavedMap((prev) => {
+                                                    const next = { ...prev };
+                                                    delete next[activeLesson.id];
+                                                    return next;
+                                                  });
+                                                  handleRetryLessonMcq(activeLesson);
+                                                }}
+                                                className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#1C1917] dark:border-[#F2EFE9] text-[#1C1917] dark:text-[#F2EFE9] text-xs sm:text-sm font-semibold hover:bg-[#1C1917] hover:text-[#FAF9F6] dark:hover:bg-[#F2EFE9] dark:hover:text-[#141312] transition-colors cursor-pointer"
+                                              >
+                                                <RotateCcw className="w-4 h-4" />
+                                                <span>Làm lại</span>
+                                              </button>
+                                            </div>
+                                          </>
+                                        )}
                                       </div>
                                     </div>
+                                  </section>
+                                )}
 
-                                    {/* 4-Button Tier Filter */}
-                                    <div
-                                      role="group"
-                                      aria-label="Lọc bài tập theo độ khó"
-                                      className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#EFECE6] dark:bg-[#24221F]"
-                                    >
-                                      <button
-                                        type="button"
-                                        onClick={() => setExerciseDifficultyFilter('all')}
-                                        className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                                          exerciseDifficultyFilter === 'all'
-                                            ? 'bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312]'
-                                            : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
-                                        }`}
-                                      >
-                                        Tất cả{' '}
-                                        <span className="font-sans tabular-nums">
-                                          ({activeLesson.exercises.length})
+                                {hasPractice && (
+                                  <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
+                                    <div className="px-5 sm:px-6 py-4 border-b border-[#EFECE6] dark:border-[#262422] bg-[#FAF9F6] dark:bg-[#181715] flex flex-wrap items-center justify-between gap-3">
+                                      <div className="flex items-center gap-2.5">
+                                        <span className="w-7 h-7 rounded-lg bg-emerald-600/12 dark:bg-emerald-400/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                                          <Target className="w-4 h-4" />
                                         </span>
-                                      </button>
+                                        <div>
+                                          <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                                            {activeLesson.kind === 'imported'
+                                              ? 'Bài tập thực hành (Dễ · Vừa · Khó)'
+                                              : hasMcq
+                                              ? '6B. Bài tập thực hành phân tầng (Dễ · Vừa · Khó)'
+                                              : '6. Bài tập phân tầng (Dễ · Vừa · Khó)'}
+                                          </h3>
+                                          <p className="text-[11px] text-stone-600 dark:text-stone-300">
+                                            Đã đạt{' '}
+                                            <span className="font-sans tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                                              {practicePassedCount}/{practiceExercisesAll.length}
+                                            </span>{' '}
+                                            bài tập ·{' '}
+                                            {activeLesson.kind === 'imported'
+                                              ? 'Tự giải rồi bấm Mở gợi ý hoặc Lời giải chi tiết KaTeX để đối chiếu'
+                                              : 'Chạy đạt 100% Test Case sẽ tự động đánh dấu hoàn thành'}
+                                          </p>
+                                        </div>
+                                      </div>
+
+                                      {/* 4-Button Tier Filter */}
+                                      <div
+                                        role="group"
+                                        aria-label="Lọc bài tập theo độ khó"
+                                        className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#EFECE6] dark:bg-[#24221F]"
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() => setExerciseDifficultyFilter('all')}
+                                          className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                                            exerciseDifficultyFilter === 'all'
+                                              ? 'bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                                              : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+                                          }`}
+                                        >
+                                          Tất cả{' '}
+                                          <span className="font-sans tabular-nums">
+                                            ({practiceExercisesAll.length})
+                                          </span>
+                                        </button>
                                       {(
                                         [
                                           { id: 'easy', count: easyCount },
@@ -6541,6 +6636,8 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                   )}
                                 </div>
                               </section>
+                                )}
+                              </div>
                             );
                           })()}
 
@@ -7616,10 +7713,10 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         <div className="min-w-0 space-y-1.5">
           <p className="text-xs font-medium text-[#6B655E] dark:text-[#9B958C] flex items-center gap-1.5">
             <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Trung tâm môn học · {subjects.length} môn đang theo dõi</span>
+            <span className="truncate">Trung tâm Giáo trình · {subjects.length} lộ trình đang theo dõi</span>
           </p>
           <h1 className="text-2xl sm:text-3xl font-editorial font-medium tracking-tight text-[#1C1917] dark:text-[#F2EFE9] break-words">
-            Môn học của {anhLower}
+            Giáo trình của {anhLower}
           </h1>
         </div>
 
@@ -7638,7 +7735,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             onClick={openCreateModal}
             className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>+ Thêm môn học</span>
+            <span>+ Thêm giáo trình</span>
           </button>
         </div>
       </div>
@@ -7751,7 +7848,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
       {filteredSubjects.length === 0 ? (
         <div className="p-12 rounded-2xl border border-dashed border-[#D8D3C8] dark:border-[#34322E] text-center space-y-3">
           <p className="text-sm text-[#6B655E] dark:text-[#9B958C]">
-            Không tìm thấy môn học nào phù hợp với bộ lọc hiện tại.
+            Không tìm thấy giáo trình nào phù hợp với bộ lọc hiện tại.
           </p>
           <button
             type="button"
@@ -7759,7 +7856,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Thêm môn học mới</span>
+            <span>Thêm giáo trình mới</span>
           </button>
         </div>
       ) : (
@@ -7827,7 +7924,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                             onClick={() => openEditModal(subj)}
                             className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-[#1C1917] hover:bg-[#F3F1EC] dark:hover:text-[#F2EFE9] dark:hover:bg-[#262420] transition-colors cursor-pointer"
                             aria-label={`Sửa ${subj.name}`}
-                            title="Sửa môn học"
+                            title="Sửa giáo trình"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
@@ -7858,7 +7955,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                               onClick={() => setConfirmDeleteId(subj.id)}
                               className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-[#B91C1C] hover:bg-[#FEF2F2] dark:hover:bg-[#2A1515] transition-colors cursor-pointer"
                               aria-label={`Xóa ${subj.name}`}
-                              title="Xóa môn học"
+                              title="Xóa giáo trình"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>

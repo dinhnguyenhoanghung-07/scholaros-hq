@@ -5,7 +5,8 @@ import { createId } from './helpers';
 const TAB_LABEL_MAP: Record<string, string> = {
   today: 'Trang chủ Hôm nay',
   tutor: 'Hỏi Em',
-  subjects: 'Môn học',
+  subjects: 'Giáo trình',
+  skills: 'Phát triển kỹ năng',
   research: 'Nghiên cứu sâu',
   voice: 'Luyện nói & Vấn đáp',
   notes: 'Sổ tay Tri thức',

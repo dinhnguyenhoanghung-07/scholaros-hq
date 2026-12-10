@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   BookMarked,
   BookOpen,
   Box,
@@ -226,6 +227,9 @@ const VoicePracticeView = lazy(() =>
 const SubjectsView = lazy(() =>
   import('./components/SubjectsView').then((m) => ({ default: m.SubjectsView }))
 );
+const SkillsHubView = lazy(() =>
+  import('./components/SkillsHubView').then((m) => ({ default: m.SkillsHubView }))
+);
 const KnowledgeWorkspace = lazy(() =>
   import('./components/KnowledgeWorkspace').then((m) => ({ default: m.KnowledgeWorkspace }))
 );
@@ -351,7 +355,8 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItemDef[] }> = [
     title: 'HỌC TẬP CHÍNH',
     items: [
       { id: 'today', label: 'Trang chủ hôm nay', shortLabel: 'Hôm nay', icon: Compass },
-      { id: 'subjects', label: 'Môn học & Giáo trình', shortLabel: 'Môn học', icon: GraduationCap },
+      { id: 'subjects', label: 'Giáo trình & Lộ trình', shortLabel: 'Giáo trình', icon: GraduationCap },
+      { id: 'skills', label: 'Phát triển kỹ năng', shortLabel: 'Kỹ năng', icon: Award },
       { id: 'tutor', label: 'Hỏi Em · Gia sư đồng hành', shortLabel: 'Hỏi Em', icon: MessageCircleHeart },
       { id: 'research', label: 'Nghiên cứu sâu · Deep Research', shortLabel: 'Nghiên cứu sâu', icon: Microscope },
       { id: 'voice', label: 'Luyện nói & Vấn đáp', shortLabel: 'Luyện nói & Vấn đáp', icon: Mic },
@@ -1852,12 +1857,12 @@ export default function App() {
   );
 
   const handleToggleTheme = useCallback(() => {
-    if (data.settings.theme === 'light') {
-      handleSelectMoodTheme('starlight');
-    } else {
-      handleSelectMoodTheme(loadLastLightMood());
-    }
-  }, [data.settings.theme, handleSelectMoodTheme]);
+    const nextMood: MoodThemeId = data.settings.theme === 'light' ? 'starlight' : loadLastLightMood();
+    setMoodTheme(nextMood);
+    saveMoodTheme(nextMood);
+    applyMoodThemeToDocument(nextMood);
+    handleUpdateSettings({ theme: nextMood === 'starlight' ? 'dark' : 'light' });
+  }, [data.settings.theme, handleUpdateSettings]);
 
   const handleToggleCelebrationSound = useCallback(() => {
     const next = setCelebrationSoundEnabled(!celebrationSoundOn);
@@ -4618,6 +4623,23 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'skills' && (
+            <SkillsHubView
+              userName={displayUser}
+              companionName={displayCompanion}
+              onAskTutorForSkill={(prompt) => {
+                setPendingDrawerPrompt(prompt);
+                setDrawerOpen(true);
+              }}
+              onStartFocusForSkill={(skillName) => {
+                handleStartFocus25();
+                handleNavigateTab('focus');
+                showToast(`Bắt đầu phiên Focus 25p rèn kỹ năng "${skillName}" 🎯`);
+              }}
+              onOpenStudyPackImporter={() => handleOpenStudyPackImporter()}
+            />
+          )}
+
           {activeTab === 'notes' && (
             <KnowledgeWorkspace
               notes={data.notes}
@@ -4978,6 +5000,23 @@ export default function App() {
               companionName={displayCompanion}
               onInsertSceneToTutor={handleInsertMath3DToTutor}
               onCaptureSnapshotToTutor={handleCapture3DSnapshotToTutor}
+              onSaveSceneToNotes={({ title, content }) => {
+                const today = getTodayDateStr();
+                const note: Note = {
+                  id: createId('note'),
+                  title,
+                  domain: 'exam',
+                  tags: ['toan-3d', 'oxyz'],
+                  content,
+                  pinned: false,
+                  nextReviewDate: addDaysToDateStr(today, 3),
+                  reviewIntervalDays: 3,
+                  createdAt: today,
+                  updatedAt: today,
+                };
+                handleSaveNote(note, false);
+                showToast(`Đã lưu mô hình 3D "${title}" vào Sổ tay Tri thức 📒`);
+              }}
             />
           )}
 
@@ -5099,6 +5138,7 @@ export default function App() {
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
+                  { id: 'skills' as ActiveTab, label: 'Phát triển kỹ năng', icon: Award },
                   { id: 'research' as ActiveTab, label: 'Nghiên cứu sâu', icon: Microscope },
                   { id: 'voice' as ActiveTab, label: 'Luyện nói & Vấn đáp', icon: Mic },
                   { id: 'notes' as ActiveTab, label: 'Sổ tay Tri thức', icon: BookOpen },
@@ -5243,7 +5283,7 @@ export default function App() {
         {(
           [
             { id: 'today' as ActiveTab, label: 'Hôm nay', icon: Compass },
-            { id: 'subjects' as ActiveTab, label: 'Môn học', icon: GraduationCap },
+            { id: 'subjects' as ActiveTab, label: 'Giáo trình', icon: GraduationCap },
             { id: 'focus' as ActiveTab, label: 'Focus', icon: Timer, dot: pomodoro.isRunning },
             {
               id: 'quiz' as ActiveTab,
@@ -5300,7 +5340,7 @@ export default function App() {
           }}
           className={`relative min-w-0 px-0.5 flex flex-col items-center justify-center gap-1 active:scale-[0.98] transition-all cursor-pointer ${
             mobileMoreOpen ||
-            ['research', 'voice', 'notes', 'library', 'google', 'flashcards', 'planner', 'studio3d', 'capture', 'guide'].includes(activeTab)
+            ['skills', 'research', 'voice', 'notes', 'library', 'google', 'flashcards', 'planner', 'studio3d', 'capture', 'guide'].includes(activeTab)
               ? 'text-[#1C1917] dark:text-[#F2EFE9] font-semibold'
               : 'text-[#6B655E] dark:text-[#9B958C]'
           }`}
@@ -5458,6 +5498,20 @@ export default function App() {
             requestKey: Date.now(),
           });
           setActiveTab('guide');
+        }}
+        onStartRegionCaptureTutor={() => {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              handleStartRegionCapture('tutor');
+            });
+          });
+        }}
+        onStartRegionCapture3D={() => {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              handleStartRegionCapture('math3d');
+            });
+          });
         }}
       />
 
