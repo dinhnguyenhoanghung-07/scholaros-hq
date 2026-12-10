@@ -2927,10 +2927,10 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                         }
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
-                      title="Dùng Gemini 4 Vision đọc trực tiếp đề trong vùng khoanh này để dựng hình 3D Toán"
+                      title="Khoanh vùng 3D: Dùng Gemini 4 Vision đọc trực tiếp đề trong vùng khoanh này để dựng hình 3D Toán"
                     >
                       <Box className="w-3 h-3" />
-                      <span>Dựng 3D từ vùng này</span>
+                      <span>Khoanh vùng 3D</span>
                     </button>
                   )}
                   <button

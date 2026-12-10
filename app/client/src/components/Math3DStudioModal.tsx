@@ -627,7 +627,7 @@ export const Math3DStudioModal: React.FC<Math3DStudioModalProps> = ({
                     type="text"
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    placeholder="Gõ mô tả hoặc Ctrl+V dán ảnh chụp đề Toán dài để Gemini 4 Vision tự dựng 3D..."
+                    placeholder="Gõ mô tả hoặc Ctrl+V dán ảnh đề Toán / bấm ✂️ Khoanh vùng 3D để Gemini 4 dựng hình..."
                     className="flex-1 px-3.5 py-2.5 text-sm rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] focus:outline-none focus:border-indigo-500"
                   />
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -639,10 +639,10 @@ export const Math3DStudioModal: React.FC<Math3DStudioModalProps> = ({
                           onRequestRegionCaptureFor3D();
                         }}
                         className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-amber-400/80 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 hover:bg-amber-100 text-xs font-semibold whitespace-nowrap cursor-pointer"
-                        title="Khoanh trực tiếp đề bài trên màn hình để Gemini 4 tự đọc và dựng 3D"
+                        title="Khoanh vùng 3D trực tiếp trên đề Toán dài để Gemini 4 đọc ảnh và dựng 3D"
                       >
                         <Scissors className="w-3.5 h-3.5" />
-                        <span>Khoanh đề</span>
+                        <span>Khoanh vùng 3D</span>
                       </button>
                     )}
                     <input

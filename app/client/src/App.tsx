@@ -57,6 +57,7 @@ import {
   QuizAttempt,
   RegionCapturePayload,
   SM2Rating,
+  SavedRegionCaptureRecord,
   ScholarData,
   StudyTask,
   SubjectItem,
@@ -189,6 +190,7 @@ import type {
 import type { VoiceImprovementSavePayload } from './components/VoicePracticeView';
 import type { CppArenaTopicId } from './data/cppPracticeArenaData';
 import { CelebrationOverlay } from './components/CelebrationOverlay';
+import { saveRegionCaptureRecord } from './utils/regionCaptureHistoryStorage';
 import {
   RegionCaptureDestination,
   RegionCaptureOverlay,
@@ -247,6 +249,9 @@ const PlannerView = lazy(() =>
 );
 const GuideView = lazy(() =>
   import('./components/GuideView').then((m) => ({ default: m.GuideView }))
+);
+const RegionCaptureHubView = lazy(() =>
+  import('./components/RegionCaptureHubView').then((m) => ({ default: m.RegionCaptureHubView }))
 );
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
@@ -367,6 +372,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItemDef[] }> = [
     items: [
       { id: 'focus', label: 'Tập trung Pomodoro', shortLabel: 'Focus', icon: Timer },
       { id: 'planner', label: 'Lộ trình & Kế hoạch', shortLabel: 'Kế hoạch', icon: CalendarRange },
+      { id: 'capture', label: 'Không gian Khoanh vùng', shortLabel: 'Khoanh vùng', icon: Scissors },
       { id: 'guide', label: 'Hướng dẫn sử dụng', shortLabel: 'Hướng dẫn', icon: LifeBuoy },
     ],
   },
@@ -526,6 +532,7 @@ export default function App() {
   const [math3DInitialScene, setMath3DInitialScene] = useState<Math3DSceneSpec | null>(null);
   const [pendingMath3DProblemCapture, setPendingMath3DProblemCapture] =
     useState<RegionCapturePayload | null>(null);
+  const lastStudyTabRef = useRef<ActiveTab>('today');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -1113,6 +1120,12 @@ export default function App() {
         setDrawerOpen((v) => !v);
       } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyS') {
         e.preventDefault();
+        setRegionCaptureDefaultDest('tutor');
+        setRegionCaptureHideDrawer(false);
+        setRegionCaptureActive((v) => !v);
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'Digit3') {
+        e.preventDefault();
+        setRegionCaptureDefaultDest('math3d');
         setRegionCaptureHideDrawer(false);
         setRegionCaptureActive((v) => !v);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
@@ -3638,11 +3651,12 @@ export default function App() {
     (payload: RegionCapturePayload, destination: RegionCaptureDestination) => {
       setRegionCaptureActive(false);
       setRegionCaptureHideDrawer(false);
+      void saveRegionCaptureRecord({ ...payload, destination });
       if (destination === 'math3d') {
         setDrawerOpen(false);
         setPendingMath3DProblemCapture(payload);
         setMath3DStudioOpen(true);
-        showToast('Đang đọc đề vùng vừa khoanh bằng Gemini 4 Vision để dựng 3D 🧊');
+        showToast('Khoanh vùng 3D: Gemini 4 Vision đang đọc đề dựng hình 🧊');
         return;
       }
       if (activeTab === 'tutor') {
@@ -3655,6 +3669,12 @@ export default function App() {
     },
     [activeTab, showToast]
   );
+
+  useEffect(() => {
+    if (activeTab !== 'capture') {
+      lastStudyTabRef.current = activeTab;
+    }
+  }, [activeTab]);
 
   const handleConvertRegionTo3D = useCallback((payload: RegionCapturePayload) => {
     setDrawerOpen(false);
@@ -4348,20 +4368,6 @@ export default function App() {
               type="button"
               onClick={() => {
                 playSoftTap();
-                handleStartRegionCapture('tutor');
-              }}
-              aria-label="Khoanh vùng hỏi Em"
-              title="Khoanh vùng lý thuyết, công thức hoặc đề Toán để hỏi Em / dựng 3D (Alt+S)"
-              className="inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 px-2.5 py-1.5 rounded-lg border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
-            >
-              <Scissors className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden lg:inline">Khoanh vùng</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                playSoftTap();
                 setDrawerOpen(true);
               }}
               title={`Mở nhanh gia sư ${displayCompanion} (Ctrl+J)`}
@@ -4949,6 +4955,38 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'capture' && (
+            <RegionCaptureHubView
+              lastStudyTabLabel={
+                NAV_ITEMS.find((item) => item.id === lastStudyTabRef.current)?.shortLabel || 'Hôm nay'
+              }
+              companionName={displayCompanion}
+              onLaunchCapture={(dest) => {
+                const target = lastStudyTabRef.current === 'capture' ? 'today' : lastStudyTabRef.current;
+                handleNavigateTab(target);
+                window.requestAnimationFrame(() => {
+                  window.requestAnimationFrame(() => {
+                    handleStartRegionCapture(dest);
+                  });
+                });
+              }}
+              onSendSavedToTutor={(rec: SavedRegionCaptureRecord) => {
+                const target = lastStudyTabRef.current === 'capture' ? 'today' : lastStudyTabRef.current;
+                if (target === 'tutor') {
+                  setPendingTutorRegion(rec);
+                  handleNavigateTab('tutor');
+                } else {
+                  setPendingDrawerRegion(rec);
+                  setDrawerOpen(true);
+                }
+              }}
+              onSendSavedToMath3D={(rec: SavedRegionCaptureRecord) => {
+                setPendingMath3DProblemCapture(rec);
+                setMath3DStudioOpen(true);
+              }}
+            />
+          )}
+
           {activeTab === 'guide' && (
             <GuideView
               onNavigateTab={handleNavigateTab}
@@ -5041,6 +5079,7 @@ export default function App() {
                     badge: dueCount > 0 ? dueCount : undefined,
                   },
                   { id: 'planner' as ActiveTab, label: 'Kế hoạch học tập', icon: CalendarRange },
+                  { id: 'capture' as ActiveTab, label: 'Không gian Khoanh vùng', icon: Scissors },
                   { id: 'guide' as ActiveTab, label: 'Hướng dẫn sử dụng', icon: LifeBuoy },
                 ] as const
               ).map((item) => {
@@ -5228,7 +5267,7 @@ export default function App() {
           }}
           className={`relative min-w-0 px-0.5 flex flex-col items-center justify-center gap-1 active:scale-[0.98] transition-all cursor-pointer ${
             mobileMoreOpen ||
-            ['research', 'voice', 'notes', 'library', 'google', 'flashcards', 'planner', 'guide'].includes(activeTab)
+            ['research', 'voice', 'notes', 'library', 'google', 'flashcards', 'planner', 'capture', 'guide'].includes(activeTab)
               ? 'text-[#1C1917] dark:text-[#F2EFE9] font-semibold'
               : 'text-[#6B655E] dark:text-[#9B958C]'
           }`}

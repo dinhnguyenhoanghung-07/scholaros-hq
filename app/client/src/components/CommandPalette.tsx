@@ -24,6 +24,7 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  Scissors,
   Search,
   Settings,
   ShieldAlert,
@@ -490,6 +491,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onClose();
           onOpenPlannerSubTab('gpa');
         },
+      },
+      {
+        id: 'ws-capture',
+        group: 'Không gian học tập',
+        title: 'Không gian Khoanh vùng · Khoanh vùng 3D & Hỏi Em',
+        description: 'Mở kho vùng đã khoanh, Khoanh vùng Hỏi Em (Alt+S) hoặc Khoanh vùng 3D đọc đề Toán (Alt+3)',
+        keywords: 'khoanh vung khoanh vung 3d alt+s alt+3 chup vung doc de 3d',
+        icon: Scissors,
+        onSelect: go('capture'),
       },
       {
         id: 'ws-guide',

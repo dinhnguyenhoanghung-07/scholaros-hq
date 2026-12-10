@@ -258,15 +258,15 @@ export const RegionCaptureOverlay: React.FC<RegionCaptureOverlayProps> = ({
                 ? 'Đang cắt đề & dựng hình 3D...'
                 : 'Đang cắt ảnh & trích công thức...'
               : destination === 'math3d'
-                ? 'Khoanh trọn đề Toán — Gemini 4 sẽ tự dựng 3D xoay 360°'
-                : 'Khoanh chỗ anh chưa hiểu để gắn vào Hỏi Em'}
+                ? 'Khoanh vùng 3D: Khoanh trọn đề Toán — Gemini 4 sẽ tự dựng 3D xoay 360°'
+                : 'Khoanh vùng Hỏi Em: Khoanh chỗ anh chưa hiểu để gắn vào Hỏi Em'}
           </span>
           <span className="lg:hidden">
-            {capturing ? 'Đang cắt...' : destination === 'math3d' ? 'Khoanh đề vẽ 3D' : 'Khoanh hỏi Em'}
+            {capturing ? 'Đang cắt...' : destination === 'math3d' ? 'Khoanh vùng 3D' : 'Khoanh hỏi Em'}
           </span>
         </span>
 
-        {/* Destination switcher: Hỏi Em vs Dựng 3D */}
+        {/* Destination switcher: Hỏi Em vs Khoanh vùng 3D */}
         <div className="inline-flex items-center rounded-lg bg-white/10 p-0.5 text-[11px]">
           <button
             type="button"
@@ -290,7 +290,7 @@ export const RegionCaptureOverlay: React.FC<RegionCaptureOverlayProps> = ({
             }`}
           >
             <Box className="w-3 h-3" />
-            <span>Vẽ 3D từ đề</span>
+            <span>Khoanh vùng 3D</span>
           </button>
         </div>
 

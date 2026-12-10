@@ -64,6 +64,7 @@ export type ActiveTab =
   | 'quiz'
   | 'focus'
   | 'planner'
+  | 'capture'
   | 'guide';
 
 export interface Note {
@@ -733,6 +734,10 @@ export interface RegionCapturePayload {
   extractedText: string;
   sourceLabel: string;
   capturedAt: string;
+}
+
+export interface SavedRegionCaptureRecord extends RegionCapturePayload {
+  destination: 'tutor' | 'math3d';
 }
 
 export interface ChatThreadMessage extends TutorMessage {

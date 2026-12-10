@@ -2688,10 +2688,10 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
                       }
                     }}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-[10px] font-semibold cursor-pointer whitespace-nowrap"
-                    title="Đọc đề trong vùng khoanh và dựng hình 3D Toán"
+                    title="Khoanh vùng 3D: Đọc đề trong vùng khoanh và dựng hình 3D Toán"
                   >
                     <Box className="w-3 h-3" />
-                    <span>Dựng 3D</span>
+                    <span>Khoanh vùng 3D</span>
                   </button>
                 )}
                 <button

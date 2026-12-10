@@ -113,7 +113,7 @@ export interface GuideChangelogEntry {
 export const GUIDE_META: GuideMeta = {
   version: 'ScholarOS Ultra',
   lastUpdated: '10/12/2026',
-  totalFeaturesLabel: '7 nhóm tính năng · 13 không gian học · 100% dữ liệu thật',
+  totalFeaturesLabel: '7 nhóm tính năng · 14 không gian học · 100% dữ liệu thật',
   tagline:
     'Toàn bộ cách học, mẹo dùng mượt, chọn đúng AI Google Gemini 4 và phím tắt cần biết trong một trang gọn gàng.',
 };
@@ -443,7 +443,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           'Dựng hình không gian Oxyz xoay 360°, nét đứt khuất, thiết diện cắt và đồ thị mặt cong z = f(x, y) siêu tiết kiệm, kèm Phòng thử nghiệm thế giới 3D Google Genie 4.',
         steps: [
           'Bấm nút "AI 3D · Genie 4 🧊" cố định ngay trên thanh đầu trang mọi tab, trong Hỏi Em, trong Môn học hoặc cạnh Bảng trắng Toán.',
-          'Gặp đề Toán dài? Không cần gõ lại: bấm "Khoanh vùng (Alt+S)" -> chọn "Vẽ 3D từ đề", hoặc bấm "Khoanh đề" / Ctrl+V dán ảnh chụp đề thẳng vào Xưởng 3D để Gemini 4 Vision tự đọc đề và dựng hình 3D xoay 360°.',
+          'Gặp đề Toán dài? Mở mục "Khoanh vùng" ở thanh điều hướng trái -> chọn "Khoanh vùng 3D" (hoặc nhấn Alt+3 / dán Ctrl+V trong Xưởng 3D) để Gemini 4 Vision đọc thẳng ảnh đề và dựng hình 3D xoay 360°.',
           'Ở tab Hình Học 3D (Gemini 4): kéo xoay 360°, bật Xuyên thấu nhìn nét đứt, kéo thanh trượt mặt cắt z = t, chọn 6 mẫu sẵn, hoặc "Chụp góc 3D hỏi Em" / "Chèn thẻ 3D tương tác vào Hỏi Em".',
           'Ở tab Google Genie 4 (Paid Tier): bước vào thế giới 3D thời gian thực bằng WASD với hộp cảnh báo cước (~$0.10/giây), tự ngắt an toàn (20–90s) và nút Dừng ngắt cước tức thì.',
         ],
@@ -454,19 +454,19 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
       },
       {
         id: 'ai-region-capture',
-        title: 'Khoanh vùng hỏi Em (Alt+S): Khoanh chỗ chưa hiểu -> tự gắn vào ô chờ',
+        title: 'Không gian Khoanh vùng (Alt+S) & Khoanh vùng 3D (Alt+3)',
         badge: 'Mới',
         summary:
-          'Dù đang đọc lý thuyết, xem lời giải của Em, làm Quiz hay xem Sổ tay, chỉ cần bấm Khoanh vùng là ảnh vùng khoanh + công thức Toán tự gắn sẵn vào Hỏi Em.',
+          'Tách gọn thành một Không gian Khoanh vùng riêng trên thanh bên (giúp thanh đầu trang thoáng đẹp) và lưu lại kho ảnh đã khoanh để tái sử dụng bất kỳ lúc nào.',
         steps: [
-          'Bấm nút "Khoanh vùng" trên thanh đầu trang, trong thanh công cụ Hỏi Em, ở thanh Dock dưới hoặc nhấn phím tắt Alt+S.',
-          'Chọn kiểu "Kéo khung ▭" hoặc "Khoanh tròn ⭕" và đích đến ("Hỏi Em" hoặc "Vẽ 3D từ đề"), kéo quanh đoạn công thức/đề bài rồi thả chuột.',
-          'Nếu chọn Hỏi Em: ảnh và chữ/LaTeX gắn sẵn vào ô chờ câu hỏi (hoặc bấm "Dựng 3D từ vùng này" bất kỳ lúc nào); nếu chọn "Vẽ 3D từ đề": Gemini 4 Vision tự đọc ảnh đề và dựng thẳng mô hình 3D xoay 360°.',
+          'Mở mục "Khoanh vùng" trên thanh điều hướng trái, bấm nút Khoanh vùng trong Hỏi Em / Dock dưới, hoặc nhấn nhanh Alt+S (Hỏi Em) / Alt+3 (Khoanh vùng 3D) ở mọi trang.',
+          'Chọn kiểu "Kéo khung ▭" hoặc "Khoanh tròn ⭕" và đích đến ("Hỏi Em" hoặc "Khoanh vùng 3D"), kéo quanh đoạn công thức/đề bài rồi thả chuột.',
+          'Nếu chọn Hỏi Em: ảnh và chữ/LaTeX gắn sẵn vào ô chờ câu hỏi (hoặc bấm "Khoanh vùng 3D" ngay trên banner); nếu chọn "Khoanh vùng 3D": Gemini 4 Vision tự đọc ảnh đề và dựng mô hình 3D xoay 360°.',
         ],
-        tip: 'Khi đang mở ngăn Hỏi Em bên phải mà cần khoanh vùng phía sau, bấm nút "Ẩn chat tạm" ngay trên thanh khoanh vùng ở đầu màn hình.',
-        targetTab: 'tutor',
-        targetLabel: 'Thử trong Hỏi Em',
-        keywords: ['khoanh vung', 'alt+s', 'cat anh', 'khong hieu', 'circle to ask', 'chup vung'],
+        tip: 'Toàn bộ các lần khoanh được lưu vào Kho vùng khoanh (IndexedDB) trong Không gian Khoanh vùng để anh gửi lại sang Hỏi Em hoặc Khoanh vùng 3D chỉ với 1 chạm.',
+        targetTab: 'capture',
+        targetLabel: 'Mở Không gian Khoanh vùng',
+        keywords: ['khoanh vung', 'khoanh vung 3d', 'alt+s', 'alt+3', 'cat anh', 'khong gian khoanh vung'],
       },
       {
         id: 'ai-studio-video-music',
@@ -841,6 +841,15 @@ export const GUIDE_SHORTCUTS: GuideShortcut[] = [
     keywords: ['alt+s', 'khoanh vung', 'chup vung', 'circle'],
   },
   {
+    id: 'sc-alt-3',
+    keys: ['Alt', '3'],
+    title: 'Khoanh vùng 3D đọc đề Toán dựng hình ngay',
+    description:
+      'Khoanh thẳng đề bài Toán dài trên màn hình -> Gemini 4 Vision đọc ảnh & công thức để dựng mô hình 3D xoay 360° tự động.',
+    where: 'Mọi trang trong ScholarOS',
+    keywords: ['alt+3', 'khoanh vung 3d', '3d toan'],
+  },
+  {
     id: 'sc-cmd-k',
     keys: ['Ctrl', 'K'],
     title: 'Mở bảng tìm nhanh toàn hệ thống',
@@ -939,10 +948,10 @@ export const GUIDE_CHANGELOG: GuideChangelogEntry[] = [
     date: '10/12/2026',
     title: 'Ra mắt AI 3D học Toán (Gemini 4 3D + Genie 4 Lab) & Khoanh vùng hỏi Em (Alt+S)',
     highlights: [
-      'Gắn nút "AI 3D · Genie 4 🧊" cố định ngay thanh đầu trang mọi tab (cạnh Khoanh vùng Alt+S & Tìm nhanh Ctrl+K) để mở nhanh mọi lúc.',
-      'Nâng cấp Khoanh đề / Dán ảnh Ctrl+V -> Dựng 3D bằng Gemini 4 Vision: đọc thẳng đề Toán dài từ ảnh chụp màn hình hoặc nút "Dựng 3D từ vùng này" trong Hỏi Em mà không phải gõ lại chữ.',
+      'Gắn nút "AI 3D · Genie 4 🧊" cố định ngay thanh đầu trang mọi tab (cạnh Tìm nhanh Ctrl+K & Hỏi Em) để phân biệt rõ ràng với Khoanh vùng 3D.',
+      'Tạo "Không gian Khoanh vùng" riêng trên thanh bên (gồm Khoanh vùng Hỏi Em Alt+S, Khoanh vùng 3D Alt+3 và kho lịch sử các vùng đã khoanh trong IndexedDB) giúp thanh đầu trang gọn thoáng.',
+      'Nâng cấp Khoanh vùng 3D / Dán ảnh Ctrl+V bằng Gemini 4 Vision: đọc thẳng đề Toán dài từ ảnh chụp màn hình mà không phải gõ lại chữ.',
       'Tích hợp Xưởng Hình Học 3D Toán (xoay 360°, Oxyz, nét đứt khuất, thiết diện, mặt cong z = f(x, y), Xuyên thấu, thanh trượt z = t, 6 mẫu sẵn) và Google Genie 4 World Lab (Paid Tier có tự ngắt cước an toàn).',
-      'Ra mắt Khoanh vùng hỏi Em (Alt+S) hoạt động toàn web (Kéo khung & Khoanh tròn) + tối ưu vị trí thanh Focus thu gọn trên Mobile khi mở Hỏi Em.',
     ],
   },
   {
