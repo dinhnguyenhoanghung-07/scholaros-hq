@@ -442,9 +442,9 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         summary:
           'Dựng hình không gian Oxyz xoay 360°, nét đứt khuất, thiết diện cắt và đồ thị mặt cong z = f(x, y) siêu tiết kiệm, kèm Phòng thử nghiệm thế giới 3D Google Genie 4.',
         steps: [
-          'Mở nút "Hình 3D Toán 🧊" trong Hỏi Em, trong từng bài học ở Môn học hoặc ngay cạnh Bảng trắng Toán.',
-          'Ở tab Hình Học 3D (Gemini 4): chọn 1 trong 6 mẫu sẵn (Chóp S.ABCD, Lăng trụ, Mặt cầu Oxyz, Tích có hướng, Paraboloid, Yên ngựa) hoặc gõ đề bài để AI dựng tọa độ 3D chính xác.',
-          'Kéo chuột để xoay 360°, bật chế độ Xuyên thấu nhìn cạnh khuất nét đứt, kéo thanh trượt mặt cắt z = t, rồi bấm "Chụp góc 3D hỏi Em" hoặc "Chèn thẻ 3D tương tác vào Hỏi Em".',
+          'Bấm nút "AI 3D · Genie 4 🧊" cố định ngay trên thanh đầu trang mọi tab, trong Hỏi Em, trong Môn học hoặc cạnh Bảng trắng Toán.',
+          'Gặp đề Toán dài? Không cần gõ lại: bấm "Khoanh vùng (Alt+S)" -> chọn "Vẽ 3D từ đề", hoặc bấm "Khoanh đề" / Ctrl+V dán ảnh chụp đề thẳng vào Xưởng 3D để Gemini 4 Vision tự đọc đề và dựng hình 3D xoay 360°.',
+          'Ở tab Hình Học 3D (Gemini 4): kéo xoay 360°, bật Xuyên thấu nhìn nét đứt, kéo thanh trượt mặt cắt z = t, chọn 6 mẫu sẵn, hoặc "Chụp góc 3D hỏi Em" / "Chèn thẻ 3D tương tác vào Hỏi Em".',
           'Ở tab Google Genie 4 (Paid Tier): bước vào thế giới 3D thời gian thực bằng WASD với hộp cảnh báo cước (~$0.10/giây), tự ngắt an toàn (20–90s) và nút Dừng ngắt cước tức thì.',
         ],
         tip: 'Với hình học không gian hay mặt cầu Oxyz, hãy dùng tab Hình Học 3D (Gemini 4) vì giữ đúng tọa độ đỉnh, nét đứt và chỉ tốn dưới $0.01/hình.',
@@ -460,8 +460,8 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           'Dù đang đọc lý thuyết, xem lời giải của Em, làm Quiz hay xem Sổ tay, chỉ cần bấm Khoanh vùng là ảnh vùng khoanh + công thức Toán tự gắn sẵn vào Hỏi Em.',
         steps: [
           'Bấm nút "Khoanh vùng" trên thanh đầu trang, trong thanh công cụ Hỏi Em, ở thanh Dock dưới hoặc nhấn phím tắt Alt+S.',
-          'Chọn kiểu "Kéo khung ▭" hoặc "Khoanh tròn ⭕", kéo quanh đoạn công thức/bài tập chưa hiểu rồi thả chuột.',
-          'Ảnh vùng khoanh và nội dung/LaTeX vừa quét tự động gắn sẵn vào ô nhắn Hỏi Em (và tự mở bảng Hỏi nhanh nếu bạn đang ở tab khác), con trỏ đặt sẵn để bạn gõ câu hỏi rồi mới bấm Gửi.',
+          'Chọn kiểu "Kéo khung ▭" hoặc "Khoanh tròn ⭕" và đích đến ("Hỏi Em" hoặc "Vẽ 3D từ đề"), kéo quanh đoạn công thức/đề bài rồi thả chuột.',
+          'Nếu chọn Hỏi Em: ảnh và chữ/LaTeX gắn sẵn vào ô chờ câu hỏi (hoặc bấm "Dựng 3D từ vùng này" bất kỳ lúc nào); nếu chọn "Vẽ 3D từ đề": Gemini 4 Vision tự đọc ảnh đề và dựng thẳng mô hình 3D xoay 360°.',
         ],
         tip: 'Khi đang mở ngăn Hỏi Em bên phải mà cần khoanh vùng phía sau, bấm nút "Ẩn chat tạm" ngay trên thanh khoanh vùng ở đầu màn hình.',
         targetTab: 'tutor',
@@ -939,10 +939,10 @@ export const GUIDE_CHANGELOG: GuideChangelogEntry[] = [
     date: '10/12/2026',
     title: 'Ra mắt AI 3D học Toán (Gemini 4 3D + Genie 4 Lab) & Khoanh vùng hỏi Em (Alt+S)',
     highlights: [
-      'Tích hợp Xưởng Hình Học 3D Toán (Gemini 4 3D tương tác xoay 360°, hệ trục Oxyz, cạnh khuất nét đứt, thiết diện tô màu, mặt cong z = f(x, y), chế độ Xuyên thấu, thanh trượt z = t và 6 mẫu sẵn) dùng được ngay trong Hỏi Em, Môn học và Sổ tay Toán.',
-      'Thêm tab Phòng thử nghiệm Google Genie 4 (models/genie-4 WebRTC v1beta với token ngắn hạn bảo mật, cảnh báo giá Paid Tier ~$0.10/giây, tự ngắt an toàn 20–90s và nút Dừng ngắt cước tức thì).',
-      'Ra mắt Khoanh vùng hỏi Em (Alt+S) hoạt động toàn web với 2 chế độ Kéo khung & Khoanh tròn, tự cắt ảnh PNG và quét sẵn chữ/công thức KaTeX gắn vào ô Hỏi Em chờ bạn nhập câu hỏi.',
-      'Tối ưu vị trí thanh Focus thu gọn trên Mobile khi mở Hỏi Em để không che chip Trí nhớ.',
+      'Gắn nút "AI 3D · Genie 4 🧊" cố định ngay thanh đầu trang mọi tab (cạnh Khoanh vùng Alt+S & Tìm nhanh Ctrl+K) để mở nhanh mọi lúc.',
+      'Nâng cấp Khoanh đề / Dán ảnh Ctrl+V -> Dựng 3D bằng Gemini 4 Vision: đọc thẳng đề Toán dài từ ảnh chụp màn hình hoặc nút "Dựng 3D từ vùng này" trong Hỏi Em mà không phải gõ lại chữ.',
+      'Tích hợp Xưởng Hình Học 3D Toán (xoay 360°, Oxyz, nét đứt khuất, thiết diện, mặt cong z = f(x, y), Xuyên thấu, thanh trượt z = t, 6 mẫu sẵn) và Google Genie 4 World Lab (Paid Tier có tự ngắt cước an toàn).',
+      'Ra mắt Khoanh vùng hỏi Em (Alt+S) hoạt động toàn web (Kéo khung & Khoanh tròn) + tối ưu vị trí thanh Focus thu gọn trên Mobile khi mở Hỏi Em.',
     ],
   },
   {

@@ -185,6 +185,7 @@ interface TutorWorkspaceProps {
   pendingRegionCapture?: RegionCapturePayload | null;
   onConsumePendingRegionCapture?: () => void;
   onOpenMath3DStudio?: (initialPrompt?: string, initialScene?: Math3DSceneSpec | null) => void;
+  onConvertRegionTo3D?: (payload: RegionCapturePayload) => void;
 }
 
 const SUBJECT_LABELS: Record<ChatSubjectFilter, string> = {
@@ -371,6 +372,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
   pendingRegionCapture,
   onConsumePendingRegionCapture,
   onOpenMath3DStudio,
+  onConvertRegionTo3D,
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : false
@@ -424,6 +426,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
     id: string;
     sourceLabel: string;
     extractedText: string;
+    payload?: RegionCapturePayload;
   } | null>(null);
   const [regionHighlight, setRegionHighlight] = useState(false);
   const consumedRegionIdsRef = useRef<Set<string>>(new Set());
@@ -871,6 +874,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
       id: pendingRegionCapture.id,
       sourceLabel: pendingRegionCapture.sourceLabel,
       extractedText: pendingRegionCapture.extractedText,
+      payload: pendingRegionCapture,
     });
     setRegionHighlight(true);
     const timer = window.setTimeout(() => setRegionHighlight(false), 1800);
@@ -2882,7 +2886,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
 
             {regionCaptureMeta && (
               <div className="px-3 py-2 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50/85 dark:bg-amber-950/35 flex items-start justify-between gap-2 text-xs">
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1 flex-1">
                   <p className="font-semibold text-amber-900 dark:text-amber-200">
                     🎯 Đã khoanh vùng từ <span className="underline">{regionCaptureMeta.sourceLabel}</span> — nhập câu hỏi của anh bên dưới rồi bấm Gửi
                   </p>
@@ -2892,18 +2896,56 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                     </p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const rid = regionCaptureMeta.id;
-                    setRegionCaptureMeta(null);
-                    setPastedImages((prev) => prev.filter((item) => item.id !== rid));
-                  }}
-                  className="p-1 rounded text-amber-700 dark:text-amber-300 hover:bg-amber-200/50 cursor-pointer shrink-0"
-                  aria-label="Bỏ vùng khoanh"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {onConvertRegionTo3D && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        const rid = regionCaptureMeta.id;
+                        const matchedImg = pastedImages.find((img) => img.id === rid);
+                        const convPayload: RegionCapturePayload | null =
+                          regionCaptureMeta.payload ||
+                          (matchedImg
+                            ? {
+                                id: rid,
+                                imageDataUrl: matchedImg.previewUrl,
+                                base64: matchedImg.data,
+                                mimeType: matchedImg.mimeType,
+                                sizeBytes: matchedImg.sizeBytes || 0,
+                                width: 800,
+                                height: 450,
+                                extractedText: regionCaptureMeta.extractedText,
+                                sourceLabel: regionCaptureMeta.sourceLabel,
+                                capturedAt: new Date().toISOString(),
+                              }
+                            : null);
+                        if (convPayload) {
+                          setRegionCaptureMeta(null);
+                          setPastedImages((prev) => prev.filter((item) => item.id !== rid));
+                          onConvertRegionTo3D(convPayload);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                      title="Dùng Gemini 4 Vision đọc trực tiếp đề trong vùng khoanh này để dựng hình 3D Toán"
+                    >
+                      <Box className="w-3 h-3" />
+                      <span>Dựng 3D từ vùng này</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rid = regionCaptureMeta.id;
+                      setRegionCaptureMeta(null);
+                      setPastedImages((prev) => prev.filter((item) => item.id !== rid));
+                    }}
+                    className="p-1 rounded text-amber-700 dark:text-amber-300 hover:bg-amber-200/50 cursor-pointer shrink-0"
+                    aria-label="Bỏ vùng khoanh"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             )}
 

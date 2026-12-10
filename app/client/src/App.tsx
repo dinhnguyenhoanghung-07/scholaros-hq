@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import {
   BookMarked,
   BookOpen,
+  Box,
   CalendarRange,
   CheckCircle2,
   Compass,
@@ -188,7 +189,10 @@ import type {
 import type { VoiceImprovementSavePayload } from './components/VoicePracticeView';
 import type { CppArenaTopicId } from './data/cppPracticeArenaData';
 import { CelebrationOverlay } from './components/CelebrationOverlay';
-import { RegionCaptureOverlay } from './components/RegionCaptureOverlay';
+import {
+  RegionCaptureDestination,
+  RegionCaptureOverlay,
+} from './components/RegionCaptureOverlay';
 import {
   isCelebrationSoundEnabled,
   playCelebrationChord,
@@ -513,11 +517,15 @@ export default function App() {
   const [pendingDrawerPrompt, setPendingDrawerPrompt] = useState<string | null>(null);
   const [regionCaptureActive, setRegionCaptureActive] = useState(false);
   const [regionCaptureHideDrawer, setRegionCaptureHideDrawer] = useState(false);
+  const [regionCaptureDefaultDest, setRegionCaptureDefaultDest] =
+    useState<RegionCaptureDestination>('tutor');
   const [pendingTutorRegion, setPendingTutorRegion] = useState<RegionCapturePayload | null>(null);
   const [pendingDrawerRegion, setPendingDrawerRegion] = useState<RegionCapturePayload | null>(null);
   const [math3DStudioOpen, setMath3DStudioOpen] = useState(false);
   const [math3DInitialPrompt, setMath3DInitialPrompt] = useState<string | undefined>(undefined);
   const [math3DInitialScene, setMath3DInitialScene] = useState<Math3DSceneSpec | null>(null);
+  const [pendingMath3DProblemCapture, setPendingMath3DProblemCapture] =
+    useState<RegionCapturePayload | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -3617,15 +3625,26 @@ export default function App() {
     [displayUser]
   );
 
-  const handleStartRegionCapture = useCallback(() => {
-    setRegionCaptureHideDrawer(false);
-    setRegionCaptureActive(true);
-  }, []);
+  const handleStartRegionCapture = useCallback(
+    (dest: RegionCaptureDestination = 'tutor') => {
+      setRegionCaptureDefaultDest(dest);
+      setRegionCaptureHideDrawer(false);
+      setRegionCaptureActive(true);
+    },
+    []
+  );
 
   const handleRegionCaptured = useCallback(
-    (payload: RegionCapturePayload) => {
+    (payload: RegionCapturePayload, destination: RegionCaptureDestination) => {
       setRegionCaptureActive(false);
       setRegionCaptureHideDrawer(false);
+      if (destination === 'math3d') {
+        setDrawerOpen(false);
+        setPendingMath3DProblemCapture(payload);
+        setMath3DStudioOpen(true);
+        showToast('Đang đọc đề vùng vừa khoanh bằng Gemini 4 Vision để dựng 3D 🧊');
+        return;
+      }
       if (activeTab === 'tutor') {
         setPendingTutorRegion(payload);
       } else {
@@ -3636,6 +3655,12 @@ export default function App() {
     },
     [activeTab, showToast]
   );
+
+  const handleConvertRegionTo3D = useCallback((payload: RegionCapturePayload) => {
+    setDrawerOpen(false);
+    setPendingMath3DProblemCapture(payload);
+    setMath3DStudioOpen(true);
+  }, []);
 
   const handleOpenMath3DStudio = useCallback(
     (initialPrompt?: string, initialScene?: Math3DSceneSpec | null) => {
@@ -4309,10 +4334,24 @@ export default function App() {
               type="button"
               onClick={() => {
                 playSoftTap();
-                handleStartRegionCapture();
+                handleOpenMath3DStudio();
+              }}
+              aria-label="Mở Xưởng AI 3D Toán & Genie 4"
+              title="Xưởng AI 3D Google: Hình Học 3D Toán (Gemini 4) & Google Genie 4 World Lab"
+              className="inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 px-2.5 py-1.5 rounded-lg border border-indigo-300/80 dark:border-indigo-700/70 bg-indigo-50/90 dark:bg-indigo-950/35 text-xs font-semibold text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+            >
+              <Box className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden md:inline">AI 3D · Genie 4</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSoftTap();
+                handleStartRegionCapture('tutor');
               }}
               aria-label="Khoanh vùng hỏi Em"
-              title="Khoanh vùng lý thuyết, công thức hoặc bài tập để hỏi Em (Alt+S)"
+              title="Khoanh vùng lý thuyết, công thức hoặc đề Toán để hỏi Em / dựng 3D (Alt+S)"
               className="inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 px-2.5 py-1.5 rounded-lg border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
             >
               <Scissors className="w-3.5 h-3.5 shrink-0" />
@@ -4447,10 +4486,11 @@ export default function App() {
               onToggleHintMode={handleToggleHintMode}
               onSaveReplyToNote={handleSaveReplyToNote}
               onCreateFlashcardFromReply={handleCreateFlashcardFromReply}
-              onStartRegionCapture={handleStartRegionCapture}
+              onStartRegionCapture={() => handleStartRegionCapture('tutor')}
               pendingRegionCapture={pendingTutorRegion}
               onConsumePendingRegionCapture={() => setPendingTutorRegion(null)}
               onOpenMath3DStudio={handleOpenMath3DStudio}
+              onConvertRegionTo3D={handleConvertRegionTo3D}
             />
           )}
 
@@ -4957,7 +4997,7 @@ export default function App() {
             }, 180);
           }}
           onOpenTutorDrawer={() => setDrawerOpen(true)}
-          onStartRegionCapture={handleStartRegionCapture}
+          onStartRegionCapture={() => handleStartRegionCapture('tutor')}
           onCollapsedChange={setDockCollapsed}
         />
       </div>
@@ -5255,10 +5295,11 @@ export default function App() {
             setPendingDrawerPrompt(null);
           }}
           hiddenWhileCapturing={regionCaptureActive && regionCaptureHideDrawer}
-          onStartRegionCapture={handleStartRegionCapture}
+          onStartRegionCapture={() => handleStartRegionCapture('tutor')}
           pendingRegionCapture={pendingDrawerRegion}
           onConsumePendingRegionCapture={() => setPendingDrawerRegion(null)}
           onOpenMath3DStudio={handleOpenMath3DStudio}
+          onConvertRegionTo3D={handleConvertRegionTo3D}
         />
       )}
 
@@ -5471,12 +5512,13 @@ export default function App() {
           )}
         </div>
       )}
-      {/* Global Quiet Region Capture ("Khoanh vùng hỏi Em" - Alt+S) */}
+      {/* Global Quiet Region Capture ("Khoanh vùng hỏi Em / Vẽ 3D từ đề" - Alt+S) */}
       <RegionCaptureOverlay
         open={regionCaptureActive}
         activeTab={activeTab}
         drawerOpen={drawerOpen}
         hideDrawer={regionCaptureHideDrawer}
+        defaultDestination={regionCaptureDefaultDest}
         onToggleHideDrawer={() => setRegionCaptureHideDrawer((v) => !v)}
         onCancel={() => {
           setRegionCaptureActive(false);
@@ -5485,7 +5527,7 @@ export default function App() {
         onCaptured={handleRegionCaptured}
       />
 
-      {/* Google AI 3D Math Studio (Gemini 4 3D + Genie 4 World Lab) */}
+      {/* Google AI 3D Math Studio (Gemini 4 3D Vision + Genie 4 World Lab) */}
       {math3DStudioOpen && (
         <Suspense fallback={null}>
           <Math3DStudioModal
@@ -5493,6 +5535,12 @@ export default function App() {
             onClose={() => setMath3DStudioOpen(false)}
             initialPrompt={math3DInitialPrompt}
             initialScene={math3DInitialScene}
+            initialProblemCapture={pendingMath3DProblemCapture}
+            onConsumeInitialProblemCapture={() => setPendingMath3DProblemCapture(null)}
+            onRequestRegionCaptureFor3D={() => {
+              setMath3DStudioOpen(false);
+              handleStartRegionCapture('math3d');
+            }}
             subjectHint={subjectContext?.title}
             aiModel={data.settings.aiModel || DEFAULT_GEMINI_MODEL}
             companionName={displayCompanion}

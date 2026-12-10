@@ -10,14 +10,17 @@ import {
   Camera,
   Check,
   Globe,
+  Image as ImageIcon,
   Loader2,
+  Scissors,
   Send,
   Sparkles,
   Square,
+  Upload,
   Wand2,
   X,
 } from 'lucide-react';
-import { GeminiModelId, Math3DSceneSpec } from '../types';
+import { GeminiModelId, Math3DSceneSpec, RegionCapturePayload } from '../types';
 import { MATH_3D_PRESETS, sanitizeMath3DScene } from '../utils/math3dEngine';
 import { Math3DViewerCanvas } from './Math3DViewerCanvas';
 import {
@@ -26,13 +29,25 @@ import {
   generateMath3DScene,
   resolveAiUrl,
 } from '../services/aiClient';
+import { readFileAsBase64 } from '../utils/helpers';
 import { playSoftTap } from '../utils/audio';
+
+interface ProblemImageDraft {
+  previewUrl: string;
+  base64: string;
+  mimeType: string;
+  extractedText?: string;
+  label: string;
+}
 
 interface Math3DStudioModalProps {
   open: boolean;
   onClose: () => void;
   initialPrompt?: string;
   initialScene?: Math3DSceneSpec | null;
+  initialProblemCapture?: RegionCapturePayload | null;
+  onConsumeInitialProblemCapture?: () => void;
+  onRequestRegionCaptureFor3D?: () => void;
   subjectHint?: string;
   aiModel: GeminiModelId;
   companionName: string;
@@ -62,6 +77,9 @@ export const Math3DStudioModal: React.FC<Math3DStudioModalProps> = ({
   onClose,
   initialPrompt,
   initialScene,
+  initialProblemCapture,
+  onConsumeInitialProblemCapture,
+  onRequestRegionCaptureFor3D,
   subjectHint,
   aiModel,
   companionName,
@@ -76,12 +94,15 @@ export const Math3DStudioModal: React.FC<Math3DStudioModalProps> = ({
       'Vẽ hình chóp tứ giác đều S.ABCD tâm O, đường cao SO và thiết diện song song đáy qua trung điểm M của SA'
   );
   const [refineMode, setRefineMode] = useState(false);
+  const [problemImage, setProblemImage] = useState<ProblemImageDraft | null>(null);
   const [currentScene, setCurrentScene] = useState<Math3DSceneSpec>(
     () => initialScene || MATH_3D_PRESETS[0]
   );
   const [generating3D, setGenerating3D] = useState(false);
   const [math3dError, setMath3dError] = useState<string | null>(null);
   const [insertedToast, setInsertedToast] = useState(false);
+  const problemFileInputRef = useRef<HTMLInputElement | null>(null);
+  const consumedCaptureIdsRef = useRef<Set<string>>(new Set());
 
   // --- Tab 2: Google Genie 4 Paid World Lab state ---
   const [geniePrompt, setGeniePrompt] = useState(
@@ -259,12 +280,67 @@ export const Math3DStudioModal: React.FC<Math3DStudioModalProps> = ({
     return () => window.removeEventListener('keydown', onEsc);
   }, [open, onClose, stopGenieWorld]);
 
+  useEffect(() => {
+    if (!open || !initialProblemCapture) return;
+    if (consumedCaptureIdsRef.current.has(initialProblemCapture.id)) {
+      onConsumeInitialProblemCapture?.();
+      return;
+    }
+    consumedCaptureIdsRef.current.add(initialProblemCapture.id);
+    setActiveTab('math3d');
+
+    const imgDraft: ProblemImageDraft = {
+      previewUrl: initialProblemCapture.imageDataUrl,
+      base64: initialProblemCapture.base64,
+      mimeType: initialProblemCapture.mimeType,
+      extractedText: initialProblemCapture.extractedText,
+      label: initialProblemCapture.sourceLabel || 'Đề bài vừa khoanh',
+    };
+    setProblemImage(imgDraft);
+    const derivedPrompt = initialProblemCapture.extractedText
+      ? `Dựng mô hình 3D minh họa đề bài: ${initialProblemCapture.extractedText.slice(0, 350)}`
+      : 'Đọc đề bài toán học trong ảnh vừa khoanh và dựng mô hình 3D chuẩn tọa độ Oxyz tương tác.';
+    setPrompt(derivedPrompt);
+    onConsumeInitialProblemCapture?.();
+
+    // Auto-build 3D model immediately from the captured region via Gemini 4 Vision
+    setGenerating3D(true);
+    setMath3dError(null);
+    void generateMath3DScene({
+      prompt: derivedPrompt,
+      imageBase64: imgDraft.base64,
+      imageMimeType: imgDraft.mimeType,
+      extractedText: imgDraft.extractedText,
+      subjectHint,
+      model: aiModel,
+    })
+      .then((resp) => {
+        setCurrentScene(sanitizeMath3DScene(resp.scene, derivedPrompt));
+      })
+      .catch((err) => {
+        setMath3dError(
+          err instanceof Error
+            ? err.message
+            : 'Chưa đọc được hình 3D từ vùng khoanh này. Anh bấm Dựng hình 3D lại hoặc gõ mô tả ngắn nhé.'
+        );
+      })
+      .finally(() => {
+        setGenerating3D(false);
+      });
+  }, [
+    open,
+    initialProblemCapture,
+    onConsumeInitialProblemCapture,
+    subjectHint,
+    aiModel,
+  ]);
+
   if (!open) return null;
 
   const handleGenerateMath3D = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const clean = prompt.trim();
-    if (!clean || generating3D) return;
+    if ((!clean && !problemImage) || generating3D) return;
     playSoftTap();
     setGenerating3D(true);
     setMath3dError(null);
@@ -272,16 +348,52 @@ export const Math3DStudioModal: React.FC<Math3DStudioModalProps> = ({
       const resp = await generateMath3DScene({
         prompt: clean,
         currentScene: refineMode ? currentScene : null,
+        imageBase64: problemImage?.base64,
+        imageMimeType: problemImage?.mimeType,
+        extractedText: problemImage?.extractedText,
         subjectHint,
         model: aiModel,
       });
-      setCurrentScene(sanitizeMath3DScene(resp.scene, clean));
+      setCurrentScene(sanitizeMath3DScene(resp.scene, clean || 'Mô hình 3D từ ảnh đề bài'));
     } catch (err) {
       setMath3dError(
         err instanceof Error ? err.message : 'Không tạo được hình 3D lúc này. Anh thử lại nhé.'
       );
     } finally {
       setGenerating3D(false);
+    }
+  };
+
+  const attachProblemImageFile = async (file: File, labelHint?: string) => {
+    if (!file.type.startsWith('image/')) return;
+    try {
+      const parsed = await readFileAsBase64(file);
+      const mimeType = parsed.mimeType || file.type || 'image/png';
+      setProblemImage({
+        previewUrl: `data:${mimeType};base64,${parsed.base64}`,
+        base64: parsed.base64,
+        mimeType,
+        label: labelHint || parsed.name || file.name || 'Ảnh đề Toán vừa dán',
+      });
+      setMath3dError(null);
+    } catch {
+      setMath3dError('Không đọc được ảnh đề bài này. Anh thử chọn lại ảnh PNG/JPG nhé.');
+    }
+  };
+
+  const handlePasteProblemImage = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) {
+          e.preventDefault();
+          void attachProblemImageFile(f, 'Ảnh đề dán Ctrl+V');
+          return;
+        }
+      }
     }
   };
 
@@ -440,6 +552,7 @@ export const Math3DStudioModal: React.FC<Math3DStudioModalProps> = ({
 
   return (
     <div
+      onPaste={handlePasteProblemImage}
       className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -507,29 +620,96 @@ export const Math3DStudioModal: React.FC<Math3DStudioModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {activeTab === 'math3d' ? (
             <>
-              {/* Prompt form */}
+              {/* Prompt + Multimodal Problem Image Capture form */}
               <form onSubmit={(e) => void handleGenerateMath3D(e)} className="space-y-2.5">
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    placeholder="Nhập đề bài hoặc hình cần dựng (ví dụ: hình chóp S.ABCD đáy thoi, mặt cầu Oxyz, mặt cong z = sin(x)*cos(y)...)"
+                    placeholder="Gõ mô tả hoặc Ctrl+V dán ảnh chụp đề Toán dài để Gemini 4 Vision tự dựng 3D..."
                     className="flex-1 px-3.5 py-2.5 text-sm rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] focus:outline-none focus:border-indigo-500"
                   />
-                  <button
-                    type="submit"
-                    disabled={generating3D || !prompt.trim()}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-semibold disabled:opacity-50 whitespace-nowrap cursor-pointer"
-                  >
-                    {generating3D ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Wand2 className="w-4 h-4" />
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {onRequestRegionCaptureFor3D && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSoftTap();
+                          onRequestRegionCaptureFor3D();
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-amber-400/80 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 hover:bg-amber-100 text-xs font-semibold whitespace-nowrap cursor-pointer"
+                        title="Khoanh trực tiếp đề bài trên màn hình để Gemini 4 tự đọc và dựng 3D"
+                      >
+                        <Scissors className="w-3.5 h-3.5" />
+                        <span>Khoanh đề</span>
+                      </button>
                     )}
-                    <span>{generating3D ? 'Đang dựng mô hình 3D...' : 'Dựng hình 3D (Gemini 4)'}</span>
-                  </button>
+                    <input
+                      ref={problemFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void attachProblemImageFile(f);
+                        e.target.value = '';
+                      }}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => problemFileInputRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] text-xs font-medium whitespace-nowrap cursor-pointer"
+                      title="Chọn ảnh chụp đề bài Toán từ máy"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Ảnh đề</span>
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={generating3D || (!prompt.trim() && !problemImage)}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-semibold disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                    >
+                      {generating3D ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Wand2 className="w-4 h-4" />
+                      )}
+                      <span>{generating3D ? 'Đang dựng mô hình 3D...' : 'Dựng hình 3D (Gemini 4)'}</span>
+                    </button>
+                  </div>
                 </div>
+
+                {problemImage && (
+                  <div className="px-3 py-2 rounded-xl border border-indigo-300/80 dark:border-indigo-700/70 bg-indigo-50/75 dark:bg-indigo-950/30 flex items-center justify-between gap-2.5 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img
+                        src={problemImage.previewUrl}
+                        alt={problemImage.label}
+                        className="w-12 h-10 rounded-lg object-cover border border-indigo-200 dark:border-indigo-700 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-semibold text-indigo-950 dark:text-indigo-100 truncate inline-flex items-center gap-1.5">
+                          <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                          <span>Đã gắn ảnh đề cho Gemini 4 Vision · {problemImage.label}</span>
+                        </p>
+                        {problemImage.extractedText && (
+                          <p className="text-[11px] text-indigo-800/80 dark:text-indigo-200/80 truncate">
+                            {problemImage.extractedText}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setProblemImage(null)}
+                      className="p-1 rounded text-indigo-700 dark:text-indigo-300 hover:bg-indigo-200/50 cursor-pointer shrink-0"
+                      aria-label="Gỡ ảnh đề bài"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <label className="inline-flex items-center gap-2 text-[#57534E] dark:text-[#C7C2BA] cursor-pointer">

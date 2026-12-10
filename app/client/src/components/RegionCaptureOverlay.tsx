@@ -1,17 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Circle, Eye, EyeOff, Loader2, Scissors, Square, X } from 'lucide-react';
+import { Box, Circle, Eye, EyeOff, Loader2, MessageCircleHeart, Scissors, Square, X } from 'lucide-react';
 import { RegionCapturePayload } from '../types';
 import { captureScreenRegion } from '../utils/regionCapture';
 import { playSoftTap } from '../utils/audio';
+
+export type RegionCaptureDestination = 'tutor' | 'math3d';
 
 interface RegionCaptureOverlayProps {
   open: boolean;
   activeTab: string;
   drawerOpen: boolean;
   hideDrawer: boolean;
+  defaultDestination?: RegionCaptureDestination;
   onToggleHideDrawer: () => void;
   onCancel: () => void;
-  onCaptured: (payload: RegionCapturePayload) => void;
+  onCaptured: (payload: RegionCapturePayload, destination: RegionCaptureDestination) => void;
 }
 
 type CaptureMode = 'box' | 'lasso';
@@ -21,11 +24,13 @@ export const RegionCaptureOverlay: React.FC<RegionCaptureOverlayProps> = ({
   activeTab,
   drawerOpen,
   hideDrawer,
+  defaultDestination = 'tutor',
   onToggleHideDrawer,
   onCancel,
   onCaptured,
 }) => {
   const [mode, setMode] = useState<CaptureMode>('box');
+  const [destination, setDestination] = useState<RegionCaptureDestination>(defaultDestination);
   const [dragging, setDragging] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [temporarilyHidden, setTemporarilyHidden] = useState(false);
@@ -47,6 +52,7 @@ export const RegionCaptureOverlay: React.FC<RegionCaptureOverlayProps> = ({
       setTooSmallHint(false);
       return;
     }
+    setDestination(defaultDestination);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -55,7 +61,7 @@ export const RegionCaptureOverlay: React.FC<RegionCaptureOverlayProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onCancel]);
+  }, [open, defaultDestination, onCancel]);
 
   if (!open) return null;
 
@@ -143,7 +149,7 @@ export const RegionCaptureOverlay: React.FC<RegionCaptureOverlayProps> = ({
     try {
       const payload = await captureScreenRegion(rect, activeTab);
       playSoftTap();
-      onCaptured(payload);
+      onCaptured(payload, destination);
     } finally {
       setTemporarilyHidden(false);
       setCapturing(false);
@@ -197,7 +203,7 @@ export const RegionCaptureOverlay: React.FC<RegionCaptureOverlayProps> = ({
             height={selRect.height}
             rx={10}
             fill="none"
-            stroke="#F59E0B"
+            stroke={destination === 'math3d' ? '#818CF8' : '#F59E0B'}
             strokeWidth={2.2}
             strokeDasharray={mode === 'lasso' ? '5 4' : undefined}
           />
@@ -205,8 +211,8 @@ export const RegionCaptureOverlay: React.FC<RegionCaptureOverlayProps> = ({
         {mode === 'lasso' && lassoPath && (
           <path
             d={lassoPath}
-            fill="rgba(245, 158, 11, 0.08)"
-            stroke="#FBBF24"
+            fill={destination === 'math3d' ? 'rgba(99, 102, 241, 0.1)' : 'rgba(245, 158, 11, 0.08)'}
+            stroke={destination === 'math3d' ? '#A5B4FC' : '#FBBF24'}
             strokeWidth={3}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -230,21 +236,63 @@ export const RegionCaptureOverlay: React.FC<RegionCaptureOverlayProps> = ({
       {/* Floating top instruction & mode bar */}
       <div
         data-capture-toolbar="true"
-        className="fixed top-4 left-1/2 -translate-x-1/2 z-[10000] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-2 rounded-2xl border border-amber-400/50 bg-[#1C1917]/95 text-[#FAF9F6] shadow-2xl max-w-[95vw]"
+        className={`fixed top-4 left-1/2 -translate-x-1/2 z-[10000] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-2 rounded-2xl border bg-[#1C1917]/95 text-[#FAF9F6] shadow-2xl max-w-[96vw] ${
+          destination === 'math3d' ? 'border-indigo-400/60' : 'border-amber-400/50'
+        }`}
       >
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 px-1.5">
+        <span
+          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-1.5 ${
+            destination === 'math3d' ? 'text-indigo-300' : 'text-amber-300'
+          }`}
+        >
           {capturing ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : destination === 'math3d' ? (
+            <Box className="w-3.5 h-3.5" />
           ) : (
             <Scissors className="w-3.5 h-3.5" />
           )}
-          <span className="hidden sm:inline">
+          <span className="hidden lg:inline">
             {capturing
-              ? 'Đang cắt ảnh & trích công thức...'
-              : 'Kéo hoặc khoanh chỗ anh chưa hiểu để gắn vào Hỏi Em'}
+              ? destination === 'math3d'
+                ? 'Đang cắt đề & dựng hình 3D...'
+                : 'Đang cắt ảnh & trích công thức...'
+              : destination === 'math3d'
+                ? 'Khoanh trọn đề Toán — Gemini 4 sẽ tự dựng 3D xoay 360°'
+                : 'Khoanh chỗ anh chưa hiểu để gắn vào Hỏi Em'}
           </span>
-          <span className="sm:hidden">{capturing ? 'Đang cắt...' : 'Khoanh chỗ cần hỏi'}</span>
+          <span className="lg:hidden">
+            {capturing ? 'Đang cắt...' : destination === 'math3d' ? 'Khoanh đề vẽ 3D' : 'Khoanh hỏi Em'}
+          </span>
         </span>
+
+        {/* Destination switcher: Hỏi Em vs Dựng 3D */}
+        <div className="inline-flex items-center rounded-lg bg-white/10 p-0.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setDestination('tutor')}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-medium cursor-pointer ${
+              destination === 'tutor'
+                ? 'bg-amber-500 text-[#141312] font-semibold'
+                : 'text-stone-200'
+            }`}
+          >
+            <MessageCircleHeart className="w-3 h-3" />
+            <span>Hỏi Em</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setDestination('math3d')}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-medium cursor-pointer ${
+              destination === 'math3d'
+                ? 'bg-indigo-500 text-white font-semibold'
+                : 'text-stone-200'
+            }`}
+          >
+            <Box className="w-3 h-3" />
+            <span>Vẽ 3D từ đề</span>
+          </button>
+        </div>
 
         <div className="inline-flex items-center rounded-lg bg-white/10 p-0.5 text-[11px]">
           <button

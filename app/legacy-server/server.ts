@@ -8104,33 +8104,71 @@ QUY TẮC:
     }
   });
 
-  // 16. Gemini 4 Interactive 3D Math Scene Generator (Oxyz, Polyhedra, Cross-sections, Surfaces)
+  // 16. Gemini 4 Interactive 3D Math Scene Generator (Oxyz, Polyhedra, Cross-sections, Surfaces + Vision Image Reading)
   app.post('/api/ai/math-3d', async (req: Request, res: Response) => {
     try {
-      const { prompt, currentScene, subjectHint, model } = (req.body || {}) as {
-        prompt?: string;
-        currentScene?: Record<string, unknown>;
-        subjectHint?: string;
-        model?: string;
-      };
+      const { prompt, currentScene, subjectHint, model, imageBase64, imageMimeType, extractedText } =
+        (req.body || {}) as {
+          prompt?: string;
+          currentScene?: Record<string, unknown>;
+          subjectHint?: string;
+          model?: string;
+          imageBase64?: string;
+          imageMimeType?: string;
+          extractedText?: string;
+        };
 
-      const cleanPrompt = String(prompt || '').trim().slice(0, 2000);
-      if (!cleanPrompt) {
-        res.status(400).json({ error: 'Vui lòng nhập mô tả hình Toán 3D cần dựng.' });
+      let cleanImageData = typeof imageBase64 === 'string' ? imageBase64.trim() : '';
+      let cleanImageMime =
+        typeof imageMimeType === 'string' ? imageMimeType.trim().toLowerCase() : 'image/png';
+      const dataUrlMatch = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/.exec(cleanImageData);
+      if (dataUrlMatch) {
+        cleanImageMime = dataUrlMatch[1].toLowerCase();
+        cleanImageData = dataUrlMatch[2];
+      }
+      cleanImageData = cleanImageData.replace(/\s+/g, '');
+      const hasImage = cleanImageData.length > 0 && cleanImageMime.startsWith('image/');
+
+      const cleanExtracted =
+        typeof extractedText === 'string' ? extractedText.trim().slice(0, 2500) : '';
+      const rawPrompt = String(prompt || '').trim().slice(0, 2000);
+      const cleanPrompt =
+        rawPrompt ||
+        (hasImage
+          ? 'Đọc kỹ toàn bộ đề bài toán học trong ảnh và dựng mô hình hình học 3D chuẩn tọa độ Oxyz tương tác (nét đứt cạnh khuất, đường cao, thiết diện nếu có).'
+          : cleanExtracted
+            ? `Dựng mô hình Toán 3D minh họa đề bài: ${cleanExtracted.slice(0, 400)}`
+            : '');
+
+      if (!cleanPrompt && !hasImage && !cleanExtracted) {
+        res.status(400).json({ error: 'Vui lòng nhập mô tả hoặc khoanh/dán ảnh đề Toán 3D cần dựng.' });
         return;
       }
 
       const refineContext = currentScene
         ? `\n\nMô hình 3D hiện tại (hãy giữ lại cấu trúc hợp lý và chỉnh sửa/bổ sung đúng theo yêu cầu mới):\n${JSON.stringify(currentScene).slice(0, 6000)}`
         : '';
+      const extractedContext = cleanExtracted
+        ? `\n\nNội dung chữ / công thức KaTeX trích từ đề bài:\n"""\n${cleanExtracted}\n"""`
+        : '';
 
       const result = await executeAI({
         req,
         requestedModel: model || 'gemini-4-neon',
+        hasPastedImages: hasImage,
+        attachments: hasImage
+          ? [
+              {
+                mimeType: cleanImageMime === 'image/jpg' ? 'image/jpeg' : cleanImageMime,
+                data: cleanImageData,
+                fileName: 'de-toan-3d.png',
+              },
+            ]
+          : undefined,
         systemInstruction:
-          'Em là chuyên gia Hình học không gian & Giải tích Oxyz. Nhiệm vụ: sinh JSON tọa độ 3D chính xác (hệ trục thuận tay phải: Ox hướng trước-trái, Oy hướng phải, Oz thẳng đứng hướng lên trên). Luôn dùng tọa độ số thực hợp lý quanh [-4, 4], đặt dashed: true cho cạnh khuất/đường cao/đường phụ, đặt isCrossSection: true và màu #10B981 hoặc #F59E0B cho thiết diện. Nếu là đồ thị hàm z = f(x, y), ghi surface.expression dùng + - * / ^, x, y, t, sin, cos, sqrt, abs, exp, pi. Viết summary & keyFormulas ngắn gọn bằng tiếng Việt kèm LaTeX $...$ / $$...$$.',
+          'Em là chuyên gia Hình học không gian & Giải tích Oxyz. Nhiệm vụ: đọc thật kỹ đề bài (bao gồm ảnh chụp đề bài & công thức LaTeX nếu có) và sinh JSON tọa độ 3D chính xác (hệ trục thuận tay phải: Ox hướng trước-trái, Oy hướng phải, Oz thẳng đứng hướng lên trên). Luôn dùng tọa độ số thực hợp lý quanh [-4, 4], đặt dashed: true cho cạnh khuất/đường cao/đường phụ, đặt isCrossSection: true và màu #10B981 hoặc #F59E0B cho thiết diện. Nếu là đồ thị hàm z = f(x, y), ghi surface.expression dùng + - * / ^, x, y, t, sin, cos, sqrt, abs, exp, pi. Viết summary & keyFormulas ngắn gọn bằng tiếng Việt kèm LaTeX $...$ / $$...$$.',
         promptText: `Môn/Ngữ cảnh: ${String(subjectHint || 'Toán học 3D').slice(0, 120)}
-Yêu cầu vẽ 3D: "${cleanPrompt}"${refineContext}
+Yêu cầu vẽ 3D: "${cleanPrompt}"${extractedContext}${refineContext}
 
 Hãy trả về JSON đầy đủ để dựng hình 3D tương tác chính xác và đẹp mắt.`,
         geminiResponseSchema: {

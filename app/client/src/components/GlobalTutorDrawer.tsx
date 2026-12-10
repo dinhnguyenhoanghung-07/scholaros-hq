@@ -182,6 +182,7 @@ interface GlobalTutorDrawerProps {
   pendingRegionCapture?: RegionCapturePayload | null;
   onConsumePendingRegionCapture?: () => void;
   onOpenMath3DStudio?: (initialPrompt?: string, initialScene?: Math3DSceneSpec | null) => void;
+  onConvertRegionTo3D?: (payload: RegionCapturePayload) => void;
 }
 
 const CODE_LANGUAGES = ['cpp', 'python', 'typescript', 'javascript', 'html', 'sql', 'bash'];
@@ -366,6 +367,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
   pendingRegionCapture,
   onConsumePendingRegionCapture,
   onOpenMath3DStudio,
+  onConvertRegionTo3D,
 }) => {
   // 4 Tutor Modes + Web Search + Streaming Overlay State (synced with TutorWorkspace)
   const [tutorMode, setTutorMode] = useState<TutorMode>(() => loadSavedTutorMode(hintMode));
@@ -385,6 +387,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
     id: string;
     sourceLabel: string;
     extractedText: string;
+    payload?: RegionCapturePayload;
   } | null>(null);
   const [regionHighlight, setRegionHighlight] = useState(false);
   const consumedRegionIdsRef = useRef<Set<string>>(new Set());
@@ -517,6 +520,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
           id: pendingRegionCapture.id,
           sourceLabel: pendingRegionCapture.sourceLabel,
           extractedText: pendingRegionCapture.extractedText,
+          payload: pendingRegionCapture,
         });
         setRegionHighlight(true);
         window.setTimeout(() => setRegionHighlight(false), 1800);
@@ -2643,7 +2647,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
 
           {regionCaptureMeta && (
             <div className="px-2.5 py-2 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 flex items-start justify-between gap-2 text-[11px]">
-              <div className="min-w-0 space-y-0.5">
+              <div className="min-w-0 space-y-0.5 flex-1">
                 <p className="font-semibold text-amber-900 dark:text-amber-200">
                   🎯 Đã khoanh từ <span className="underline">{regionCaptureMeta.sourceLabel}</span> — nhập câu hỏi rồi bấm Gửi
                 </p>
@@ -2653,18 +2657,56 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
                   </p>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const rid = regionCaptureMeta.id;
-                  setRegionCaptureMeta(null);
-                  setPastedImages((prev) => prev.filter((item) => item.id !== rid));
-                }}
-                className="p-0.5 rounded text-amber-700 dark:text-amber-300 hover:bg-amber-200/50 cursor-pointer shrink-0"
-                aria-label="Bỏ vùng khoanh"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                {onConvertRegionTo3D && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSoftTap();
+                      const rid = regionCaptureMeta.id;
+                      const matchedImg = pastedImages.find((img) => img.id === rid);
+                      const convPayload: RegionCapturePayload | null =
+                        regionCaptureMeta.payload ||
+                        (matchedImg
+                          ? {
+                              id: rid,
+                              imageDataUrl: matchedImg.previewUrl,
+                              base64: matchedImg.data,
+                              mimeType: matchedImg.mimeType,
+                              sizeBytes: matchedImg.sizeBytes || 0,
+                              width: 800,
+                              height: 450,
+                              extractedText: regionCaptureMeta.extractedText,
+                              sourceLabel: regionCaptureMeta.sourceLabel,
+                              capturedAt: new Date().toISOString(),
+                            }
+                          : null);
+                      if (convPayload) {
+                        setRegionCaptureMeta(null);
+                        setPastedImages((prev) => prev.filter((item) => item.id !== rid));
+                        onConvertRegionTo3D(convPayload);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-[10px] font-semibold cursor-pointer whitespace-nowrap"
+                    title="Đọc đề trong vùng khoanh và dựng hình 3D Toán"
+                  >
+                    <Box className="w-3 h-3" />
+                    <span>Dựng 3D</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rid = regionCaptureMeta.id;
+                    setRegionCaptureMeta(null);
+                    setPastedImages((prev) => prev.filter((item) => item.id !== rid));
+                  }}
+                  className="p-0.5 rounded text-amber-700 dark:text-amber-300 hover:bg-amber-200/50 cursor-pointer shrink-0"
+                  aria-label="Bỏ vùng khoanh"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           )}
 

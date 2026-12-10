@@ -1431,6 +1431,9 @@ export async function generateMath3DScene(params: {
   currentScene?: Math3DSceneSpec | null;
   subjectHint?: string;
   model?: GeminiModelId;
+  imageBase64?: string;
+  imageMimeType?: string;
+  extractedText?: string;
 }): Promise<{ scene: Math3DSceneSpec; usedModel?: UsedAIModelId }> {
   const res = await fetch(resolveAiUrl('/api/ai/math-3d'), {
     method: 'POST',
@@ -1440,6 +1443,9 @@ export async function generateMath3DScene(params: {
       currentScene: params.currentScene || undefined,
       subjectHint: params.subjectHint,
       model: params.model || getActiveGeminiModel(),
+      imageBase64: params.imageBase64 || undefined,
+      imageMimeType: params.imageMimeType || undefined,
+      extractedText: params.extractedText || undefined,
     }),
   });
 
