@@ -82,3 +82,17 @@
   - **Tự động 100% trong ScholarOS bằng Google Gemini 4:** Mỗi ngày mở ScholarOS lần đầu, web tự đọc tiến độ lộ trình đang học (ví dụ `ENG101 TOEIC 0 → 800+` hoặc các môn/lộ trình mới anh sắp xếp từ những Bot khác của mình sau này) để **tự động xuất hiện sẵn 5 từ vựng / mục ôn mới tinh** ngay tại `Hôm nay` kèm **5 Thẻ nhớ SM-2**, không cần copy-paste thủ công và không tốn thêm phí xAI API.
   - **Grok Bots trên `grok.com`:** Giữ vai trò nhắc lịch hằng ngày & bài luyện tập bổ trợ. Khi anh sắp xếp xong lộ trình từ các Bot khác, Antigravity sẽ tạo thêm môn mới trên ScholarOS và gắn chung cơ chế *Daily Roadmap Drop* tương tự.
 
+---
+
+## 7. Liên kết Dự án Lâu dài Gemini ↔ Grok & Chốt Giáo trình C++ / Tiếng Anh TOEIC (`10/12/2026`)
+
+- **Kiến trúc Alliance 3 chiều vĩnh viễn:**
+  - **Gemini App Notebook (`ScholarOS HQ — Kiến trúc & Giáo trình`):** `https://gemini.google.com/notebook/dd4de890-177d-4d2c-8894-edcefcd6e1d9` (bật Cross-chat memory + System Instructions cố định, vai trò Kiến trúc Sư phạm & JSON Schema).
+  - **Grok Pro Project (`ScholarOS HQ — Red Team & Thực chiến`):** `https://grok.com/project/e19b0a67-0ff0-487d-94d0-0699d9900f45?tab=conversations` (Model `Expert` + Project Instructions cố định, vai trò Red Team bẫy thực chiến & chống quá tải).
+  - **Antigravity IDE (`scholaros-hq`):** Điều phối giao thức `[SYNC-...]` qua `specs/GEMINI_GROK_ALLIANCE_CHARTER.md`, lưu trữ lịch sử phản biện & đóng gói Spec trước khi đẩy code lên ScholarOS.
+- **Kết quả Thảo luận Giáo trình Vòng 1 (Gemini) → Phản biện (Grok Pro) → Chốt Đồng thuận V2 (`[SYNC-CURRICULUM-V2-FINAL → LOCKED]`):**
+  - **C++ (`CS101` — `specs/CURRICULUM_CPP_MASTER.md`):** Tách hoàn toàn OOP sang `CS102`; chia 11 tiểu chặng (`Chặng 1 → 9b`, 69 phiên + 3–6 phiên Contest cuối tuần); áp dụng nhịp Multi-Session cho bài Medium (tối đa 1 Medium mới/ngày); bổ sung bẫy `unordered_map` hash collision, tràn nhân `int * int`, `double ==` trong Binary Search on Answer & Guardrail 3 nấc cho `C++ Algo Coach`.
+  - **Tiếng Anh & TOEIC 0 → 800+ (`ENG101` — `specs/CURRICULUM_ENGLISH_TOEIC_MASTER.md`):** Song hành Dual-Track (Track A Ngữ âm/Reduced forms + Track B Chiến thuật 4 chặng TOEIC, tổng 90 phiên); khóa trần chống burnout SM-2 (**12–15 thẻ mới/ngày**, **≤ 80–90 review/ngày**); chiến thuật **Skip & Recover** Part 3–4, quản lý 75 phút Part 7 & Error Log Gate cho `TOEIC 800+ Daily Drill`.
+  - **Bước tiếp theo (`[SYNC-ANTIGRAVITY-IMPORT-R1]`):** Đợi anh xác nhận để áp dụng trực tiếp 2 giáo trình V2 + Schema `lesson.yaml` vào dữ liệu ScholarOS (`scholaros-hq` & AI Studio).
+
+
