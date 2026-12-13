@@ -5651,23 +5651,25 @@ export default function App() {
 
       {/* Quiet Toast Feedback */}
       {toastMsg && (
-        <div className="fixed bottom-32 md:bottom-20 right-4 sm:right-6 z-50 max-w-md px-4 py-3 rounded-xl border border-[#E6E2DA] dark:border-[#34322E] bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium shadow-lg flex items-center gap-2.5">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 dark:text-emerald-600" />
-          <span className="leading-snug">{toastMsg}</span>
-          {toastAction && (
-            <button
-              type="button"
-              onClick={() => {
-                const fn = toastAction.onClick;
-                setToastMsg(null);
-                setToastAction(null);
-                fn();
-              }}
-              className="ml-1 px-2.5 py-1 rounded-lg bg-[#FAF9F6] text-[#1C1917] dark:bg-[#141312] dark:text-[#F2EFE9] text-[11px] font-semibold whitespace-nowrap hover:opacity-90 transition-opacity shrink-0 cursor-pointer"
-            >
-              {toastAction.label}
-            </button>
-          )}
+        <div className="fixed bottom-32 md:bottom-20 right-4 sm:right-6 z-[140] pointer-events-none max-w-md">
+          <div className="pointer-events-auto px-4 py-3 rounded-xl border border-[#E6E2DA] dark:border-[#34322E] bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium shadow-lg flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 dark:text-emerald-600" />
+            <span className="leading-snug">{toastMsg}</span>
+            {toastAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = toastAction.onClick;
+                  setToastMsg(null);
+                  setToastAction(null);
+                  fn();
+                }}
+                className="ml-1 px-2.5 py-1 rounded-lg bg-[#FAF9F6] text-[#1C1917] dark:bg-[#141312] dark:text-[#F2EFE9] text-[11px] font-semibold whitespace-nowrap hover:opacity-90 transition-opacity shrink-0 cursor-pointer"
+              >
+                {toastAction.label}
+              </button>
+            )}
+          </div>
         </div>
       )}
       {/* Global Quiet Region Capture ("Khoanh vùng hỏi Em / Vẽ 3D từ đề" - Alt+S) */}

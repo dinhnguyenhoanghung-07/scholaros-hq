@@ -937,14 +937,28 @@ export const Math3DWorkspaceView: React.FC<Math3DWorkspaceViewProps> = ({
                           )}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setProblemImage(null)}
-                        className="p-1 rounded text-indigo-800 dark:text-indigo-200 hover:bg-indigo-200/60 dark:hover:bg-indigo-800/50 cursor-pointer shrink-0"
-                        aria-label="Gỡ ảnh đề bài"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSoftTap();
+                            onRequestRegionCaptureFor3D();
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white/80 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-[11px] font-semibold cursor-pointer"
+                          title="Khoanh lại vùng đề khác"
+                        >
+                          <Scissors className="w-3 h-3" />
+                          <span>Khoanh lại</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setProblemImage(null)}
+                          className="p-1 rounded text-indigo-800 dark:text-indigo-200 hover:bg-indigo-200/60 dark:hover:bg-indigo-800/50 cursor-pointer shrink-0"
+                          aria-label="Gỡ ảnh đề bài"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   )}
 

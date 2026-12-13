@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   Box,
   Brain,
   Check,
@@ -66,7 +67,8 @@ import {
   stopTutorSpeech,
   subscribeAudioPrefs,
 } from '../utils/audio';
-import { MarkdownRenderer } from './MarkdownRenderer';
+import { MemoizedMarkdown } from './MemoizedMarkdown';
+import { useSmartChatScroll } from '../hooks/useSmartChatScroll';
 import {
   AIStatus,
   IllustrateOptions,
@@ -469,6 +471,13 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
   const [advisorOpen, setAdvisorOpen] = useState(false);
   const [advisorToast, setAdvisorToast] = useState<string | null>(null);
   const [typingSoundOn, setTypingSoundOn] = useState<boolean>(() => isTypingSoundEnabled());
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const toolsMenuRef = useRef<HTMLDivElement | null>(null);
+  const activeThreadIdRef = useRef(activeThread.id);
+  activeThreadIdRef.current = activeThread.id;
+  const activeRequestIdRef = useRef<string | null>(null);
+  const sendingLockRef = useRef(false);
+  const chunkFlushTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return subscribeAudioPrefs(() => {
@@ -493,7 +502,6 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
   }, [hintMode]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
@@ -529,25 +537,60 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
     return () => window.clearTimeout(timer);
   }, [advisorToast]);
 
+  const {
+    containerRef: messagesContainerRef,
+    contentRef: messagesContentRef,
+    showScrollToBottom,
+    scrollToBottom,
+    forcePinToBottom,
+  } = useSmartChatScroll({
+    enabled: true,
+    threadId: activeThread.id,
+    messageCount: displayMessages.length,
+    isStreaming: Boolean(streamingMsgId),
+    streamingSignature: `${activeStreamingLength}-${isBusySending ? 1 : 0}-${illustrating ? 1 : 0}-${generatingVideo ? 1 : 0}-${generatingMusic ? 1 : 0}`,
+  });
+
   useEffect(() => {
-    const container = messagesContainerRef.current;
-    if (container) {
-      if (streamingMsgId) {
-        container.scrollTop = container.scrollHeight;
-      } else {
-        container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
-      }
+    setToolsMenuOpen(false);
+    setCodePopoverOpen(false);
+    setImagePromptOpen(false);
+    setVideoModalOpen(false);
+    setMusicModalOpen(false);
+    setLocalError(null);
+    activeRequestIdRef.current = null;
+    if (chunkFlushTimerRef.current !== null) {
+      window.clearTimeout(chunkFlushTimerRef.current);
+      chunkFlushTimerRef.current = null;
     }
-  }, [
-    activeThread.id,
-    displayMessages.length,
-    activeStreamingLength,
-    isBusySending,
-    illustrating,
-    generatingVideo,
-    generatingMusic,
-    streamingMsgId,
-  ]);
+    if (streamAbortRef.current) {
+      streamAbortRef.current.abort();
+      streamAbortRef.current = null;
+    }
+    setStreamingMsgId(null);
+    setLocalSending(false);
+    sendingLockRef.current = false;
+  }, [activeThread.id]);
+
+  useEffect(() => {
+    if (!toolsMenuOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target as Node)) {
+        setToolsMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setToolsMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [toolsMenuOpen]);
 
   useEffect(() => {
     return () => {
@@ -895,7 +938,10 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
     regionMeta?: { id: string; sourceLabel: string; extractedText: string } | null;
     includeContext: boolean;
   }) => {
-    if (isBusySending) return;
+    if (isBusySending || sendingLockRef.current) return;
+    sendingLockRef.current = true;
+    const requestId = createId('req');
+    activeRequestIdRef.current = requestId;
     const targetThreadId = activeThread.id;
     const contextInfo = options.includeContext ? activeContext : null;
     const activeAttachment = options.attachment;
@@ -1001,9 +1047,30 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
     setLocalError(null);
     onClearError();
     playSendWhoosh();
+    forcePinToBottom('auto');
 
     const controller = new AbortController();
     streamAbortRef.current = controller;
+    let latestChunkText = '';
+    let lastChunkFlushAt = 0;
+
+    const flushChunkNow = (textToFlush: string) => {
+      if (
+        activeRequestIdRef.current !== requestId ||
+        activeThreadIdRef.current !== targetThreadId
+      ) {
+        return;
+      }
+      lastChunkFlushAt = performance.now();
+      updateOverlayForThread(
+        targetThreadId,
+        (prev) =>
+          prev.map((m) =>
+            m.id === assistantMsgId ? { ...m, content: textToFlush } : m
+          ),
+        false
+      );
+    };
 
     const messageForAI = activeRegion
       ? `${options.text}\n\n[Vùng anh vừa khoanh trên màn hình · ${activeRegion.sourceLabel}]:\n${activeRegion.extractedText || '(Xem ảnh chụp vùng khoanh đính kèm)'}`
@@ -1046,6 +1113,12 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
         {
           signal: controller.signal,
           onMeta: (meta) => {
+            if (
+              activeRequestIdRef.current !== requestId ||
+              activeThreadIdRef.current !== targetThreadId
+            ) {
+              return;
+            }
             updateOverlayForThread(
               targetThreadId,
               (prev) =>
@@ -1066,16 +1139,34 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
             );
           },
           onChunk: (_delta, fullText) => {
-            updateOverlayForThread(
-              targetThreadId,
-              (prev) =>
-                prev.map((m) =>
-                  m.id === assistantMsgId ? { ...m, content: fullText } : m
-                ),
-              false
-            );
+            if (
+              activeRequestIdRef.current !== requestId ||
+              activeThreadIdRef.current !== targetThreadId
+            ) {
+              return;
+            }
+            latestChunkText = fullText;
+            const elapsed = performance.now() - lastChunkFlushAt;
+            if (elapsed >= 40) {
+              if (chunkFlushTimerRef.current !== null) {
+                window.clearTimeout(chunkFlushTimerRef.current);
+                chunkFlushTimerRef.current = null;
+              }
+              flushChunkNow(latestChunkText);
+            } else if (chunkFlushTimerRef.current === null) {
+              chunkFlushTimerRef.current = window.setTimeout(() => {
+                chunkFlushTimerRef.current = null;
+                flushChunkNow(latestChunkText);
+              }, Math.max(8, 40 - elapsed));
+            }
           },
           onSources: (sources) => {
+            if (
+              activeRequestIdRef.current !== requestId ||
+              activeThreadIdRef.current !== targetThreadId
+            ) {
+              return;
+            }
             updateOverlayForThread(
               targetThreadId,
               (prev) =>
@@ -1087,6 +1178,17 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
           },
         }
       );
+
+      if (chunkFlushTimerRef.current !== null) {
+        window.clearTimeout(chunkFlushTimerRef.current);
+        chunkFlushTimerRef.current = null;
+      }
+      if (
+        activeRequestIdRef.current !== requestId ||
+        activeThreadIdRef.current !== targetThreadId
+      ) {
+        return;
+      }
 
       const doneTime = new Date().toLocaleTimeString('vi-VN', {
         hour: '2-digit',
@@ -1143,9 +1245,17 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
         );
       }
     } finally {
+      if (chunkFlushTimerRef.current !== null) {
+        window.clearTimeout(chunkFlushTimerRef.current);
+        chunkFlushTimerRef.current = null;
+      }
       if (streamAbortRef.current === controller) {
         streamAbortRef.current = null;
       }
+      if (activeRequestIdRef.current === requestId) {
+        activeRequestIdRef.current = null;
+      }
+      sendingLockRef.current = false;
       setLocalSending(false);
       setStreamingMsgId((cur) => (cur === assistantMsgId ? null : cur));
     }
@@ -1153,7 +1263,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
 
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (isBusySending) return;
+    if (isBusySending || sendingLockRef.current) return;
     const cleanText = draft.trim();
     if (!cleanText && !attachment && pastedImages.length === 0 && !regionCaptureMeta) return;
     if (isListening) {
@@ -2258,9 +2368,14 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
           </div>
         )}
 
-        {/* Messages Stream */}
-        <div ref={messagesContainerRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-6">
-          <div className="max-w-3xl mx-auto space-y-5">
+        {/* Messages Stream + Smart Floating Scroll-to-Bottom Pill */}
+        <div className="relative flex-1 min-h-0 flex flex-col">
+          <div
+            ref={messagesContainerRef}
+            tabIndex={-1}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-6 focus:outline-none"
+          >
+            <div ref={messagesContentRef} className="max-w-3xl mx-auto space-y-5">
             {displayMessages.length === 0 && (
               <div className="py-6 space-y-6">
                 <div className="p-5 sm:p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-2">
@@ -2631,7 +2746,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                           </div>
                         ) : (
                           <>
-                            <MarkdownRenderer content={msg.content} />
+                            <MemoizedMarkdown content={msg.content} />
                             {isThisStreaming && (
                               <span
                                 className="inline-block w-1.5 h-3.5 mt-1 align-middle rounded-[1px] bg-amber-600/85 dark:bg-amber-400/85 animate-pulse"
@@ -2773,8 +2888,24 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
               </div>
             )}
 
-            <div ref={messagesEndRef} />
+              <div ref={messagesEndRef} />
+            </div>
           </div>
+
+          {showScrollToBottom && displayMessages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                playSoftTap();
+                scrollToBottom('smooth');
+              }}
+              className="absolute bottom-4 right-5 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#D8D3C8] dark:border-[#3A3631] bg-[#FFFFFF]/95 dark:bg-[#22201D]/95 backdrop-blur-sm text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] shadow-lg hover:bg-[#F5F3EE] dark:hover:bg-[#2B2824] active:scale-[0.98] transition-all cursor-pointer"
+              aria-label="Cuộn xuống tin nhắn mới nhất"
+            >
+              <ArrowDown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span>Xuống mới nhất</span>
+            </button>
+          )}
         </div>
 
         {/* Bottom Composer */}
@@ -2803,33 +2934,57 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
               </div>
             )}
 
-            {/* 4 Chế độ Gia sư 1 chạm */}
-            <div
-              role="radiogroup"
-              aria-label="Chọn chế độ gia sư"
-              className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5"
-            >
-              {TUTOR_MODE_OPTIONS.map((modeOpt) => {
-                const active = tutorMode === modeOpt.id;
-                return (
-                  <button
-                    key={modeOpt.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    title={modeOpt.title}
-                    onClick={() => handleSelectTutorMode(modeOpt.id)}
-                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 active:scale-[0.98] transition-all cursor-pointer ${
-                      active
-                        ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
-                        : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:border-[#C9C3B7] dark:hover:border-[#44403A]'
-                    }`}
-                  >
-                    {modeOpt.label}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Active Tool Status Pills */}
+            {(enableWebSearch || codePopoverOpen || illustrating || generatingVideo || generatingMusic) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {enableWebSearch && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-sky-500/60 bg-sky-50 dark:bg-sky-950/45 text-[11px] font-medium text-sky-900 dark:text-sky-200">
+                    <Globe className="w-3 h-3 shrink-0" />
+                    <span>Tra cứu web: BẬT</span>
+                    <button
+                      type="button"
+                      onClick={handleToggleWebSearch}
+                      className="ml-0.5 p-0.5 rounded-full hover:bg-sky-200/60 dark:hover:bg-sky-800/50 cursor-pointer"
+                      aria-label="Tắt tra cứu web"
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  </span>
+                )}
+                {codePopoverOpen && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#D8D3C8] dark:border-[#3A3631] bg-[#F5F3EE] dark:bg-[#262420] text-[11px] font-medium text-[#1C1917] dark:text-[#F2EFE9]">
+                    <Code2 className="w-3 h-3 shrink-0" />
+                    <span>Khung dán code</span>
+                    <button
+                      type="button"
+                      onClick={() => setCodePopoverOpen(false)}
+                      className="ml-0.5 p-0.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                      aria-label="Đóng khung dán code"
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  </span>
+                )}
+                {illustrating && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-amber-400/60 bg-amber-50 dark:bg-amber-950/35 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>Nano Banana 3 đang vẽ...</span>
+                  </span>
+                )}
+                {generatingVideo && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-indigo-400/60 bg-indigo-50 dark:bg-indigo-950/35 text-[11px] font-medium text-indigo-800 dark:text-indigo-200">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>Omni 1.2 đang dựng video...</span>
+                  </span>
+                )}
+                {generatingMusic && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-emerald-400/60 bg-emerald-50 dark:bg-emerald-950/35 text-[11px] font-medium text-emerald-800 dark:text-emerald-200">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>Lyria 3.5 đang tạo nhạc...</span>
+                  </span>
+                )}
+              </div>
+            )}
 
             {codePopoverOpen && (
               <div className="p-3 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] space-y-2">
@@ -2896,7 +3051,24 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                     </p>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  {onStartRegionCapture && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        const rid = regionCaptureMeta.id;
+                        setRegionCaptureMeta(null);
+                        setPastedImages((prev) => prev.filter((item) => item.id !== rid));
+                        onStartRegionCapture();
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-400/80 dark:border-amber-600/70 bg-white/80 dark:bg-amber-950/50 text-amber-900 dark:text-amber-100 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                      title="Khoanh lại vùng khác trên màn hình"
+                    >
+                      <Scissors className="w-3 h-3" />
+                      <span>Khoanh lại</span>
+                    </button>
+                  )}
                   {onConvertRegionTo3D && (
                     <button
                       type="button"
@@ -3087,7 +3259,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
               />
 
               <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <div ref={toolsMenuRef} className="relative flex items-center gap-1.5 min-w-0">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -3095,82 +3267,205 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                     onChange={handleFileSelect}
                     className="hidden"
                   />
+
                   <button
                     type="button"
+                    aria-expanded={toolsMenuOpen}
+                    aria-haspopup="menu"
                     onClick={() => {
                       playSoftTap();
-                      fileInputRef.current?.click();
+                      setToolsMenuOpen((v) => !v);
                     }}
-                    className="h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] text-xs text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-                    title="Đính kèm ảnh, PDF hoặc tệp mã nguồn (.cpp, .py, .ts...)"
-                  >
-                    <Paperclip className="w-3.5 h-3.5 shrink-0" />
-                    <span className="hidden sm:inline">Đính kèm tệp</span>
-                    <span className="sm:hidden">Tệp</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSoftTap();
-                      inputRef.current?.focus();
-                    }}
-                    className="h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-lg border border-dashed border-[#D8D3C8] dark:border-[#3A3631] bg-[#FAF9F6] dark:bg-[#141312] text-xs text-[#57534E] dark:text-[#C7C2BA] hover:border-[#1C1917] dark:hover:border-[#F2EFE9] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    title="Bấm vào ô chat rồi nhấn Ctrl+V (hoặc Cmd+V) để dán ảnh chụp màn hình trực tiếp"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="hidden sm:inline">Dán ảnh</span>
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-black/[0.06] dark:bg-white/10 leading-none">
-                      Ctrl+V
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSoftTap();
-                      setCodePopoverOpen((v) => !v);
-                    }}
-                    className={`h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-lg border text-xs active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                      codePopoverOpen
-                        ? 'border-[#1C1917] dark:border-[#F2EFE9] text-[#1C1917] dark:text-[#F2EFE9]'
-                        : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+                    className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border text-xs font-medium active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                      toolsMenuOpen
+                        ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                        : 'border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#EFECE6] dark:hover:bg-[#24221F]'
                     }`}
+                    title="Mở menu công cụ: Tệp, Code, Khoanh vùng, 3D, Nano Banana, Video, Nhạc"
                   >
-                    <Code2 className="w-3.5 h-3.5 shrink-0" />
-                    <span className="hidden sm:inline">Chèn code</span>
-                    <span className="sm:hidden">Code</span>
+                    <Plus className="w-3.5 h-3.5 shrink-0" />
+                    <span>Công cụ</span>
                   </button>
 
-                  <div className="h-8 inline-flex items-center rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] overflow-hidden shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSoftTap();
-                        handleToggleMic();
-                      }}
-                      className={`h-full inline-flex items-center gap-1 px-2 sm:px-2.5 text-xs active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer ${
-                        isListening
-                          ? 'bg-rose-600 text-white animate-pulse'
-                          : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F]'
-                      }`}
-                      title="Nói câu hỏi bằng micro"
-                    >
-                      {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                      <span>{isListening ? 'Nghe...' : 'Nói'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSoftTap();
-                        setVoiceLang((l) => (l === 'vi-VN' ? 'en-US' : 'vi-VN'));
-                      }}
-                      className="h-full inline-flex items-center px-1.5 sm:px-2 text-[11px] font-sans font-semibold leading-none border-l border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] active:scale-[0.98] transition-all cursor-pointer"
-                      title="Đổi ngôn ngữ nhận giọng nói"
-                    >
-                      {voiceLang === 'vi-VN' ? 'VI' : 'EN'}
-                    </button>
-                  </div>
+                  {toolsMenuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 bg-black/25 z-30 sm:hidden"
+                        onClick={() => setToolsMenuOpen(false)}
+                        aria-hidden="true"
+                      />
+                      <div
+                        role="menu"
+                        aria-label="Menu công cụ Hỏi Em"
+                        className="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-full sm:left-0 sm:mb-2 z-40 sm:w-72 rounded-t-2xl sm:rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-2xl max-h-[70dvh] overflow-y-auto p-2 space-y-1"
+                      >
+                        <div className="flex items-center justify-between px-2 py-1 sm:hidden border-b border-[#E6E2DA] dark:border-[#2D2B28] mb-1">
+                          <span className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                            Công cụ học tập
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setToolsMenuOpen(false)}
+                            className="p-1 rounded-lg text-[#6B655E] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] cursor-pointer"
+                            aria-label="Đóng menu công cụ"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            playSoftTap();
+                            setToolsMenuOpen(false);
+                            fileInputRef.current?.click();
+                          }}
+                          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] cursor-pointer text-left"
+                        >
+                          <Paperclip className="w-3.5 h-3.5 text-[#6B655E] dark:text-[#9B958C] shrink-0" />
+                          <span>Đính kèm ảnh, PDF, mã nguồn</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            playSoftTap();
+                            setToolsMenuOpen(false);
+                            inputRef.current?.focus();
+                          }}
+                          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] cursor-pointer text-left"
+                        >
+                          <span className="inline-flex items-center gap-2.5">
+                            <ImageIcon className="w-3.5 h-3.5 text-[#6B655E] dark:text-[#9B958C] shrink-0" />
+                            <span>Dán ảnh màn hình</span>
+                          </span>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/[0.06] dark:bg-white/10">
+                            Ctrl+V
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            playSoftTap();
+                            setToolsMenuOpen(false);
+                            setCodePopoverOpen((v) => !v);
+                          }}
+                          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] cursor-pointer text-left"
+                        >
+                          <Code2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                          <span>Chèn đoạn code có định dạng</span>
+                        </button>
+                        {onStartRegionCapture && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              playSoftTap();
+                              setToolsMenuOpen(false);
+                              onStartRegionCapture();
+                            }}
+                            className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-amber-900 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-950/35 cursor-pointer text-left"
+                          >
+                            <span className="inline-flex items-center gap-2.5">
+                              <Scissors className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                              <span>Khoanh vùng màn hình</span>
+                            </span>
+                            <span className="text-[10px] font-mono opacity-75">Alt+S</span>
+                          </button>
+                        )}
+                        {onOpenMath3DStudio && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              playSoftTap();
+                              setToolsMenuOpen(false);
+                              onOpenMath3DStudio(draft.trim() || undefined);
+                            }}
+                            className="w-full min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-indigo-900 dark:text-indigo-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/35 cursor-pointer text-left"
+                          >
+                            <Box className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                            <span>Hình 3D Toán (Gemini 4 & Genie 4)</span>
+                          </button>
+                        )}
+                        <div className="my-1 border-t border-[#E6E2DA] dark:border-[#2D2B28]" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={illustrating}
+                          onClick={() => {
+                            playSoftTap();
+                            setToolsMenuOpen(false);
+                            setImagePromptOpen(true);
+                          }}
+                          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] disabled:opacity-50 cursor-pointer text-left"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span>Vẽ ảnh (Nano Banana 3)</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={generatingVideo}
+                          onClick={() => {
+                            playSoftTap();
+                            setToolsMenuOpen(false);
+                            setVideoModalOpen(true);
+                          }}
+                          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] disabled:opacity-50 cursor-pointer text-left"
+                        >
+                          <Film className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                          <span>Tạo video AI (Omni 1.2)</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={generatingMusic}
+                          onClick={() => {
+                            playSoftTap();
+                            setToolsMenuOpen(false);
+                            setMusicModalOpen(true);
+                          }}
+                          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] disabled:opacity-50 cursor-pointer text-left"
+                        >
+                          <Music2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span>Tạo nhạc AI (Lyria 3.5)</span>
+                        </button>
+                        <div className="my-1 border-t border-[#E6E2DA] dark:border-[#2D2B28]" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            const next = setTypingSoundEnabled(!typingSoundOn);
+                            setTypingSoundOn(next);
+                            if (next) playTypingKeySound('a', true);
+                          }}
+                          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-[#6B655E] dark:text-[#9B958C] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] cursor-pointer text-left"
+                        >
+                          <span>⌨️ Tiếng gõ phím</span>
+                          <span className="text-[10px] font-mono uppercase">
+                            {typingSoundOn ? 'BẬT' : 'TẮT'}
+                          </span>
+                        </button>
+                      </div>
+                    </>
+                  )}
 
-                  {/* Công tắc Tra cứu web 🌐 */}
+                  <select
+                    value={tutorMode}
+                    onChange={(e) => handleSelectTutorMode(e.target.value as TutorMode)}
+                    aria-label="Chọn chế độ gia sư"
+                    title="Chọn chế độ phản hồi của Gia sư"
+                    className="h-8 max-w-[165px] px-2.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] focus:outline-none cursor-pointer truncate"
+                  >
+                    {TUTOR_MODE_OPTIONS.map((modeOpt) => (
+                      <option key={modeOpt.id} value={modeOpt.id}>
+                        {modeOpt.label}
+                      </option>
+                    ))}
+                  </select>
+
                   <button
                     type="button"
                     role="switch"
@@ -3188,131 +3483,41 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                     }
                   >
                     <Globe className="w-3.5 h-3.5 shrink-0" />
-                    <span>Tra cứu web</span>
-                    <span
-                      className={`text-[10px] font-sans font-semibold leading-none px-1.5 py-0.5 rounded ${
-                        enableWebSearch
-                          ? 'bg-sky-600 text-white dark:bg-sky-400 dark:text-[#141312]'
-                          : 'bg-[#EAE6DE] dark:bg-[#2A2825] text-[#6B655E] dark:text-[#9B958C]'
+                    <span className="hidden sm:inline">Tra cứu web</span>
+                  </button>
+
+                  <div className="h-8 inline-flex items-center rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] overflow-hidden shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        handleToggleMic();
+                      }}
+                      className={`h-full inline-flex items-center gap-1 px-2 sm:px-2.5 text-xs active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer ${
+                        isListening
+                          ? 'bg-rose-600 text-white animate-pulse'
+                          : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F]'
                       }`}
+                      title="Nói câu hỏi bằng micro"
                     >
-                      {enableWebSearch ? 'BẬT' : 'TẮT'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={illustrating}
-                    onClick={() => {
-                      playSoftTap();
-                      setImagePromptOpen(true);
-                    }}
-                    className="h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-lg border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-950/30 text-xs font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100/80 dark:hover:bg-amber-900/40 active:scale-[0.98] transition-all disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
-                    title="Nhập mô tả và vẽ ảnh PNG, nền trong suốt hoặc Vector SVG bằng Google Nano Banana 3"
-                  >
-                    {illustrating ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    ) : (
-                      <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span className="hidden sm:inline">Vẽ ảnh (Nano Banana 3)</span>
-                    <span className="sm:hidden">Vẽ ảnh</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={generatingVideo}
-                    onClick={() => {
-                      playSoftTap();
-                      setVideoModalOpen(true);
-                    }}
-                    className="h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-lg border border-indigo-300/80 dark:border-indigo-700/60 bg-indigo-50/80 dark:bg-indigo-950/30 text-xs font-medium text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100/80 dark:hover:bg-indigo-900/40 active:scale-[0.98] transition-all disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
-                    title="Tạo video AI có âm thanh gốc bằng Google Gemini Omni 1.2 Flash"
-                  >
-                    {generatingVideo ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    ) : (
-                      <Film className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span className="hidden sm:inline">Tạo video AI (Omni 1.2)</span>
-                    <span className="sm:hidden">Video AI</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={generatingMusic}
-                    onClick={() => {
-                      playSoftTap();
-                      setMusicModalOpen(true);
-                    }}
-                    className="h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-lg border border-emerald-300/80 dark:border-emerald-700/60 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs font-medium text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 active:scale-[0.98] transition-all disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
-                    title="Sáng tác nhạc học tập 44.1kHz Stereo MP3 bằng Google Lyria 3.5 (đồng bộ sang Focus)"
-                  >
-                    {generatingMusic ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    ) : (
-                      <Music2 className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span className="hidden sm:inline">Tạo nhạc AI (Lyria 3.5)</span>
-                    <span className="sm:hidden">Nhạc AI</span>
-                  </button>
-
-                  {onStartRegionCapture && (
+                      {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                      <span className="hidden sm:inline">{isListening ? 'Nghe...' : 'Nói'}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
                         playSoftTap();
-                        onStartRegionCapture();
+                        setVoiceLang((l) => (l === 'vi-VN' ? 'en-US' : 'vi-VN'));
                       }}
-                      className="h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-lg border border-amber-400/80 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-                      title="Khoanh vùng lý thuyết, công thức hoặc bài tập trên màn hình để hỏi Em (Alt+S)"
+                      className="h-full inline-flex items-center px-1.5 sm:px-2 text-[11px] font-sans font-semibold leading-none border-l border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] active:scale-[0.98] transition-all cursor-pointer"
+                      title="Đổi ngôn ngữ nhận giọng nói"
                     >
-                      <Scissors className="w-3.5 h-3.5 shrink-0" />
-                      <span className="hidden sm:inline">Khoanh vùng</span>
+                      {voiceLang === 'vi-VN' ? 'VI' : 'EN'}
                     </button>
-                  )}
-
-                  {onOpenMath3DStudio && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSoftTap();
-                        onOpenMath3DStudio(draft.trim() || undefined);
-                      }}
-                      className="h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-lg border border-indigo-300/80 dark:border-indigo-700/60 bg-indigo-50/80 dark:bg-indigo-950/30 text-xs font-medium text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100/80 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-                      title="Mở Xưởng AI 3D Google cho Toán học (Gemini 4 3D & Genie 4)"
-                    >
-                      <Box className="w-3.5 h-3.5 shrink-0" />
-                      <span className="hidden sm:inline">Hình 3D Toán</span>
-                    </button>
-                  )}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 ml-auto">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = setTypingSoundEnabled(!typingSoundOn);
-                      setTypingSoundOn(next);
-                      if (next) playTypingKeySound('a', true);
-                    }}
-                    aria-pressed={typingSoundOn}
-                    aria-label="Bật/tắt tiếng gõ phím"
-                    title={
-                      typingSoundOn
-                        ? 'Bật/tắt tiếng gõ phím (Đang bật)'
-                        : 'Bật/tắt tiếng gõ phím (Đang tắt)'
-                    }
-                    className={`h-8 inline-flex items-center justify-center px-2.5 rounded-lg border text-xs active:scale-[0.98] transition-all cursor-pointer ${
-                      typingSoundOn
-                        ? 'border-[#1C1917]/35 dark:border-[#F2EFE9]/35 bg-[#F5F3EE] dark:bg-[#262420] text-[#1C1917] dark:text-[#F2EFE9]'
-                        : 'border-[#E6E2DA] dark:border-[#2D2B28] text-stone-400 dark:text-stone-500 opacity-65 hover:opacity-100'
-                    }`}
-                  >
-                    <span aria-hidden="true" className={typingSoundOn ? '' : 'grayscale'}>
-                      ⌨️
-                    </span>
-                  </button>
                   {localSending && streamingMsgId ? (
                     <button
                       type="button"

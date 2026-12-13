@@ -438,7 +438,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
   return (
     <div
       ref={dockRef}
-      className="fixed bottom-[70px] inset-x-2.5 max-w-[calc(100vw-1.25rem)] md:absolute md:inset-x-auto md:bottom-3.5 md:left-1/2 md:-translate-x-1/2 md:w-max md:max-w-[calc(100%-1.5rem)] z-30 pointer-events-none flex flex-col items-center"
+      className="fixed bottom-[70px] inset-x-2.5 max-w-[calc(100vw-1.25rem)] md:absolute md:inset-x-auto md:bottom-3.5 md:left-1/2 md:-translate-x-1/2 md:w-max md:max-w-[calc(100%-1.5rem)] z-[50] pointer-events-none flex flex-col items-center"
       role="region"
       aria-label="Bảng dưới học tập toàn hệ thống"
     >
@@ -804,7 +804,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
         {/* Zone 1: Live Timer + Compact Auto-Cycle Label + Play/Pause + Reset */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <div
-            className="flex items-center gap-1.5 pl-1 pr-1"
+            className="flex items-center gap-1.5 pl-2.5 pr-1.5"
             title={
               pomodoro.sessionNote
                 ? `${autoCycleSummary.full} · Mục tiêu: ${pomodoro.sessionNote}`

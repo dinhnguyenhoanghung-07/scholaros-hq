@@ -168,7 +168,7 @@ export const RegionCaptureOverlay: React.FC<RegionCaptureOverlayProps> = ({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={() => void handlePointerUp()}
-      className={`fixed inset-0 z-[9999] cursor-crosshair select-none touch-none ${
+      className={`fixed inset-0 z-[120] cursor-crosshair select-none touch-none ${
         temporarilyHidden ? 'opacity-0 pointer-events-none' : ''
       }`}
     >
@@ -236,7 +236,7 @@ export const RegionCaptureOverlay: React.FC<RegionCaptureOverlayProps> = ({
       {/* Floating top instruction & mode bar */}
       <div
         data-capture-toolbar="true"
-        className={`fixed top-4 left-1/2 -translate-x-1/2 z-[10000] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-2 rounded-2xl border bg-[#1C1917]/95 text-[#FAF9F6] shadow-2xl max-w-[96vw] ${
+        className={`fixed top-4 left-1/2 -translate-x-1/2 z-[125] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-2 rounded-2xl border bg-[#1C1917]/95 text-[#FAF9F6] shadow-2xl max-w-[96vw] ${
           destination === 'math3d' ? 'border-indigo-400/60' : 'border-amber-400/50'
         }`}
       >

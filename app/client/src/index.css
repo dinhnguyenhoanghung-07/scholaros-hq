@@ -451,8 +451,7 @@ kbd {
 }
 
 .tab-view-enter {
-  animation: tabFadeSlideIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: opacity, transform;
+  animation: tabFadeSlideIn 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .drawer-slide-in {

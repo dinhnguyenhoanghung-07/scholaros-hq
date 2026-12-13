@@ -7,7 +7,7 @@ import { CodeLanguage } from '../types';
 import { LessonDiagram } from './LessonDiagram';
 import { ImageLightboxModal } from './ImageStudioModals';
 
-interface MarkdownRendererProps {
+export interface MarkdownRendererProps {
   content: string;
   onToggleCheckbox?: (lineIndex: number) => void;
   onOpenWikiLink?: (targetTitle: string) => void;

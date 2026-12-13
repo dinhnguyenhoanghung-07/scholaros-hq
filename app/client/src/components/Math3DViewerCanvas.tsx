@@ -199,6 +199,7 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fullscreenBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const [yaw, setYaw] = useState(0.68);
   const [pitch, setPitch] = useState(0.42);
@@ -251,6 +252,7 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
         e.preventDefault();
         e.stopPropagation();
         setIsFullscreen(false);
+        window.requestAnimationFrame(() => fullscreenBtnRef.current?.focus());
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -290,10 +292,10 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
     const cssH = isFullscreen
       ? Math.max(460, Math.floor((typeof window !== 'undefined' ? window.innerHeight : 760) - 165))
       : compact
-      ? 290
+      ? 280
       : workspaceMode
-      ? 395
-      : 390;
+      ? 340
+      : 370;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
 
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
@@ -1064,7 +1066,7 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
     <div
       className={
         isFullscreen
-          ? 'fixed inset-0 z-[70] bg-[#FFFFFF] dark:bg-[#111827] flex flex-col overflow-hidden shadow-2xl'
+          ? 'fixed inset-0 z-[90] bg-[#FFFFFF] dark:bg-[#111827] flex flex-col overflow-hidden shadow-2xl'
           : 'rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden shadow-[0_2px_10px_rgba(28,25,23,0.04)]'
       }
     >
@@ -1182,6 +1184,7 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
               <span>Reset</span>
             </button>
             <button
+              ref={fullscreenBtnRef}
               type="button"
               onClick={() => {
                 playSoftTap();
@@ -1334,6 +1337,7 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
           {extraToolbarAction}
           {onCaptureSnapshot && (
             <button
+              ref={fullscreenBtnRef}
               type="button"
               onClick={() => {
                 playSoftTap();
