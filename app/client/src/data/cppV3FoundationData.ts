@@ -10,6 +10,7 @@ export interface TraceStepSample {
 }
 
 export interface TraceLessonSample {
+  practiceProblemId: string;
   id: string;
   title: string;
   codeLines: string[];
@@ -19,6 +20,7 @@ export interface TraceLessonSample {
 export const CPP_TRACE_SAMPLES: Record<string, TraceLessonSample> = {
   'cpp-0-01-setup-errors': {
     id: 'cpp-0-01-setup-errors',
+    practiceProblemId: 'cpp-s1-05',
     title: 'Trace bẫy chia nguyên & dấu = vs ==',
     codeLines: [
       'int a = 5, b = 2;',
@@ -54,6 +56,7 @@ export const CPP_TRACE_SAMPLES: Record<string, TraceLessonSample> = {
   },
   'cpp-0-02-dry-run-trace': {
     id: 'cpp-0-02-dry-run-trace',
+    practiceProblemId: 'cpp-s2-03',
     title: 'Dry-Run theo dõi tổng cộng dồn',
     codeLines: [
       'int sum = 0;',
@@ -89,6 +92,7 @@ export const CPP_TRACE_SAMPLES: Record<string, TraceLessonSample> = {
   },
   'cpp-bridge-loop-array': {
     id: 'cpp-bridge-loop-array',
+    practiceProblemId: 'cpp-s3-01',
     title: 'Trace chỉ số mảng 0-based (Chống Off-by-One)',
     codeLines: [
       'vector<int> a = {4, 7, 9};',
@@ -125,6 +129,7 @@ export const CPP_TRACE_SAMPLES: Record<string, TraceLessonSample> = {
   },
   'cpp-bridge-func-ref': {
     id: 'cpp-bridge-func-ref',
+    practiceProblemId: 'cpp-s2-04',
     title: 'Trace Tham trị vs Tham chiếu (&)',
     codeLines: [
       'void tangCopy(int x) { x += 5; }',
@@ -301,17 +306,19 @@ Dry-Run là đóng vai CPU đọc code **từng dòng một** và ghi lại giá
       'Hoàn thành sản phẩm nhỏ đầu tiên: đọc biểu thức `a op b` (+, -, *, /), chặn phép chia cho 0 và báo lỗi lịch sự thay vì sập chương trình.',
     estimatedMinutes: 20,
     theoryMarkdown: `### Mục tiêu Mini-Project Chặng 0
-Viết một máy tính dòng lệnh xử lý an toàn mọi phép toán cơ bản:
+Bạn chỉ cần đọc dữ liệu bằng \`cin\`, dùng \`if\` và \`else if\` để chọn phép tính, rồi in bằng \`cout\`. Khung có sẵn đã lo phần hiển thị hai chữ số sau dấu thập phân.
+
+Thử lần lượt với \`7 + 2\` → \`9.00\`, \`7 / 2\` → \`3.50\` và \`9 / 0\` → \`ERROR_DIV_ZERO\`.
 - Đầu vào: hai số thực \`a\`, \`b\` và ký tự phép toán \`op\` (\`+\`, \`-\`, \`*\`, \`/\`).
-- Nếu \`op == '/'\` và \`b == 0\`: in ra \`ERROR_DIV_ZERO\` thay vì thực hiện phép chia gây hành vi bất định!
+- Nếu \`op == '/'\` và \`b == 0\`: in ra \`ERROR_DIV_ZERO\` và bỏ qua phép chia.
 - Nếu phép toán hợp lệ: in kết quả làm tròn 2 chữ số thập phân.`,
     exercises: [
       {
         id: 'cpp-0-03-e1',
         difficulty: 'easy',
         title: 'Mini-Project: Máy tính CLI an toàn chia 0',
-        prompt: 'Đọc `double a`, `char op`, `double b`. Nếu `op == \'/\'` và `b == 0`, in `ERROR_DIV_ZERO`; ngược lại in kết quả `fixed setprecision(2)`.',
-        hint: 'Kiểm tra `b == 0` trước khi tính `a / b`, hoặc dùng `switch (op)` xử lý 4 nhánh `+ - * /`.',
+        prompt: 'Đọc `double a`, `char op`, `double b`. Nếu `op == \'/\'` và `b == 0`, in `ERROR_DIV_ZERO`; với các trường hợp còn lại, in kết quả. Đề chỉ cho bốn phép toán +, -, *, /.',
+        hint: 'Viết nhánh cộng trước, sau đó thêm trừ và nhân bằng `else if`. Ở nhánh chia, kiểm tra `b == 0` trước khi tính `a / b`.',
         solutionMarkdown: '```cpp\nif (op == \'/\' && b == 0) { cout << "ERROR_DIV_ZERO\\n"; return 0; }\n```',
         codeExercise: {
           language: 'cpp',
@@ -323,7 +330,9 @@ int main() {
     double a, b;
     char op;
     if (!(cin >> a >> op >> b)) return 0;
-    // TODO: Xu ly +, -, *, / va chan b == 0 khi chia
+    cout << fixed << setprecision(2); // Da dinh dang san
+    if (op == '+') cout << (a + b);
+    // TODO: Them else if cho -, *, /. Kiem tra b == 0 truoc khi chia.
     return 0;
 }
 `,
@@ -347,6 +356,8 @@ int main() {
 }
 `,
           testCases: [
+            { label: 'Phép cộng', input: '7 + 2', expectedOutput: '9.00' },
+            { label: 'Phép trừ', input: '2 - 7', expectedOutput: '-5.00' },
             { label: 'Phép chia hợp lệ', input: '7 / 2', expectedOutput: '3.50' },
             { label: 'Chặn chia 0 an toàn', input: '9 / 0', expectedOutput: 'ERROR_DIV_ZERO' },
             { label: 'Phép nhân số âm', input: '-2.5 * 4', expectedOutput: '-10.00' },

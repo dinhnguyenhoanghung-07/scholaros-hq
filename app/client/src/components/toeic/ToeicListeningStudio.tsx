@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -20,6 +20,8 @@ import {
   ToeicVocabFoundationItem,
 } from '../../data/toeicV3FoundationData';
 import {
+  buildCloze,
+  type DictationScoreResult,
   scoreDictationAnswer,
   toeicAudioController,
 } from '../../utils/toeicAudioAndDictation';
@@ -29,8 +31,13 @@ import {
   upsertMistakeRecordV3,
 } from '../../utils/progressV3Storage';
 import { playSoftTap, playSuccessChime } from '../../utils/audio';
+import { AskTrapButton, buildTrapPrompt } from '../learning/AskTrapButton';
 
-type StudioTab = 'learn' | 'dictation' | 'exam';
+export type StudioTab = 'learn' | 'dictation' | 'exam';
+
+function secondsUntil(endsAt: number) {
+  return Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+}
 
 const MINITEST_DRAFT_KEY = 'scholaros_toeic_minitest_01_v3';
 
@@ -38,23 +45,28 @@ interface MiniTestSessionDraft {
   endsAt: number;
   answers: Record<string, number>;
   submitted: boolean;
+  played?: Record<string, boolean>;
 }
 
 export interface ToeicListeningStudioProps {
+  initialTab?: StudioTab;
+  onAskTutor: (prompt: string) => void;
   onPushVocabToSm2?: (item: ToeicVocabFoundationItem) => void;
-  onSyncMistakesToSm2?: () => void;
 }
 
 export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
+  initialTab = 'learn',
+  onAskTutor,
   onPushVocabToSm2,
 }) => {
-  const [studioTab, setStudioTab] = useState<StudioTab>('learn');
+  const [studioTab, setStudioTab] = useState<StudioTab>(initialTab);
   const [drillIdx, setDrillIdx] = useState(0);
   const [rate, setRate] = useState<0.8 | 1.0 | 1.2>(1.0);
   const [showTranscript, setShowTranscript] = useState(false);
   const [learnPicked, setLearnPicked] = useState<number | null>(null);
+  const [clozeMode, setClozeMode] = useState(true);
   const [dictationInput, setDictationInput] = useState('');
-  const [dictationGraded, setDictationGraded] = useState(false);
+  const [dictationResult, setDictationResult] = useState<DictationScoreResult | null>(null);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoiceUri, setSelectedVoiceUri] = useState<string>('');
   const [audioPlaying, setAudioPlaying] = useState(false);
@@ -68,16 +80,22 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     try {
       const raw = window.localStorage.getItem(MINITEST_DRAFT_KEY);
       if (!raw) return null;
-      return JSON.parse(raw) as MiniTestSessionDraft;
+      const draft = JSON.parse(raw) as MiniTestSessionDraft;
+      if (!Number.isFinite(draft.endsAt) || typeof draft.submitted !== 'boolean' ||
+          !draft.answers || typeof draft.answers !== 'object') return null;
+      return draft;
     } catch {
       return null;
     }
   });
   const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
-  const [examAudioLockedPlayed, setExamAudioLockedPlayed] = useState<Record<string, boolean>>({});
+  const [reviewWrong, setReviewWrong] = useState(false);
+  const submittedRef = useRef(false);
   const unmountedRef = useRef(false);
 
   const curDrill = TOEIC_LISTENING_DRILLS[drillIdx] || TOEIC_LISTENING_DRILLS[0];
+  const cloze = useMemo(() => buildCloze(curDrill.audioText, curDrill.clozeKeywords), [curDrill]);
+  const dictationTarget = clozeMode ? cloze.target : curDrill.audioText;
   const speechSupported = toeicAudioController.hasWebSpeechSupport();
 
   // Single Audio Controller subscription + cleanup on unmount
@@ -93,7 +111,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
       const list = toeicAudioController.getEnglishVoices();
       setVoices(list);
       if (list.length > 0) {
-        setSelectedVoiceUri((prev) => prev || list[0].voiceURI);
+        setSelectedVoiceUri((prev) => list.some((v) => v.voiceURI === prev)
+          ? prev
+          : (list.find((v) => /^en[-_](US|GB)$/i.test(v.lang)) ?? list[0]).voiceURI);
       }
     };
     loadVoices();
@@ -125,48 +145,68 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     }
   }, [miniTestSession]);
 
-  // Countdown tick based on absolute endsAt
+  // Keep the deadline stable while reading the latest answers on auto-submit.
+  const submitOnTimeout = useEffectEvent(() => handleSubmitMiniTest());
   useEffect(() => {
     if (!miniTestSession || miniTestSession.submitted) {
       setRemainingSeconds(0);
       return;
     }
     const tick = () => {
-      const secs = Math.max(0, Math.floor((miniTestSession.endsAt - Date.now()) / 1000));
+      const secs = secondsUntil(miniTestSession.endsAt);
       setRemainingSeconds(secs);
       if (secs === 0) {
-        handleSubmitMiniTest();
+        submitOnTimeout();
       }
     };
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [miniTestSession?.endsAt, miniTestSession?.submitted]);
 
-  const playSentence = (text: string, speed: number, audioUrl?: string) => {
+  const playSentence = (text: string, speed: number, audioUrl?: string, onFailure?: () => void) => {
     setAudioError(null);
     toeicAudioController.play({
       text,
       audioUrl,
       rate: speed,
       voiceURI: selectedVoiceUri || undefined,
-      onError: (msg) => setAudioError(msg),
+      onError: (msg) => {
+        setAudioError(msg);
+        onFailure?.();
+      },
     });
   };
 
-  const dictationResult = useMemo(() => {
-    if (!dictationGraded) return null;
-    return scoreDictationAnswer(dictationInput, curDrill.audioText);
-  }, [curDrill.audioText, dictationGraded, dictationInput]);
+  const learnContext = (answer: number) => ({
+    questionId: curDrill.id,
+    skillId: curDrill.skillId,
+    trapType: curDrill.trapType,
+    prompt: `[Listening P${curDrill.part}] ${curDrill.audioText} ${curDrill.question}`,
+    wrongAnswer: curDrill.options[answer],
+    correctAnswer: curDrill.options[curDrill.correctIndex],
+    explanation: curDrill.paraphraseTrap,
+  });
+
+  const dictationContext = {
+    questionId: curDrill.id,
+    skillId: curDrill.skillId,
+    trapType: curDrill.trapType,
+    prompt: clozeMode ? `[Cloze] ${cloze.prompt}` : `[Dictation P${curDrill.part}] ${curDrill.title}`,
+    wrongAnswer: dictationInput.trim(),
+    correctAnswer: dictationTarget,
+    explanation: `${curDrill.translationVi} — Bẫy: ${curDrill.paraphraseTrap}`,
+  };
 
   const handleGradeDictation = () => {
-    if (!dictationInput.trim()) return;
-    const res = scoreDictationAnswer(dictationInput, curDrill.audioText);
-    setDictationGraded(true);
+    if (!dictationInput.trim() || dictationResult) return;
+    const res = scoreDictationAnswer(dictationInput, dictationTarget);
+    setDictationResult(res);
     const curState = loadProgressV3State();
     if (res.accuracyPercent >= 80) {
       playSuccessChime();
+      // Guided practice does not certify a full transcription.
+      if (clozeMode) return;
       const passed = Array.from(
         new Set([...curState.toeicAnalytics.dictationPassedIds, curDrill.id])
       );
@@ -183,13 +223,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
       playSoftTap();
       const nextBank = upsertMistakeRecordV3(curState.mistakeBank, {
         subject: 'toeic',
-        questionId: curDrill.id,
-        skillId: curDrill.skillId,
-        trapType: curDrill.trapType,
-        prompt: `[Dictation P${curDrill.part}] ${curDrill.title}`,
-        wrongAnswer: dictationInput.trim(),
-        correctAnswer: curDrill.audioText,
-        explanation: `${curDrill.translationVi} — Bẫy: ${curDrill.paraphraseTrap}`,
+        ...dictationContext,
       });
       const next = { ...curState, mistakeBank: nextBank };
       saveProgressV3State(next);
@@ -200,7 +234,8 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   const handleStartMiniTest = () => {
     playSoftTap();
     toeicAudioController.stop();
-    setExamAudioLockedPlayed({});
+    submittedRef.current = false;
+    setReviewWrong(false);
     setMiniTestSession({
       endsAt: Date.now() + TOEIC_MINI_TEST_01.durationSeconds * 1000,
       answers: {},
@@ -209,7 +244,8 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   };
 
   const handleSubmitMiniTest = () => {
-    if (!miniTestSession || miniTestSession.submitted) return;
+    if (!miniTestSession || miniTestSession.submitted || submittedRef.current) return;
+    submittedRef.current = true;
     toeicAudioController.stop();
 
     const partBreakdown: Record<number, { correct: number; total: number }> = {};
@@ -258,7 +294,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
           {
             id: `mt-${Date.now()}`,
             completedAt: new Date().toISOString(),
-            durationSeconds: TOEIC_MINI_TEST_01.durationSeconds - remainingSeconds,
+            durationSeconds: Math.max(0, TOEIC_MINI_TEST_01.durationSeconds - secondsUntil(miniTestSession.endsAt)),
             correctCount,
             totalCount: TOEIC_MINI_TEST_01.questions.length,
             partBreakdown,
@@ -272,6 +308,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     playSuccessChime();
   };
 
+  const wrongQuestions = TOEIC_MINI_TEST_01.questions.filter(
+    (q) => miniTestSession?.answers[q.id] !== q.correctIndex
+  );
   const latestMock = v3Snapshot.toeicAnalytics.miniTestHistory[0] || null;
   const formatTime = (sec: number) => {
     const m = Math.floor(sec / 60);
@@ -290,7 +329,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
               <span>TOEIC Listening Studio &amp; Mini-Test (V3)</span>
             </h3>
             <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
-              Tách riêng 3 chế độ: Học chậm soi bẫy · Chép chính tả Dictation · Thi thử bấm giờ &amp; Radar 7 Part (N/A khi chưa làm).
+              Học chậm, nghe chép hoặc làm Mini-Test để khám phá điểm mạnh của bạn trên Radar 7 Part.
             </p>
           </div>
 
@@ -308,6 +347,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                 onClick={() => {
                   playSoftTap();
                   toeicAudioController.stop();
+                  setAudioError(null);
                   setStudioTab(tab.id);
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
@@ -333,7 +373,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                 aria-label="Chọn giọng đọc tiếng Anh"
                 className="max-w-[260px] px-2 py-1 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs text-[#1C1917] dark:text-[#F2EFE9]"
               >
-                {voices.slice(0, 12).map((v) => (
+                {voices.map((v) => (
                   <option key={v.voiceURI} value={v.voiceURI}>
                     {v.name} ({v.lang})
                   </option>
@@ -345,6 +385,12 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
               </span>
             )}
           </div>
+
+          {voices.some((v) => /^en[-_](US|GB)$/i.test(v.lang)) && (
+            <span className="text-stone-600 dark:text-stone-300">
+              Thử giọng en-US hoặc en-GB có nhãn Natural nếu trình duyệt hỗ trợ để nghe tự nhiên hơn.
+            </span>
+          )}
 
           {audioPlaying && (
             <button
@@ -376,11 +422,12 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                   onClick={() => {
                     playSoftTap();
                     toeicAudioController.stop();
+                    setAudioError(null);
                     setDrillIdx(i);
                     setLearnPicked(null);
                     setShowTranscript(false);
                     setDictationInput('');
-                    setDictationGraded(false);
+                    setDictationResult(null);
                   }}
                   className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
                     drillIdx === i
@@ -449,13 +496,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                               const cur = loadProgressV3State();
                               const nextBank = upsertMistakeRecordV3(cur.mistakeBank, {
                                 subject: 'toeic',
-                                questionId: curDrill.id,
-                                skillId: curDrill.skillId,
-                                trapType: curDrill.trapType,
-                                prompt: `[Listening P${curDrill.part}] ${curDrill.question}`,
-                                wrongAnswer: opt,
-                                correctAnswer: curDrill.options[curDrill.correctIndex],
-                                explanation: curDrill.paraphraseTrap,
+                                ...learnContext(idx),
                               });
                               const next = { ...cur, mistakeBank: nextBank };
                               saveProgressV3State(next);
@@ -485,6 +526,10 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                     <span>{showTranscript ? 'Ẩn Transcript & Bẫy Paraphrase' : 'Hiện Transcript & Bẫy Paraphrase'}</span>
                   </button>
 
+                  {learnPicked !== null && learnPicked !== curDrill.correctIndex && (
+                    <AskTrapButton onAsk={() => onAskTutor(buildTrapPrompt(learnContext(learnPicked)))} />
+                  )}
+
                   {showTranscript && (
                     <div className="p-3 rounded-lg border border-indigo-200 dark:border-indigo-800/60 bg-[#FFFFFF] dark:bg-[#1C1B19] space-y-1.5 text-xs">
                       <p className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
@@ -499,20 +544,46 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                 </div>
               ) : (
                 <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    {[true, false].map((guided) => (
+                      <button
+                        type="button"
+                        key={String(guided)}
+                        aria-pressed={guided === clozeMode}
+                        className="rounded-lg border px-3 py-2 text-xs aria-pressed:bg-emerald-700 aria-pressed:text-white cursor-pointer"
+                        onClick={() => {
+                          if (guided === clozeMode) return;
+                          setClozeMode(guided);
+                          setDictationInput('');
+                          setDictationResult(null);
+                        }}
+                      >
+                        {guided ? 'Cloze Dictation · Điền từ khóa' : 'Gõ cả câu'}
+                      </button>
+                    ))}
+                  </div>
+                  {clozeMode && (
+                    <div className="space-y-1 text-sm">
+                      <p lang="en">{cloze.prompt}</p>
+                      <p className="text-xs">Nghe rồi gõ {cloze.count} từ còn thiếu theo thứ tự, cách nhau bằng dấu cách.</p>
+                    </div>
+                  )}
                   <textarea
+                    maxLength={500}
+                    aria-label={clozeMode ? 'Điền các từ còn thiếu' : 'Gõ cả câu vừa nghe'}
                     rows={2}
                     value={dictationInput}
                     onChange={(e) => {
                       setDictationInput(e.target.value);
-                      setDictationGraded(false);
+                      setDictationResult(null);
                     }}
-                    placeholder="Gõ lại câu tiếng Anh bạn vừa nghe được (hệ thống tự bỏ qua dấu chấm/hoa thường)..."
+                    placeholder={clozeMode ? 'Nhập các từ khóa…' : 'Gõ cả câu, có thể bỏ qua dấu câu và chữ hoa…'}
                     className="w-full px-3 py-2 text-xs rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9]"
                   />
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      disabled={!dictationInput.trim()}
+                      disabled={!dictationInput.trim() || Boolean(dictationResult)}
                       onClick={handleGradeDictation}
                       className="px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold disabled:opacity-40 cursor-pointer"
                     >
@@ -540,6 +611,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                         ))}
                       </div>
                       <p className="text-[#57534E] dark:text-[#C7C2BA]">Dịch: {curDrill.translationVi}</p>
+                      <AskTrapButton onAsk={() => onAskTutor(buildTrapPrompt(dictationContext))} />
                     </div>
                   )}
                 </div>
@@ -625,7 +697,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
               </div>
             </div>
 
-            {/* 7-Part Radar Profile (shows N/A when untested, never fake 10-990) */}
+            {!latestMock && !miniTestSession && (
+              <p className="text-sm">Làm Mini-Test đầu tiên để mở Radar 7 Part và biết nên luyện phần nào nhé!</p>
+            )}
             {latestMock && (
               <div className="p-3.5 rounded-xl border border-emerald-300/80 dark:border-emerald-800/60 bg-emerald-50/45 dark:bg-emerald-950/20 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -638,7 +712,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
                   {[1, 2, 3, 4, 5, 6, 7].map((partNum) => {
-                    const stat = latestMock.partBreakdown[partNum];
+                    const stat = latestMock.partBreakdown?.[partNum];
                     const hasData = stat && stat.total > 0;
                     const pct = hasData ? Math.round((stat.correct / stat.total) * 100) : null;
                     return (
@@ -658,7 +732,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                                 : 'text-rose-700 dark:text-rose-300'
                           }`}
                         >
-                          {pct === null ? 'N/A' : `${pct}%`}
+                          {pct === null ? 'Thử Part này ở Mini-Test nhé!' : `${pct}%`}
                         </p>
                       </div>
                     );
@@ -667,12 +741,29 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
               </div>
             )}
 
+            {miniTestSession?.submitted && (
+              reviewWrong ? (
+                <button type="button" onClick={() => setReviewWrong(false)} className="text-xs underline">
+                  Xem lại toàn bộ bài
+                </button>
+              ) : wrongQuestions.length / TOEIC_MINI_TEST_01.questions.length > 0.4 && (
+                <button
+                  type="button"
+                  onClick={() => setReviewWrong(true)}
+                  className="rounded-lg bg-emerald-700 text-white text-xs font-semibold px-3 py-2 cursor-pointer"
+                >
+                  Ôn nhanh {wrongQuestions.length} câu sai để vượt mốc 60%
+                </button>
+              )
+            )}
+
             {/* Questions List when Mini-Test active */}
             {miniTestSession && (
               <div className="space-y-3">
                 {TOEIC_MINI_TEST_01.questions.map((q, qIdx) => {
                   const picked = miniTestSession.answers[q.id];
-                  const lockedAudio = !miniTestSession.submitted && examAudioLockedPlayed[q.id];
+                  const lockedAudio = !miniTestSession.submitted && miniTestSession.played?.[q.id];
+                  if (reviewWrong && picked === q.correctIndex) return null;
                   return (
                     <div
                       key={q.id}
@@ -687,8 +778,13 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                             type="button"
                             disabled={lockedAudio}
                             onClick={() => {
-                              setExamAudioLockedPlayed((prev) => ({ ...prev, [q.id]: true }));
-                              playSentence(q.audioText!, 1.0);
+                              const markPlayed = (played: boolean) => {
+                                setMiniTestSession((prev) => prev && !prev.submitted
+                                  ? { ...prev, played: { ...prev.played, [q.id]: played } }
+                                  : prev);
+                              };
+                              markPlayed(true);
+                              playSentence(q.audioText!, 1.0, undefined, () => markPlayed(false));
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 text-white text-[11px] font-semibold disabled:opacity-45 cursor-pointer"
                           >
@@ -717,7 +813,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                               disabled={miniTestSession.submitted}
                               onClick={() =>
                                 setMiniTestSession((prev) =>
-                                  prev
+                                  prev && !prev.submitted && Date.now() < prev.endsAt
                                     ? { ...prev, answers: { ...prev.answers, [q.id]: optIdx } }
                                     : prev
                                 )
@@ -740,6 +836,17 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                         })}
                       </div>
 
+                      {miniTestSession.submitted && (
+                        <div>
+                          <AskTrapButton onAsk={() => onAskTutor(buildTrapPrompt({
+                            questionId: q.id, skillId: q.skillId, trapType: q.trapType,
+                            prompt: [q.audioText, q.passage, q.prompt].filter(Boolean).join(' '),
+                            wrongAnswer: q.options[picked] ?? 'Chưa chọn',
+                            correctAnswer: q.options[q.correctIndex],
+                            explanation: q.explanation,
+                          }))} />
+                        </div>
+                      )}
                       {miniTestSession.submitted && (
                         <p className="text-[11px] text-[#57534E] dark:text-[#C7C2BA] inline-flex items-center gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />

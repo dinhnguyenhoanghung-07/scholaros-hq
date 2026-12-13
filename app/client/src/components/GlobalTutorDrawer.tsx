@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -412,6 +412,10 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
   const [isListening, setIsListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  // speechSynthesis is shared with the Listening Studio, even while this drawer is hidden.
+  const stopDrawerSpeech = useEffectEvent(() => {
+    if (speakingMsgId) stopTutorSpeech();
+  });
 
   // Nano Banana 3 Educational Illustration studio state (messages live chronologically in thread stream)
   const [illustrating, setIllustrating] = useState(false);
@@ -544,7 +548,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
         // ignore
       }
       setIsListening(false);
-      stopTutorSpeech();
+      stopDrawerSpeech();
       setSpeakingMsgId(null);
     }
   }, [
@@ -673,7 +677,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
         // ignore
       }
       streamAbortRef.current?.abort();
-      stopTutorSpeech();
+      stopDrawerSpeech();
     };
   }, []);
 

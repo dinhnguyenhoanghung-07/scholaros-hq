@@ -2,14 +2,49 @@
  * Pure Dictation scorer + Single Audio Controller for TOEIC Listening Studio.
  */
 
+const units = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+const contractions = new Map(Object.entries({
+  "i'm": 'i am', "it's": 'it is', "he's": 'he is', "she's": 'she is',
+  "that's": 'that is', "there's": 'there is', "what's": 'what is',
+  "who's": 'who is', "where's": 'where is', "let's": 'let us',
+  "won't": 'will not', "can't": 'can not', cannot: 'can not',
+}));
+
+function expandToken(token: string): string[] {
+  // Preserve leading zeros (room numbers, codes). Cover 0–99 including times.
+  if (/^(0|[1-9]\d?)$/.test(token)) {
+    const n = Number(token);
+    if (n < 20) return [units[n]];
+    const decade = tens[Math.floor(n / 10)];
+    return n % 10 ? [decade, units[n % 10]] : [decade];
+  }
+  return (contractions.get(token) ?? token)
+    .replace(/n't$/, ' not')
+    .replace(/'re$/, ' are')
+    .replace(/'ve$/, ' have')
+    .replace(/'ll$/, ' will')
+    .split(' ');
+}
+
 export function normalizeDictationTokens(text: string): string[] {
-  return String(text || '')
-    .toLowerCase()
-    .replace(/[.,!?;:'"()\-–—[\]{}]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .split(' ')
-    .filter(Boolean);
+  const words = text.toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/\b([ap])\.m\b/g, '$1m')
+    .match(/[\p{L}\d]+(?:'[\p{L}]+)*/gu);
+  return words?.flatMap(expandToken) ?? [];
+}
+
+export function buildCloze(text: string, keywords: readonly string[]) {
+  const targets = new Set(keywords.map((word) => word.toLowerCase()));
+  const answers: string[] = [];
+  const prompt = text.replace(/[a-z0-9]+(?:['’][a-z]+)*/gi, (word) => {
+    if (!targets.has(word.toLowerCase())) return word;
+    answers.push(word);
+    return '____';
+  });
+  return { prompt, target: answers.join(' '), count: answers.length };
 }
 
 export interface DictationScoreResult {
@@ -88,6 +123,7 @@ export function scoreDictationAnswer(
 }
 
 class ToeicSingleAudioController {
+  private playbackId = 0;
   private activeHtmlAudio: HTMLAudioElement | null = null;
   private isPlayingState = false;
   private listeners = new Set<() => void>();
@@ -108,7 +144,7 @@ class ToeicSingleAudioController {
   }
 
   hasWebSpeechSupport(): boolean {
-    return typeof window !== 'undefined' && 'speechSynthesis' in window;
+    return typeof window !== 'undefined' && Boolean(window.speechSynthesis) && typeof SpeechSynthesisUtterance !== 'undefined';
   }
 
   getEnglishVoices(): SpeechSynthesisVoice[] {
@@ -119,8 +155,11 @@ class ToeicSingleAudioController {
   }
 
   stop(): void {
+    // cancel() and pause() can trigger callbacks after the next playback starts.
+    this.playbackId++;
     if (this.activeHtmlAudio) {
       try {
+        this.activeHtmlAudio.onended = this.activeHtmlAudio.onerror = null;
         this.activeHtmlAudio.pause();
         this.activeHtmlAudio.currentTime = 0;
       } catch {
@@ -128,7 +167,7 @@ class ToeicSingleAudioController {
       }
       this.activeHtmlAudio = null;
     }
-    if (this.hasWebSpeechSupport()) {
+    if (this.isPlayingState && this.hasWebSpeechSupport()) {
       try {
         window.speechSynthesis.cancel();
       } catch {
@@ -150,6 +189,16 @@ class ToeicSingleAudioController {
     onEnded?: () => void;
   }): void {
     this.stop();
+    const id = this.playbackId;
+    const finish = (error?: string) => {
+      if (id !== this.playbackId) return;
+      this.playbackId++;
+      this.activeHtmlAudio = null;
+      this.isPlayingState = false;
+      this.notify();
+      if (error) options.onError?.(error);
+      else options.onEnded?.();
+    };
 
     if (options.audioUrl && typeof Audio !== 'undefined') {
       const audio = new Audio(options.audioUrl);
@@ -157,22 +206,11 @@ class ToeicSingleAudioController {
       this.activeHtmlAudio = audio;
       this.isPlayingState = true;
       this.notify();
-      audio.onended = () => {
-        if (this.activeHtmlAudio === audio) {
-          this.activeHtmlAudio = null;
-          this.isPlayingState = false;
-          this.notify();
-        }
-        options.onEnded?.();
-      };
-      audio.onerror = () => {
-        this.stop();
-        options.onError?.('Không tải được file audio — chuyển sang giọng đọc trình duyệt.');
-      };
-      void audio.play().catch(() => {
-        this.stop();
-        options.onError?.('Trình duyệt chặn phát tự động, bấm Nghe lại một lần nữa.');
-      });
+      audio.onended = () => finish();
+      audio.onerror = () => finish('Không tải được file audio. Hãy thử lại hoặc đọc Transcript.');
+      void audio.play().catch(() =>
+        finish('Không thể phát âm thanh. Hãy bấm Nghe lại.')
+      );
       return;
     }
 
@@ -197,22 +235,13 @@ class ToeicSingleAudioController {
     this.isPlayingState = true;
     this.notify();
 
-    utter.onend = () => {
-      this.isPlayingState = false;
-      this.notify();
-      options.onEnded?.();
-    };
-    utter.onerror = () => {
-      this.isPlayingState = false;
-      this.notify();
-      options.onError?.('Không thể phát giọng tiếng Anh trên thiết bị này.');
-    };
+    utter.onend = () => finish();
+    utter.onerror = () => finish('Không thể phát giọng tiếng Anh trên thiết bị này.');
 
     try {
       window.speechSynthesis.speak(utter);
     } catch {
-      this.stop();
-      options.onError?.('Lỗi khởi tạo phát âm Web Speech.');
+      finish('Lỗi khởi tạo phát âm Web Speech.');
     }
   }
 }

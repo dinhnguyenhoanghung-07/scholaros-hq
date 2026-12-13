@@ -16,6 +16,7 @@ export interface ToeicListeningDrillItem {
   accentHint: string;
   audioText: string;
   audioUrl?: string;
+  clozeKeywords: string[];
   translationVi: string;
   paraphraseTrap: string;
   question: string;
@@ -60,6 +61,7 @@ export const TOEIC_V3_FOUNDATION_VOCAB: ToeicVocabFoundationItem[] = [
 export const TOEIC_LISTENING_DRILLS: ToeicListeningDrillItem[] = [
   {
     id: 'tdrill-p1-01',
+    clozeKeywords: ['typing', 'documents'],
     part: 1,
     title: 'Part 1 · Mô tả hành động văn phòng',
     accentHint: 'Giọng Mỹ (EN-US)',
@@ -79,6 +81,7 @@ export const TOEIC_LISTENING_DRILLS: ToeicListeningDrillItem[] = [
   },
   {
     id: 'tdrill-p2-01',
+    clozeKeywords: ['printer', 'confirmed'],
     part: 2,
     title: 'Part 2 · Câu hỏi When & Bẫy Yes/No',
     accentHint: 'Giọng Anh-Mỹ',
@@ -98,6 +101,7 @@ export const TOEIC_LISTENING_DRILLS: ToeicListeningDrillItem[] = [
   },
   {
     id: 'tdrill-p2-02',
+    clozeKeywords: ['contract', 'desk'],
     part: 2,
     title: 'Part 2 · Lỗi nối âm & Đồng âm bẫy',
     accentHint: 'Giọng Anh',
@@ -117,6 +121,7 @@ export const TOEIC_LISTENING_DRILLS: ToeicListeningDrillItem[] = [
   },
   {
     id: 'tdrill-p3-01',
+    clozeKeywords: ['Wednesday', 'afternoon'],
     part: 3,
     title: 'Part 3 · Hội thoại đổi lịch & Paraphrase',
     accentHint: 'Hội thoại ngắn',
@@ -132,6 +137,7 @@ export const TOEIC_LISTENING_DRILLS: ToeicListeningDrillItem[] = [
   },
   {
     id: 'tdrill-p4-01',
+    clozeKeywords: ['nine', 'eleven', 'stairs'],
     part: 4,
     title: 'Part 4 · Thông báo bảo trì hệ thống',
     accentHint: 'Giọng Úc/Mỹ',

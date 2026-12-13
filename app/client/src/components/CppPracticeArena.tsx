@@ -55,6 +55,7 @@ import { triggerCelebration } from '../utils/celebration';
 import { createId } from '../utils/helpers';
 import { getTodayDateStr } from '../utils/sm2';
 import { CppCodeEditor, CppCodeHighlightPreview } from './CppCodeEditor';
+import { buildTrapPrompt } from './learning/AskTrapButton';
 import { HintLadder } from './cpp/HintLadder';
 import {
   loadProgressV3State,
@@ -1868,6 +1869,17 @@ export const CppPracticeArena: React.FC<CppPracticeArenaProps> = ({
               {/* 3-Tier HintLadder & Ask Tutor */}
               <div className="pt-2 border-t border-[#EFECE6] dark:border-[#282623] space-y-3">
                 <HintLadder
+                  onAskTutor={onAskTutorAboutProblem && (() => {
+                    setRevealedHintsCount((count) => Math.max(1, count));
+                    onAskTutorAboutProblem(buildTrapPrompt({
+                      questionId: activeProblem.id,
+                      skillId: activeProblem.topic,
+                      trapType: runResult?.status ?? 'edge-case',
+                      prompt: activeProblem.statement,
+                      code: currentCode,
+                      explanation: runResult?.compileError || runResult?.stderr,
+                    }));
+                  })}
                   tiers={[
                     activeProblem.hints[0] ||
                       'Đọc kỹ input/output mẫu và thử trace tay một vài trường hợp nhỏ.',
@@ -1883,22 +1895,6 @@ export const CppPracticeArena: React.FC<CppPracticeArenaProps> = ({
                   solutionVisible={showSolution}
                   onToggleSolution={() => setShowSolution((v) => !v)}
                 />
-
-                {onAskTutorAboutProblem && (
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSoftTap();
-                        onAskTutorAboutProblem(buildAskTutorPrompt());
-                      }}
-                      className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/60 dark:bg-indigo-950/30 text-xs font-medium text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100/80 dark:hover:bg-indigo-950/55 transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>💬 Nhờ {companionName} soi &amp; tối ưu code</span>
-                    </button>
-                  </div>
-                )}
 
                 {showSolution && (
                   <div className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] overflow-hidden">

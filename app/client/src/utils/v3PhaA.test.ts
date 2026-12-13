@@ -11,13 +11,18 @@ import {
   rolloverStreakState,
   upsertMistakeRecordV3,
 } from './progressV3Storage';
-import { scoreDictationAnswer } from './toeicAudioAndDictation';
+import { CPP_ARENA_PROBLEMS } from '../data/cppPracticeArenaData';
+import { CPP_TRACE_SAMPLES } from '../data/cppV3FoundationData';
+import { TOEIC_LISTENING_DRILLS } from '../data/toeicV3FoundationData';
+import { buildTrapPrompt } from '../components/learning/AskTrapButton';
+import { buildCloze, scoreDictationAnswer, toeicAudioController } from './toeicAudioAndDictation';
 import { computeSubjectGoalSnapshot } from './subjectGoalProgress';
 import { createSeedSubjects } from './subjectsStorage';
 import { getVietnamDateKey } from './vietnamDate';
 
 test('Preserves all 28 legacy V2 curriculum and checkpoint IDs intact', () => {
   const idSet = new Set(CURRICULUM_LESSONS.map((l) => l.id));
+  assert.equal(idSet.size, CURRICULUM_LESSONS.length, 'Curriculum IDs must also be unique');
 
   for (let i = 1; i <= 12; i++) {
     assert.equal(idSet.has(`cpp-${i}`), true, `Missing legacy C++ V2 lesson cpp-${i}`);
@@ -202,4 +207,102 @@ test('Subject goal progress disables fake TOEIC linear score and includes Stage 
     cppSnap.stages.some((st) => st.id === 'cpp-goal-0'),
     true
   );
+});
+
+test('Dictation expands numbers and contractions symmetrically, including curly apostrophes', () => {
+  for (const [written, spoken] of [
+    ["IT’S 15, don't panic!", 'It is fifteen do not panic'],
+    ["We'll meet at 9 A.M.", 'we will meet at nine am'],
+    ["They’re 25 and can’t attend.", 'they are twenty-five and cannot attend'],
+    ["She won't be here; I haven't called.", 'she will not be here i have not called'],
+    ["I'm 20. You've got 0.", 'i am twenty you have got zero'],
+  ]) {
+    assert.equal(scoreDictationAnswer(written, spoken).accuracyPercent, 100);
+    assert.equal(scoreDictationAnswer(spoken, written).accuracyPercent, 100);
+  }
+  assert.equal(scoreDictationAnswer('50', 'fifteen').accuracyPercent, 0);
+  assert.equal(scoreDictationAnswer('it is', 'its').accuracyPercent, 0);
+  assert.equal(scoreDictationAnswer('15 9', 'nine fifteen').accuracyPercent, 50);
+});
+
+test('Cloze masks whole keywords in transcript order and scores only the gaps', () => {
+  for (const drill of TOEIC_LISTENING_DRILLS) {
+    const cloze = buildCloze(drill.audioText, drill.clozeKeywords);
+    assert.ok(cloze.count >= 1 && cloze.count <= 3);
+    assert.equal(cloze.count, drill.clozeKeywords.length);
+    assert.equal(cloze.target.toLowerCase(), drill.clozeKeywords.join(' ').toLowerCase());
+    assert.equal(cloze.prompt.split('____').length - 1, cloze.count);
+  }
+  const { prompt, target } = buildCloze('At fifteen minutes past nine.', ['nine', 'fifteen', 'in']);
+  assert.equal(prompt, 'At ____ minutes past ____.');
+  assert.equal(scoreDictationAnswer('15 9', target).accuracyPercent, 100);
+  assert.equal(scoreDictationAnswer('15', target).accuracyPercent, 50);
+});
+
+test('Late TTS and rejected audio callbacks cannot interrupt a newer playback', async () => {
+  const spoken: SpeechSynthesisUtterance[] = [];
+  const synth = {
+    getVoices: () => [],
+    speak: (utter: SpeechSynthesisUtterance) => spoken.push(utter),
+    cancel: () => {},
+  };
+  let rejectPlay!: () => void;
+  class FakeAudio {
+    play() { return new Promise<void>((_, reject) => { rejectPlay = reject; }); }
+    pause() {}
+  }
+  const fakeBrowser = {
+    window: { speechSynthesis: synth },
+    SpeechSynthesisUtterance: class {},
+    Audio: FakeAudio,
+  };
+  const previous = Object.getOwnPropertyDescriptors(globalThis);
+  Object.assign(globalThis, fakeBrowser);
+  let callbacks = 0;
+  const onError = () => { callbacks++; };
+  let updates = 0;
+  const unsubscribe = toeicAudioController.subscribe(() => { updates++; });
+  try {
+    toeicAudioController.play({ text: 'first', onError, onEnded: onError });
+    toeicAudioController.play({ text: 'second', audioUrl: 'sample.mp3', onError });
+    toeicAudioController.play({ text: 'third' });
+    spoken[0].onerror?.(new Event('error') as SpeechSynthesisErrorEvent);
+    spoken[0].onend?.(new Event('end') as SpeechSynthesisEvent);
+    rejectPlay();
+    await Promise.resolve();
+    assert.equal(toeicAudioController.isPlaying, true);
+    assert.equal(callbacks, 0);
+    unsubscribe();
+    const before = updates;
+    spoken[1].onend?.(new Event('end') as SpeechSynthesisEvent);
+    assert.equal(toeicAudioController.isPlaying, false);
+    assert.equal(updates, before);
+  } finally {
+    unsubscribe();
+    toeicAudioController.stop();
+    for (const key of Object.keys(fakeBrowser)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key]);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
+});
+
+test('Every Trace opens a real Arena problem and the CLI keeps beginner scaffolding', () => {
+  for (const sample of Object.values(CPP_TRACE_SAMPLES)) {
+    assert.ok(CURRICULUM_LESSONS.some((l) => l.id === sample.id));
+    assert.ok(CPP_ARENA_PROBLEMS.some((p) => p.id === sample.practiceProblemId));
+  }
+  const cli = CURRICULUM_LESSONS.find((l) => l.id === 'cpp-0-03-cli-mini-project');
+  const exercise = cli?.exercises[0].codeExercise;
+  assert.ok(exercise);
+  assert.match(exercise.starterCode, /setprecision\(2\)/);
+  assert.doesNotMatch(exercise.sampleSolution, /\b(for|while|switch|vector)\b|\[/);
+  assert.ok(exercise.testCases.some((tc) => tc.expectedOutput === 'ERROR_DIV_ZERO'));
+});
+
+test('Trap prompt includes item metadata and the live code or learner answer', () => {
+  const item = { questionId: 'tm1-p1-1', skillId: 'toeic.part1.action', trapType: 'vocab', prompt: 'What?' };
+  const message = buildTrapPrompt({ ...item, wrongAnswer: 'My answer' });
+  for (const value of [...Object.values(item), 'My answer']) assert.ok(message.includes(value));
+  assert.match(buildTrapPrompt({ ...item, code: 'int sum = 42;' }), /int sum = 42;/);
 });

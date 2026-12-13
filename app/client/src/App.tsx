@@ -3384,18 +3384,18 @@ export default function App() {
 
   const sendMessageToThread = useCallback(
     async ({
-      targetThreadId,
+      targetThread,
       text,
       attachment,
       contextInfo,
     }: {
-      targetThreadId?: string;
+      targetThread?: ChatThread;
       text: string;
       attachment?: ChatAttachment;
       contextInfo?: TutorContextInfo | null;
     }) => {
-      const thread =
-        (targetThreadId && chatThreads.find((t) => t.id === targetThreadId)) || activeThread;
+      // A thread created by this click is not in the current render's chatThreads yet.
+      const thread = targetThread ?? activeThread;
       if (!thread || tutorSending) return;
 
       const nowIso = new Date().toISOString();
@@ -3479,10 +3479,14 @@ export default function App() {
           minute: '2-digit',
         });
 
+        const reply = res.reply || res.text;
+        if (typeof reply !== 'string' || !reply.trim()) {
+          throw new Error('Gia sư chưa trả về nội dung. Anh thử gửi lại nhé.');
+        }
         const assistantMsg: ChatThreadMessage = {
           id: createId('msg'),
           role: 'assistant',
-          content: res.reply,
+          content: reply,
           timestamp: replyTime,
           createdAt: new Date().toISOString(),
           usedModel: res.usedModel,
@@ -3513,7 +3517,7 @@ export default function App() {
         setTutorSending(false);
       }
     },
-    [activeThread, chatThreads, data.settings.aiModel, displayCompanion, displayUser, tutorHintMode, tutorMemories, tutorSending]
+    [activeThread, data.settings.aiModel, displayCompanion, displayUser, tutorHintMode, tutorMemories, tutorSending]
   );
 
   // Listen for 1-click "Nhờ Em giải thích ✨" from any CodeBlock in MarkdownRenderer
@@ -3543,7 +3547,7 @@ export default function App() {
       };
 
       void sendMessageRef.current({
-        targetThreadId: newThread.id,
+        targetThread: newThread,
         text: prompt,
         contextInfo: codeContext,
       });
@@ -3577,7 +3581,7 @@ export default function App() {
       const targetThread = handleCreateNewThread('it');
       setActiveTab('tutor');
       void sendMessageToThread({
-        targetThreadId: targetThread.id,
+        targetThread,
         text: clean,
         contextInfo: null,
       });
@@ -3794,6 +3798,11 @@ export default function App() {
 
   const handleAskTutorAboutSubject = useCallback(
     (subject: SubjectItem, prompt: string, lessonContext?: LessonTutorContextPayload) => {
+      if (tutorSending) {
+        setDrawerOpen(true);
+        setTutorError('Em đang trả lời câu trước. Anh chờ một chút rồi bấm hỏi lại nhé.');
+        return;
+      }
       const targetThread = handleCreateNewThread(subject.domain);
       const cleanLessonTitle = lessonContext?.lessonTitle?.trim();
       const cleanLessonSummary = lessonContext?.lessonSummary?.trim();
@@ -3829,12 +3838,12 @@ export default function App() {
       setDismissedContextId(null);
       setDrawerOpen(true);
       void sendMessageToThread({
-        targetThreadId: targetThread.id,
+        targetThread,
         text: prompt,
         contextInfo: ctx,
       });
     },
-    [handleCreateNewThread, sendMessageToThread]
+    [handleCreateNewThread, sendMessageToThread, tutorSending]
   );
 
   // Fullscreen Focus Mode renders cleanly without navigation chrome

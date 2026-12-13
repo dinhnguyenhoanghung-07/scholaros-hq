@@ -5,9 +5,10 @@ import { playSoftTap, playSuccessChime } from '../../utils/audio';
 
 export interface InteractiveTraceBoxProps {
   sample: TraceLessonSample;
+  onPractice: () => void;
 }
 
-export const InteractiveTraceBox: React.FC<InteractiveTraceBoxProps> = ({ sample }) => {
+export const InteractiveTraceBox: React.FC<InteractiveTraceBoxProps> = ({ sample, onPractice }) => {
   const [stepIdx, setStepIdx] = useState(0);
   const [pickedOption, setPickedOption] = useState<number | null>(null);
 
@@ -146,6 +147,13 @@ export const InteractiveTraceBox: React.FC<InteractiveTraceBoxProps> = ({ sample
         >
           <RotateCcw className="w-3 h-3" />
           <span>Trace lại</span>
+        </button>
+        <button
+          type="button"
+          className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+          onClick={onPractice}
+        >
+          Luyện bài liên quan ở C++ Arena →
         </button>
       </div>
     </section>

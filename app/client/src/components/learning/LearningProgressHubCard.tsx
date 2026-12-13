@@ -21,6 +21,7 @@ import {
   recordStudyDayInStreak,
   saveProgressV3State,
 } from '../../utils/progressV3Storage';
+import { AskTrapButton } from './AskTrapButton';
 import { getVietnamDateKey } from '../../utils/vietnamDate';
 import { playSoftTap, playSuccessChime } from '../../utils/audio';
 
@@ -28,6 +29,7 @@ export interface LearningProgressHubCardProps {
   completionPercent: number;
   masteryPercent: number;
   subjectLabel?: string;
+  onAskMistake: (mistake: MistakeRecordV3) => void;
   onResumeLesson?: (pointer: LastActiveLessonPointer) => void;
   onPushMistakesToSm2?: (mistakes: MistakeRecordV3[]) => void;
   compact?: boolean;
@@ -37,10 +39,12 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
   completionPercent,
   masteryPercent,
   subjectLabel,
+  onAskMistake,
   onResumeLesson,
   onPushMistakesToSm2,
   compact = false,
 }) => {
+  const [bankOpen, setBankOpen] = useState(false);
   const [v3, setV3] = useState<ProgressV3State>(() => loadProgressV3State());
 
   useEffect(() => {
@@ -58,16 +62,35 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
   const completedCount = modeCfg.tasks.filter((t) =>
     v3.quest.completedTaskIds.includes(t.id)
   ).length;
-  const recoveryNeeded = isRecoveryModeNeeded(v3.streak, todayKey);
+  // The first task already records today. Keep the recovery session visible until both are done.
+  const recoveryDay = isRecoveryModeNeeded({
+    ...v3.streak,
+    activeDateKeys: v3.streak.activeDateKeys.filter((day) => day !== todayKey),
+  }, todayKey);
+  const recovered = recoveryDay && v3.quest.mode === 'busy_5' && completedCount === modeCfg.tasks.length;
+  const recoveryNeeded = recoveryDay && !recovered && (
+    v3.quest.mode === 'busy_5' || !v3.streak.activeDateKeys.includes(todayKey)
+  );
   const unsyncedMistakes = v3.mistakeBank.filter((m) => !m.syncedToSm2CardId);
 
   const handleChangeQuestMode = (mode: DailyQuestMode) => {
     playSoftTap();
     const cur = loadProgressV3State();
+    // The same task IDs have different requirements and durations in each mode.
+    const completedByMode = {
+      ...cur.quest.completedByMode,
+      [cur.quest.mode]: cur.quest.completedTaskIds,
+    };
+    const completedTaskIds = completedByMode[mode] ?? [];
+    const minutesDone = QUEST_MODE_CONFIG[mode].tasks.reduce(
+      (sum, task) => sum + (completedTaskIds.includes(task.id) ? task.minutes : 0), 0
+    );
     const next: ProgressV3State = {
       ...cur,
       quest: {
-        ...cur.quest,
+        completedByMode,
+        completedTaskIds,
+        minutesDone,
         mode,
         dateKey: todayKey,
       },
@@ -116,46 +139,11 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
       aria-label="Trung tâm nhịp học & tiến độ V3"
       className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 sm:p-5 space-y-4 shadow-[0_2px_10px_rgba(28,25,23,0.04)]"
     >
-      {/* Top Row: Streak + Streak Freeze + Completion vs Mastery */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-semibold text-amber-900 dark:text-amber-200 tabular-nums">
-            <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>Streak: {v3.streak.current} ngày</span>
-          </span>
-          <span
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-sky-300/80 dark:border-sky-700/60 bg-sky-50/80 dark:bg-sky-950/35 text-[11px] font-medium text-sky-900 dark:text-sky-200 tabular-nums"
-            title="Khiên bảo vệ Streak khi có ngày bận đột xuất (không tính là ngày học thực, tối đa 2 lượt/tuần)"
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-            <span>Freeze: {v3.streak.freezeLeft} lượt</span>
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          <span
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] tabular-nums"
-            title="Tỷ lệ nội dung bài học đã đi qua"
-          >
-            <span>{subjectLabel ? `${subjectLabel} · ` : ''}Hoàn thành:</span>
-            <strong>{completionPercent}%</strong>
-          </span>
-          <span
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-50/80 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 tabular-nums"
-            title="Làm chủ thực chất: tự giải đúng bài tập không mở đáp án gợi ý toàn phần"
-          >
-            <Sparkles className="w-3 h-3" />
-            <span>Làm chủ thật:</span>
-            <strong>{masteryPercent}%</strong>
-          </span>
-        </div>
-      </div>
-
       {/* Recovery Mode Calm Banner (Anti-Burnout) */}
       {recoveryNeeded && (
         <div className="px-3 py-2.5 rounded-xl border border-emerald-300/80 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/25 flex flex-wrap items-center justify-between gap-2 text-xs">
           <p className="text-emerald-950 dark:text-emerald-100 leading-snug">
-            <strong>Chế độ Nhẹ nhàng 5 phút:</strong> Anh vừa nghỉ vài ngày — chỉ cần hoàn thành 1 nhiệm vụ 5 phút hôm nay để nối nhịp lại êm ái, không cần bù đống bài cũ.
+            <strong>Chế độ Nhẹ nhàng 5 phút:</strong> Anh vừa nghỉ vài ngày — chỉ cần làm hai việc nhỏ trong 5 phút để nối nhịp lại êm ái, không cần bù đống bài cũ.
           </p>
           {v3.quest.mode !== 'busy_5' && (
             <button
@@ -167,6 +155,12 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
             </button>
           )}
         </div>
+      )}
+
+      {recovered && (
+        <p role="status" className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
+          🎉 Bạn đã hoàn thành 5 phút và nối lại nhịp học. Chào mừng bạn trở lại!
+        </p>
       )}
 
       {/* Main Split: Resume Hero + Daily Quest */}
@@ -185,7 +179,7 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
                   {v3.lastActive.subjectCode} · {v3.lastActive.lessonTitle}
                 </p>
                 <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
-                  Đang ở Bước {v3.lastActive.microStepIndex + 1}/4 · Bản nháp được lưu tự động
+                  Bước {v3.lastActive.microStepIndex + 1}/4 · Đã lưu vị trí học
                 </p>
               </>
             ) : (
@@ -213,21 +207,6 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>Học tiếp ngay</span>
                 <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-
-            {unsyncedMistakes.length > 0 && onPushMistakesToSm2 && (
-              <button
-                type="button"
-                onClick={() => {
-                  playSoftTap();
-                  onPushMistakesToSm2(unsyncedMistakes);
-                }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-700/70 bg-rose-50 dark:bg-rose-950/35 text-rose-900 dark:text-rose-200 text-[11px] font-medium hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer"
-                title="Chuyển các lỗi sai chưa đồng bộ thành thẻ SM-2 (chống trùng lặp)"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Đẩy {unsyncedMistakes.length} lỗi → SM-2</span>
               </button>
             )}
           </div>
@@ -293,6 +272,73 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
           </div>
         </div>
       </div>
+      <details className="border-t border-stone-200 dark:border-stone-700 pt-3 space-y-3">
+        <summary className="text-xs font-semibold cursor-pointer">Chi tiết tiến độ và chuỗi ngày học</summary>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-semibold text-amber-900 dark:text-amber-200 tabular-nums">
+              <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span>Streak: {v3.streak.current} ngày</span>
+            </span>
+            <span
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-sky-300/80 dark:border-sky-700/60 bg-sky-50/80 dark:bg-sky-950/35 text-[11px] font-medium text-sky-900 dark:text-sky-200 tabular-nums"
+              title="Khiên bảo vệ Streak khi có ngày bận đột xuất (không tính là ngày học thực, tối đa 2 lượt/tuần)"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              <span>Freeze: {v3.streak.freezeLeft} lượt</span>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] tabular-nums"
+              title="Tỷ lệ nội dung bài học đã đi qua"
+            >
+              <span>{subjectLabel ? `${subjectLabel} · ` : ''}Hoàn thành:</span>
+              <strong>{completionPercent}%</strong>
+            </span>
+            <span
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-50/80 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 tabular-nums"
+              title="Làm chủ thực chất: tự giải đúng bài tập không mở đáp án gợi ý toàn phần"
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>Thành thạo:</span>
+              <strong>{masteryPercent}%</strong>
+            </span>
+          </div>
+        </div>
+      </details>
+      <details className="space-y-3" onToggle={(event) => setBankOpen(event.currentTarget.open)}>
+        <summary className="text-xs font-semibold cursor-pointer">
+          Mistake Bank · Sổ lỗi sai ({v3.mistakeBank.length})
+        </summary>
+        {v3.mistakeBank.length === 0 && (
+          <p className="text-xs">Những câu cần ôn sẽ hiện ở đây sau khi bạn luyện tập.</p>
+        )}
+        {unsyncedMistakes.length > 0 && onPushMistakesToSm2 && (
+          <button
+            type="button"
+            onClick={() => {
+              playSoftTap();
+              onPushMistakesToSm2(unsyncedMistakes);
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-700/70 bg-rose-50 dark:bg-rose-950/35 text-rose-900 dark:text-rose-200 text-[11px] font-medium hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer"
+            title="Chuyển các lỗi sai chưa đồng bộ thành thẻ SM-2 (chống trùng lặp)"
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>Đẩy {unsyncedMistakes.length} lỗi → SM-2</span>
+          </button>
+        )}
+        <ul className="max-h-80 overflow-y-auto divide-y divide-stone-200 dark:divide-stone-700 text-xs">
+          {bankOpen && v3.mistakeBank.map((mistake) => (
+            <li key={mistake.dedupKey} className="py-3 space-y-2 break-words">
+              <p className="font-semibold">{mistake.skillId} · {mistake.prompt}</p>
+              <p>Bạn trả lời “{mistake.wrongAnswer}” · Đáp án “{mistake.correctAnswer}”</p>
+              <AskTrapButton onAsk={() => onAskMistake(mistake)} />
+            </li>
+          ))}
+        </ul>
+      </details>
     </section>
   );
 };

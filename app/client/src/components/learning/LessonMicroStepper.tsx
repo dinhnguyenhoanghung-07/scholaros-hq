@@ -64,7 +64,7 @@ export const LessonMicroStepper: React.FC<LessonMicroStepperProps> = ({
                 )}
                 <span className="truncate">{item.title}</span>
               </span>
-              <span className="text-[10px] font-mono opacity-75 shrink-0">{item.duration}</span>
+              <span className="text-[10px] font-mono opacity-75 shrink-0">~{item.duration}</span>
             </button>
           );
         })}

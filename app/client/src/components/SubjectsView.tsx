@@ -159,6 +159,8 @@ import { SubjectGoalRoadmapCard } from './SubjectGoalRoadmapCard';
 import { LearningProgressHubCard } from './learning/LearningProgressHubCard';
 import { LessonMicroStepper } from './learning/LessonMicroStepper';
 import { InteractiveTraceBox } from './cpp/InteractiveTraceBox';
+import { buildTrapPrompt } from './learning/AskTrapButton';
+import type { StudioTab } from './toeic/ToeicListeningStudio';
 import { HintLadder } from './cpp/HintLadder';
 import { CPP_TRACE_SAMPLES } from '../data/cppV3FoundationData';
 import { ToeicVocabFoundationItem } from '../data/toeicV3FoundationData';
@@ -172,6 +174,12 @@ import {
   saveProgressV3State,
   upsertMistakeRecordV3,
 } from '../utils/progressV3Storage';
+
+const STUDIO_LINKS: Record<string, { tab: StudioTab; label: string }> = {
+  'toeic-00-01-ipa-svo-greetings': { tab: 'learn', label: 'Learn' },
+  'toeic-00-02-present-past-nouns': { tab: 'dictation', label: 'Dictation' },
+  'toeic-00-03-numbers-time-listening': { tab: 'exam', label: 'Mini-Test' },
+};
 
 const ToeicListeningStudio = React.lazy(() =>
   import('./toeic/ToeicListeningStudio').then((m) => ({
@@ -1078,6 +1086,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   const [subTab, setSubTab] = useState<SubjectDetailSubTab>(
     () => initialLessonTarget?.subTab || 'lessons'
   );
+  const [studioEntry, setStudioEntry] = useState<StudioTab>('learn');
   const [pendingCppTarget, setPendingCppTarget] = useState<CppArenaJumpTarget | null>(() =>
     initialLessonTarget && (initialLessonTarget.cppTopicId || initialLessonTarget.cppProblemId)
       ? {
@@ -1218,6 +1227,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   });
 
   // Inline Self-Graded MCQ Quiz state (for C++, TOEIC, WEB202, SELF01 lessons)
+  const [quickReview, setQuickReview] = useState<Record<string, string[]>>({});
   const [mcqSelections, setMcqSelections] = useState<Record<string, number>>({});
   const [mcqGradedLessons, setMcqGradedLessons] = useState<Record<string, boolean>>({});
   const [mcqMistakesSavedMap, setMcqMistakesSavedMap] = useState<
@@ -1511,17 +1521,12 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     lessonId: string,
     stepIndex: 0 | 1 | 2 | 3,
     nextDone: boolean,
+    existing: [boolean, boolean, boolean, boolean],
     subjectOverride?: SubjectItem,
     lessonTitleOverride?: string
   ) => {
     const cur = loadProgressV3State();
-    const existing = cur.microSteps[lessonId] || [false, false, false, false];
-    const nextSteps: [boolean, boolean, boolean, boolean] = [...existing] as [
-      boolean,
-      boolean,
-      boolean,
-      boolean,
-    ];
+    const nextSteps: [boolean, boolean, boolean, boolean] = [...existing];
     nextSteps[stepIndex] = nextDone;
     saveProgressV3State({
       ...cur,
@@ -1570,12 +1575,10 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
 
     let correctCount = 0;
     const correctIds: string[] = [];
-    let answeredCount = 0;
 
     for (const ex of mcqItems) {
       const selected = mcqSelections[ex.id];
       if (typeof selected === 'number') {
-        answeredCount += 1;
         if (selected === ex.mcqExercise!.correctIndex) {
           correctCount += 1;
           correctIds.push(ex.id);
@@ -1600,6 +1603,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       const optionLetters = ['A', 'B', 'C', 'D'] as const;
 
       for (const ex of mcqItems) {
+        if (quickReview[lesson.id] && !quickReview[lesson.id].includes(ex.id)) continue;
         const mcq = ex.mcqExercise!;
         const selected = mcqSelections[ex.id];
         if (selected === mcq.correctIndex) {
@@ -1616,6 +1620,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
           const correctText = `${optionLetters[mcq.correctIndex]}. ${mcq.options[mcq.correctIndex]}`;
           nextBank = upsertMistakeRecordV3(nextBank, {
             subject: subjTag,
+            subjectId: activeSubject?.id,
             questionId: ex.id,
             skillId: mcq.partLabel || lesson.shortTitle,
             trapType: mcq.takeaway ? 'concept-trap' : 'mcq-distractor',
@@ -1635,6 +1640,13 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       });
     }
 
+    if (quickReview[lesson.id]) {
+      setQuickReview((prev) => {
+        const next = { ...prev };
+        delete next[lesson.id];
+        return next;
+      });
+    }
     setMcqGradedLessons((prev) => ({ ...prev, [lesson.id]: true }));
     if (ratio >= 0.6) {
       playSuccessChime();
@@ -1718,9 +1730,23 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     }));
   };
 
-  const handleRetryLessonMcq = (lesson: ReaderLessonItem) => {
+  const handleRetryLessonMcq = (lesson: ReaderLessonItem, wrongOnly = false) => {
     playSoftTap();
-    const exerciseIds = new Set(lesson.exercises.map((e) => e.id));
+    const exerciseIds = lesson.exercises
+      .filter((ex) => ex.mcqExercise && (!wrongOnly || mcqSelections[ex.id] !== ex.mcqExercise.correctIndex))
+      .map((ex) => ex.id);
+    setQuickReview((prev) => {
+      const next = { ...prev };
+      if (wrongOnly) next[lesson.id] = exerciseIds;
+      else delete next[lesson.id];
+      return next;
+    });
+    setMcqMistakesSavedMap((prev) => {
+      const next = { ...prev };
+      delete next[lesson.id];
+      return next;
+    });
+    scrollToElementId(`lesson-exercises-${lesson.id}`);
     setMcqSelections((prev) => {
       const next = { ...prev };
       for (const id of exerciseIds) {
@@ -1782,6 +1808,19 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     () => subjects.find((s) => s.id === activeSubjectId) || null,
     [subjects, activeSubjectId]
   );
+
+  const askAboutMistake = (mistake: MistakeRecordV3) => {
+    const track = mistake.subject === 'other'
+      ? CURRICULUM_LESSONS.find((l) => l.exercises.some((ex) => ex.id === mistake.questionId))?.trackId
+      : mistake.subject;
+    const subject = subjects.find((s) => s.id === mistake.subjectId)
+      ?? subjects.find((s) => track && s.curriculumTrackId === track);
+    if (!subject) {
+      window.alert('Không tìm thấy môn học của câu này. Hãy khôi phục môn để hỏi gia sư.');
+      return;
+    }
+    onAskTutorAboutSubject(subject, buildTrapPrompt(mistake));
+  };
 
   const pushV3MistakesToSm2 = (items: MistakeRecordV3[]) => {
     if (!onSaveMistakesAndCreateFlashcards || items.length === 0) return;
@@ -1845,6 +1884,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     setSubTab('lessons');
     setLessonFilter('all');
     setSelectedLessonId(pointer.lessonId);
+    scrollToElementId('subject-lesson-reader');
     setMobileRoadmapOpen(false);
   };
 
@@ -3685,6 +3725,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         />
 
         <LearningProgressHubCard
+          onAskMistake={askAboutMistake}
           compact
           completionPercent={detailGoalSnapshot.overallPercent}
           masteryPercent={detailMasteryPercent}
@@ -3707,7 +3748,10 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setSubTab(t.id)}
+                onClick={() => {
+                  if (t.id === 'toeic_studio') setStudioEntry('learn');
+                  setSubTab(t.id);
+                }}
                 className={`lg:flex-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl lg:rounded-full text-xs font-medium transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1C1917]/30 dark:focus-visible:ring-[#F2EFE9]/30 ${
                   active
                     ? 'bg-[#FFFFFF] dark:bg-[#2C2A26] text-[#1C1917] dark:text-[#F2EFE9] shadow-[0_1px_2px_rgba(28,25,23,0.08)] ring-1 ring-[#E6E2DA]/80 dark:ring-[#3A3732]'
@@ -3735,6 +3779,9 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
           })}
         </div>
 
+        {(subTab === 'cpp_arena' || subTab === 'toeic_studio') && (
+          <div id="subject-practice-start" className="scroll-mt-6" />
+        )}
         {/* SUB-TAB EXTRA FOR CS101: Phòng luyện Code C++ Chuyên Sâu */}
         {subTab === 'cpp_arena' && isCppSubject && (
           <CppPracticeArena
@@ -3764,14 +3811,9 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             }
           >
             <ToeicListeningStudio
+              initialTab={studioEntry}
+              onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
               onPushVocabToSm2={pushToeicVocabToSm2}
-              onSyncMistakesToSm2={() =>
-                pushV3MistakesToSm2(
-                  loadProgressV3State().mistakeBank.filter(
-                    (m) => m.subject === 'toeic' && !m.syncedToSm2CardId
-                  )
-                )
-              }
             />
           </React.Suspense>
         )}
@@ -4404,13 +4446,28 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                         activeLessonProg.passedExerciseIds.includes(ex.id)
                       ).length;
                       const mindMapData = extractLessonMindMapData(activeLesson);
+                      const studioLink = STUDIO_LINKS[activeLesson.id];
+                      const trace = CPP_TRACE_SAMPLES[activeLesson.id];
+                      const openArenaPractice = (problemId: string) => {
+                        const problem = CPP_ARENA_PROBLEMS.find((p) => p.id === problemId);
+                        if (!problem) return;
+                        setPendingCppTarget({ problemId, topicId: problem.topic, requestKey: Date.now() });
+                        setSubTab('cpp_arena');
+                        scrollToElementId('subject-practice-start');
+                      };
                       const exercisesDoneAll =
                         activeLessonProg.totalExercises > 0 &&
                         activeLessonProg.passedCount >= activeLessonProg.totalExercises;
+                      const microSteps: [boolean, boolean, boolean, boolean] = [
+                        activeLessonProg.theoryRead,
+                        activeLessonProg.examplesDone,
+                        progressV3.microSteps[activeLesson.id]?.[2] ?? (exercisesDoneAll || activeLesson.completed),
+                        activeLessonProg.mindmapDone,
+                      ];
 
                       return (
                         <>
-                          <article className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
+                          <article id="subject-lesson-reader" className="scroll-mt-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
                             <div className={`h-1.5 w-full ${activeAccent.barFill}`} />
                             <div className="p-5 sm:p-7 space-y-5">
                               {/* Metadata Row (Clean Unboxed Editorial Typography) */}
@@ -4685,36 +4742,45 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                   </button>
                                 </div>
 
+                                {studioLink && (
+                                  <button
+                                    type="button"
+                                    className="px-3 py-2 text-xs font-semibold rounded-lg bg-emerald-700 text-white cursor-pointer"
+                                    onClick={() => {
+                                      setStudioEntry(studioLink.tab);
+                                      setSubTab('toeic_studio');
+                                      scrollToElementId('subject-practice-start');
+                                    }}
+                                  >
+                                    🎧 Mở {studioLink.label} trong Listening Studio →
+                                  </button>
+                                )}
+                                {activeLesson.id === 'cpp-0-03-cli-mini-project' && (
+                                  <button
+                                    type="button"
+                                    className="px-3 py-2 text-xs font-semibold rounded-lg bg-emerald-700 text-white cursor-pointer"
+                                    onClick={() => openArenaPractice('cpp-s1-01')}
+                                  >
+                                    Luyện thêm if/else ở C++ Arena →
+                                  </button>
+                                )}
                                 <LessonMicroStepper
-                                  stepsDone={
-                                    progressV3.microSteps[activeLesson.id] || [
-                                      activeLessonProg.theoryRead,
-                                      activeLessonProg.examplesDone,
-                                      activeLessonProg.mindmapDone,
-                                      exercisesDoneAll || activeLesson.completed,
-                                    ]
-                                  }
+                                  stepsDone={microSteps}
                                   isToeic={isToeicSubject}
                                   isCpp={isCppSubject}
                                   onToggleStep={(idx) => {
-                                    const curSteps =
-                                      progressV3.microSteps[activeLesson.id] || [
-                                        activeLessonProg.theoryRead,
-                                        activeLessonProg.examplesDone,
-                                        activeLessonProg.mindmapDone,
-                                        exercisesDoneAll || activeLesson.completed,
-                                      ];
-                                    const nextVal = !curSteps[idx];
+                                    const nextVal = !microSteps[idx];
                                     syncLessonMicroStep(
                                       activeLesson.id,
                                       idx,
                                       nextVal,
+                                      microSteps,
                                       activeSubject,
                                       activeLesson.title
                                     );
                                     if (idx === 0) toggleLessonMilestone(activeLesson.id, 'theoryRead');
                                     if (idx === 1) toggleLessonMilestone(activeLesson.id, 'examplesDone');
-                                    if (idx === 2) toggleLessonMilestone(activeLesson.id, 'mindmapDone');
+                                    if (idx === 3) toggleLessonMilestone(activeLesson.id, 'mindmapDone');
                                   }}
                                 />
                               </div>
@@ -5780,6 +5846,13 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                           </section>
 
                           {/* KHỐI 4 — Ví dụ minh họa từng bước (workedExamples) */}
+                          {trace && (
+                            <InteractiveTraceBox
+                              key={trace.id}
+                              sample={trace}
+                              onPractice={() => openArenaPractice(trace.practiceProblemId)}
+                            />
+                          )}
                           {activeLesson.workedExamples && activeLesson.workedExamples.length > 0 && (
                             <section className="rounded-2xl border border-violet-200/80 dark:border-violet-900/60 bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
                               <div className="px-5 sm:px-6 py-3.5 border-b border-violet-200/70 dark:border-violet-900/50 bg-violet-50/75 dark:bg-violet-950/30 flex items-center justify-between gap-2">
@@ -5819,13 +5892,6 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                               </div>
 
                               <div className="divide-y divide-[#EFECE6] dark:divide-[#262422]">
-                                {CPP_TRACE_SAMPLES[activeLesson.id] && (
-                                  <div className="p-4 sm:p-5 bg-violet-50/25 dark:bg-violet-950/10">
-                                    <InteractiveTraceBox
-                                      sample={CPP_TRACE_SAMPLES[activeLesson.id]}
-                                    />
-                                  </div>
-                                )}
                                 {activeLesson.workedExamples.map((example, exIdx) => {
                                   const isCppExample = activeSubject.curriculumTrackId === 'cpp';
                                   const copyKey = `${activeLesson.id}-ex-${exIdx}`;
@@ -6370,7 +6436,11 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                             const hasPractice = practiceExercisesAll.length > 0;
                             const isGraded = Boolean(mcqGradedLessons[activeLesson.id]);
                             const totalMcq = mcqExercises.length;
-                            const answeredCount = mcqExercises.filter(
+                            const reviewIds = quickReview[activeLesson.id];
+                            const visibleMcq = reviewIds
+                              ? mcqExercises.filter((ex) => reviewIds.includes(ex.id))
+                              : mcqExercises;
+                            const answeredCount = visibleMcq.filter(
                               (ex) => typeof mcqSelections[ex.id] === 'number'
                             ).length;
                             const currentCorrectCount = isGraded
@@ -6441,14 +6511,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                       {isGraded && (
                                         <button
                                           type="button"
-                                          onClick={() => {
-                                            setMcqMistakesSavedMap((prev) => {
-                                              const next = { ...prev };
-                                              delete next[activeLesson.id];
-                                              return next;
-                                            });
-                                            handleRetryLessonMcq(activeLesson);
-                                          }}
+                                          onClick={() => handleRetryLessonMcq(activeLesson)}
                                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#1C1917] dark:hover:border-[#F2EFE9] transition-colors cursor-pointer"
                                         >
                                           <RotateCcw className="w-3.5 h-3.5" />
@@ -6458,7 +6521,10 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                     </div>
 
                                     <div className="p-5 sm:p-6 space-y-5">
-                                      {mcqExercises.map((ex, qIdx) => {
+                                      {reviewIds && (
+                                        <p className="text-xs">Ôn nhanh · Các câu đúng đã được giữ lại. Điểm sẽ tính trên cả bài.</p>
+                                      )}
+                                      {visibleMcq.map((ex, qIdx) => {
                                         const mcq = ex.mcqExercise!;
                                         const tier = EXERCISE_TIER_STYLES[ex.difficulty];
                                         const selectedIdx = mcqSelections[ex.id];
@@ -6715,7 +6781,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                             <p className="text-xs text-stone-600 dark:text-stone-300">
                                               Đã chọn{' '}
                                               <span className="font-sans tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                                                {answeredCount}/{totalMcq}
+                                                {answeredCount}/{visibleMcq.length}
                                               </span>{' '}
                                               câu · Chọn xong rồi bấm chấm điểm để xem giải thích từng bẫy A/B/C/D.
                                             </p>
@@ -6750,13 +6816,22 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                                 <p className="text-xs text-stone-600 dark:text-stone-300">
                                                   {Number(rubric10) >= 8
                                                     ? 'Đạt chuẩn qua chặng Rubric ≥ 8.0/10 — rất chắc kiến thức!'
-                                                    : currentPct >= 60 || answeredCount === totalMcq
+                                                    : currentCorrectCount / totalMcq >= 0.6
                                                     ? 'Đã ghi nhận phần Quiz. Nên ôn thêm để đạt chuẩn Rubric ≥ 8.0/10.'
                                                     : 'Xem kỹ phần giải thích A/B/C/D rồi làm lại để đạt trên 60%.'}
                                                 </p>
                                               </div>
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2">
+                                              {currentCorrectCount / totalMcq < 0.6 && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => handleRetryLessonMcq(activeLesson, true)}
+                                                  className="min-h-[44px] rounded-xl bg-emerald-700 text-white px-3 py-2 text-xs font-semibold cursor-pointer"
+                                                >
+                                                  Ôn nhanh {wrongMcqCount} câu sai để vượt mốc 60%
+                                                </button>
+                                              )}
                                               {wrongMcqCount > 0 && onSaveMistakesAndCreateFlashcards && (
                                                 <button
                                                   type="button"
@@ -6780,14 +6855,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                               )}
                                               <button
                                                 type="button"
-                                                onClick={() => {
-                                                  setMcqMistakesSavedMap((prev) => {
-                                                    const next = { ...prev };
-                                                    delete next[activeLesson.id];
-                                                    return next;
-                                                  });
-                                                  handleRetryLessonMcq(activeLesson);
-                                                }}
+                                                onClick={() => handleRetryLessonMcq(activeLesson)}
                                                 className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#1C1917] dark:border-[#F2EFE9] text-[#1C1917] dark:text-[#F2EFE9] text-xs sm:text-sm font-semibold hover:bg-[#1C1917] hover:text-[#FAF9F6] dark:hover:bg-[#F2EFE9] dark:hover:text-[#141312] transition-colors cursor-pointer"
                                               >
                                                 <RotateCcw className="w-4 h-4" />
@@ -6988,6 +7056,17 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                           {/* Hint & Solution Toggle Controls */}
                                           {(isCppSubject || Boolean(ex.codeExercise)) ? (
                                             <HintLadder
+                                              onAskTutor={() => {
+                                                recordV3Mastery(activeLesson.id, ex.id, 'hint');
+                                                onAskTutorAboutSubject(activeSubject, buildTrapPrompt({
+                                                  questionId: ex.id,
+                                                  skillId: activeLesson.id,
+                                                  trapType: (isOpenInLab && runnerResult?.status) || 'edge-case',
+                                                  prompt: ex.prompt,
+                                                  code: isOpenInLab ? runnerCode : ex.codeExercise?.starterCode,
+                                                  explanation: isOpenInLab ? runnerResult?.compileError : undefined,
+                                                }));
+                                              }}
                                               tiers={buildExerciseHintTiers(ex)}
                                               revealedCount={revealedHintTiers[ex.id] || 0}
                                               onRevealNext={() => {
@@ -8200,6 +8279,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
       </div>
 
       <LearningProgressHubCard
+        onAskMistake={askAboutMistake}
         completionPercent={semesterGoalSummary.averagePercent}
         masteryPercent={overviewMasteryPercent}
         onResumeLesson={handleResumeV3Lesson}

@@ -31,6 +31,7 @@ export interface DailyQuestState {
   mode: DailyQuestMode;
   dateKey: string;
   completedTaskIds: string[];
+  completedByMode?: Partial<Record<DailyQuestMode, string[]>>;
   minutesDone: number;
 }
 
@@ -45,6 +46,7 @@ export interface StreakStateV3 {
 
 export interface MistakeRecordV3 {
   dedupKey: string;
+  subjectId?: string;
   subject: 'cpp' | 'toeic' | 'other';
   questionId: string;
   skillId: string;
@@ -168,6 +170,8 @@ export function upsertMistakeRecordV3(
     const cur = bank[idx];
     const updated: MistakeRecordV3 = {
       ...cur,
+      subjectId: incoming.subjectId ?? cur.subjectId,
+      prompt: incoming.prompt,
       wrongAnswer: incoming.wrongAnswer,
       correctAnswer: incoming.correctAnswer,
       explanation: incoming.explanation || cur.explanation,
@@ -181,6 +185,7 @@ export function upsertMistakeRecordV3(
   return [
     {
       dedupKey,
+      subjectId: incoming.subjectId,
       subject: incoming.subject,
       questionId: incoming.questionId,
       skillId: incoming.skillId,
@@ -316,11 +321,13 @@ export function loadProgressV3State(): ProgressV3State {
     if (!raw) return createDefaultProgressV3State(todayKey);
     const parsed = JSON.parse(raw) as Partial<ProgressV3State>;
     const base = createDefaultProgressV3State(todayKey);
+    const mode = parsed.quest?.mode;
+    const validMode = mode && Object.hasOwn(QUEST_MODE_CONFIG, mode);
     const quest =
-      parsed.quest && parsed.quest.dateKey === todayKey
+      validMode && parsed.quest?.dateKey === todayKey && Array.isArray(parsed.quest.completedTaskIds)
         ? parsed.quest
         : {
-            mode: parsed.quest?.mode || base.quest.mode,
+            mode: validMode ? mode : base.quest.mode,
             dateKey: todayKey,
             completedTaskIds: [],
             minutesDone: 0,

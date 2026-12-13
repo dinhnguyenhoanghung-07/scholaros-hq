@@ -1,8 +1,10 @@
 import React from 'react';
 import { Eye, Lightbulb, ShieldCheck } from 'lucide-react';
+import { AskTrapButton } from '../learning/AskTrapButton';
 import { playSoftTap } from '../../utils/audio';
 
 export interface HintLadderProps {
+  onAskTutor?: () => void;
   tiers: [string, string, string];
   revealedCount: number;
   onRevealNext: () => void;
@@ -17,6 +19,7 @@ const TIER_LABELS = [
 ];
 
 export const HintLadder: React.FC<HintLadderProps> = ({
+  onAskTutor,
   tiers,
   revealedCount,
   onRevealNext,
@@ -59,6 +62,7 @@ export const HintLadder: React.FC<HintLadderProps> = ({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
+        {onAskTutor && <AskTrapButton onAsk={onAskTutor} />}
         {revealedCount < 3 && (
           <button
             type="button"
