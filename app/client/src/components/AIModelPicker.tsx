@@ -425,7 +425,7 @@ export const AIModelPicker: React.FC<AIModelPickerProps> = ({
       {open &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[90]">
+          <div className="fixed inset-0 z-[110]">
             {/* Backdrop / click-outside */}
             <div
               className={
@@ -443,7 +443,7 @@ export const AIModelPicker: React.FC<AIModelPickerProps> = ({
                 aria-modal="true"
                 aria-label="Chọn model AI"
                 onClick={(e) => e.stopPropagation()}
-                className="fixed inset-x-0 bottom-0 z-[91] max-h-[82dvh] flex flex-col rounded-t-2xl border-t border-[#E2DDD4] dark:border-[#302D29] bg-[#FAF8F4] dark:bg-[#141312] shadow-2xl overflow-hidden"
+                className="fixed inset-x-0 bottom-0 z-[111] max-h-[82dvh] flex flex-col rounded-t-2xl border-t border-[#E2DDD4] dark:border-[#302D29] bg-[#FAF8F4] dark:bg-[#141312] shadow-2xl overflow-hidden"
               >
                 <div className="flex justify-center pt-2 pb-0.5 bg-[#FFFFFF] dark:bg-[#1C1B19] shrink-0">
                   <div className="w-9 h-1 rounded-full bg-[#D8D3C8] dark:bg-[#3A3631]" />
@@ -464,7 +464,7 @@ export const AIModelPicker: React.FC<AIModelPickerProps> = ({
                     width: coords.width,
                     maxHeight: coords.maxHeight,
                   }}
-                  className="fixed z-[91] max-h-[82vh] flex flex-col rounded-2xl border border-[#DFD9CE] dark:border-[#322F2A] bg-[#FAF8F4] dark:bg-[#141312] shadow-[0_18px_48px_rgba(28,25,23,0.16)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.55)] overflow-hidden"
+                  className="fixed z-[111] max-h-[82vh] flex flex-col rounded-2xl border border-[#DFD9CE] dark:border-[#322F2A] bg-[#FAF8F4] dark:bg-[#141312] shadow-[0_18px_48px_rgba(28,25,23,0.16)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.55)] overflow-hidden"
                 >
                   {popoverContent}
                 </div>

@@ -3030,8 +3030,8 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
             }`}
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <div ref={toolsMenuRef} className="relative flex items-center gap-1.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div ref={toolsMenuRef} className="relative flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -3229,7 +3229,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
                 onChange={(e) => handleSelectTutorMode(e.target.value as TutorMode)}
                 aria-label="Chế độ Gia sư"
                 title="Chọn chế độ phản hồi của Gia sư"
-                className="h-8 max-w-[138px] px-2 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[11px] font-medium text-[#1C1917] dark:text-[#F2EFE9] focus:outline-none cursor-pointer truncate"
+                className="h-8 min-w-[108px] max-w-[138px] shrink-0 px-2 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[11px] font-medium text-[#1C1917] dark:text-[#F2EFE9] focus:outline-none cursor-pointer truncate"
               >
                 {TUTOR_MODE_OPTIONS.map((mode) => (
                   <option key={mode.id} value={mode.id}>

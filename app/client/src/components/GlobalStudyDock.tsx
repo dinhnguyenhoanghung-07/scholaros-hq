@@ -800,7 +800,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
       )}
 
       {/* Main Floating Glass Study Dock Bar — responsive inside main workspace without overflowing sidebar or right edge */}
-      <div className="pointer-events-auto w-full md:w-auto max-w-full flex flex-wrap md:flex-nowrap items-center justify-between md:justify-center gap-1 sm:gap-1.5 xl:gap-2 px-2 sm:px-2.5 xl:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#E2DDD4] dark:border-[#32302C] bg-[#FFFFFF]/95 dark:bg-[#161E2E]/96 backdrop-blur-md shadow-[0_8px_28px_rgba(28,25,23,0.11)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.48)] overflow-x-auto no-scrollbar">
+      <div className="pointer-events-auto w-full md:w-auto max-w-full flex flex-wrap md:flex-nowrap items-center justify-between md:justify-start gap-1 sm:gap-1.5 xl:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl border border-[#E2DDD4] dark:border-[#32302C] bg-[#FFFFFF]/95 dark:bg-[#161E2E]/96 backdrop-blur-md shadow-[0_8px_28px_rgba(28,25,23,0.11)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.48)] overflow-x-auto no-scrollbar">
         {/* Zone 1: Live Timer + Compact Auto-Cycle Label + Play/Pause + Reset */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <div

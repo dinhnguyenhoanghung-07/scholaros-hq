@@ -3258,8 +3258,8 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                 }`}
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
-                <div ref={toolsMenuRef} className="relative flex items-center gap-1.5 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div ref={toolsMenuRef} className="relative flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -3457,7 +3457,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                     onChange={(e) => handleSelectTutorMode(e.target.value as TutorMode)}
                     aria-label="Chọn chế độ gia sư"
                     title="Chọn chế độ phản hồi của Gia sư"
-                    className="h-8 max-w-[165px] px-2.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] focus:outline-none cursor-pointer truncate"
+                    className="h-8 min-w-[118px] max-w-[165px] shrink-0 px-2.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] focus:outline-none cursor-pointer truncate"
                   >
                     {TUTOR_MODE_OPTIONS.map((modeOpt) => (
                       <option key={modeOpt.id} value={modeOpt.id}>
@@ -3517,7 +3517,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 ml-auto">
+                <div className="flex items-center gap-1.5 ml-auto shrink-0">
                   {localSending && streamingMsgId ? (
                     <button
                       type="button"

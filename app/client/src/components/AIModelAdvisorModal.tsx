@@ -123,7 +123,7 @@ export const AIModelAdvisorModal: React.FC<AIModelAdvisorModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[95] bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-5"
+      className="fixed inset-0 z-[115] bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-5"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -423,7 +423,7 @@ export const ModelAdvisorToast: React.FC<ModelAdvisorToastProps> = ({ message, o
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-[100] max-w-sm px-4 py-2.5 rounded-xl border border-amber-300/80 dark:border-amber-700/70 bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] shadow-lg flex items-center gap-2"
+      className="fixed bottom-5 right-5 z-[140] max-w-sm px-4 py-2.5 rounded-xl border border-amber-300/80 dark:border-amber-700/70 bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] shadow-lg flex items-center gap-2"
     >
       <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
       <span className="leading-snug">{message}</span>
