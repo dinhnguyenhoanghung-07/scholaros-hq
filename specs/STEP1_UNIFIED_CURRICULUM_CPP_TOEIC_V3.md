@@ -80,3 +80,25 @@
   - TOEIC **12 chủ đề từ vựng công sở**, **Full Mock 200 câu** (kèm Asset Audio chuẩn), **Score Estimator `10–990` có hiệu chuẩn**, **Radar 7 Part đầy đủ**, **Dự báo mốc hoàn thành**, và đồng bộ **Google Sheets CSV / Calendar `.ics` / NotebookLM links / YouTube timestamp**.
 
 - **Cổng kiểm định mục tiêu V3:** Regression `TC-01..TC-30` + Bổ sung `TC-31..TC-60` (do ChatGPT Plus đề xuất) = **60/60 PASS** qua quy trình **Bước 3 Kép + Bước 4 Gatekeeper**.
+
+---
+
+## 6. Bổ sung Bắt buộc từ Kiểm định Mã nguồn Thực chiến Codex (`GPT-6.3 Astra High`, `93622fe`)
+
+> Xem chi tiết tại [step1_v3_codex_high_audit.md](../responses/step1_v3_codex_high_audit.md). Đây là các điểm **bắt buộc phải đưa vào đầu Pha A** trước khi mở rộng học liệu V3:
+
+1. **Khóa đúng 28 ID giáo trình + 185 ID bài tập thực tế:**
+   - TOEIC dùng ID đầy đủ (`toeic-01-tenses-svo` … `toeic-12-final-sprint-800-mock` + `toeic-check-1..4`), **không viết tắt `toeic-01..12`**.
+   - C++ dùng `cpp-1..12` + `55` bài Arena.
+2. **Đóng các lỗ hổng Backup/Migration (`[P0]` — Cổng `A0`):**
+   - Hợp nhất 2 schema V2 lệch nhau (`app/shared/schema.v2.ts` + `migrator.ts` vs `app/client/src/utils/backupStorage.ts`), ánh xạ đủ mọi trường SM-2 (`easeFactor`, `repetitions`, `lapses`, `nextReview`, `lastReviewed`, `sourceMistakeId`, `deckId`).
+   - Đưa đủ các kho bị sót vào backup (`scholaros_skills_hub_v1`, `scholaros_math3d_saved_v1`, `scholaros_voice_practice_v1`, full IndexedDB chat/media refs).
+   - Khôi phục qua vùng **staging + đọc lại kiểm chứng** trước khi swap (không báo thành công giả khi `localStorage` hết quota) và **đóng băng `ensureCleanRealMigrationOnce()`** (chỉ dọn đúng seed ID xác định, cấm xóa theo vắng mặt cờ).
+3. **Đóng lỗ hổng Sandbox & Chấm điểm (`[P0]` — Cổng `A2`):**
+   - Kiểm chứng/bổ sung cô lập OS (`env`, RAM/PID/FS/network) & token xác thực cho `local-judge/server.mjs` / `legacy-server/server.ts`; tách rạch ròi AC từ compiler thật vs mô phỏng AI trong `CppPracticeArena.tsx`.
+4. **Sửa ngay 4 lỗi thật đang tồn tại trong giáo trình & tiến độ (`[P1]`):**
+   - Sửa expected output `cpp-11-e2` (`cppCurriculumV2Expansion.ts:1099`) từ `"6"` -> `"4"`.
+   - Sửa hoặc gắn cờ `runnable` cho 3 worked examples C++ lỗi biên dịch (`cpp-11` ex2, `cpp-12` ex1–2).
+   - Sửa điều kiện hoàn thành bài Quiz (`SubjectsView.tsx:1443-1489`: hiện tại đúng `0/7` vẫn pass vì `answeredCount === totalCount`), tắt linear TOEIC score estimator (`subjectGoalProgress.ts:419-540`), và điều hướng đúng thứ tự `toeic-check-1..4` ngay sau từng chặng.
+5. **Cắt tĩnh bundle theo ngân sách hiệu năng:**
+   - Chuyển `curriculumData` (`575 kB` đang `modulepreload`) sang manifest + lazy-load theo chặng và sửa import tĩnh `FocusModeView.tsx` ở `GlobalStudyDock.tsx` để giữ Initial JS `<= 400 kB gzip`.
