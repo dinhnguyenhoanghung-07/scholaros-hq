@@ -328,19 +328,19 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
       },
       {
         id: 'skills-hub-overview',
-        title: 'Phát triển kỹ năng (Khu vực mở tự cập nhật)',
+        title: 'Phát triển toàn diện (Kỹ năng & Kiến thức nền tảng)',
         badge: 'Mới',
         summary:
-          'Không gian riêng tách khỏi giáo trình chính để bạn cập nhật dần các kỹ năng mềm, tư duy, giao tiếp, thuyết trình và công cụ nghề nghiệp theo từng cột mốc thật.',
+          'Không gian rèn toàn diện gồm 2 Phần: Phát triển Kỹ năng (tư duy phản biện, thuyết phục, Dopamine/Endorphin, Prompt AI, kỷ luật, nấu ăn, sức khỏe, tài chính) & Phát triển Kiến thức nền tảng (kinh tế, thuế VN, lịch sử, triết học, tâm lý học, xác suất) cùng Mục tiêu cá nhân.',
         steps: [
-          'Mở mục "Phát triển kỹ năng" ngay dưới Giáo trình trên thanh điều hướng trái (hoặc menu Thêm / Ctrl+K).',
-          'Bấm "Thêm kỹ năng mới" (hoặc chọn mẫu gợi ý điền nhanh) để tạo thẻ kỹ năng, tự thêm các cột mốc rèn luyện và viết nhật ký thực hành.',
-          'Bấm "Hỏi Em lập lộ trình" hoặc "Focus 25p luyện kỹ năng" để biến lý thuyết kỹ năng thành thói quen đều đặn mỗi tuần.',
+          'Mở mục "Phát triển toàn diện" ngay dưới Giáo trình trên thanh điều hướng trái (hoặc menu Thêm / Ctrl+K).',
+          'Chọn 1 cụm trong 2 Phần, học qua 4 bước (Khai mở -> Mô hình -> Quiz tình huống bẫy -> Thử thách 7 ngày) hoặc theo dõi Mục tiêu cá nhân.',
+          'Bấm "Hỏi Em soi bẫy / đóng vai", đẩy thẻ trọng tâm trực tiếp sang SM-2 (không lẫn Sổ lỗi sai) hoặc bấm Focus 25p.',
         ],
-        tip: 'Mặc định giữ 0% dữ liệu giả — chỉ ghi nhận tiến độ khi bạn thực sự thêm và đánh dấu hoàn thành cột mốc.',
+        tip: 'Mỗi tuần chọn 1 chủ đề & 1 Thử thách 7 ngày để không bị ngợp, giữ song song 2 mục tiêu chính là C++ và TOEIC.',
         targetTab: 'skills',
-        targetLabel: 'Mở Phát triển kỹ năng',
-        keywords: ['phat trien ky nang', 'ky nang mem', 'thuyet trinh', 'giao tiep', 'tu duy'],
+        targetLabel: 'Mở Phát triển toàn diện',
+        keywords: ['phat trien toan dien', 'phat trien ky nang', 'kien thuc nen tang', 'triet hoc', 'kinh te', 'thue', 'lich su', 'tam ly', 'tu duy phan bien'],
       },
       {
         id: 'subjects-pdf-importer',

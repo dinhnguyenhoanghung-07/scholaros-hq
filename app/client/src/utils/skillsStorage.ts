@@ -100,32 +100,60 @@ export const SKILL_STARTER_IDEAS: SkillStarterIdea[] = [
   },
 ];
 
-export function loadSkillTracks(): SkillTrack[] {
-  if (typeof window === 'undefined') return [];
+export interface SkillTracksLoadResult {
+  tracks: SkillTrack[];
+  corruptedRaw: string | null;
+}
+
+export function loadSkillTracksSafe(): SkillTracksLoadResult {
+  if (typeof window === 'undefined') return { tracks: [], corruptedRaw: null };
   try {
     const raw = window.localStorage.getItem(SKILLS_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw || raw.trim() === '') return { tracks: [], corruptedRaw: null };
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is SkillTrack =>
-        Boolean(
-          item &&
-            typeof item === 'object' &&
-            typeof item.id === 'string' &&
-            typeof item.name === 'string'
-        )
-    );
+    if (!Array.isArray(parsed)) return { tracks: [], corruptedRaw: raw };
+    return {
+      tracks: parsed.filter(
+        (item): item is SkillTrack =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof item.id === 'string' &&
+              typeof item.name === 'string'
+          )
+      ),
+      corruptedRaw: null,
+    };
   } catch {
-    return [];
+    const raw = window.localStorage.getItem(SKILLS_STORAGE_KEY);
+    return { tracks: [], corruptedRaw: raw };
   }
 }
 
-export function saveSkillTracks(tracks: SkillTrack[]): void {
-  if (typeof window === 'undefined') return;
+export function loadSkillTracks(): SkillTrack[] {
+  return loadSkillTracksSafe().tracks;
+}
+
+export function saveSkillTracks(
+  tracks: SkillTrack[],
+  options?: { allowOverwriteCorruption?: boolean }
+): boolean {
+  if (typeof window === 'undefined') return false;
   try {
+    const cur = loadSkillTracksSafe();
+    if (cur.corruptedRaw && !options?.allowOverwriteCorruption) {
+      return false;
+    }
+    if (cur.corruptedRaw && options?.allowOverwriteCorruption) {
+      try {
+        window.localStorage.setItem(`${SKILLS_STORAGE_KEY}_corrupt_backup`, cur.corruptedRaw);
+      } catch {
+        // ignore backup errors
+      }
+    }
     window.localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(tracks));
+    return true;
   } catch {
-    // ignore storage errors
+    return false;
   }
 }

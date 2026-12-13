@@ -54,9 +54,15 @@ export default defineConfig(() => {
             if (
               normalized.includes('/src/data/curriculumData') ||
               normalized.includes('/src/data/cppPart1Data') ||
-              normalized.includes('/src/data/cppPart2Data')
+              normalized.includes('/src/data/cppPart2Data') ||
+              normalized.includes('/src/data/cppPhaB1Data') ||
+              normalized.includes('/src/data/toeicPhaB1BridgeLessons') ||
+              normalized.includes('/src/data/toeicCurriculum')
             ) {
               return 'curriculum-data';
+            }
+            if (normalized.includes('/src/data/cppPracticeArenaData')) {
+              return 'cpp-arena-data';
             }
             return undefined;
           },

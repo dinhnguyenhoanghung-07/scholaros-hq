@@ -902,6 +902,21 @@ interface SubjectsViewProps {
   onSaveMistakesAndCreateFlashcards?: (
     items: MistakeItem[]
   ) => { mistakesSaved: number; cardsCreated: number };
+  onAddFlashcardsDirect?: (input: {
+    deckId: string;
+    deckTitle: string;
+    deckDescription: string;
+    domain: DomainId;
+    isLanguageDeck?: boolean;
+    speechLang?: string;
+    cards: Array<{
+      front: string;
+      back: string;
+      ipa?: string;
+      example?: string;
+      tags?: string[];
+    }>;
+  }) => { added: number; skippedDuplicates: number };
   onOpenMath3DStudio?: (initialPrompt?: string) => void;
 }
 
@@ -1006,6 +1021,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   onActiveContextChange,
   onOpenStudyPackImporter,
   onSaveMistakesAndCreateFlashcards,
+  onAddFlashcardsDirect,
   onOpenMath3DStudio,
 }) => {
   const todayStr = getTodayDateStr();
@@ -1855,6 +1871,27 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   };
 
   const pushToeicVocabToSm2 = (item: ToeicVocabFoundationItem) => {
+    if (onAddFlashcardsDirect) {
+      onAddFlashcardsDirect({
+        deckId: 'deck-toeic-foundation-v3',
+        deckTitle: 'TOEIC Nền tảng & Công sở (V3)',
+        deckDescription: 'Từ vựng cốt lõi Chặng 0 → 800+ đồng bộ trực tiếp sang lịch ôn SM-2.',
+        domain: activeSubject?.domain || 'language',
+        isLanguageDeck: true,
+        speechLang: 'en-US',
+        cards: [
+          {
+            front: item.word,
+            back: item.meaningVi,
+            ipa: item.ipa,
+            example: item.example,
+            tags: ['toeic-v3', item.topic],
+          },
+        ],
+      });
+      playSuccessChime();
+      return;
+    }
     if (!onSaveMistakesAndCreateFlashcards) return;
     onSaveMistakesAndCreateFlashcards([
       {
@@ -1873,6 +1910,27 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       },
     ]);
     playSuccessChime();
+  };
+
+  const pushToeicVocabPackToSm2 = (items: ToeicVocabFoundationItem[], packTitle: string) => {
+    if (!onAddFlashcardsDirect || items.length === 0) return;
+    const result = onAddFlashcardsDirect({
+      deckId: 'deck-toeic-foundation-v3',
+      deckTitle: 'TOEIC Nền tảng & Công sở (V3)',
+      deckDescription: 'Từ vựng cốt lõi Chặng 0 → 800+ đồng bộ trực tiếp sang lịch ôn SM-2.',
+      domain: activeSubject?.domain || 'language',
+      isLanguageDeck: true,
+      speechLang: 'en-US',
+      cards: items.map((item) => ({
+        front: item.word,
+        back: item.meaningVi,
+        ipa: item.ipa,
+        example: item.example,
+        tags: ['toeic-v3', packTitle, item.topic],
+      })),
+    });
+    playSuccessChime();
+    return result;
   };
 
   const handleResumeV3Lesson = (pointer: LastActiveLessonPointer) => {
@@ -3814,6 +3872,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
               initialTab={studioEntry}
               onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
               onPushVocabToSm2={pushToeicVocabToSm2}
+              onPushVocabPackToSm2={pushToeicVocabPackToSm2}
             />
           </React.Suspense>
         )}

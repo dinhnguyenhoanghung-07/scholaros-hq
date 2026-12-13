@@ -409,9 +409,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'ws-skills',
         group: 'Không gian học tập',
-        title: 'Phát triển kỹ năng',
-        description: 'Khu vực rèn kỹ năng mềm, tư duy, công cụ & bài tập thực hành tự cập nhật',
-        keywords: 'phat trien ky nang mem giao tiep thuyet trinh tu duy phan bien git linux skills',
+        title: 'Phát triển toàn diện',
+        description: '2 Phần (Kỹ năng & Kiến thức nền tảng) + Thử thách 7 ngày + Mục tiêu cá nhân',
+        keywords: 'phat trien toan dien ky nang kien thuc nen tang tu duy phan bien tai chinh triet hoc lich su tam ly kinh te thue skills',
         icon: Award,
         onSelect: go('skills'),
       },

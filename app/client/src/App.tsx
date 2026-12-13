@@ -350,13 +350,29 @@ type NavItemDef = {
   icon: React.FC<{ className?: string }>;
 };
 
+export interface DirectFlashcardInput {
+  deckId: string;
+  deckTitle: string;
+  deckDescription: string;
+  domain: DomainId;
+  isLanguageDeck?: boolean;
+  speechLang?: string;
+  cards: Array<{
+    front: string;
+    back: string;
+    ipa?: string;
+    example?: string;
+    tags?: string[];
+  }>;
+}
+
 const NAV_SECTIONS: Array<{ title: string; items: NavItemDef[] }> = [
   {
     title: 'HỌC TẬP CHÍNH',
     items: [
       { id: 'today', label: 'Trang chủ hôm nay', shortLabel: 'Hôm nay', icon: Compass },
       { id: 'subjects', label: 'Giáo trình & Lộ trình', shortLabel: 'Giáo trình', icon: GraduationCap },
-      { id: 'skills', label: 'Phát triển kỹ năng', shortLabel: 'Kỹ năng', icon: Award },
+      { id: 'skills', label: 'Phát triển toàn diện', shortLabel: 'Toàn diện', icon: Award },
       { id: 'tutor', label: 'Hỏi Em · Gia sư đồng hành', shortLabel: 'Hỏi Em', icon: MessageCircleHeart },
       { id: 'research', label: 'Nghiên cứu sâu · Deep Research', shortLabel: 'Nghiên cứu sâu', icon: Microscope },
       { id: 'voice', label: 'Luyện nói & Vấn đáp', shortLabel: 'Luyện nói & Vấn đáp', icon: Mic },
@@ -2549,6 +2565,95 @@ export default function App() {
     [buildMistakeFlashcard, data.cards, data.mistakes, displayCompanion, showToast]
   );
 
+  const handleAddFlashcardsDirect = useCallback(
+    (input: DirectFlashcardInput): { added: number; skippedDuplicates: number } => {
+      if (input.cards.length === 0) return { added: 0, skippedDuplicates: 0 };
+      const today = getTodayDateStr();
+
+      const existingFronts = new Set(
+        data.cards
+          .filter((c) => c.deckId === input.deckId)
+          .map((c) => c.front.trim().toLowerCase())
+      );
+      const batchSeen = new Set<string>();
+      let estimatedAdded = 0;
+      let estimatedDup = 0;
+      for (const c of input.cards) {
+        const key = c.front.trim().toLowerCase();
+        if (!key) continue;
+        if (existingFronts.has(key) || batchSeen.has(key)) {
+          estimatedDup += 1;
+        } else {
+          batchSeen.add(key);
+          estimatedAdded += 1;
+        }
+      }
+
+      setData((prev) => {
+        const deckExisting = new Set(
+          prev.cards
+            .filter((c) => c.deckId === input.deckId)
+            .map((c) => c.front.trim().toLowerCase())
+        );
+        const addedCards: Flashcard[] = [];
+        for (const item of input.cards) {
+          const norm = item.front.trim().toLowerCase();
+          if (!norm || deckExisting.has(norm)) continue;
+          deckExisting.add(norm);
+          addedCards.push({
+            id: createId('card'),
+            deckId: input.deckId,
+            front: item.front.trim(),
+            back: item.back.trim(),
+            ipa: item.ipa,
+            example: item.example,
+            tags: item.tags,
+            interval: 0,
+            easeFactor: 2.5,
+            repetitions: 0,
+            lapses: 0,
+            nextReview: today,
+          });
+        }
+
+        const hasDeck = prev.decks.some((d) => d.id === input.deckId);
+        const nextDecks: FlashcardDeck[] = hasDeck
+          ? prev.decks
+          : [
+              {
+                id: input.deckId,
+                title: input.deckTitle,
+                description: input.deckDescription,
+                domain: input.domain,
+                isLanguageDeck: Boolean(input.isLanguageDeck),
+                speechLang: input.speechLang || (input.isLanguageDeck ? 'en-US' : 'vi-VN'),
+                createdAt: today,
+              },
+              ...prev.decks,
+            ];
+
+        if (addedCards.length === 0 && hasDeck) return prev;
+        return {
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          decks: nextDecks,
+          cards: addedCards.length > 0 ? [...addedCards, ...prev.cards] : prev.cards,
+        };
+      });
+
+      if (estimatedAdded > 0) {
+        showToast(
+          `${displayCompanion} đã thêm ${estimatedAdded} thẻ mới vào "${input.deckTitle}" (giữ sạch Sổ lỗi sai) ✨`
+        );
+      } else if (estimatedDup > 0) {
+        showToast(`Toàn bộ ${estimatedDup} thẻ đã có sẵn trong "${input.deckTitle}" nên không bị trùng 👌`);
+      }
+
+      return { added: estimatedAdded, skippedDuplicates: estimatedDup };
+    },
+    [data.cards, displayCompanion, showToast]
+  );
+
   const jumpToMistakeFlashcards = useCallback(() => {
     setFlashcardInitialFilter('mistakes');
     setActiveTab('flashcards');
@@ -4671,6 +4776,7 @@ export default function App() {
               onActiveContextChange={setSubjectContext}
               onOpenStudyPackImporter={handleOpenStudyPackImporter}
               onSaveMistakesAndCreateFlashcards={handleSaveMistakesAndCreateFlashcards}
+              onAddFlashcardsDirect={handleAddFlashcardsDirect}
               onOpenMath3DStudio={(p) => handleOpenMath3DStudio(p)}
             />
           )}
@@ -4686,9 +4792,10 @@ export default function App() {
               onStartFocusForSkill={(skillName) => {
                 handleStartFocus25();
                 handleNavigateTab('focus');
-                showToast(`Bắt đầu phiên Focus 25p rèn kỹ năng "${skillName}" 🎯`);
+                showToast(`Bắt đầu phiên Focus 25p rèn "${skillName}" 🎯`);
               }}
               onOpenStudyPackImporter={() => handleOpenStudyPackImporter()}
+              onAddFlashcardsDirect={handleAddFlashcardsDirect}
             />
           )}
 
@@ -5190,7 +5297,7 @@ export default function App() {
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  { id: 'skills' as ActiveTab, label: 'Phát triển kỹ năng', icon: Award },
+                  { id: 'skills' as ActiveTab, label: 'Phát triển toàn diện', icon: Award },
                   { id: 'research' as ActiveTab, label: 'Nghiên cứu sâu', icon: Microscope },
                   { id: 'voice' as ActiveTab, label: 'Luyện nói & Vấn đáp', icon: Mic },
                   { id: 'notes' as ActiveTab, label: 'Sổ tay Tri thức', icon: BookOpen },

@@ -20,7 +20,7 @@ export interface ToeicListeningDrillItem {
   translationVi: string;
   paraphraseTrap: string;
   question: string;
-  options: [string, string, string, string];
+  options: string[];
   correctIndex: number;
   skillId: string;
   trapType: string;
@@ -29,10 +29,11 @@ export interface ToeicListeningDrillItem {
 export interface ToeicMiniTestQuestion {
   id: string;
   part: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  audioGroupId?: string;
   audioText?: string;
   passage?: string;
   prompt: string;
-  options: [string, string, string, string];
+  options: string[];
   correctIndex: number;
   explanation: string;
   skillId: string;

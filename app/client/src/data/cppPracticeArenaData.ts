@@ -1,4 +1,5 @@
 import { CodeTestCase } from '../types';
+import { CPP_B1_ARENA_PROBLEMS } from './cppPhaB1Data';
 
 export type CppArenaTopicId =
   | 'basics'
@@ -4242,4 +4243,5 @@ int main() {
 `,
     complexity: 'Thời gian $O(N)$, Bộ nhớ $O(1)$',
   },
+  ...CPP_B1_ARENA_PROBLEMS,
 ];

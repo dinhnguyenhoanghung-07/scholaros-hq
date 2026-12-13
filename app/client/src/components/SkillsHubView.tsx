@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Award,
+  BookOpen,
   CheckCircle2,
   Circle,
   Edit3,
@@ -20,15 +22,22 @@ import {
   SkillTrack,
   SubjectColorToken,
 } from '../types';
+import type { DirectFlashcardInput } from '../App';
 import {
   SKILL_CATEGORY_META,
   SKILL_STARTER_IDEAS,
   SkillStarterIdea,
-  loadSkillTracks,
+  loadSkillTracksSafe,
   saveSkillTracks,
 } from '../utils/skillsStorage';
 import { createId } from '../utils/helpers';
 import { playSoftTap, playSuccessChime } from '../utils/audio';
+
+const HolisticCurriculumView = lazy(() =>
+  import('./skills/HolisticCurriculumView').then((m) => ({
+    default: m.HolisticCurriculumView,
+  }))
+);
 
 export interface SkillsHubViewProps {
   userName: string;
@@ -36,6 +45,10 @@ export interface SkillsHubViewProps {
   onAskTutorForSkill: (prompt: string) => void;
   onStartFocusForSkill: (skillName: string) => void;
   onOpenStudyPackImporter?: () => void;
+  onAddFlashcardsDirect?: (input: DirectFlashcardInput) => {
+    added: number;
+    skippedDuplicates: number;
+  };
 }
 
 const COLOR_BADGE: Record<SubjectColorToken, string> = {
@@ -63,8 +76,12 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
   onAskTutorForSkill,
   onStartFocusForSkill,
   onOpenStudyPackImporter,
+  onAddFlashcardsDirect,
 }) => {
-  const [tracks, setTracks] = useState<SkillTrack[]>(() => loadSkillTracks());
+  const initialSafe = useMemo(() => loadSkillTracksSafe(), []);
+  const [tracks, setTracks] = useState<SkillTrack[]>(initialSafe.tracks);
+  const [corruptedRaw, setCorruptedRaw] = useState<string | null>(initialSafe.corruptedRaw);
+  const [hubMode, setHubMode] = useState<'curriculum' | 'personal'>('curriculum');
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | SkillCategory>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -83,8 +100,14 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
   const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
 
   useEffect(() => {
+    if (corruptedRaw) return;
     saveSkillTracks(tracks);
-  }, [tracks]);
+  }, [tracks, corruptedRaw]);
+
+  const handleResetCorruptedTracks = () => {
+    saveSkillTracks(tracks, { allowOverwriteCorruption: true });
+    setCorruptedRaw(null);
+  };
 
   const activeTrack = useMemo(
     () => tracks.find((t) => t.id === selectedSkillId) || null,
@@ -621,14 +644,14 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
           <p className="text-xs font-medium text-[#6B655E] dark:text-[#9B958C] flex items-center gap-1.5">
             <Award className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
-              Khu vực kỹ năng bổ trợ · {tracks.length} kỹ năng đang theo dõi
+              Phát triển toàn diện · 24 bài thực chiến &amp; {tracks.length} mục tiêu riêng
             </span>
           </p>
           <h1 className="text-2xl sm:text-3xl font-editorial font-medium tracking-tight text-[#1C1917] dark:text-[#F2EFE9]">
-            Phát triển kỹ năng của {(userName || 'anh').toLowerCase()}
+            Phát triển toàn diện cùng {(userName || 'anh').toLowerCase()}
           </h1>
           <p className="text-xs text-[#6B655E] dark:text-[#9B958C] max-w-2xl">
-            Không gian mở riêng tách khỏi giáo trình chính để anh cập nhật dần các kỹ năng mềm, tư duy và công cụ nghề nghiệp theo từng giai đoạn.
+            Gồm Phần 1 (Phát triển Kỹ năng sống &amp; hiệu suất) + Phần 2 (Kiến thức nền tảng sinh viên), đi kèm không gian mục tiêu cá nhân của riêng anh.
           </p>
         </div>
 
@@ -649,10 +672,86 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Thêm kỹ năng mới</span>
+            <span>Thêm mục tiêu riêng</span>
           </button>
         </div>
       </div>
+
+      {/* Mode Switcher: Curriculum vs Personal Tracks */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            playSoftTap();
+            setHubMode('curriculum');
+          }}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+            hubMode === 'curriculum'
+              ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+              : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#57534E] dark:text-[#C7C2BA] hover:border-amber-400'
+          }`}
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+          <span>🌱 Lộ trình Phát triển toàn diện (24 bài)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            playSoftTap();
+            setHubMode('personal');
+          }}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+            hubMode === 'personal'
+              ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+              : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#57534E] dark:text-[#C7C2BA] hover:border-indigo-400'
+          }`}
+        >
+          <Target className="w-3.5 h-3.5" />
+          <span>🎯 Mục tiêu cá nhân của anh ({tracks.length})</span>
+        </button>
+      </div>
+
+      {corruptedRaw && (
+        <div className="rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
+            <div className="space-y-1 text-xs">
+              <p className="font-semibold text-amber-950 dark:text-amber-100">
+                Phát hiện dữ liệu mục tiêu cá nhân cũ chưa đúng định dạng JSON
+              </p>
+              <p className="text-amber-900/80 dark:text-amber-200/80">
+                Hệ thống đã khóa tự động ghi đè để không làm mất dữ liệu cũ của anh. Anh có thể sao chép đoạn dữ liệu gốc rồi xác nhận tạo bản sao lưu &amp; khởi tạo lại danh sách.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleResetCorruptedTracks}
+            className="px-3.5 py-2 rounded-xl bg-amber-700 text-white text-xs font-semibold hover:bg-amber-800 shrink-0 cursor-pointer"
+          >
+            Lưu backup &amp; làm mới danh sách
+          </button>
+        </div>
+      )}
+
+      {hubMode === 'curriculum' ? (
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-6 text-xs text-[#6B655E] dark:text-[#9B958C]">
+              Đang tải lộ trình Phát triển toàn diện...
+            </div>
+          }
+        >
+          <HolisticCurriculumView
+            userName={userName}
+            companionName={companionName}
+            onAskTutorForSkill={onAskTutorForSkill}
+            onStartFocusForSkill={onStartFocusForSkill}
+            onAddFlashcardsDirect={onAddFlashcardsDirect}
+          />
+        </Suspense>
+      ) : (
+        <>
 
       {/* Real Summary Strip */}
       <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -872,6 +971,8 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
               );
             })}
           </div>
+        </>
+      )}
         </>
       )}
     </div>

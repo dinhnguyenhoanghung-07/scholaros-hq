@@ -1,4 +1,5 @@
 import { CurriculumLesson } from './curriculumData';
+import { CPP_B1_TRACE_SAMPLES } from './cppPhaB1Data';
 
 export interface TraceStepSample {
   lineNumber: number;
@@ -159,6 +160,7 @@ export const CPP_TRACE_SAMPLES: Record<string, TraceLessonSample> = {
       },
     ],
   },
+  ...CPP_B1_TRACE_SAMPLES,
 };
 
 export const CPP_V3_FOUNDATION_LESSONS: CurriculumLesson[] = [

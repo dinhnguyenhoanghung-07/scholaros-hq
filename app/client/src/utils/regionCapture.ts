@@ -6,7 +6,7 @@ const TAB_LABEL_MAP: Record<string, string> = {
   today: 'Trang chủ Hôm nay',
   tutor: 'Hỏi Em',
   subjects: 'Giáo trình',
-  skills: 'Phát triển kỹ năng',
+  skills: 'Phát triển toàn diện',
   research: 'Nghiên cứu sâu',
   voice: 'Luyện nói & Vấn đáp',
   notes: 'Sổ tay Tri thức',

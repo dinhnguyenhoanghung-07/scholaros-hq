@@ -36,6 +36,7 @@ export const BACKUP_STORAGE_KEYS = [
   'scholaros_mindmaps_v1',
   'scholaros_tutor_memory_v1',
   'scholaros_skills_hub_v1',
+  'scholaros_development_progress_v1',
   'scholaros_math3d_saved_v1',
   'scholaros_voice_practice_v1',
   'scholaros_pending_studypack_notes_v1',

@@ -6,12 +6,14 @@ import {
   CPP_V2_EXTRA_LESSONS,
 } from './cppCurriculumV2Expansion';
 import { CPP_V3_FOUNDATION_LESSONS } from './cppV3FoundationData';
+import { CPP_B1_LESSONS } from './cppPhaB1Data';
 import { TOEIC_CURRICULUM_LESSONS } from './toeicCurriculumData';
 import {
   TOEIC_LESSON_EXTRA_MCQS,
   TOEIC_STAGE_CHECKPOINT_LESSONS,
 } from './toeicCurriculumV2Expansion';
 import { TOEIC_V3_FOUNDATION_LESSONS } from './toeicV3FoundationData';
+import { TOEIC_B1_BRIDGE_LESSONS } from './toeicPhaB1BridgeLessons';
 import {
   SELF01_CURRICULUM_LESSONS,
   WEB202_CURRICULUM_LESSONS,
@@ -179,12 +181,16 @@ const TOEIC_LESSONS_EXPANDED: CurriculumLesson[] = TOEIC_CURRICULUM_LESSONS.map(
 
 const ALL_CPP_ORDERED_LESSONS: CurriculumLesson[] = [
   ...CPP_V3_FOUNDATION_LESSONS,
+  ...CPP_B1_LESSONS,
   ...CPP_LESSONS_WITH_QUIZZES,
   ...CPP_V2_EXTRA_LESSONS,
 ].sort((a, b) => a.order - b.order);
 
 const TOEIC_BY_CHAPTER_ORDERED: CurriculumLesson[] = (() => {
-  const result: CurriculumLesson[] = [...TOEIC_V3_FOUNDATION_LESSONS];
+  const result: CurriculumLesson[] = [
+    ...TOEIC_V3_FOUNDATION_LESSONS,
+    ...TOEIC_B1_BRIDGE_LESSONS,
+  ].sort((a, b) => a.order - b.order);
   const chapterOrder = ['toeic-ch1', 'toeic-ch2', 'toeic-ch3', 'toeic-ch4'];
   for (const chId of chapterOrder) {
     const base = TOEIC_LESSONS_EXPANDED.filter((l) => l.chapterId === chId).sort(

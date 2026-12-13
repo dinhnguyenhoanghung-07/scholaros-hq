@@ -1,6 +1,7 @@
 import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BookOpen,
   CheckCircle2,
   Clock,
   Eye,
@@ -19,6 +20,9 @@ import {
   TOEIC_V3_FOUNDATION_VOCAB,
   ToeicVocabFoundationItem,
 } from '../../data/toeicV3FoundationData';
+import type { ToeicListeningB1Set } from '../../data/toeicPhaB1ListeningData';
+import type { ToeicVocabPack } from '../../data/toeicPhaB1VocabData';
+import type { ToeicCatalogTest, ToeicReadingPracticeItem } from '../../data/toeicPhaB1TestsData';
 import {
   buildCloze,
   type DictationScoreResult,
@@ -33,13 +37,39 @@ import {
 import { playSoftTap, playSuccessChime } from '../../utils/audio';
 import { AskTrapButton, buildTrapPrompt } from '../learning/AskTrapButton';
 
-export type StudioTab = 'learn' | 'dictation' | 'exam';
+export type StudioTab = 'learn' | 'dictation' | 'reading' | 'exam';
 
 function secondsUntil(endsAt: number) {
   return Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
 }
 
 const MINITEST_DRAFT_KEY = 'scholaros_toeic_minitest_01_v3';
+
+function draftKeyForTest(testId: string): string {
+  return testId === TOEIC_MINI_TEST_01.id
+    ? MINITEST_DRAFT_KEY
+    : `scholaros_toeic_test_draft_${testId}_v3`;
+}
+
+function loadDraftForTest(testId: string): MiniTestSessionDraft | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(draftKeyForTest(testId));
+    if (!raw) return null;
+    const draft = JSON.parse(raw) as MiniTestSessionDraft;
+    if (
+      !Number.isFinite(draft.endsAt) ||
+      typeof draft.submitted !== 'boolean' ||
+      !draft.answers ||
+      typeof draft.answers !== 'object'
+    ) {
+      return null;
+    }
+    return draft;
+  } catch {
+    return null;
+  }
+}
 
 interface MiniTestSessionDraft {
   endsAt: number;
@@ -48,55 +78,196 @@ interface MiniTestSessionDraft {
   played?: Record<string, boolean>;
 }
 
+const FALLBACK_LISTENING_SETS: ToeicListeningB1Set[] = TOEIC_LISTENING_DRILLS.map((d) => ({
+  id: d.id,
+  part: d.part,
+  title: d.title,
+  accentHint: d.accentHint,
+  audioText: d.audioText,
+  audioUrl: d.audioUrl,
+  clozeKeywords: d.clozeKeywords,
+  translationVi: d.translationVi,
+  paraphraseTrap: d.paraphraseTrap,
+  questions: [
+    {
+      id: `${d.id}-q1`,
+      prompt: d.question,
+      options: d.options,
+      correctIndex: d.correctIndex,
+      explanation: d.paraphraseTrap,
+      skillId: d.skillId,
+      trapType: d.trapType,
+    },
+  ],
+}));
+
+const FALLBACK_VOCAB_PACKS: ToeicVocabPack[] = [
+  {
+    id: 'pack-1-office-core',
+    order: 1,
+    title: 'Pack 1 · Công sở cốt lõi (Pha A)',
+    subtitle: 'Đang nạp đầy đủ 8 Pack (144 từ)...',
+    topic: 'Văn phòng',
+    words: TOEIC_V3_FOUNDATION_VOCAB,
+  },
+];
+
+const FALLBACK_CATALOG: ToeicCatalogTest[] = [
+  {
+    id: TOEIC_MINI_TEST_01.id,
+    title: TOEIC_MINI_TEST_01.title,
+    subtitle: 'Bài kiểm tra nhanh 14 câu (10 phút)',
+    badge: 'Diagnostic · 14 câu',
+    durationSeconds: TOEIC_MINI_TEST_01.durationSeconds,
+    questions: TOEIC_MINI_TEST_01.questions,
+  },
+];
+
 export interface ToeicListeningStudioProps {
   initialTab?: StudioTab;
   onAskTutor: (prompt: string) => void;
   onPushVocabToSm2?: (item: ToeicVocabFoundationItem) => void;
+  onPushVocabPackToSm2?: (
+    items: ToeicVocabFoundationItem[],
+    packTitle: string
+  ) => { added: number; skippedDuplicates: number } | void;
 }
 
 export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   initialTab = 'learn',
   onAskTutor,
   onPushVocabToSm2,
+  onPushVocabPackToSm2,
 }) => {
   const [studioTab, setStudioTab] = useState<StudioTab>(initialTab);
-  const [drillIdx, setDrillIdx] = useState(0);
+
+  // Dynamically loaded B1 packs (keeps initial JS <= 400 kB gzip)
+  const [listeningSets, setListeningSets] = useState<ToeicListeningB1Set[]>(FALLBACK_LISTENING_SETS);
+  const [vocabPacks, setVocabPacks] = useState<ToeicVocabPack[]>(FALLBACK_VOCAB_PACKS);
+  const [readingBank, setReadingBank] = useState<ToeicReadingPracticeItem[]>([]);
+  const [testCatalog, setTestCatalog] = useState<ToeicCatalogTest[]>(FALLBACK_CATALOG);
+  const [b1Loaded, setB1Loaded] = useState(false);
+
+  // Listening & Dictation state
+  const [listeningPartFilter, setListeningPartFilter] = useState<'all' | 1 | 2 | 3 | 4>('all');
+  const [selectedSetId, setSelectedSetId] = useState<string>(FALLBACK_LISTENING_SETS[0].id);
   const [rate, setRate] = useState<0.8 | 1.0 | 1.2>(1.0);
   const [showTranscript, setShowTranscript] = useState(false);
-  const [learnPicked, setLearnPicked] = useState<number | null>(null);
+  const [learnPickedByQ, setLearnPickedByQ] = useState<Record<string, number>>({});
   const [clozeMode, setClozeMode] = useState(true);
   const [dictationInput, setDictationInput] = useState('');
   const [dictationResult, setDictationResult] = useState<DictationScoreResult | null>(null);
+
+  // Vocab pack state
+  const [selectedPackId, setSelectedPackId] = useState<string>(FALLBACK_VOCAB_PACKS[0].id);
+  const [pushedVocabIds, setPushedVocabIds] = useState<Record<string, boolean>>({});
+  const [packPushFeedback, setPackPushFeedback] = useState<string | null>(null);
+
+  // Reading Practice state (75 questions)
+  const [readingPartFilter, setReadingPartFilter] = useState<'all' | 5 | 6 | 7>('all');
+  const [readingIdx, setReadingIdx] = useState(0);
+  const [readingPicked, setReadingPicked] = useState<Record<string, number>>({});
+
+  // Audio state
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoiceUri, setSelectedVoiceUri] = useState<string>('');
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
-  const [pushedVocabIds, setPushedVocabIds] = useState<Record<string, boolean>>({});
   const [v3Snapshot, setV3Snapshot] = useState(() => loadProgressV3State());
 
-  // Exam Mini-Test state (persisted endsAt survives reload)
-  const [miniTestSession, setMiniTestSession] = useState<MiniTestSessionDraft | null>(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      const raw = window.localStorage.getItem(MINITEST_DRAFT_KEY);
-      if (!raw) return null;
-      const draft = JSON.parse(raw) as MiniTestSessionDraft;
-      if (!Number.isFinite(draft.endsAt) || typeof draft.submitted !== 'boolean' ||
-          !draft.answers || typeof draft.answers !== 'object') return null;
-      return draft;
-    } catch {
-      return null;
-    }
-  });
+  // Exam Catalog state (4 tests)
+  const [selectedTestId, setSelectedTestId] = useState<string>(TOEIC_MINI_TEST_01.id);
+  const [miniTestSession, setMiniTestSession] = useState<MiniTestSessionDraft | null>(() =>
+    loadDraftForTest(TOEIC_MINI_TEST_01.id)
+  );
   const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
   const [reviewWrong, setReviewWrong] = useState(false);
   const submittedRef = useRef(false);
   const unmountedRef = useRef(false);
 
-  const curDrill = TOEIC_LISTENING_DRILLS[drillIdx] || TOEIC_LISTENING_DRILLS[0];
-  const cloze = useMemo(() => buildCloze(curDrill.audioText, curDrill.clozeKeywords), [curDrill]);
-  const dictationTarget = clozeMode ? cloze.target : curDrill.audioText;
+  // Lazy-load B1 data modules cleanly
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      import('../../data/toeicPhaB1ListeningData'),
+      import('../../data/toeicPhaB1VocabData'),
+      import('../../data/toeicPhaB1TestsData'),
+    ])
+      .then(([listenMod, vocabMod, testMod]) => {
+        if (!active) return;
+        if (listenMod.TOEIC_B1_LISTENING_SETS.length > 0) {
+          setListeningSets(listenMod.TOEIC_B1_LISTENING_SETS);
+          setSelectedSetId((prev) =>
+            listenMod.TOEIC_B1_LISTENING_SETS.some((s) => s.id === prev)
+              ? prev
+              : listenMod.TOEIC_B1_LISTENING_SETS[0].id
+          );
+        }
+        if (vocabMod.TOEIC_B1_VOCAB_PACKS.length > 0) {
+          setVocabPacks(vocabMod.TOEIC_B1_VOCAB_PACKS);
+          setSelectedPackId((prev) =>
+            vocabMod.TOEIC_B1_VOCAB_PACKS.some((p) => p.id === prev)
+              ? prev
+              : vocabMod.TOEIC_B1_VOCAB_PACKS[0].id
+          );
+        }
+        setReadingBank(testMod.TOEIC_B1_READING_BANK);
+        if (testMod.TOEIC_MINI_TEST_CATALOG.length > 0) {
+          setTestCatalog(testMod.TOEIC_MINI_TEST_CATALOG);
+        }
+        setB1Loaded(true);
+      })
+      .catch(() => {
+        if (active) setB1Loaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filteredListeningSets = useMemo(() => {
+    if (listeningPartFilter === 'all') return listeningSets;
+    return listeningSets.filter((s) => s.part === listeningPartFilter);
+  }, [listeningSets, listeningPartFilter]);
+
+  const curSet = useMemo(
+    () =>
+      filteredListeningSets.find((s) => s.id === selectedSetId) ||
+      filteredListeningSets[0] ||
+      listeningSets[0],
+    [filteredListeningSets, selectedSetId, listeningSets]
+  );
+
+  const cloze = useMemo(
+    () => buildCloze(curSet.audioText, curSet.clozeKeywords),
+    [curSet]
+  );
+  const dictationTarget = clozeMode ? cloze.target : curSet.audioText;
   const speechSupported = toeicAudioController.hasWebSpeechSupport();
+
+  const activePack = useMemo(
+    () => vocabPacks.find((p) => p.id === selectedPackId) || vocabPacks[0],
+    [vocabPacks, selectedPackId]
+  );
+
+  const filteredReading = useMemo(() => {
+    if (readingPartFilter === 'all') return readingBank;
+    return readingBank.filter((q) => q.part === readingPartFilter);
+  }, [readingBank, readingPartFilter]);
+
+  const curReading = filteredReading[readingIdx] || filteredReading[0] || null;
+  const solvedReadingCount = useMemo(
+    () =>
+      readingBank.filter(
+        (q) => typeof readingPicked[q.id] === 'number' && readingPicked[q.id] === q.correctIndex
+      ).length,
+    [readingBank, readingPicked]
+  );
+
+  const activeTest = useMemo(
+    () => testCatalog.find((t) => t.id === selectedTestId) || testCatalog[0],
+    [testCatalog, selectedTestId]
+  );
 
   // Single Audio Controller subscription + cleanup on unmount
   useEffect(() => {
@@ -111,9 +282,11 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
       const list = toeicAudioController.getEnglishVoices();
       setVoices(list);
       if (list.length > 0) {
-        setSelectedVoiceUri((prev) => list.some((v) => v.voiceURI === prev)
-          ? prev
-          : (list.find((v) => /^en[-_](US|GB)$/i.test(v.lang)) ?? list[0]).voiceURI);
+        setSelectedVoiceUri((prev) =>
+          list.some((v) => v.voiceURI === prev)
+            ? prev
+            : (list.find((v) => /^en[-_](US|GB)$/i.test(v.lang)) ?? list[0]).voiceURI
+        );
       }
     };
     loadVoices();
@@ -131,21 +304,22 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     };
   }, [speechSupported]);
 
-  // Persist Mini-Test session
+  // Persist active Mini-Test session
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const key = draftKeyForTest(activeTest.id);
     try {
       if (miniTestSession) {
-        window.localStorage.setItem(MINITEST_DRAFT_KEY, JSON.stringify(miniTestSession));
+        window.localStorage.setItem(key, JSON.stringify(miniTestSession));
       } else {
-        window.localStorage.removeItem(MINITEST_DRAFT_KEY);
+        window.localStorage.removeItem(key);
       }
     } catch {
       // Ignore quota
     }
-  }, [miniTestSession]);
+  }, [miniTestSession, activeTest.id]);
 
-  // Keep the deadline stable while reading the latest answers on auto-submit.
+  // Keep deadline stable while reading latest answers on timeout
   const submitOnTimeout = useEffectEvent(() => handleSubmitMiniTest());
   useEffect(() => {
     if (!miniTestSession || miniTestSession.submitted) {
@@ -164,7 +338,12 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     return () => window.clearInterval(id);
   }, [miniTestSession?.endsAt, miniTestSession?.submitted]);
 
-  const playSentence = (text: string, speed: number, audioUrl?: string, onFailure?: () => void) => {
+  const playSentence = (
+    text: string,
+    speed: number,
+    audioUrl?: string,
+    onFailure?: () => void
+  ) => {
     setAudioError(null);
     toeicAudioController.play({
       text,
@@ -178,24 +357,26 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     });
   };
 
-  const learnContext = (answer: number) => ({
-    questionId: curDrill.id,
-    skillId: curDrill.skillId,
-    trapType: curDrill.trapType,
-    prompt: `[Listening P${curDrill.part}] ${curDrill.audioText} ${curDrill.question}`,
-    wrongAnswer: curDrill.options[answer],
-    correctAnswer: curDrill.options[curDrill.correctIndex],
-    explanation: curDrill.paraphraseTrap,
-  });
+  const handleSelectTestCatalog = (testId: string) => {
+    if (testId === selectedTestId) return;
+    playSoftTap();
+    toeicAudioController.stop();
+    submittedRef.current = false;
+    setReviewWrong(false);
+    setSelectedTestId(testId);
+    setMiniTestSession(loadDraftForTest(testId));
+  };
 
   const dictationContext = {
-    questionId: curDrill.id,
-    skillId: curDrill.skillId,
-    trapType: curDrill.trapType,
-    prompt: clozeMode ? `[Cloze] ${cloze.prompt}` : `[Dictation P${curDrill.part}] ${curDrill.title}`,
+    questionId: curSet.id,
+    skillId: curSet.questions[0]?.skillId || `toeic.part${curSet.part}.dictation`,
+    trapType: curSet.questions[0]?.trapType || 'listening-dictation',
+    prompt: clozeMode
+      ? `[Cloze] ${cloze.prompt}`
+      : `[Dictation P${curSet.part}] ${curSet.title}`,
     wrongAnswer: dictationInput.trim(),
     correctAnswer: dictationTarget,
-    explanation: `${curDrill.translationVi} — Bẫy: ${curDrill.paraphraseTrap}`,
+    explanation: `${curSet.translationVi} — Bẫy: ${curSet.paraphraseTrap}`,
   };
 
   const handleGradeDictation = () => {
@@ -205,10 +386,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     const curState = loadProgressV3State();
     if (res.accuracyPercent >= 80) {
       playSuccessChime();
-      // Guided practice does not certify a full transcription.
       if (clozeMode) return;
       const passed = Array.from(
-        new Set([...curState.toeicAnalytics.dictationPassedIds, curDrill.id])
+        new Set([...curState.toeicAnalytics.dictationPassedIds, curSet.id])
       );
       const next = {
         ...curState,
@@ -237,7 +417,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     submittedRef.current = false;
     setReviewWrong(false);
     setMiniTestSession({
-      endsAt: Date.now() + TOEIC_MINI_TEST_01.durationSeconds * 1000,
+      endsAt: Date.now() + activeTest.durationSeconds * 1000,
       answers: {},
       submitted: false,
     });
@@ -253,7 +433,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     const curState = loadProgressV3State();
     let nextBank = curState.mistakeBank;
 
-    for (const q of TOEIC_MINI_TEST_01.questions) {
+    for (const q of activeTest.questions) {
       const picked = miniTestSession.answers[q.id];
       const isRight = picked === q.correctIndex;
       if (isRight) correctCount += 1;
@@ -292,11 +472,14 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
         ...curState.toeicAnalytics,
         miniTestHistory: [
           {
-            id: `mt-${Date.now()}`,
+            id: `${activeTest.id}-${Date.now()}`,
             completedAt: new Date().toISOString(),
-            durationSeconds: Math.max(0, TOEIC_MINI_TEST_01.durationSeconds - secondsUntil(miniTestSession.endsAt)),
+            durationSeconds: Math.max(
+              0,
+              activeTest.durationSeconds - secondsUntil(miniTestSession.endsAt)
+            ),
             correctCount,
-            totalCount: TOEIC_MINI_TEST_01.questions.length,
+            totalCount: activeTest.questions.length,
             partBreakdown,
           },
           ...curState.toeicAnalytics.miniTestHistory,
@@ -308,7 +491,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     playSuccessChime();
   };
 
-  const wrongQuestions = TOEIC_MINI_TEST_01.questions.filter(
+  const wrongQuestions = activeTest.questions.filter(
     (q) => miniTestSession?.answers[q.id] !== q.correctIndex
   );
   const latestMock = v3Snapshot.toeicAnalytics.miniTestHistory[0] || null;
@@ -326,19 +509,20 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
           <div>
             <h3 className="text-base font-editorial font-semibold text-[#1C1917] dark:text-[#F2EFE9] inline-flex items-center gap-2">
               <Headphones className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>TOEIC Listening Studio &amp; Mini-Test (V3)</span>
+              <span>TOEIC Listening &amp; Practice Studio (V3 Pha B1)</span>
             </h3>
             <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
-              Học chậm, nghe chép hoặc làm Mini-Test để khám phá điểm mạnh của bạn trên Radar 7 Part.
+              30 bài nghe 48 câu (Part 2 chuẩn 3 đáp án A/B/C, Part 3–4 ghép 3 câu/audio), 144 từ vựng (8 Pack SM-2), 75 câu Reading &amp; 4 đề Mini-Test.
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312]">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312]">
             {(
               [
                 { id: 'learn', label: '1. Learn Mode' },
                 { id: 'dictation', label: '2. Dictation' },
-                { id: 'exam', label: '3. Exam & Mini-Test' },
+                { id: 'reading', label: '3. Reading (75)' },
+                { id: 'exam', label: '4. Exam Catalog' },
               ] as const
             ).map((tab) => (
               <button
@@ -386,9 +570,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
             )}
           </div>
 
-          {voices.some((v) => /^en[-_](US|GB)$/i.test(v.lang)) && (
-            <span className="text-stone-600 dark:text-stone-300">
-              Thử giọng en-US hoặc en-GB có nhãn Natural nếu trình duyệt hỗ trợ để nghe tự nhiên hơn.
+          {!b1Loaded && (
+            <span className="text-[11px] text-emerald-700 dark:text-emerald-300">
+              Đang nạp gói dữ liệu TOEIC B1...
             </span>
           )}
 
@@ -414,28 +598,69 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
         {/* TAB 1 & TAB 2: LEARN & DICTATION */}
         {(studioTab === 'learn' || studioTab === 'dictation') && (
           <div className="space-y-4">
+            {/* Part Filter */}
             <div className="flex flex-wrap items-center gap-1.5">
-              {TOEIC_LISTENING_DRILLS.map((d, i) => (
+              {(
+                [
+                  { id: 'all', label: `Tất cả (${listeningSets.length} bài)` },
+                  { id: 1, label: 'Part 1 (6)' },
+                  { id: 2, label: 'Part 2 · 3 đáp án (15)' },
+                  { id: 3, label: 'Part 3 · 3 câu/audio (5)' },
+                  { id: 4, label: 'Part 4 · 3 câu/audio (4)' },
+                ] as const
+              ).map((pf) => (
                 <button
-                  key={d.id}
+                  key={String(pf.id)}
+                  type="button"
+                  onClick={() => {
+                    playSoftTap();
+                    toeicAudioController.stop();
+                    setListeningPartFilter(pf.id);
+                    const nextList =
+                      pf.id === 'all'
+                        ? listeningSets
+                        : listeningSets.filter((s) => s.part === pf.id);
+                    if (nextList[0]) {
+                      setSelectedSetId(nextList[0].id);
+                      setShowTranscript(false);
+                      setDictationInput('');
+                      setDictationResult(null);
+                    }
+                  }}
+                  className={`px-3 py-1 rounded-full border text-[11px] font-semibold cursor-pointer ${
+                    listeningPartFilter === pf.id
+                      ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                      : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C]'
+                  }`}
+                >
+                  {pf.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Set selector pills */}
+            <div className="flex flex-wrap items-center gap-1.5 max-h-28 overflow-y-auto pr-1">
+              {filteredListeningSets.map((s, i) => (
+                <button
+                  key={s.id}
                   type="button"
                   onClick={() => {
                     playSoftTap();
                     toeicAudioController.stop();
                     setAudioError(null);
-                    setDrillIdx(i);
-                    setLearnPicked(null);
+                    setSelectedSetId(s.id);
                     setShowTranscript(false);
                     setDictationInput('');
                     setDictationResult(null);
                   }}
-                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
-                    drillIdx === i
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer ${
+                    curSet.id === s.id
                       ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
                       : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C]'
                   }`}
                 >
-                  Part {d.part} · Câu {i + 1}
+                  P{s.part} · Bài {i + 1}
+                  {s.questions.length > 1 ? ` (${s.questions.length} câu)` : ''}
                 </button>
               ))}
             </div>
@@ -444,10 +669,14 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                    {curDrill.title} · {curDrill.accentHint}
+                    {curSet.title} · {curSet.accentHint} · {curSet.questions.length} câu hỏi
                   </span>
                   <p className="text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9] mt-0.5">
-                    {studioTab === 'learn' ? curDrill.question : 'Nghe và gõ lại nguyên văn câu tiếng Anh:'}
+                    {studioTab === 'learn'
+                      ? curSet.questions.length > 1
+                        ? 'Nghe 1 đoạn hội thoại/bài nói chung rồi trả lời cả 3 câu bên dưới:'
+                        : curSet.questions[0]?.prompt
+                      : 'Nghe và gõ lại nguyên văn / từ khóa vừa nghe:'}
                   </p>
                 </div>
 
@@ -468,76 +697,118 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                   ))}
                   <button
                     type="button"
-                    onClick={() => playSentence(curDrill.audioText, rate, curDrill.audioUrl)}
+                    onClick={() => playSentence(curSet.audioText, rate, curSet.audioUrl)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Phát câu nghe</span>
+                    <span>Phát đoạn nghe</span>
                   </button>
                 </div>
               </div>
 
               {studioTab === 'learn' ? (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {curDrill.options.map((opt, idx) => {
-                      const picked = learnPicked === idx;
-                      const isRight = idx === curDrill.correctIndex;
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => {
-                            setLearnPicked(idx);
-                            if (isRight) {
-                              playSuccessChime();
-                            } else {
-                              playSoftTap();
-                              const cur = loadProgressV3State();
-                              const nextBank = upsertMistakeRecordV3(cur.mistakeBank, {
-                                subject: 'toeic',
-                                ...learnContext(idx),
-                              });
-                              const next = { ...cur, mistakeBank: nextBank };
-                              saveProgressV3State(next);
-                              setV3Snapshot(next);
-                            }
-                          }}
-                          className={`px-3 py-2 rounded-lg border text-left text-xs cursor-pointer transition-colors ${
-                            picked
-                              ? isRight
-                                ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100 font-semibold'
-                                : 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-100'
-                              : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9]'
-                          }`}
-                        >
-                          {String.fromCharCode(65 + idx)}. {opt}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="space-y-4">
+                  {curSet.questions.map((qItem, qIdx) => {
+                    const pickedVal = learnPickedByQ[qItem.id] ?? null;
+                    const qContext = (ans: number) => ({
+                      questionId: qItem.id,
+                      skillId: qItem.skillId,
+                      trapType: qItem.trapType,
+                      prompt: `[Listening P${curSet.part}] ${curSet.audioText} | ${qItem.prompt}`,
+                      wrongAnswer: qItem.options[ans] ?? 'Chưa chọn',
+                      correctAnswer: qItem.options[qItem.correctIndex],
+                      explanation: qItem.explanation,
+                    });
+                    return (
+                      <div
+                        key={qItem.id}
+                        className="p-3 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] space-y-2.5"
+                      >
+                        {curSet.questions.length > 1 && (
+                          <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                            Câu {qIdx + 1}/{curSet.questions.length}: {qItem.prompt}
+                          </p>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {qItem.options.map((opt, idx) => {
+                            const picked = pickedVal === idx;
+                            const isRight = idx === qItem.correctIndex;
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => {
+                                  setLearnPickedByQ((prev) => ({ ...prev, [qItem.id]: idx }));
+                                  if (isRight) {
+                                    playSuccessChime();
+                                  } else {
+                                    playSoftTap();
+                                    const cur = loadProgressV3State();
+                                    const nextBank = upsertMistakeRecordV3(cur.mistakeBank, {
+                                      subject: 'toeic',
+                                      ...qContext(idx),
+                                    });
+                                    const next = { ...cur, mistakeBank: nextBank };
+                                    saveProgressV3State(next);
+                                    setV3Snapshot(next);
+                                  }
+                                }}
+                                className={`p-2.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
+                                  pickedVal !== null
+                                    ? isRight
+                                      ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100 font-medium'
+                                      : picked
+                                        ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200'
+                                        : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] opacity-70'
+                                    : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] hover:border-emerald-400'
+                                }`}
+                              >
+                                {String.fromCharCode(65 + idx)}. {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {pickedVal !== null && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#57534E] dark:text-[#C7C2BA]">
+                            <span>💡 {qItem.explanation}</span>
+                            {pickedVal !== qItem.correctIndex && (
+                              <AskTrapButton
+                                onAsk={() => onAskTutor(buildTrapPrompt(qContext(pickedVal)))}
+                              />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
 
                   <button
                     type="button"
                     onClick={() => setShowTranscript((v) => !v)}
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer"
                   >
-                    {showTranscript ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    <span>{showTranscript ? 'Ẩn Transcript & Bẫy Paraphrase' : 'Hiện Transcript & Bẫy Paraphrase'}</span>
+                    {showTranscript ? (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {showTranscript
+                        ? 'Ẩn Transcript & Bẫy Paraphrase'
+                        : 'Hiện Transcript & Bẫy Paraphrase'}
+                    </span>
                   </button>
-
-                  {learnPicked !== null && learnPicked !== curDrill.correctIndex && (
-                    <AskTrapButton onAsk={() => onAskTutor(buildTrapPrompt(learnContext(learnPicked)))} />
-                  )}
 
                   {showTranscript && (
                     <div className="p-3 rounded-lg border border-indigo-200 dark:border-indigo-800/60 bg-[#FFFFFF] dark:bg-[#1C1B19] space-y-1.5 text-xs">
                       <p className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                        “{curDrill.audioText}”
+                        “{curSet.audioText}”
                       </p>
-                      <p className="text-[#57534E] dark:text-[#C7C2BA]">Dịch: {curDrill.translationVi}</p>
+                      <p className="text-[#57534E] dark:text-[#C7C2BA]">
+                        Dịch: {curSet.translationVi}
+                      </p>
                       <p className="text-amber-800 dark:text-amber-300 font-medium">
-                        🎯 {curDrill.paraphraseTrap}
+                        🎯 {curSet.paraphraseTrap}
                       </p>
                     </div>
                   )}
@@ -565,7 +836,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                   {clozeMode && (
                     <div className="space-y-1 text-sm">
                       <p lang="en">{cloze.prompt}</p>
-                      <p className="text-xs">Nghe rồi gõ {cloze.count} từ còn thiếu theo thứ tự, cách nhau bằng dấu cách.</p>
+                      <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
+                        Nghe rồi gõ {cloze.count} từ còn thiếu theo thứ tự, cách nhau bằng dấu cách.
+                      </p>
                     </div>
                   )}
                   <textarea
@@ -577,7 +850,11 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                       setDictationInput(e.target.value);
                       setDictationResult(null);
                     }}
-                    placeholder={clozeMode ? 'Nhập các từ khóa…' : 'Gõ cả câu, có thể bỏ qua dấu câu và chữ hoa…'}
+                    placeholder={
+                      clozeMode
+                        ? 'Nhập các từ khóa…'
+                        : 'Gõ cả câu, có thể bỏ qua dấu câu và chữ hoa…'
+                    }
                     className="w-full px-3 py-2 text-xs rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9]"
                   />
                   <div className="flex flex-wrap items-center gap-2">
@@ -594,7 +871,8 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                   {dictationResult && (
                     <div className="p-3 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] space-y-2 text-xs">
                       <p className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                        Khớp đúng theo thứ tự: {dictationResult.matchedCount}/{dictationResult.totalWords} từ ({dictationResult.accuracyPercent}%)
+                        Khớp đúng theo thứ tự: {dictationResult.matchedCount}/
+                        {dictationResult.totalWords} từ ({dictationResult.accuracyPercent}%)
                       </p>
                       <div className="flex flex-wrap gap-1">
                         {dictationResult.tokenStatuses.map((tok, tIdx) => (
@@ -610,21 +888,84 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                           </span>
                         ))}
                       </div>
-                      <p className="text-[#57534E] dark:text-[#C7C2BA]">Dịch: {curDrill.translationVi}</p>
-                      <AskTrapButton onAsk={() => onAskTutor(buildTrapPrompt(dictationContext))} />
+                      <p className="text-[#57534E] dark:text-[#C7C2BA]">
+                        Dịch: {curSet.translationVi}
+                      </p>
+                      <AskTrapButton
+                        onAsk={() => onAskTutor(buildTrapPrompt(dictationContext))}
+                      />
                     </div>
                   )}
                 </div>
               )}
             </div>
 
-            {/* Survival Vocabulary Quick Push to SM-2 */}
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                Bộ 16 từ vựng công sở cốt lõi Chặng 0 (Nghe & Đẩy SM-2 1 chạm):
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                {TOEIC_V3_FOUNDATION_VOCAB.map((v) => {
+            {/* 8 Vocab Packs (144 words) -> Direct SM-2 (never pollutes Mistake Bank) */}
+            <div className="space-y-3 pt-2 border-t border-[#EFECE6] dark:border-[#2A2825]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                    Kho {vocabPacks.length} Pack Từ vựng TOEIC ({vocabPacks.reduce((s, p) => s + p.words.length, 0)} từ) · Đẩy thẳng vào SM-2
+                  </p>
+                  <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">
+                    {activePack.subtitle}
+                  </p>
+                </div>
+                {onPushVocabPackToSm2 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = onPushVocabPackToSm2(activePack.words, activePack.title);
+                      if (res) {
+                        setPackPushFeedback(
+                          `Đã đồng bộ ${activePack.title}: +${res.added} thẻ mới (${res.skippedDuplicates} đã có trong SM-2).`
+                        );
+                      } else {
+                        setPackPushFeedback(
+                          `Đã đồng bộ ${activePack.words.length} từ của ${activePack.title} sang SM-2!`
+                        );
+                      }
+                      const nextFlags: Record<string, boolean> = {};
+                      for (const w of activePack.words) nextFlags[w.id] = true;
+                      setPushedVocabIds((prev) => ({ ...prev, ...nextFlags }));
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>+ Đẩy cả {activePack.words.length} từ vào SM-2</span>
+                  </button>
+                )}
+              </div>
+
+              {packPushFeedback && (
+                <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  ✓ {packPushFeedback}
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-1.5">
+                {vocabPacks.map((pack) => (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    onClick={() => {
+                      playSoftTap();
+                      setSelectedPackId(pack.id);
+                      setPackPushFeedback(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                      activePack.id === pack.id
+                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 font-semibold'
+                        : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C]'
+                    }`}
+                  >
+                    Pack {pack.order}: {pack.topic} ({pack.words.length})
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {activePack.words.map((v) => {
                   const pushed = Boolean(pushedVocabIds[v.id]);
                   return (
                     <div
@@ -632,7 +973,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                       className="p-2.5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] space-y-1 text-xs"
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">{v.word}</span>
+                        <span className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                          {v.word}
+                        </span>
                         <button
                           type="button"
                           onClick={() => playSentence(`${v.word}. ${v.example}`, 0.95)}
@@ -642,8 +985,12 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                           <Volume2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <p className="text-[10.5px] font-mono text-[#6B655E] dark:text-[#9B958C]">{v.ipa}</p>
-                      <p className="text-[11px] text-[#292524] dark:text-[#E5E0D8]">{v.meaningVi}</p>
+                      <p className="text-[10.5px] font-mono text-[#6B655E] dark:text-[#9B958C]">
+                        {v.ipa}
+                      </p>
+                      <p className="text-[11px] text-[#292524] dark:text-[#E5E0D8]">
+                        {v.meaningVi}
+                      </p>
                       {onPushVocabToSm2 && (
                         <button
                           type="button"
@@ -666,17 +1013,233 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
           </div>
         )}
 
-        {/* TAB 3: EXAM MODE & TIMED MINI-TEST + 7-PART RADAR */}
+        {/* TAB 3: READING PRACTICE BANK (75 QUESTIONS) */}
+        {studioTab === 'reading' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: `Tất cả (${readingBank.length} câu)` },
+                    { id: 5, label: 'Part 5 · Từ loại & Ngữ pháp (35)' },
+                    { id: 6, label: 'Part 6 · Điền đoạn văn (20)' },
+                    { id: 7, label: 'Part 7 · Đọc hiểu đơn/kép (20)' },
+                  ] as const
+                ).map((rf) => (
+                  <button
+                    key={String(rf.id)}
+                    type="button"
+                    onClick={() => {
+                      playSoftTap();
+                      setReadingPartFilter(rf.id);
+                      setReadingIdx(0);
+                    }}
+                    className={`px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer ${
+                      readingPartFilter === rf.id
+                        ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                        : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C]'
+                    }`}
+                  >
+                    {rf.label}
+                  </button>
+                ))}
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Đã làm đúng: {solvedReadingCount}/{readingBank.length}</span>
+              </span>
+            </div>
+
+            {!curReading ? (
+              <div className="p-6 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] text-xs text-[#6B655E]">
+                Đang nạp ngân hàng 75 câu Reading...
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Question grid jumper */}
+                <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto pr-1">
+                  {filteredReading.map((rq, idx) => {
+                    const ans = readingPicked[rq.id];
+                    const hasAns = typeof ans === 'number';
+                    const right = hasAns && ans === rq.correctIndex;
+                    return (
+                      <button
+                        key={rq.id}
+                        type="button"
+                        onClick={() => setReadingIdx(idx)}
+                        className={`min-w-[2.1rem] px-2 py-1 rounded border text-[11px] font-mono cursor-pointer ${
+                          idx === readingIdx
+                            ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                            : hasAns
+                              ? right
+                                ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                                : 'border-rose-400 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200'
+                              : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E]'
+                        }`}
+                      >
+                        P{rq.part}#{idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="p-4 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                      Câu {readingIdx + 1}/{filteredReading.length} · Part {curReading.part}
+                      {curReading.passageTitle ? ` · ${curReading.passageTitle}` : ''}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={readingIdx === 0}
+                        onClick={() => setReadingIdx((i) => Math.max(0, i - 1))}
+                        className="px-2.5 py-1 rounded border border-[#E6E2DA] dark:border-[#2D2B28] disabled:opacity-40 cursor-pointer"
+                      >
+                        ← Câu trước
+                      </button>
+                      <button
+                        type="button"
+                        disabled={readingIdx >= filteredReading.length - 1}
+                        onClick={() =>
+                          setReadingIdx((i) => Math.min(filteredReading.length - 1, i + 1))
+                        }
+                        className="px-2.5 py-1 rounded border border-[#E6E2DA] dark:border-[#2D2B28] disabled:opacity-40 cursor-pointer"
+                      >
+                        Câu tiếp →
+                      </button>
+                    </div>
+                  </div>
+
+                  {curReading.passage && (
+                    <div className="p-3 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] whitespace-pre-line leading-relaxed text-[#292524] dark:text-[#E5E0D8]">
+                      {curReading.passage}
+                    </div>
+                  )}
+
+                  <p className="text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9]">
+                    {curReading.prompt}
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {curReading.options.map((opt, oIdx) => {
+                      const picked = readingPicked[curReading.id];
+                      const hasAns = typeof picked === 'number';
+                      const isRight = oIdx === curReading.correctIndex;
+                      return (
+                        <button
+                          key={oIdx}
+                          type="button"
+                          onClick={() => {
+                            setReadingPicked((prev) => ({ ...prev, [curReading.id]: oIdx }));
+                            if (isRight) {
+                              playSuccessChime();
+                            } else {
+                              playSoftTap();
+                              const cur = loadProgressV3State();
+                              const nextBank = upsertMistakeRecordV3(cur.mistakeBank, {
+                                subject: 'toeic',
+                                questionId: curReading.id,
+                                skillId: curReading.skillId,
+                                trapType: curReading.trapType,
+                                prompt: curReading.prompt,
+                                wrongAnswer: opt,
+                                correctAnswer: curReading.options[curReading.correctIndex],
+                                explanation: curReading.explanation,
+                              });
+                              const next = { ...cur, mistakeBank: nextBank };
+                              saveProgressV3State(next);
+                              setV3Snapshot(next);
+                            }
+                          }}
+                          className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                            hasAns
+                              ? isRight
+                                ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100 font-semibold'
+                                : picked === oIdx
+                                  ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200'
+                                  : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] opacity-70'
+                              : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] hover:border-emerald-400'
+                          }`}
+                        >
+                          {String.fromCharCode(65 + oIdx)}. {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {typeof readingPicked[curReading.id] === 'number' && (
+                    <div className="p-3 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-[#FFFFFF] dark:bg-[#1C1B19] flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[#292524] dark:text-[#E5E0D8]">
+                        💡 {curReading.explanation}
+                      </span>
+                      {readingPicked[curReading.id] !== curReading.correctIndex && (
+                        <AskTrapButton
+                          onAsk={() =>
+                            onAskTutor(
+                              buildTrapPrompt({
+                                questionId: curReading.id,
+                                skillId: curReading.skillId,
+                                trapType: curReading.trapType,
+                                prompt: [curReading.passage, curReading.prompt]
+                                  .filter(Boolean)
+                                  .join('\n'),
+                                wrongAnswer: curReading.options[readingPicked[curReading.id]],
+                                correctAnswer: curReading.options[curReading.correctIndex],
+                                explanation: curReading.explanation,
+                              })
+                            )
+                          }
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: EXAM CATALOG (4 TESTS: 14q + 28q + 28q + 40q) & 7-PART RADAR */}
         {studioTab === 'exam' && (
           <div className="space-y-4">
+            {/* Catalog selector */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {testCatalog.map((t) => {
+                const active = t.id === activeTest.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => handleSelectTestCatalog(t.id)}
+                    className={`p-3 rounded-xl border text-left space-y-1 transition-colors cursor-pointer ${
+                      active
+                        ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/30'
+                        : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] hover:border-emerald-400'
+                    }`}
+                  >
+                    <span className="inline-block px-2 py-0.5 rounded-full bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-[10px] font-semibold">
+                      {t.badge}
+                    </span>
+                    <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] line-clamp-2">
+                      {t.title}
+                    </p>
+                    <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] line-clamp-2">
+                      {Math.round(t.durationSeconds / 60)} phút · {t.questions.length} câu
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="p-3.5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9] inline-flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                  <span>{TOEIC_MINI_TEST_01.title}</span>
+                  <span>{activeTest.title}</span>
                 </p>
                 <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
-                  Exam Mode khóa tốc độ 1.0x, ẩn Transcript và khóa tua lại — giữ đúng hạn nộp khi reload trang.
+                  {activeTest.subtitle} — Exam Mode khóa 1.0x, ẩn Transcript và giữ hạn nộp qua reload.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -692,22 +1255,32 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold hover:opacity-90 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>{miniTestSession ? 'Làm lượt Mini-Test mới' : 'Bắt đầu bấm giờ 25p'}</span>
+                  <span>
+                    {miniTestSession
+                      ? 'Làm lượt mới'
+                      : `Bắt đầu (${Math.round(activeTest.durationSeconds / 60)}p)`}
+                  </span>
                 </button>
               </div>
             </div>
 
             {!latestMock && !miniTestSession && (
-              <p className="text-sm">Làm Mini-Test đầu tiên để mở Radar 7 Part và biết nên luyện phần nào nhé!</p>
+              <p className="text-sm">
+                Chọn đề phía trên và bấm Bắt đầu để mở Radar 7 Part thực tế nhé!
+              </p>
             )}
             {latestMock && (
               <div className="p-3.5 rounded-xl border border-emerald-300/80 dark:border-emerald-800/60 bg-emerald-50/45 dark:bg-emerald-950/20 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-emerald-950 dark:text-emerald-100">
-                    Kết quả Mini-Test gần nhất: {latestMock.correctCount}/{latestMock.totalCount} câu ({Math.round((latestMock.correctCount / Math.max(1, latestMock.totalCount)) * 100)}%)
+                    Kết quả bài thi gần nhất: {latestMock.correctCount}/{latestMock.totalCount} câu (
+                    {Math.round(
+                      (latestMock.correctCount / Math.max(1, latestMock.totalCount)) * 100
+                    )}
+                    %)
                   </span>
                   <span className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">
-                    Chỉ hiện tỷ lệ thật từng Part (thang TOEIC chính thức 10–990 cần Full Mock hiệu chuẩn ở Pha B)
+                    Tỷ lệ % đúng thật theo từng Part (không nội suy điểm giả)
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
@@ -732,7 +1305,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                                 : 'text-rose-700 dark:text-rose-300'
                           }`}
                         >
-                          {pct === null ? 'Thử Part này ở Mini-Test nhé!' : `${pct}%`}
+                          {pct === null ? '—' : `${pct}%`}
                         </p>
                       </div>
                     );
@@ -741,28 +1314,34 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
               </div>
             )}
 
-            {miniTestSession?.submitted && (
-              reviewWrong ? (
-                <button type="button" onClick={() => setReviewWrong(false)} className="text-xs underline">
-                  Xem lại toàn bộ bài
-                </button>
-              ) : wrongQuestions.length / TOEIC_MINI_TEST_01.questions.length > 0.4 && (
+            {miniTestSession?.submitted &&
+              (reviewWrong ? (
                 <button
                   type="button"
-                  onClick={() => setReviewWrong(true)}
-                  className="rounded-lg bg-emerald-700 text-white text-xs font-semibold px-3 py-2 cursor-pointer"
+                  onClick={() => setReviewWrong(false)}
+                  className="text-xs underline cursor-pointer"
                 >
-                  Ôn nhanh {wrongQuestions.length} câu sai để vượt mốc 60%
+                  Xem lại toàn bộ bài
                 </button>
-              )
-            )}
+              ) : (
+                wrongQuestions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setReviewWrong(true)}
+                    className="rounded-lg bg-emerald-700 text-white text-xs font-semibold px-3 py-2 cursor-pointer"
+                  >
+                    Ôn nhanh {wrongQuestions.length} câu sai ở lượt này
+                  </button>
+                )
+              ))}
 
-            {/* Questions List when Mini-Test active */}
+            {/* Questions List when test is active */}
             {miniTestSession && (
               <div className="space-y-3">
-                {TOEIC_MINI_TEST_01.questions.map((q, qIdx) => {
+                {activeTest.questions.map((q, qIdx) => {
                   const picked = miniTestSession.answers[q.id];
-                  const lockedAudio = !miniTestSession.submitted && miniTestSession.played?.[q.id];
+                  const playKey = q.audioGroupId || q.id;
+                  const lockedAudio = !miniTestSession.submitted && miniTestSession.played?.[playKey];
                   if (reviewWrong && picked === q.correctIndex) return null;
                   return (
                     <div
@@ -772,6 +1351,8 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
                           Câu {qIdx + 1} · Part {q.part}
+                          {q.part === 2 ? ' (3 đáp án A/B/C)' : ''}
+                          {q.audioGroupId ? ' · Nhóm nghe chung' : ''}
                         </span>
                         {q.audioText && (
                           <button
@@ -779,23 +1360,29 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                             disabled={lockedAudio}
                             onClick={() => {
                               const markPlayed = (played: boolean) => {
-                                setMiniTestSession((prev) => prev && !prev.submitted
-                                  ? { ...prev, played: { ...prev.played, [q.id]: played } }
-                                  : prev);
+                                setMiniTestSession((prev) =>
+                                  prev && !prev.submitted
+                                    ? { ...prev, played: { ...prev.played, [playKey]: played } }
+                                    : prev
+                                );
                               };
                               markPlayed(true);
-                              playSentence(q.audioText!, 1.0, undefined, () => markPlayed(false));
+                              playSentence(q.audioText!, 1.0, undefined, () =>
+                                markPlayed(false)
+                              );
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 text-white text-[11px] font-semibold disabled:opacity-45 cursor-pointer"
                           >
                             <Play className="w-3 h-3 fill-current" />
-                            <span>{lockedAudio ? 'Đã nghe (1.0x Exam)' : 'Nghe 1 lần (1.0x)'}</span>
+                            <span>
+                              {lockedAudio ? 'Đã nghe (1.0x Exam)' : 'Nghe 1 lần (1.0x)'}
+                            </span>
                           </button>
                         )}
                       </div>
 
                       {q.passage && (
-                        <p className="p-2.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#292524] dark:text-[#E5E0D8] leading-relaxed">
+                        <p className="p-2.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#292524] dark:text-[#E5E0D8] whitespace-pre-line leading-relaxed">
                           {q.passage}
                         </p>
                       )}
@@ -837,21 +1424,29 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                       </div>
 
                       {miniTestSession.submitted && (
-                        <div>
-                          <AskTrapButton onAsk={() => onAskTutor(buildTrapPrompt({
-                            questionId: q.id, skillId: q.skillId, trapType: q.trapType,
-                            prompt: [q.audioText, q.passage, q.prompt].filter(Boolean).join(' '),
-                            wrongAnswer: q.options[picked] ?? 'Chưa chọn',
-                            correctAnswer: q.options[q.correctIndex],
-                            explanation: q.explanation,
-                          }))} />
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[11px] text-[#57534E] dark:text-[#C7C2BA] inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>{q.explanation}</span>
+                          </p>
+                          <AskTrapButton
+                            onAsk={() =>
+                              onAskTutor(
+                                buildTrapPrompt({
+                                  questionId: q.id,
+                                  skillId: q.skillId,
+                                  trapType: q.trapType,
+                                  prompt: [q.audioText, q.passage, q.prompt]
+                                    .filter(Boolean)
+                                    .join(' '),
+                                  wrongAnswer: q.options[picked] ?? 'Chưa chọn',
+                                  correctAnswer: q.options[q.correctIndex],
+                                  explanation: q.explanation,
+                                })
+                              )
+                            }
+                          />
                         </div>
-                      )}
-                      {miniTestSession.submitted && (
-                        <p className="text-[11px] text-[#57534E] dark:text-[#C7C2BA] inline-flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>{q.explanation}</span>
-                        </p>
                       )}
                     </div>
                   );
@@ -864,7 +1459,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                       onClick={handleSubmitMiniTest}
                       className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 cursor-pointer"
                     >
-                      Nộp bài Mini-Test &amp; Cập nhật Radar
+                      Nộp bài &amp; Cập nhật Radar
                     </button>
                   </div>
                 )}
