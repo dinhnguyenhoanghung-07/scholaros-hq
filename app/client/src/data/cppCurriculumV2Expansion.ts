@@ -834,6 +834,7 @@ int main() {
         title: 'Ví dụ 2: Băm tọa độ (x, y) thành uint64_t mà không cần pair hash',
         scenario: 'Lưu tập các điểm lưới 2D $|x|, |y| \\le 10^9$ vào `unordered_set` cực nhanh.',
         code: `#include <iostream>
+#include <cstdint>
 #include <unordered_set>
 using namespace std;
 
@@ -1096,7 +1097,7 @@ int main() {
 `,
           testCases: [
             { label: 'Có số âm bù trừ', input: '6 15\n10 5 2 7 1 9', expectedOutput: '4' },
-            { label: 'Đoạn có số âm + 0 ở giữa', input: '7 3\n1 -1 5 -2 3 0 0', expectedOutput: '6' },
+            { label: 'Đoạn có số âm + 0 ở giữa', input: '7 3\n1 -1 5 -2 3 0 0', expectedOutput: '4' },
             { label: 'Không có đoạn thỏa', input: '3 10\n1 2 3', expectedOutput: '0' },
           ],
         },
@@ -1248,6 +1249,15 @@ void dfs(int i, long long cur) {
     }
     dfs(i + 1, cur);          // Không chọn a[i]
     dfs(i + 1, cur + a[i]);   // Chọn a[i]
+}
+
+int main() {
+    if (!(cin >> n >> S)) return 0;
+    a.resize(n);
+    for (int i = 0; i < n; ++i) cin >> a[i];
+    dfs(0, 0);
+    cout << ways << "\\n";
+    return 0;
 }`,
         input: '4 5\n1 2 3 2',
         output: '3',
@@ -1256,15 +1266,28 @@ void dfs(int i, long long cur) {
       {
         title: 'Ví dụ 2: Dãy con tăng dài nhất (LIS) bản Bottom-up DP $O(N^2)$',
         scenario: 'Tìm độ dài dãy con tăng nghiêm ngặt dài nhất trong mảng $n$ số nguyên.',
-        code: `vector<int> dp(n, 1);
-int ans = 1;
-for (int i = 0; i < n; ++i) {
-    for (int j = 0; j < i; ++j) {
-        if (a[j] < a[i]) {
-            dp[i] = max(dp[i], dp[j] + 1);
+        code: `#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n;
+    if (!(cin >> n) || n <= 0) return 0;
+    vector<int> a(n);
+    for (int i = 0; i < n; ++i) cin >> a[i];
+    vector<int> dp(n, 1);
+    int ans = 1;
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < i; ++j) {
+            if (a[j] < a[i]) {
+                dp[i] = max(dp[i], dp[j] + 1);
+            }
         }
+        ans = max(ans, dp[i]);
     }
-    ans = max(ans, dp[i]);
+    cout << ans << "\\n";
+    return 0;
 }`,
         input: '6\n10 9 2 5 3 7',
         output: '3',

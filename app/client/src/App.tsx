@@ -470,6 +470,17 @@ function ensureCleanRealMigrationOnce(): void {
 
     const existing = loadLocalSyncFallback();
     cleanRealHadLocalSettings = Boolean(existing?.settings);
+    const hasExistingUserData = Boolean(
+      (existing?.notes && existing.notes.length > 0) ||
+        (existing?.cards && existing.cards.length > 0) ||
+        (existing?.sessions && existing.sessions.length > 0) ||
+        (existing?.mistakes && existing.mistakes.length > 0) ||
+        loadCompletedCurriculumIds().length > 0
+    );
+    if (hasExistingUserData) {
+      window.localStorage.setItem(CLEAN_REAL_MIGRATION_KEY, '1');
+      return;
+    }
     const cleaned = buildCleanLearningSnapshot(existing, createSeedData());
     void saveLocalData(cleaned);
 

@@ -35,6 +35,11 @@ export const BACKUP_STORAGE_KEYS = [
   'scholaros_google_defaults_dismissed_v1',
   'scholaros_mindmaps_v1',
   'scholaros_tutor_memory_v1',
+  'scholaros_skills_hub_v1',
+  'scholaros_math3d_saved_v1',
+  'scholaros_voice_practice_v1',
+  'scholaros_pending_studypack_notes_v1',
+  'scholaros_progress_v3_state_v1',
   CHAT_THREADS_KEY,
   TUTOR_OVERLAY_STORAGE_KEY,
   ACTIVE_THREAD_ID_KEY,
@@ -74,7 +79,7 @@ export interface BackupMediaManifestEntry {
 
 export interface ScholarOSBackupFile {
   format: 'scholaros-backup';
-  schemaVersion: 1 | 2;
+  schemaVersion: 1 | 2 | 3;
   appName: 'ScholarOS';
   exportedAt: string;
   updatedAt?: string;
@@ -289,7 +294,12 @@ export function buildScholarOSBackupPayload(liveData?: ScholarData): ScholarOSBa
         storageMap[key] = stripSensitiveKeys(liveData);
         continue;
       }
-      const parsed = safeParseJson(window.localStorage.getItem(key));
+      const rawVal = window.localStorage.getItem(key);
+      if (key === ACTIVE_THREAD_ID_KEY && rawVal && rawVal.trim()) {
+        storageMap[key] = rawVal.trim();
+        continue;
+      }
+      const parsed = safeParseJson(rawVal);
       if (parsed !== undefined) {
         storageMap[key] = stripSensitiveKeys(parsed);
       }
@@ -310,7 +320,7 @@ export function buildScholarOSBackupPayload(liveData?: ScholarData): ScholarOSBa
 
   return {
     format: 'scholaros-backup',
-    schemaVersion: 2,
+    schemaVersion: 3,
     appName: 'ScholarOS',
     exportedAt,
     updatedAt: exportedAt,
@@ -414,7 +424,7 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
 
     const normalizedBackup: ScholarOSBackupFile = {
       format: 'scholaros-backup',
-      schemaVersion: 2,
+      schemaVersion: obj.schemaVersion === 3 ? 3 : 2,
       appName: 'ScholarOS',
       exportedAt: nowIso,
       updatedAt: typeof obj.updatedAt === 'string' && obj.updatedAt.trim() ? obj.updatedAt : nowIso,
@@ -526,21 +536,70 @@ export async function restoreScholarOSBackup(
         : undefined;
     nextScholarData = mergeRestoredScholarData(incomingMain, currentData);
 
+    const preRestoreSnapshot = new Map<string, string | null>();
     if (typeof window !== 'undefined') {
+      for (const key of BACKUP_STORAGE_KEYS) {
+        try {
+          preRestoreSnapshot.set(key, window.localStorage.getItem(key));
+        } catch {
+          preRestoreSnapshot.set(key, null);
+        }
+      }
+
+      const writeFailures: string[] = [];
       for (const [key, val] of Object.entries(storageMap)) {
         if (!ALLOWED_RESTORE_KEY_SET.has(key)) continue;
         if (key === LS_KEY) continue; // Written via saveLocalData with preserved API key below
         try {
-          window.localStorage.setItem(key, JSON.stringify(stripSensitiveKeys(val)));
-          restoredKeys.push(key);
+          const serialized =
+            key === ACTIVE_THREAD_ID_KEY && typeof val === 'string'
+              ? val
+              : JSON.stringify(stripSensitiveKeys(val));
+          window.localStorage.setItem(key, serialized);
+          if (window.localStorage.getItem(key) === null) {
+            writeFailures.push(key);
+          } else {
+            restoredKeys.push(key);
+          }
         } catch {
-          // Ignore quota error for individual optional keys
+          writeFailures.push(key);
         }
+      }
+
+      if (writeFailures.length > 0) {
+        for (const [key, prevVal] of preRestoreSnapshot.entries()) {
+          try {
+            if (prevVal === null) window.localStorage.removeItem(key);
+            else window.localStorage.setItem(key, prevVal);
+          } catch {
+            // Best-effort rollback
+          }
+        }
+        throw new Error(
+          `Không thể ghi đầy đủ dữ liệu khôi phục (${writeFailures.length} khóa bị lỗi/đầy bộ nhớ). Đã hoàn tác về trạng thái cũ để tránh mất dữ liệu.`
+        );
       }
     }
 
-    await saveLocalData(nextScholarData);
-    restoredKeys.push(LS_KEY);
+    try {
+      await saveLocalData(nextScholarData);
+      if (typeof window !== 'undefined' && !window.localStorage.getItem(LS_KEY)) {
+        throw new Error('localStorage verification failed for main profile');
+      }
+      restoredKeys.push(LS_KEY);
+    } catch {
+      for (const [key, prevVal] of preRestoreSnapshot.entries()) {
+        try {
+          if (prevVal === null) window.localStorage.removeItem(key);
+          else window.localStorage.setItem(key, prevVal);
+        } catch {
+          // Best-effort rollback
+        }
+      }
+      throw new Error(
+        'Bộ nhớ trình duyệt bị đầy hoặc bị chặn khi khôi phục hồ sơ chính. Đã hoàn tác về trạng thái cũ.'
+      );
+    }
 
     if (storageMap[TUTOR_OVERLAY_STORAGE_KEY] && typeof storageMap[TUTOR_OVERLAY_STORAGE_KEY] === 'object') {
       replaceTutorOverlaySnapshot(

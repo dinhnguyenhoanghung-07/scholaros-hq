@@ -1,21 +1,12 @@
 import { Flashcard, SM2Rating } from '../types';
+import { addDaysToDateKey, getVietnamDateKey } from './vietnamDate';
 
 export function getTodayDateStr(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return getVietnamDateKey();
 }
 
 export function addDaysToDateStr(dateStr: string, days: number): string {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const dt = new Date(y, (m || 1) - 1, d || 1);
-  dt.setDate(dt.getDate() + days);
-  const ny = dt.getFullYear();
-  const nm = String(dt.getMonth() + 1).padStart(2, '0');
-  const nd = String(dt.getDate()).padStart(2, '0');
-  return `${ny}-${nm}-${nd}`;
+  return addDaysToDateKey(dateStr, days);
 }
 
 export function isCardDue(card: Flashcard, todayStr = getTodayDateStr()): boolean {

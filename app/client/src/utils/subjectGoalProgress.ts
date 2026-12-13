@@ -418,13 +418,13 @@ export function computeSubjectGoalSnapshot(
   // --------------------------------------------------------------------------
   if (isToeic) {
     const stageDefs = [
-      { id: 'toeic-ch1', order: 1, label: 'Mất gốc → 450', shortLabel: 'Nền 450', markerLabel: '450', scoreDelta: 450 },
-      { id: 'toeic-ch2', order: 2, label: 'Tăng tốc → 650', shortLabel: 'Mốc 650', markerLabel: '650', scoreDelta: 200 },
-      { id: 'toeic-ch3', order: 3, label: 'Bứt phá → 750', shortLabel: 'Mốc 750', markerLabel: '750', scoreDelta: 100 },
-      { id: 'toeic-ch4', order: 4, label: 'Về đích → 800+', shortLabel: 'Đích 800+', markerLabel: '800+', scoreDelta: 65 },
+      { id: 'toeic-ch0', order: 0, label: 'Khởi động 0 → 250', shortLabel: 'Nền 250', markerLabel: '250' },
+      { id: 'toeic-ch1', order: 1, label: 'Xây nền → 450', shortLabel: 'Nền 450', markerLabel: '450' },
+      { id: 'toeic-ch2', order: 2, label: 'Tăng tốc → 650', shortLabel: 'Mốc 650', markerLabel: '650' },
+      { id: 'toeic-ch3', order: 3, label: 'Bứt phá → 750', shortLabel: 'Mốc 750', markerLabel: '750' },
+      { id: 'toeic-ch4', order: 4, label: 'Về đích → 800+', shortLabel: 'Đích 800+', markerLabel: '800+' },
     ];
 
-    let estimatedScoreFloat = 0;
     let totalFractionSum = 0;
     let totalNodeCount = 0;
     let anyRealActivity = false;
@@ -437,15 +437,6 @@ export function computeSubjectGoalSnapshot(
       const hasPartial = fracSum > 0;
       if (hasPartial || done > 0) anyRealActivity = true;
 
-      // Quiz precision bonus only when real progress exists (max +/- 10% within stage delta)
-      const gradedNodes = nodes.filter((n) => n.mcqRatio !== null);
-      const avgMcq =
-        gradedNodes.length > 0
-          ? gradedNodes.reduce((s, n) => s + (n.mcqRatio ?? 0), 0) / gradedNodes.length
-          : null;
-      const qualityFactor = avgMcq !== null ? 0.92 + avgMcq * 0.12 : 1;
-
-      estimatedScoreFloat += Math.min(def.scoreDelta, ratio * def.scoreDelta * qualityFactor);
       totalFractionSum += fracSum;
       totalNodeCount += nodes.length;
 
@@ -492,15 +483,6 @@ export function computeSubjectGoalSnapshot(
 
     const overallRatio = totalNodeCount > 0 ? totalFractionSum / totalNodeCount : 0;
     const overallPercent = roundProgressPercent(overallRatio, anyRealActivity);
-    const toeicScore = anyRealActivity
-      ? Math.min(850, Math.max(5, Math.round(estimatedScoreFloat / 5) * 5))
-      : 0;
-    const toeicScoreLabel =
-      toeicScore === 0
-        ? '0 / 800+ TOEIC'
-        : toeicScore >= 800
-          ? '800+ TOEIC'
-          : `~${toeicScore} / 800+ TOEIC`;
 
     const firstUnfinished = allLessonNodes.find((n) => !n.completed) || null;
     const nextStep = firstUnfinished
@@ -518,7 +500,10 @@ export function computeSubjectGoalSnapshot(
       subjectName: subject.name,
       goalTitle: 'Chinh phục 800+ TOEIC từ mất gốc',
       shortGoalLabel: 'Đích: 800+ TOEIC',
-      currentStatusLabel: toeicScore === 0 ? 'Chưa bắt đầu · 0 TOEIC' : `Ước tính ${toeicScoreLabel}`,
+      currentStatusLabel:
+        completedLessonsCount === 0 && !anyRealActivity
+          ? 'Chưa bắt đầu · Đích 800+ TOEIC'
+          : `Hoàn thành ${overallPercent}% (${completedLessonsCount}/${totalLessonsCount} bài)`,
       isAwaitingCurriculum: false,
       isMathSubject: false,
       isToeic: true,
@@ -528,16 +513,13 @@ export function computeSubjectGoalSnapshot(
       totalLessonsCount,
       cppSolvedCount: 0,
       cppTotalCount: 0,
-      toeicScore,
-      toeicScoreLabel,
-      markers: ['Mất gốc (0)', '450', '650', '750', '800+ TOEIC'],
+      toeicScore: null,
+      toeicScoreLabel: null,
+      markers: ['0', '250', '450', '650', '750', '800+ TOEIC'],
       stages,
       completedStagesCount,
       nextStep,
-      summaryLine:
-        toeicScore === 0
-          ? `0/${totalLessonsCount} bài · Mốc 0 → 800+ TOEIC`
-          : `${completedLessonsCount}/${totalLessonsCount} bài · ${toeicScoreLabel}`,
+      summaryLine: `${completedLessonsCount}/${totalLessonsCount} bài · Mốc 0 → 800+ TOEIC`,
     };
   }
 
@@ -558,6 +540,15 @@ export function computeSubjectGoalSnapshot(
       chapterIds: string[];
       arenaTopics: CppArenaTopicId[];
     }> = [
+      {
+        id: 'cpp-goal-0',
+        order: 0,
+        label: 'Chặng 0 · Đọc lỗi & Trace tay',
+        shortLabel: 'Chặng 0',
+        markerLabel: 'Khởi động',
+        chapterIds: ['ch0'],
+        arenaTopics: [],
+      },
       {
         id: 'cpp-goal-1',
         order: 1,

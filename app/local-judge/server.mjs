@@ -18,7 +18,11 @@ const HARD_MAX_TIMEOUT_MS = 2000;
 const COMPILE_TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_OUTPUT_BYTES = 1024 * 1024;
+const MAX_TEST_CASES = 25;
+const MAX_CONCURRENT_JOBS = 2;
+const JUDGE_AUTH_TOKEN = (process.env.JUDGE_AUTH_TOKEN || '').trim();
 const TMP_ROOT = path.join(__dirname, 'tmp');
+let activeJobsCount = 0;
 
 const extraOrigins = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
@@ -36,10 +40,10 @@ function isOriginAllowed(origin) {
     ) {
       return true;
     }
-    if (parsed.protocol === 'https:' && parsed.hostname.endsWith('.pages.dev')) {
-      return true;
-    }
-    if (origin === 'https://aistudio.google.com') {
+    if (
+      origin === 'https://aistudio.google.com' ||
+      origin === 'https://scholaros-hung2007.ai.studio'
+    ) {
       return true;
     }
   } catch {
@@ -95,11 +99,16 @@ function buildChildEnv(compilerPath) {
   const mergedPath = compilerDir
     ? `${compilerDir}${path.delimiter}${basePath}`
     : basePath;
-  return {
-    ...process.env,
+  const safeEnv = {
     PATH: mergedPath,
     Path: mergedPath,
   };
+  for (const key of ['SystemRoot', 'COMSPEC', 'TEMP', 'TMP', 'HOME', 'LANG', 'LC_ALL']) {
+    if (process.env[key]) {
+      safeEnv[key] = process.env[key];
+    }
+  }
+  return safeEnv;
 }
 
 function normalizeOutput(text) {
@@ -280,7 +289,7 @@ async function handleCppRun(body, compilerInfo) {
       : HARD_MAX_TIMEOUT_MS;
 
   const rawCases = Array.isArray(body.testCases) && body.testCases.length > 0
-    ? body.testCases
+    ? body.testCases.slice(0, MAX_TEST_CASES)
     : [{ input: typeof body.stdin === 'string' ? body.stdin : '', expectedOutput: body.expectedOutput }];
 
   const workDir = path.join(TMP_ROOT, randomUUID());
@@ -444,6 +453,18 @@ async function start() {
       req.method === 'POST' &&
       (urlPath === '/api/code/run' || urlPath === '/api/cpp/run' || urlPath === '/run')
     ) {
+      if (JUDGE_AUTH_TOKEN) {
+        const provided = String(req.headers['x-scholar-token'] || '').trim();
+        if (provided !== JUDGE_AUTH_TOKEN) {
+          sendJson(req, res, 401, { error: 'Unauthorized judge request' });
+          return;
+        }
+      }
+      if (activeJobsCount >= MAX_CONCURRENT_JOBS) {
+        sendJson(req, res, 429, { error: 'Local judge is busy with another submission. Please retry shortly.' });
+        return;
+      }
+      activeJobsCount += 1;
       try {
         const body = await readJsonBody(req);
         const { statusCode, payload } = await handleCppRun(body, compilerInfo);
@@ -457,6 +478,8 @@ async function start() {
         } else {
           sendJson(req, res, 500, { error: msg });
         }
+      } finally {
+        activeJobsCount = Math.max(0, activeJobsCount - 1);
       }
       return;
     }

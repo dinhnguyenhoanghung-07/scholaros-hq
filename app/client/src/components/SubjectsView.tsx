@@ -156,8 +156,55 @@ import {
   subscribeGoalProgressEvents,
 } from '../utils/subjectGoalProgress';
 import { SubjectGoalRoadmapCard } from './SubjectGoalRoadmapCard';
+import { LearningProgressHubCard } from './learning/LearningProgressHubCard';
+import { LessonMicroStepper } from './learning/LessonMicroStepper';
+import { InteractiveTraceBox } from './cpp/InteractiveTraceBox';
+import { HintLadder } from './cpp/HintLadder';
+import { CPP_TRACE_SAMPLES } from '../data/cppV3FoundationData';
+import { ToeicVocabFoundationItem } from '../data/toeicV3FoundationData';
+import {
+  LastActiveLessonPointer,
+  MistakeRecordV3,
+  PROGRESS_V3_UPDATED_EVENT,
+  computeMasteryRatioForIds,
+  loadProgressV3State,
+  recordStudyDayInStreak,
+  saveProgressV3State,
+  upsertMistakeRecordV3,
+} from '../utils/progressV3Storage';
 
-type SubjectDetailSubTab = 'lessons' | 'cpp_arena' | 'notes' | 'library' | 'practice' | 'tasks' | 'cheatsheet';
+const ToeicListeningStudio = React.lazy(() =>
+  import('./toeic/ToeicListeningStudio').then((m) => ({
+    default: m.ToeicListeningStudio,
+  }))
+);
+
+type SubjectDetailSubTab =
+  | 'lessons'
+  | 'cpp_arena'
+  | 'toeic_studio'
+  | 'notes'
+  | 'library'
+  | 'practice'
+  | 'tasks'
+  | 'cheatsheet';
+
+function buildExerciseHintTiers(ex: CurriculumExercise): [string, string, string] {
+  const tier1 =
+    ex.hint && ex.hint.trim().length > 0
+      ? ex.hint.trim()
+      : 'Đọc kỹ dữ liệu vào/ra và thử chạy nháp bằng tay trước khi viết code.';
+  const tier2 = ex.codeExercise
+    ? 'Khung tư duy code: Đọc đủ biến input đúng kiểu (chú ý long long nếu số lớn) -> xử lý logic chính theo từng bước -> in đúng định dạng output (tránh dư khoảng trắng/xuống dòng).'
+    : 'Khung loại trừ: Tìm từ khóa mấu chốt trong đề -> gạch trước 2 đáp án sai về thì/loại từ hoặc điều kiện biên.';
+  const tier3 =
+    ex.codeExercise && ex.codeExercise.testCases.length > 0
+      ? `Soi bẫy test biên (${ex.codeExercise.testCases.length} test): Kiểm tra trường hợp 0, số âm, N = 1 hoặc tràn int. Input test #1: "${ex.codeExercise.testCases[0].input
+          .replace(/\n/g, ' ')
+          .slice(0, 60)}"`
+      : 'Soi bẫy thường gặp: Kiểm tra lại dấu < với <=, khởi tạo biến tích lũy (= 0 hoặc = 1), hoặc paraphrase câu hỏi.';
+  return [tier1, tier2, tier3];
+}
 type ChapterAccentKey = 'indigo' | 'teal' | 'violet' | 'amber' | 'rose';
 type LessonFilterMode = 'all' | 'todo' | 'done';
 type ExerciseTierFilter = 'all' | ExerciseDifficulty;
@@ -1176,6 +1223,20 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   const [mcqMistakesSavedMap, setMcqMistakesSavedMap] = useState<
     Record<string, { mistakesSaved: number; cardsCreated: number }>
   >({});
+  const [progressV3, setProgressV3] = useState(() => loadProgressV3State());
+  const [revealedHintTiers, setRevealedHintTiers] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const syncV3 = () => {
+      setProgressV3(loadProgressV3State());
+    };
+    window.addEventListener(PROGRESS_V3_UPDATED_EVENT, syncV3);
+    window.addEventListener('storage', syncV3);
+    return () => {
+      window.removeEventListener(PROGRESS_V3_UPDATED_EVENT, syncV3);
+      window.removeEventListener('storage', syncV3);
+    };
+  }, []);
 
   // Inline CurriculumCodeLab panel state & refs
   const codeLabRef = useRef<HTMLDivElement | null>(null);
@@ -1401,6 +1462,88 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     });
   };
 
+  const recordV3Mastery = (
+    lessonId: string,
+    exerciseId: string,
+    kind: 'independent' | 'hint' | 'solution'
+  ) => {
+    const cur = loadProgressV3State();
+    const prevRec = cur.mastery[lessonId] || {
+      independentSolvedIds: [],
+      hintUsedIds: [],
+      solutionViewedIds: [],
+    };
+    const nextIndependent = new Set(prevRec.independentSolvedIds);
+    const nextHint = new Set(prevRec.hintUsedIds);
+    const nextSol = new Set(prevRec.solutionViewedIds);
+    if (kind === 'independent') {
+      if (!nextHint.has(exerciseId) && !nextSol.has(exerciseId)) {
+        nextIndependent.add(exerciseId);
+      }
+    } else if (kind === 'hint') {
+      nextHint.add(exerciseId);
+    } else {
+      nextSol.add(exerciseId);
+    }
+    const nextStreak =
+      kind === 'independent' || kind === 'hint'
+        ? recordStudyDayInStreak(cur.streak)
+        : cur.streak;
+    saveProgressV3State({
+      ...cur,
+      streak: nextStreak,
+      mastery: {
+        ...cur.mastery,
+        [lessonId]: {
+          independentSolvedIds: Array.from(nextIndependent),
+          hintUsedIds: Array.from(nextHint),
+          solutionViewedIds: Array.from(nextSol),
+          lastVerifiedAt:
+            kind === 'independent'
+              ? new Date().toISOString()
+              : prevRec.lastVerifiedAt,
+        },
+      },
+    });
+  };
+
+  const syncLessonMicroStep = (
+    lessonId: string,
+    stepIndex: 0 | 1 | 2 | 3,
+    nextDone: boolean,
+    subjectOverride?: SubjectItem,
+    lessonTitleOverride?: string
+  ) => {
+    const cur = loadProgressV3State();
+    const existing = cur.microSteps[lessonId] || [false, false, false, false];
+    const nextSteps: [boolean, boolean, boolean, boolean] = [...existing] as [
+      boolean,
+      boolean,
+      boolean,
+      boolean,
+    ];
+    nextSteps[stepIndex] = nextDone;
+    saveProgressV3State({
+      ...cur,
+      microSteps: {
+        ...cur.microSteps,
+        [lessonId]: nextSteps,
+      },
+      streak: nextDone ? recordStudyDayInStreak(cur.streak) : cur.streak,
+      lastActive: subjectOverride
+        ? {
+            subjectId: subjectOverride.id,
+            subjectCode: subjectOverride.code,
+            subjectName: subjectOverride.name,
+            lessonId,
+            lessonTitle: lessonTitleOverride || cur.lastActive?.lessonTitle || lessonId,
+            microStepIndex: stepIndex,
+            updatedAt: new Date().toISOString(),
+          }
+        : cur.lastActive,
+    });
+  };
+
   const markLessonExercisePassed = (lessonId: string, exerciseId: string) => {
     updateLessonProgress(lessonId, (cur) =>
       cur.passedExerciseIds.includes(exerciseId)
@@ -1442,7 +1585,55 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
 
     const totalCount = mcqItems.length;
     const ratio = totalCount > 0 ? correctCount / totalCount : 0;
-    const completedPracticeMilestone = ratio >= 0.6 || answeredCount === totalCount;
+    const completedPracticeMilestone = totalCount > 0 && ratio >= 0.6;
+
+    // Sync V3 Mastery (independent vs hint-used) & Mistake Bank for wrong answers
+    {
+      const curV3 = loadProgressV3State();
+      const subjTag: 'cpp' | 'toeic' | 'other' =
+        activeSubject?.curriculumTrackId === 'toeic'
+          ? 'toeic'
+          : activeSubject?.curriculumTrackId === 'cpp'
+            ? 'cpp'
+            : 'other';
+      let nextBank = curV3.mistakeBank;
+      const optionLetters = ['A', 'B', 'C', 'D'] as const;
+
+      for (const ex of mcqItems) {
+        const mcq = ex.mcqExercise!;
+        const selected = mcqSelections[ex.id];
+        if (selected === mcq.correctIndex) {
+          const usedHint =
+            (revealedHintTiers[ex.id] || 0) > 0 ||
+            Boolean(expandedHints[ex.id]) ||
+            Boolean(expandedSolutions[ex.id]);
+          recordV3Mastery(lesson.id, ex.id, usedHint ? 'hint' : 'independent');
+        } else {
+          const selectedText =
+            typeof selected === 'number'
+              ? `${optionLetters[selected]}. ${mcq.options[selected]}`
+              : '(Chưa chọn)';
+          const correctText = `${optionLetters[mcq.correctIndex]}. ${mcq.options[mcq.correctIndex]}`;
+          nextBank = upsertMistakeRecordV3(nextBank, {
+            subject: subjTag,
+            questionId: ex.id,
+            skillId: mcq.partLabel || lesson.shortTitle,
+            trapType: mcq.takeaway ? 'concept-trap' : 'mcq-distractor',
+            prompt: ex.prompt,
+            wrongAnswer: selectedText,
+            correctAnswer: correctText,
+            explanation: mcq.optionExplanations[mcq.correctIndex] || mcq.takeaway || '',
+          });
+        }
+      }
+
+      const refreshed = loadProgressV3State();
+      saveProgressV3State({
+        ...refreshed,
+        streak: recordStudyDayInStreak(refreshed.streak),
+        mistakeBank: nextBank,
+      });
+    }
 
     setMcqGradedLessons((prev) => ({ ...prev, [lesson.id]: true }));
     if (ratio >= 0.6) {
@@ -1451,9 +1642,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       playSoftTap();
     }
 
-    const idsToMarkPassed = completedPracticeMilestone
-      ? mcqItems.map((e) => e.id)
-      : correctIds;
+    const idsToMarkPassed = correctIds;
 
     const prevEntry = lessonProgressMap[lesson.id] || EMPTY_LESSON_PROGRESS;
     const mergedPassedNext = Array.from(new Set([...prevEntry.passedExerciseIds, ...idsToMarkPassed]));
@@ -1593,6 +1782,125 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     () => subjects.find((s) => s.id === activeSubjectId) || null,
     [subjects, activeSubjectId]
   );
+
+  const pushV3MistakesToSm2 = (items: MistakeRecordV3[]) => {
+    if (!onSaveMistakesAndCreateFlashcards || items.length === 0) return;
+    const unsynced = items.filter((m) => !m.syncedToSm2CardId);
+    if (unsynced.length === 0) return;
+    const mapped: MistakeItem[] = unsynced.map((m) => ({
+      id: createId('mst'),
+      source: 'quiz',
+      sourceId: m.questionId,
+      domain: m.subject === 'toeic' ? 'language' : 'it',
+      sourceTitle: `${m.subject.toUpperCase()} · ${m.skillId}`,
+      prompt: m.prompt,
+      userWrongAnswer: m.wrongAnswer,
+      correctAnswer: m.correctAnswer,
+      explanation: m.explanation,
+      lapseCount: Math.max(1, m.repeatCount),
+      resolved: false,
+      createdAt: todayStr,
+    }));
+    onSaveMistakesAndCreateFlashcards(mapped);
+    const cur = loadProgressV3State();
+    const syncedKeys = new Set(unsynced.map((u) => u.dedupKey));
+    saveProgressV3State({
+      ...cur,
+      mistakeBank: cur.mistakeBank.map((m) =>
+        syncedKeys.has(m.dedupKey)
+          ? { ...m, syncedToSm2CardId: m.syncedToSm2CardId || `sm2_${m.questionId}` }
+          : m
+      ),
+    });
+    playSuccessChime();
+  };
+
+  const pushToeicVocabToSm2 = (item: ToeicVocabFoundationItem) => {
+    if (!onSaveMistakesAndCreateFlashcards) return;
+    onSaveMistakesAndCreateFlashcards([
+      {
+        id: createId('mst'),
+        source: 'quiz',
+        sourceId: item.id,
+        domain: activeSubject?.domain || 'language',
+        sourceTitle: `TOEIC Sinh tồn · ${item.topic}`,
+        prompt: `${item.word} ${item.ipa}`,
+        userWrongAnswer: '(Cần ôn phản xạ từ vựng)',
+        correctAnswer: item.meaningVi,
+        explanation: `Ví dụ: ${item.example}`,
+        lapseCount: 1,
+        resolved: false,
+        createdAt: todayStr,
+      },
+    ]);
+    playSuccessChime();
+  };
+
+  const handleResumeV3Lesson = (pointer: LastActiveLessonPointer) => {
+    const targetSubj =
+      subjects.find((s) => s.id === pointer.subjectId) ||
+      subjects.find((s) => s.code.toLowerCase() === pointer.subjectCode.toLowerCase());
+    if (!targetSubj) return;
+    setActiveSubjectId(targetSubj.id);
+    setSubTab('lessons');
+    setLessonFilter('all');
+    setSelectedLessonId(pointer.lessonId);
+    setMobileRoadmapOpen(false);
+  };
+
+  const overviewMasteryPercent = useMemo(() => {
+    const allExIds = CURRICULUM_LESSONS.flatMap((l) => l.exercises.map((e) => e.id));
+    if (allExIds.length === 0) return 0;
+    const validSet = new Set(allExIds);
+    let independent = 0;
+    for (const lesson of CURRICULUM_LESSONS) {
+      const rec = progressV3.mastery[lesson.id];
+      if (!rec) continue;
+      for (const id of rec.independentSolvedIds) {
+        if (validSet.has(id)) independent += 1;
+      }
+    }
+    return Math.round((independent / allExIds.length) * 100);
+  }, [progressV3.mastery]);
+
+  useEffect(() => {
+    if (!activeSubject || subTab !== 'lessons') return;
+    const trackLessons = activeSubject.curriculumTrackId
+      ? CURRICULUM_LESSONS.filter((l) => l.trackId === activeSubject.curriculumTrackId).sort(
+          (a, b) => a.order - b.order
+        )
+      : [];
+    const customForSubj = importedLessons.filter((l) => l.subjectId === activeSubject.id);
+    const chosenId = selectedLessonId || trackLessons[0]?.id || customForSubj[0]?.id;
+    if (!chosenId) return;
+    const chosenTitle =
+      trackLessons.find((l) => l.id === chosenId)?.title ||
+      customForSubj.find((l) => l.id === chosenId)?.title ||
+      activeSubject.name;
+    const cur = loadProgressV3State();
+    if (cur.lastActive?.subjectId === activeSubject.id && cur.lastActive?.lessonId === chosenId) {
+      return;
+    }
+    const steps = cur.microSteps[chosenId] || [false, false, false, false];
+    const firstPending = steps.findIndex((d) => !d);
+    const microStepIndex = (firstPending >= 0 && firstPending <= 3 ? firstPending : 0) as
+      | 0
+      | 1
+      | 2
+      | 3;
+    saveProgressV3State({
+      ...cur,
+      lastActive: {
+        subjectId: activeSubject.id,
+        subjectCode: activeSubject.code,
+        subjectName: activeSubject.name,
+        lessonId: chosenId,
+        lessonTitle: chosenTitle,
+        microStepIndex,
+        updatedAt: new Date().toISOString(),
+      },
+    });
+  }, [activeSubject, subTab, selectedLessonId, importedLessons]);
 
   const filteredSubjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1778,6 +2086,20 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
           res.passed === res.total
         ) {
           markLessonExercisePassed(activeCodeExercise.lessonId, activeCodeExercise.id);
+          const isSimulated = /ai|mock|simulat/i.test(
+            `${res.engine || ''} ${res.engineLabel || ''}`
+          );
+          if (!isSimulated) {
+            const usedHint =
+              (revealedHintTiers[activeCodeExercise.id] || 0) > 0 ||
+              Boolean(expandedHints[activeCodeExercise.id]);
+            const viewedSol = Boolean(expandedSolutions[activeCodeExercise.id]);
+            recordV3Mastery(
+              activeCodeExercise.lessonId,
+              activeCodeExercise.id,
+              viewedSol ? 'solution' : usedHint ? 'hint' : 'independent'
+            );
+          }
         } else if (activeCodeExercise.sourceKind === 'example' && res.status === 'AC') {
           markLessonMilestone(activeCodeExercise.lessonId, 'examplesDone');
         }
@@ -3156,6 +3478,31 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
       activeSubject.curriculumTrackId === 'cpp' ||
       activeSubject.code.trim().toUpperCase() === 'CS101';
 
+    const isToeicSubject =
+      activeSubject.curriculumTrackId === 'toeic' ||
+      activeSubject.code.trim().toUpperCase().includes('TOEIC');
+
+    const detailGoalSnapshot =
+      subjectGoalMap[activeSubject.id] ??
+      computeSubjectGoalSnapshot(activeSubject, {
+        completedCurriculumIds,
+        lessonProgressMap,
+        importedLessons,
+        cppSolvedIds,
+      });
+
+    const detailMasteryPercent = (() => {
+      if (curriculumLessons.length === 0) return progress.percent;
+      let independent = 0;
+      let total = 0;
+      for (const lesson of curriculumLessons) {
+        const exIds = lesson.exercises.map((e) => e.id);
+        total += exIds.length;
+        independent += computeMasteryRatioForIds(lesson.id, exIds, progressV3.mastery).independentCount;
+      }
+      return total > 0 ? Math.round((independent / total) * 100) : progress.percent;
+    })();
+
     const lessonInlineCodeStyle: 'auto' | 'prose' =
       activeSubject.curriculumTrackId === 'toeic' ||
       activeSubject.domain === 'language' ||
@@ -3171,6 +3518,16 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
               id: 'cpp_arena' as const,
               label: '💻 Phòng luyện C++',
               count: CPP_ARENA_PROBLEMS.length,
+              highlight: true,
+            },
+          ]
+        : []),
+      ...(isToeicSubject
+        ? [
+            {
+              id: 'toeic_studio' as const,
+              label: '🎧 Listening Studio & Mini-Test',
+              count: 14,
               highlight: true,
             },
           ]
@@ -3327,6 +3684,15 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
           onOpenCppArena={isCppSubject ? () => setSubTab('cpp_arena') : undefined}
         />
 
+        <LearningProgressHubCard
+          compact
+          completionPercent={detailGoalSnapshot.overallPercent}
+          masteryPercent={detailMasteryPercent}
+          subjectLabel={activeSubject.code}
+          onResumeLesson={handleResumeV3Lesson}
+          onPushMistakesToSm2={pushV3MistakesToSm2}
+        />
+
         {/* 6 Crisp Segmented Pill Sub-Tabs (Balanced Single Row at 1280x800) */}
         <div
           role="tablist"
@@ -3386,6 +3752,28 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             }
             onOpenMistakes={onOpenMistakes}
           />
+        )}
+
+        {/* SUB-TAB EXTRA FOR TOEIC: Listening Studio, Dictation & Mini-Test 25 phút */}
+        {subTab === 'toeic_studio' && isToeicSubject && (
+          <React.Suspense
+            fallback={
+              <div className="p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs text-[#6B655E] dark:text-[#9B958C]">
+                Đang mở TOEIC Listening Studio &amp; Mini-Test...
+              </div>
+            }
+          >
+            <ToeicListeningStudio
+              onPushVocabToSm2={pushToeicVocabToSm2}
+              onSyncMistakesToSm2={() =>
+                pushV3MistakesToSm2(
+                  loadProgressV3State().mistakeBank.filter(
+                    (m) => m.subject === 'toeic' && !m.syncedToSm2CardId
+                  )
+                )
+              }
+            />
+          </React.Suspense>
         )}
 
         {/* SUB-TAB 1: Giáo trình — Interactive 2-Column Course Reader */}
@@ -4296,6 +4684,39 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                     </span>
                                   </button>
                                 </div>
+
+                                <LessonMicroStepper
+                                  stepsDone={
+                                    progressV3.microSteps[activeLesson.id] || [
+                                      activeLessonProg.theoryRead,
+                                      activeLessonProg.examplesDone,
+                                      activeLessonProg.mindmapDone,
+                                      exercisesDoneAll || activeLesson.completed,
+                                    ]
+                                  }
+                                  isToeic={isToeicSubject}
+                                  isCpp={isCppSubject}
+                                  onToggleStep={(idx) => {
+                                    const curSteps =
+                                      progressV3.microSteps[activeLesson.id] || [
+                                        activeLessonProg.theoryRead,
+                                        activeLessonProg.examplesDone,
+                                        activeLessonProg.mindmapDone,
+                                        exercisesDoneAll || activeLesson.completed,
+                                      ];
+                                    const nextVal = !curSteps[idx];
+                                    syncLessonMicroStep(
+                                      activeLesson.id,
+                                      idx,
+                                      nextVal,
+                                      activeSubject,
+                                      activeLesson.title
+                                    );
+                                    if (idx === 0) toggleLessonMilestone(activeLesson.id, 'theoryRead');
+                                    if (idx === 1) toggleLessonMilestone(activeLesson.id, 'examplesDone');
+                                    if (idx === 2) toggleLessonMilestone(activeLesson.id, 'mindmapDone');
+                                  }}
+                                />
                               </div>
 
                               {/* Core Quick Summary Box */}
@@ -5398,6 +5819,13 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                               </div>
 
                               <div className="divide-y divide-[#EFECE6] dark:divide-[#262422]">
+                                {CPP_TRACE_SAMPLES[activeLesson.id] && (
+                                  <div className="p-4 sm:p-5 bg-violet-50/25 dark:bg-violet-950/10">
+                                    <InteractiveTraceBox
+                                      sample={CPP_TRACE_SAMPLES[activeLesson.id]}
+                                    />
+                                  </div>
+                                )}
                                 {activeLesson.workedExamples.map((example, exIdx) => {
                                   const isCppExample = activeSubject.curriculumTrackId === 'cpp';
                                   const copyKey = `${activeLesson.id}-ex-${exIdx}`;
@@ -6558,71 +6986,98 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                           </div>
 
                                           {/* Hint & Solution Toggle Controls */}
-                                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                setExpandedHints((p) => ({
-                                                  ...p,
-                                                  [ex.id]: !p[ex.id],
-                                                }))
-                                              }
-                                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-medium text-[#57534E] dark:text-[#B5AFA6] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] transition-colors cursor-pointer"
-                                            >
-                                              <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-                                              <span>
-                                                {showHint
-                                                  ? 'Ẩn gợi ý'
-                                                  : activeLesson.kind === 'imported'
-                                                    ? 'Mở gợi ý'
-                                                    : 'Xem gợi ý'}
-                                              </span>
-                                              {showHint ? (
-                                                <ChevronUp className="w-3 h-3" />
-                                              ) : (
-                                                <ChevronDown className="w-3 h-3" />
-                                              )}
-                                            </button>
-
-                                            <button
-                                              type="button"
-                                              onClick={() =>
+                                          {(isCppSubject || Boolean(ex.codeExercise)) ? (
+                                            <HintLadder
+                                              tiers={buildExerciseHintTiers(ex)}
+                                              revealedCount={revealedHintTiers[ex.id] || 0}
+                                              onRevealNext={() => {
+                                                setRevealedHintTiers((prev) => ({
+                                                  ...prev,
+                                                  [ex.id]: Math.min(3, (prev[ex.id] || 0) + 1),
+                                                }));
+                                                recordV3Mastery(activeLesson.id, ex.id, 'hint');
+                                              }}
+                                              solutionVisible={showSol}
+                                              onToggleSolution={() => {
+                                                const nextShow = !showSol;
                                                 setExpandedSolutions((p) => ({
                                                   ...p,
-                                                  [ex.id]: !p[ex.id],
-                                                }))
-                                              }
-                                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-medium text-[#57534E] dark:text-[#B5AFA6] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] transition-colors cursor-pointer"
-                                            >
-                                              <Eye className="w-3.5 h-3.5" />
-                                              <span>
-                                                {showSol
-                                                  ? 'Ẩn lời giải'
-                                                  : activeLesson.kind === 'imported'
-                                                    ? 'Lời giải chi tiết KaTeX'
-                                                    : 'Lời giải chi tiết'}
-                                              </span>
-                                              {showSol ? (
-                                                <ChevronUp className="w-3 h-3" />
-                                              ) : (
-                                                <ChevronDown className="w-3 h-3" />
-                                              )}
-                                            </button>
-                                          </div>
+                                                  [ex.id]: nextShow,
+                                                }));
+                                                if (nextShow) {
+                                                  recordV3Mastery(activeLesson.id, ex.id, 'solution');
+                                                }
+                                              }}
+                                            />
+                                          ) : (
+                                            <>
+                                              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setExpandedHints((p) => ({
+                                                      ...p,
+                                                      [ex.id]: !p[ex.id],
+                                                    }))
+                                                  }
+                                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-medium text-[#57534E] dark:text-[#B5AFA6] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] transition-colors cursor-pointer"
+                                                >
+                                                  <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                                                  <span>
+                                                    {showHint
+                                                      ? 'Ẩn gợi ý'
+                                                      : activeLesson.kind === 'imported'
+                                                        ? 'Mở gợi ý'
+                                                        : 'Xem gợi ý'}
+                                                  </span>
+                                                  {showHint ? (
+                                                    <ChevronUp className="w-3 h-3" />
+                                                  ) : (
+                                                    <ChevronDown className="w-3 h-3" />
+                                                  )}
+                                                </button>
 
-                                          {showHint && (
-                                            <div className="p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 space-y-1">
-                                              <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
-                                                Gợi ý từ {emLower}:
-                                              </p>
-                                              <div className="text-xs text-amber-950 dark:text-amber-100 [&>div>p]:my-0 [&>div>p]:text-xs">
-                                                <MarkdownRenderer
-                                                  content={ex.hint}
-                                                  compact
-                                                  inlineCodeStyle={lessonInlineCodeStyle}
-                                                />
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setExpandedSolutions((p) => ({
+                                                      ...p,
+                                                      [ex.id]: !p[ex.id],
+                                                    }))
+                                                  }
+                                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-medium text-[#57534E] dark:text-[#B5AFA6] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] transition-colors cursor-pointer"
+                                                >
+                                                  <Eye className="w-3.5 h-3.5" />
+                                                  <span>
+                                                    {showSol
+                                                      ? 'Ẩn lời giải'
+                                                      : activeLesson.kind === 'imported'
+                                                        ? 'Lời giải chi tiết KaTeX'
+                                                        : 'Lời giải chi tiết'}
+                                                  </span>
+                                                  {showSol ? (
+                                                    <ChevronUp className="w-3 h-3" />
+                                                  ) : (
+                                                    <ChevronDown className="w-3 h-3" />
+                                                  )}
+                                                </button>
                                               </div>
-                                            </div>
+
+                                              {showHint && (
+                                                <div className="p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 space-y-1">
+                                                  <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                                                    Gợi ý từ {emLower}:
+                                                  </p>
+                                                  <div className="text-xs text-amber-950 dark:text-amber-100 [&>div>p]:my-0 [&>div>p]:text-xs">
+                                                    <MarkdownRenderer
+                                                      content={ex.hint}
+                                                      compact
+                                                      inlineCodeStyle={lessonInlineCodeStyle}
+                                                    />
+                                                  </div>
+                                                </div>
+                                              )}
+                                            </>
                                           )}
 
                                           {showSol && (
@@ -7743,6 +8198,13 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
           </button>
         </div>
       </div>
+
+      <LearningProgressHubCard
+        completionPercent={semesterGoalSummary.averagePercent}
+        masteryPercent={overviewMasteryPercent}
+        onResumeLesson={handleResumeV3Lesson}
+        onPushMistakesToSm2={pushV3MistakesToSm2}
+      />
 
       {/* Compact Semester Goal Journey Summary Bar (100% Real Data) */}
       <section
