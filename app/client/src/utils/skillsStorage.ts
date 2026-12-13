@@ -103,31 +103,36 @@ export const SKILL_STARTER_IDEAS: SkillStarterIdea[] = [
 export interface SkillTracksLoadResult {
   tracks: SkillTrack[];
   corruptedRaw: string | null;
+  unavailable?: boolean;
+}
+
+function isSkillTrack(item: SkillTrack): boolean {
+  if (!item || typeof item !== 'object' ||
+      !['id', 'name', 'targetOutcome', 'description', 'icon', 'practiceLog', 'createdAt', 'updatedAt']
+        .every(key => typeof item[key as keyof SkillTrack] === 'string') ||
+      !item.id || typeof item.category !== 'string' || !Object.hasOwn(SKILL_CATEGORY_META, item.category) ||
+      !['indigo', 'amber', 'emerald', 'rose', 'slate', 'violet'].includes(item.colorToken) ||
+      !Array.isArray(item.milestones)) return false;
+  return item.milestones.every(m => m && typeof m.id === 'string' && m.id &&
+    typeof m.title === 'string' && typeof m.completed === 'boolean') &&
+    new Set(item.milestones.map(m => m.id)).size === item.milestones.length;
 }
 
 export function loadSkillTracksSafe(): SkillTracksLoadResult {
   if (typeof window === 'undefined') return { tracks: [], corruptedRaw: null };
+  let raw: string | null = null;
   try {
-    const raw = window.localStorage.getItem(SKILLS_STORAGE_KEY);
-    if (!raw || raw.trim() === '') return { tracks: [], corruptedRaw: null };
+    raw = window.localStorage.getItem(SKILLS_STORAGE_KEY);
+    if (raw === null) return { tracks: [], corruptedRaw: null };
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return { tracks: [], corruptedRaw: raw };
-    return {
-      tracks: parsed.filter(
-        (item): item is SkillTrack =>
-          Boolean(
-            item &&
-              typeof item === 'object' &&
-              typeof item.id === 'string' &&
-              typeof item.name === 'string'
-          )
-      ),
-      corruptedRaw: null,
-    };
+    if (Array.isArray(parsed) && parsed.every(isSkillTrack) &&
+        new Set(parsed.map(t => t.id)).size === parsed.length) {
+      return { tracks: parsed, corruptedRaw: null };
+    }
   } catch {
-    const raw = window.localStorage.getItem(SKILLS_STORAGE_KEY);
-    return { tracks: [], corruptedRaw: raw };
+    if (raw === null) return { tracks: [], corruptedRaw: null, unavailable: true };
   }
+  return { tracks: [], corruptedRaw: raw };
 }
 
 export function loadSkillTracks(): SkillTrack[] {
@@ -141,15 +146,11 @@ export function saveSkillTracks(
   if (typeof window === 'undefined') return false;
   try {
     const cur = loadSkillTracksSafe();
-    if (cur.corruptedRaw && !options?.allowOverwriteCorruption) {
+    if (cur.unavailable || (cur.corruptedRaw !== null && !options?.allowOverwriteCorruption)) {
       return false;
     }
-    if (cur.corruptedRaw && options?.allowOverwriteCorruption) {
-      try {
-        window.localStorage.setItem(`${SKILLS_STORAGE_KEY}_corrupt_backup`, cur.corruptedRaw);
-      } catch {
-        // ignore backup errors
-      }
+    if (cur.corruptedRaw !== null) {
+      window.localStorage.setItem(`${SKILLS_STORAGE_KEY}_corrupt_backup`, cur.corruptedRaw);
     }
     window.localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(tracks));
     return true;

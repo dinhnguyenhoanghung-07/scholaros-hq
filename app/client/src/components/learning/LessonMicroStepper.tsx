@@ -6,6 +6,7 @@ export interface LessonMicroStepperProps {
   stepsDone: [boolean, boolean, boolean, boolean];
   isToeic?: boolean;
   isCpp?: boolean;
+  isHolistic?: boolean;
   onToggleStep: (index: 0 | 1 | 2 | 3) => void;
 }
 
@@ -13,9 +14,15 @@ export const LessonMicroStepper: React.FC<LessonMicroStepperProps> = ({
   stepsDone,
   isToeic = false,
   isCpp = false,
+  isHolistic = false,
   onToggleStep,
 }) => {
-  const labels = [
+  const labels = isHolistic ? [
+    { idx: 0 as const, title: '1. Khai mở', duration: '4p' },
+    { idx: 1 as const, title: '2. Mô hình cốt lõi', duration: '5p' },
+    { idx: 2 as const, title: '3. Quiz tình huống', duration: '5p' },
+    { idx: 3 as const, title: '4. Thử thách 7 ngày', duration: '2p' },
+  ] : [
     { idx: 0 as const, title: '1. Khái niệm gọn', duration: '3p' },
     {
       idx: 1 as const,

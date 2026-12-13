@@ -475,7 +475,8 @@ int main() {
         return a.name < b.name;
     });
     for (int i = 0; i < n; ++i) {
-        cout << (i + 1) << " " << ds[i].name << " " << ds[i].sum << "\\n";
+        if (i) cout << "\\n";
+        cout << (i + 1) << " " << ds[i].name << " " << ds[i].sum;
     }
     return 0;
 }
@@ -655,7 +656,7 @@ using namespace std;
 int main() {
     long long a, b, c;
     if (!(cin >> a >> b >> c)) return 0;
-    cout << max({a * b, b * c, c * a}) << "\\n";
+    cout << max({a * b, b * c, c * a});
     return 0;
 }
 `,
@@ -705,7 +706,7 @@ using namespace std;
 int main() {
     long long a, b;
     if (!(cin >> a >> b)) return 0;
-    cout << (a + b - 1) / b << "\\n";
+    cout << (a + b - 1) / b;
     return 0;
 }
 `,
@@ -756,7 +757,7 @@ int main() {
     long long n;
     if (!(cin >> n)) return 0;
     long long ans = (n % 2 == 0) ? (n / 2) * (n + 1) : ((n + 1) / 2) * n;
-    cout << ans << "\\n";
+    cout << ans;
     return 0;
 }
 `,
@@ -817,7 +818,7 @@ int main() {
         mx = max(mx, x);
         sum += x;
     }
-    cout << mn << " " << mx << " " << sum << "\\n";
+    cout << mn << " " << mx << " " << sum;
     return 0;
 }
 `,
@@ -890,7 +891,7 @@ int main() {
             cout << word;
             first = false;
         }
-        cout << "\\n";
+        if (i + 1 < n) cout << "\\n";
     }
     return 0;
 }
@@ -945,7 +946,7 @@ using namespace std;
 int main() {
     string s;
     if (!getline(cin, s)) {
-        cout << "0 -\\n";
+        cout << "0 -";
         return 0;
     }
     istringstream iss(s);
@@ -955,8 +956,8 @@ int main() {
         ++cnt;
         if (word.size() > best.size()) best = word;
     }
-    if (cnt == 0) cout << "0 -\\n";
-    else cout << cnt << " " << best << "\\n";
+    if (cnt == 0) cout << "0 -";
+    else cout << cnt << " " << best;
     return 0;
 }
 `,
@@ -1022,7 +1023,8 @@ int main() {
     while (q--) {
         int l, r;
         cin >> l >> r;
-        cout << pref[r] - pref[l - 1] << "\\n";
+        cout << pref[r] - pref[l - 1];
+        if (q) cout << "\\n";
     }
     return 0;
 }
@@ -1088,7 +1090,6 @@ int main() {
         }
     }
     if (first) cout << "EMPTY";
-    cout << "\\n";
     return 0;
 }
 `,
@@ -1161,8 +1162,10 @@ int main() {
         if (a.x != b.x) return a.x < b.x;
         return a.y < b.y;
     });
-    for (const auto& p : pts) {
-        cout << p.x << " " << p.y << "\\n";
+    for (int i = 0; i < n; ++i) {
+        const auto& p = pts[i];
+        if (i) cout << "\\n";
+        cout << p.x << " " << p.y;
     }
     return 0;
 }
@@ -1242,7 +1245,8 @@ int main() {
         return a.id < b.id;
     });
     for (int i = 0; i < k; ++i) {
-        cout << v[i].id << " " << v[i].total << "\\n";
+        if (i) cout << "\\n";
+        cout << v[i].id << " " << v[i].total;
     }
     return 0;
 }
@@ -1311,7 +1315,7 @@ int main() {
             bestVal = kv.first;
         }
     }
-    cout << bestVal << " " << bestFreq << "\\n";
+    cout << bestVal << " " << bestFreq;
     return 0;
 }
 `,
@@ -1373,12 +1377,12 @@ int main() {
         long long x;
         cin >> x;
         if (seen.count(s - x)) {
-            cout << "YES\\n";
+            cout << "YES";
             return 0;
         }
         seen.insert(x);
     }
-    cout << "NO\\n";
+    cout << "NO";
     return 0;
 }
 `,
@@ -1394,7 +1398,7 @@ int main() {
       'Cho mảng $N$ số nguyên ĐÃ SẮP XẾP TĂNG DẦN và một số $K$. Hãy đếm số cặp chỉ số $(i < j)$ sao cho $A_i + A_j \\le K$.\n\nSố cặp có thể lên tới $\\frac{N(N-1)}{2} \\approx 5 \\cdot 10^9$ (tràn `int`!) nên kết quả bắt buộc dùng `long long`.',
     inputFormat: 'Dòng 1: hai số $N, K$. Dòng 2: $N$ số nguyên tăng dần.',
     outputFormat: 'Một số nguyên là tổng số cặp thỏa mãn.',
-    constraints: '$1 \\le N \\le 10^5$, $|A_i|, |K| \\le 10^9$.',
+    constraints: '$1 \\le N \\le 10^5$, $|A_i|, |K| \\le 2 \\cdot 10^9$.',
     starterCode: `#include <iostream>
 #include <vector>
 #include <algorithm>
@@ -1416,7 +1420,7 @@ int main() {
       { label: 'Không cặp nào thỏa mãn', input: '4 3\n2 3 4 5', expectedOutput: '0' },
       { label: 'N = 1 -> 0 cặp', input: '1 10\n5', expectedOutput: '0' },
       { label: 'Có phần tử trùng nhau', input: '4 4\n2 2 2 2', expectedOutput: '6' },
-      { label: 'Số âm và K âm', input: '4 -5\n-10 -4 -1 3', expectedOutput: '3' },
+      { label: 'Số âm và K âm', input: '4 -5\n-10 -4 -1 3', expectedOutput: '4' },
       { label: 'Vừa đúng bằng K', input: '3 5\n1 2 3', expectedOutput: '3' },
       { label: 'Giá trị lớn 10^9', input: '3 2000000000\n1000000000 1000000000 1000000001', expectedOutput: '1' },
     ],
@@ -1438,7 +1442,6 @@ int main() {
     if (!(cin >> n >> k)) return 0;
     vector<long long> a(n);
     for (int i = 0; i < n; ++i) cin >> a[i];
-    sort(a.begin(), a.end());
     int l = 0, r = n - 1;
     long long ans = 0;
     while (l < r) {
@@ -1449,7 +1452,7 @@ int main() {
             --r;
         }
     }
-    cout << ans << "\\n";
+    cout << ans;
     return 0;
 }
 `,
@@ -1514,7 +1517,7 @@ int main() {
         win += a[i] - a[i - k];
         best = max(best, win);
     }
-    cout << best << "\\n";
+    cout << best;
     return 0;
 }
 `,
@@ -1592,7 +1595,7 @@ int main() {
             lastEnd = m.e;
         }
     }
-    cout << cnt << "\\n";
+    cout << cnt;
     return 0;
 }
 `,

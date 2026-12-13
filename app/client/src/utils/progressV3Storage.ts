@@ -339,15 +339,20 @@ export function loadProgressV3State(): ProgressV3State {
     return {
       schemaVersion: 3,
       lastActive: parsed.lastActive ?? null,
-      microSteps: parsed.microSteps || {},
+      microSteps: Object.fromEntries(Object.entries(parsed.microSteps || {}).filter(([, steps]) =>
+        Array.isArray(steps) && steps.length === 4 && steps.every(value => typeof value === 'boolean')
+      )),
       drafts: parsed.drafts || {},
       mastery: parsed.mastery || {},
       quest,
       streak: rolledStreak,
       mistakeBank: Array.isArray(parsed.mistakeBank) ? parsed.mistakeBank : [],
       toeicAnalytics: {
-        dictationPassedIds: parsed.toeicAnalytics?.dictationPassedIds || [],
-        miniTestHistory: parsed.toeicAnalytics?.miniTestHistory || [],
+        dictationPassedIds: Array.isArray(parsed.toeicAnalytics?.dictationPassedIds)
+          ? parsed.toeicAnalytics.dictationPassedIds : [],
+        miniTestHistory: Array.isArray(parsed.toeicAnalytics?.miniTestHistory)
+          ? parsed.toeicAnalytics.miniTestHistory.filter(item => typeof item?.id === 'string')
+          : [],
       },
     };
   } catch {
@@ -355,12 +360,13 @@ export function loadProgressV3State(): ProgressV3State {
   }
 }
 
-export function saveProgressV3State(state: ProgressV3State): void {
-  if (typeof window === 'undefined') return;
+export function saveProgressV3State(state: ProgressV3State): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(PROGRESS_V3_STORAGE_KEY, JSON.stringify(state));
     window.dispatchEvent(new CustomEvent(PROGRESS_V3_UPDATED_EVENT));
+    return true;
   } catch {
-    // Ignore storage restriction
+    return false;
   }
 }

@@ -46,37 +46,59 @@ export function createDefaultDevelopmentProgressV1(): DevelopmentProgressV1 {
   };
 }
 
+function validDate(key: string) {
+  return typeof key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(key) &&
+    addDaysToDateKey(key, 0) === key && Number.isFinite(Date.parse(key));
+}
+
+function validCount(n: unknown): n is number {
+  return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+}
+
+function validEntry(entry: DevelopmentLessonProgressEntry): boolean {
+  if (!entry || typeof entry.contentVersion !== 'string') return false;
+  const { challenge, transferCheck, quizBestScore, quizTotal } = entry;
+  if (quizBestScore !== undefined || quizTotal !== undefined) {
+    if (!validCount(quizBestScore) || !validCount(quizTotal) || quizBestScore > quizTotal) return false;
+  }
+  if (challenge !== undefined) {
+    if (!challenge || !validDate(challenge.startedDate) ||
+        !Array.isArray(challenge.completedDayIds) ||
+        !challenge.completedDayIds.every(id => typeof id === 'string' && /^d[1-7]$/.test(id)) ||
+        new Set(challenge.completedDayIds).size !== challenge.completedDayIds.length ||
+        (challenge.evidence !== undefined && typeof challenge.evidence !== 'string')) return false;
+  }
+  if (transferCheck !== undefined) {
+    if (!transferCheck || !validDate(transferCheck.dueDate) ||
+        !validCount(transferCheck.attempts) || !validCount(transferCheck.correctCount) ||
+        !validCount(transferCheck.totalCount) || transferCheck.correctCount > transferCheck.totalCount ||
+        (transferCheck.passedAt !== undefined && (typeof transferCheck.passedAt !== 'string' ||
+          !Number.isFinite(Date.parse(transferCheck.passedAt))))) return false;
+  }
+  return true;
+}
+
 export function loadDevelopmentProgressSafe(): {
   state: DevelopmentProgressV1;
   corruptedRaw: string | null;
+  unavailable?: boolean;
 } {
-  if (typeof window === 'undefined') {
-    return { state: createDefaultDevelopmentProgressV1(), corruptedRaw: null };
-  }
+  const state = createDefaultDevelopmentProgressV1();
+  if (typeof window === 'undefined') return { state, corruptedRaw: null };
+  let raw: string | null = null;
   try {
-    const raw = window.localStorage.getItem(DEVELOPMENT_PROGRESS_STORAGE_KEY);
-    if (!raw || raw.trim() === '') {
-      return { state: createDefaultDevelopmentProgressV1(), corruptedRaw: null };
+    raw = window.localStorage.getItem(DEVELOPMENT_PROGRESS_STORAGE_KEY);
+    if (raw === null) return { state, corruptedRaw: null };
+    const parsed = JSON.parse(raw) as DevelopmentProgressV1;
+    if (parsed?.schemaVersion === 1 && parsed.lessons && typeof parsed.lessons === 'object' &&
+        !Array.isArray(parsed.lessons) && Object.values(parsed.lessons).every(validEntry) &&
+        (parsed.activeChallengeLessonId === undefined || typeof parsed.activeChallengeLessonId === 'string')) {
+      return { state: parsed, corruptedRaw: null };
     }
-    const parsed = JSON.parse(raw) as Partial<DevelopmentProgressV1>;
-    if (!parsed || typeof parsed !== 'object' || typeof parsed.lessons !== 'object' || !parsed.lessons) {
-      return { state: createDefaultDevelopmentProgressV1(), corruptedRaw: raw };
-    }
-    return {
-      state: {
-        schemaVersion: 1,
-        lessons: parsed.lessons,
-        activeChallengeLessonId:
-          typeof parsed.activeChallengeLessonId === 'string'
-            ? parsed.activeChallengeLessonId
-            : undefined,
-      },
-      corruptedRaw: null,
-    };
   } catch {
-    const raw = window.localStorage.getItem(DEVELOPMENT_PROGRESS_STORAGE_KEY);
-    return { state: createDefaultDevelopmentProgressV1(), corruptedRaw: raw };
+    if (raw === null) return { state, corruptedRaw: null, unavailable: true };
   }
+  return { state, corruptedRaw: raw };
 }
 
 export function loadDevelopmentProgress(): DevelopmentProgressV1 {
@@ -90,18 +112,11 @@ export function saveDevelopmentProgress(
   if (typeof window === 'undefined') return false;
   try {
     const check = loadDevelopmentProgressSafe();
-    if (check.corruptedRaw && !options?.allowOverwriteCorruption) {
+    if (check.unavailable || (check.corruptedRaw !== null && !options?.allowOverwriteCorruption)) {
       return false;
     }
-    if (check.corruptedRaw && options?.allowOverwriteCorruption) {
-      try {
-        window.localStorage.setItem(
-          `${DEVELOPMENT_PROGRESS_STORAGE_KEY}_corrupt_backup`,
-          check.corruptedRaw
-        );
-      } catch {
-        // Ignore backup error
-      }
+    if (check.corruptedRaw !== null) {
+      window.localStorage.setItem(`${DEVELOPMENT_PROGRESS_STORAGE_KEY}_corrupt_backup`, check.corruptedRaw);
     }
     window.localStorage.setItem(DEVELOPMENT_PROGRESS_STORAGE_KEY, JSON.stringify(state));
     window.dispatchEvent(new CustomEvent(DEVELOPMENT_PROGRESS_UPDATED_EVENT));
@@ -116,7 +131,8 @@ export function recordHolisticQuizScore(
   contentVersion: string,
   correctCount: number,
   totalCount: number
-): DevelopmentProgressV1 {
+): DevelopmentProgressV1 | null {
+  if (!validCount(correctCount) || !validCount(totalCount) || !totalCount || correctCount > totalCount) return null;
   const cur = loadDevelopmentProgress();
   const prev = cur.lessons[lessonId] || { contentVersion };
   const next: DevelopmentProgressV1 = {
@@ -131,7 +147,7 @@ export function recordHolisticQuizScore(
       },
     },
   };
-  saveDevelopmentProgress(next);
+  if (!saveDevelopmentProgress(next)) return null;
 
   const v3 = loadProgressV3State();
   saveProgressV3State({
@@ -146,13 +162,14 @@ export function toggleHolisticChallengeDay(
   contentVersion: string,
   dayId: string,
   todayKey: string = getVietnamDateKey()
-): DevelopmentProgressV1 {
+): DevelopmentProgressV1 | null {
   const cur = loadDevelopmentProgress();
   const prev = cur.lessons[lessonId] || { contentVersion };
   const prevCh = prev.challenge || {
     startedDate: todayKey,
     completedDayIds: [],
   };
+  if (!/^d[1-7]$/.test(dayId)) return null;
   const exists = prevCh.completedDayIds.includes(dayId);
   const completedDayIds = exists
     ? prevCh.completedDayIds.filter((id) => id !== dayId)
@@ -163,9 +180,7 @@ export function toggleHolisticChallengeDay(
       ? prevCh.completedAt || new Date().toISOString()
       : undefined;
 
-  const prevTransfer = prev.transferCheck;
-  const dueDate =
-    prevTransfer?.dueDate || addDaysToDateKey(prevCh.startedDate || todayKey, 7);
+  const dueDate = addDaysToDateKey(prevCh.startedDate, 7);
 
   const next: DevelopmentProgressV1 = {
     ...cur,
@@ -180,16 +195,17 @@ export function toggleHolisticChallengeDay(
           completedDayIds,
           completedAt,
         },
-        transferCheck: prevTransfer || {
-          dueDate,
+        transferCheck: {
           attempts: 0,
           correctCount: 0,
           totalCount: 0,
+          ...prev.transferCheck,
+          dueDate,
         },
       },
     },
   };
-  saveDevelopmentProgress(next);
+  if (!saveDevelopmentProgress(next)) return null;
 
   if (!exists) {
     const v3 = loadProgressV3State();
@@ -207,7 +223,7 @@ export function saveHolisticChallengeEvidence(
   contentVersion: string,
   evidence: string,
   todayKey: string = getVietnamDateKey()
-): DevelopmentProgressV1 {
+): DevelopmentProgressV1 | null {
   const cur = loadDevelopmentProgress();
   const prev = cur.lessons[lessonId] || { contentVersion };
   const prevCh = prev.challenge || {
@@ -228,7 +244,7 @@ export function saveHolisticChallengeEvidence(
       },
     },
   };
-  saveDevelopmentProgress(next);
+  if (!saveDevelopmentProgress(next)) return null;
   return next;
 }
 
@@ -238,16 +254,18 @@ export function recordHolisticTransferCheck(
   correctCount: number,
   totalCount: number,
   todayKey: string = getVietnamDateKey()
-): DevelopmentProgressV1 {
+): DevelopmentProgressV1 | null {
   const cur = loadDevelopmentProgress();
   const prev = cur.lessons[lessonId] || { contentVersion };
+  if (!validCount(correctCount) || !validCount(totalCount) || !totalCount || correctCount > totalCount) return null;
+  if (!prev.challenge || !canTakeTransferCheck(prev, todayKey)) return null;
   const prevCheck = prev.transferCheck || {
-    dueDate: todayKey,
+    dueDate: addDaysToDateKey(prev.challenge.startedDate, 7),
     attempts: 0,
     correctCount: 0,
     totalCount,
   };
-  const passed = totalCount > 0 && correctCount >= Math.min(4, Math.ceil(totalCount * 0.8));
+  const passed = totalCount > 0 && correctCount / totalCount >= 0.8;
   const next: DevelopmentProgressV1 = {
     ...cur,
     lessons: {
@@ -260,13 +278,27 @@ export function recordHolisticTransferCheck(
           attempts: prevCheck.attempts + 1,
           correctCount: Math.max(prevCheck.correctCount, correctCount),
           totalCount,
-          passedAt: passed ? prevCheck.passedAt || new Date().toISOString() : prevCheck.passedAt,
+          passedAt: passed ? (todayKey === getVietnamDateKey()
+            ? new Date().toISOString()
+            : new Date(`${todayKey}T00:00:00+07:00`).toISOString()) : prevCheck.passedAt,
         },
       },
     },
   };
-  saveDevelopmentProgress(next);
+  if (!saveDevelopmentProgress(next)) return null;
   return next;
+}
+
+function hasPracticed(entry?: DevelopmentLessonProgressEntry): boolean {
+  return Boolean(entry?.quizTotal && (entry.quizBestScore ?? 0) / entry.quizTotal >= 0.6 &&
+    (entry.challenge?.completedDayIds.length ?? 0) >= 5);
+}
+
+export function canTakeTransferCheck(
+  entry: DevelopmentLessonProgressEntry | undefined,
+  todayKey: string = getVietnamDateKey()
+): boolean {
+  return !!entry?.challenge && hasPracticed(entry) && diffDaysDateKey(entry.challenge.startedDate, todayKey) >= 7;
 }
 
 export function computeHolisticLessonLevel(
@@ -274,28 +306,13 @@ export function computeHolisticLessonLevel(
   entry: DevelopmentLessonProgressEntry | undefined,
   todayKey: string = getVietnamDateKey()
 ): HolisticProgressLevel {
-  const steps = stepsDone || [false, false, false, false];
-  const quizPassed =
-    typeof entry?.quizBestScore === 'number' &&
-    typeof entry?.quizTotal === 'number' &&
-    entry.quizTotal > 0 &&
-    entry.quizBestScore / entry.quizTotal >= 0.6;
-  const challengeDays = entry?.challenge?.completedDayIds.length ?? 0;
-  const challengeStarted = entry?.challenge?.startedDate;
-  const waitedSevenDays = challengeStarted ? diffDaysDateKey(challengeStarted, todayKey) >= 7 : false;
-
-  if (
-    entry?.transferCheck?.passedAt &&
-    challengeDays >= 5 &&
-    (waitedSevenDays || entry.challenge?.completedAt)
-  ) {
+  const check = entry?.transferCheck;
+  if (check?.passedAt && check.totalCount > 0 && check.correctCount / check.totalCount >= 0.8 &&
+      canTakeTransferCheck(entry, todayKey) &&
+      canTakeTransferCheck(entry, getVietnamDateKey(new Date(check.passedAt)))) {
     return 'applied';
   }
-  if (quizPassed && challengeDays >= 5) {
-    return 'practiced';
-  }
-  if ((steps[0] && steps[1]) || (typeof entry?.quizTotal === 'number' && entry.quizTotal > 0)) {
-    return 'learned';
-  }
+  if (hasPracticed(entry)) return 'practiced';
+  if (entry?.quizTotal && (!stepsDone || (stepsDone[0] && stepsDone[1]))) return 'learned';
   return 'not_started';
 }

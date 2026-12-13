@@ -21,7 +21,9 @@ import {
 } from '../data/toeicPhaB1VocabData';
 import { BACKUP_STORAGE_KEYS } from './backupStorage';
 import {
+  DEVELOPMENT_PROGRESS_STORAGE_KEY,
   computeHolisticLessonLevel,
+  saveDevelopmentProgress,
   createDefaultDevelopmentProgressV1,
   loadDevelopmentProgressSafe,
   recordHolisticQuizScore,
@@ -29,7 +31,7 @@ import {
   toggleHolisticChallengeDay,
 } from './developmentProgressStorage';
 import { loadProgressV3State } from './progressV3Storage';
-import { loadSkillTracksSafe, saveSkillTracks } from './skillsStorage';
+import { SKILLS_STORAGE_KEY, loadSkillTracksSafe, saveSkillTracks } from './skillsStorage';
 import { buildCloze } from './toeicAudioAndDictation';
 
 function withMockLocalStorage(fn: (store: Map<string, string>) => void) {
@@ -117,13 +119,14 @@ test('B0-06: developmentProgressStorage tracks 3 levels, dedupes VN dates, and r
   assert.equal(BACKUP_STORAGE_KEYS.includes('scholaros_development_progress_v1'), true);
 
   withMockLocalStorage(() => {
-    let state = createDefaultDevelopmentProgressV1();
+    let state: ReturnType<typeof recordHolisticQuizScore> = createDefaultDevelopmentProgressV1();
     assert.equal(
       computeHolisticLessonLevel(undefined, state.lessons['dev-s01-l01'], '2026-12-13'),
       'not_started'
     );
 
     state = recordHolisticQuizScore('dev-s01-l01', '1.0', 4, 5);
+    assert.ok(state);
     assert.equal(
       computeHolisticLessonLevel(undefined, state.lessons['dev-s01-l01'], '2026-12-13'),
       'learned'
@@ -131,21 +134,27 @@ test('B0-06: developmentProgressStorage tracks 3 levels, dedupes VN dates, and r
 
     // Toggle Day 1 and Day 2 on the same VN date -> streak stays deduped
     state = toggleHolisticChallengeDay('dev-s01-l01', '1.0', 'd1', '2026-12-13');
+    assert.ok(state);
     state = toggleHolisticChallengeDay('dev-s01-l01', '1.0', 'd2', '2026-12-13');
+    assert.ok(state);
     const streakAfterTwoToggles = loadProgressV3State().streak.activeDateKeys;
     assert.equal(streakAfterTwoToggles.filter((d) => d === '2026-12-13').length, 1);
 
     for (let d = 3; d <= 5; d++) {
       state = toggleHolisticChallengeDay('dev-s01-l01', '1.0', `d${d}`, `2026-12-1${d}`);
+      assert.ok(state);
     }
     assert.equal(
       computeHolisticLessonLevel(undefined, state.lessons['dev-s01-l01'], '2026-12-15'),
       'practiced'
     );
 
-    state = recordHolisticTransferCheck('dev-s01-l01', '1.0', 5, 5, '2026-12-16');
+    assert.equal(recordHolisticTransferCheck('dev-s01-l01', '1.0', 5, 5, '2026-12-19'), null);
+    assert.equal(loadDevelopmentProgressSafe().state.lessons['dev-s01-l01'].transferCheck?.attempts, 0);
+    state = recordHolisticTransferCheck('dev-s01-l01', '1.0', 4, 5, '2026-12-20');
+    assert.ok(state);
     assert.equal(
-      computeHolisticLessonLevel(undefined, state.lessons['dev-s01-l01'], '2026-12-16'),
+      computeHolisticLessonLevel(undefined, state.lessons['dev-s01-l01'], '2026-12-20'),
       'applied'
     );
 
@@ -229,4 +238,57 @@ test('TOEIC B1: 144 unique vocab, 4 bridge lessons (40 MCQ), 30 listening sets, 
       assert.equal(q.options.length, 3, `${exam.id}:${q.id} Part 2 must have 3 options`);
     }
   }
+});
+
+test('Blocked storage must not throw on read or permit writes', () => {
+  withMockLocalStorage(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new Error('denied'); } });
+    assert.equal(loadSkillTracksSafe().unavailable, true);
+    assert.equal(loadDevelopmentProgressSafe().unavailable, true);
+    assert.equal(saveSkillTracks([]), false);
+    assert.equal(recordHolisticQuizScore('test', '1', 5, 5), null);
+  });
+});
+
+test('Invalid nested records and failed backups preserve original bytes and streak', () => {
+  withMockLocalStorage(store => {
+    for (const raw of ['', '[null]', '[{"id":"x","name":"X"}]']) {
+      store.set(SKILLS_STORAGE_KEY, raw);
+      assert.equal(loadSkillTracksSafe().corruptedRaw, raw);
+      assert.equal(saveSkillTracks([]), false);
+      assert.equal(store.get(SKILLS_STORAGE_KEY), raw);
+    }
+    const raw = JSON.stringify({ schemaVersion: 1, lessons: { x: { contentVersion: '1', challenge: {} } } });
+    store.set(DEVELOPMENT_PROGRESS_STORAGE_KEY, raw);
+    assert.equal(loadDevelopmentProgressSafe().corruptedRaw, raw);
+    assert.equal(toggleHolisticChallengeDay('x', '1', 'd1'), null);
+    assert.equal(store.size, 2);
+    window.localStorage.setItem = (key, value) => {
+      if (key.endsWith('_corrupt_backup')) throw new Error('quota');
+      store.set(key, value);
+    };
+    assert.equal(saveSkillTracks([], { allowOverwriteCorruption: true }), false);
+    assert.equal(saveDevelopmentProgress(createDefaultDevelopmentProgressV1(), { allowOverwriteCorruption: true }), false);
+    assert.equal(store.get(DEVELOPMENT_PROGRESS_STORAGE_KEY), raw);
+    assert.equal(store.get(SKILLS_STORAGE_KEY), '[{"id":"x","name":"X"}]');
+  });
+});
+
+test('Micro-steps alone, failed quizzes and legacy early passes cannot unlock later levels', () => {
+  withMockLocalStorage(() => {
+    assert.equal(computeHolisticLessonLevel([true, true, false, false], undefined), 'not_started');
+    assert.equal(recordHolisticTransferCheck('x', '1', 5, 5), null);
+    for (let day = 1; day <= 5; day++) toggleHolisticChallengeDay('x', '1', 'd' + day, '2026-12-13');
+    recordHolisticQuizScore('x', '1', 2, 5);
+    assert.equal(recordHolisticTransferCheck('x', '1', 5, 5, '2026-12-20'), null);
+    const state = recordHolisticQuizScore('x', '1', 3, 5);
+    assert.ok(state);
+    const entry = state.lessons.x;
+    assert.ok(entry.transferCheck);
+    entry.transferCheck.passedAt = '2026-12-19T16:59:59Z';
+    entry.transferCheck.correctCount = entry.transferCheck.totalCount = 5;
+    assert.equal(computeHolisticLessonLevel(undefined, entry, '2026-12-21'), 'practiced');
+    entry.transferCheck.passedAt = '2026-12-19T17:00:00Z';
+    assert.equal(computeHolisticLessonLevel(undefined, entry, '2026-12-20'), 'applied');
+  });
 });

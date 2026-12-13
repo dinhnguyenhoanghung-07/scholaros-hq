@@ -21,7 +21,8 @@ import {
 } from '../../data/holisticDevelopmentData';
 import {
   DEVELOPMENT_PROGRESS_UPDATED_EVENT,
-  DevelopmentProgressV1,
+  DEVELOPMENT_PROGRESS_STORAGE_KEY,
+  canTakeTransferCheck,
   HolisticProgressLevel,
   computeHolisticLessonLevel,
   loadDevelopmentProgressSafe,
@@ -32,11 +33,13 @@ import {
 } from '../../utils/developmentProgressStorage';
 import {
   PROGRESS_V3_UPDATED_EVENT,
+  PROGRESS_V3_STORAGE_KEY,
   ProgressV3State,
   loadProgressV3State,
   saveProgressV3State,
   upsertMistakeRecordV3,
 } from '../../utils/progressV3Storage';
+import { getVietnamDateKey, addDaysToDateKey } from '../../utils/vietnamDate';
 import { DomainId } from '../../types';
 import { playSoftTap, playSuccessChime } from '../../utils/audio';
 import { AskTrapButton, buildTrapPrompt } from '../learning/AskTrapButton';
@@ -89,9 +92,16 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
   onStartFocusForSkill,
   onAddFlashcardsDirect,
 }) => {
-  const [devState, setDevState] = useState<DevelopmentProgressV1>(() => loadDevelopmentProgressSafe().state);
-  const [corruptedWarning, setCorruptedWarning] = useState<string | null>(
-    () => loadDevelopmentProgressSafe().corruptedRaw
+  const [progress, setProgress] = useState(loadDevelopmentProgressSafe);
+  const devState = progress.state;
+  const [saveError, setSaveError] = useState(false);
+  const [today, setToday] = useState(() => getVietnamDateKey());
+  const warning = (progress.corruptedRaw !== null || progress.unavailable || saveError) && (
+    <p role="alert" className="sticky top-0 z-10 bg-rose-50 p-3 text-sm text-rose-900">
+      {progress.corruptedRaw !== null
+        ? 'Dữ liệu tiến độ bị hỏng. Hệ thống giữ nguyên bản gốc và tạm khóa lưu tiến độ.'
+        : 'Không thể lưu đầy đủ tiến độ. Hãy kiểm tra dung lượng và quyền lưu trữ.'}
+    </p>
   );
   const [v3State, setV3State] = useState<ProgressV3State>(() => loadProgressV3State());
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
@@ -102,20 +112,24 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
   const [quizGraded, setQuizGraded] = useState<Record<string, boolean>>({});
   const [transferAnswers, setTransferAnswers] = useState<Record<string, number>>({});
   const [transferGraded, setTransferGraded] = useState<Record<string, boolean>>({});
-  const [evidenceDraft, setEvidenceDraft] = useState<string>('');
+  const [evidenceDrafts, setEvidenceDrafts] = useState<Record<string, string>>({});
   const [selectedCardIndices, setSelectedCardIndices] = useState<number[]>([0, 1, 2]);
   const [sm2Notice, setSm2Notice] = useState<string | null>(null);
 
   useEffect(() => {
-    const syncDev = () => {
-      const res = loadDevelopmentProgressSafe();
-      setDevState(res.state);
-      setCorruptedWarning(res.corruptedRaw);
+    const syncDev = () => setProgress(loadDevelopmentProgressSafe());
+    const syncStorage = (event: StorageEvent) => {
+      if (!event.key || event.key === DEVELOPMENT_PROGRESS_STORAGE_KEY) syncDev();
+      if (!event.key || event.key === PROGRESS_V3_STORAGE_KEY) syncV3();
     };
+    const timer = window.setInterval(() => setToday(getVietnamDateKey()), 60_000);
+    window.addEventListener('storage', syncStorage);
     const syncV3 = () => setV3State(loadProgressV3State());
     window.addEventListener(DEVELOPMENT_PROGRESS_UPDATED_EVENT, syncDev);
     window.addEventListener(PROGRESS_V3_UPDATED_EVENT, syncV3);
     return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('storage', syncStorage);
       window.removeEventListener(DEVELOPMENT_PROGRESS_UPDATED_EVENT, syncDev);
       window.removeEventListener(PROGRESS_V3_UPDATED_EVENT, syncV3);
     };
@@ -143,7 +157,6 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
 
   useEffect(() => {
     if (!activeLesson) return;
-    setEvidenceDraft(devState.lessons[activeLesson.id]?.challenge?.evidence || '');
     setSelectedCardIndices(activeLesson.sm2Cards.map((_, i) => i));
     setSm2Notice(null);
   }, [activeLesson?.id]);
@@ -152,7 +165,8 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
   const weeklySpotlightLesson = useMemo(() => {
     if (devState.activeChallengeLessonId) {
       const found = HOLISTIC_LESSONS.find((l) => l.id === devState.activeChallengeLessonId);
-      if (found) return found;
+      if (found && devState.lessons[found.id]?.challenge?.completedDayIds.length &&
+          computeHolisticLessonLevel(v3State.microSteps[found.id], devState.lessons[found.id]) !== 'applied') return found;
     }
     const firstUnfinished = HOLISTIC_LESSONS.find(
       (l) => computeHolisticLessonLevel(v3State.microSteps[l.id], devState.lessons[l.id]) !== 'applied'
@@ -180,18 +194,23 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
   };
 
   const toggleLessonMicroStep = (lesson: HolisticLesson, idx: 0 | 1 | 2 | 3) => {
+    if (idx >= 2) {
+      document.getElementById(idx === 2 ? 'holistic-quiz' : 'holistic-challenge')?.scrollIntoView();
+      return;
+    }
     const cur = loadProgressV3State();
     const steps: [boolean, boolean, boolean, boolean] = [
       ...(cur.microSteps[lesson.id] || [false, false, false, false]),
     ] as [boolean, boolean, boolean, boolean];
     steps[idx] = !steps[idx];
-    saveProgressV3State({
+    setSaveError(!saveProgressV3State({
       ...cur,
       microSteps: { ...cur.microSteps, [lesson.id]: steps },
-    });
+    }));
   };
 
   const handleGradeQuiz = (lesson: HolisticLesson) => {
+    if (!lesson.quiz.every(item => typeof quizAnswers[item.id] === 'number')) return;
     let correct = 0;
     const curV3 = loadProgressV3State();
     let nextBank = curV3.mistakeBank;
@@ -220,14 +239,19 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
     ] as [boolean, boolean, boolean, boolean];
     steps[0] = true;
     steps[1] = true;
-    steps[2] = correct / lesson.quiz.length >= 0.6;
+    const saved = recordHolisticQuizScore(lesson.id, lesson.contentVersion, correct, lesson.quiz.length);
+    if (!saved) {
+      setSaveError(true);
+      return;
+    }
+    steps[2] = (saved.lessons[lesson.id].quizBestScore ?? correct) / lesson.quiz.length >= 0.6;
 
-    saveProgressV3State({
-      ...curV3,
-      microSteps: { ...curV3.microSteps, [lesson.id]: steps },
+    const latest = loadProgressV3State();
+    setSaveError(!saveProgressV3State({
+      ...latest,
+      microSteps: { ...latest.microSteps, [lesson.id]: steps },
       mistakeBank: nextBank,
-    });
-    recordHolisticQuizScore(lesson.id, lesson.contentVersion, correct, lesson.quiz.length);
+    }));
     setQuizGraded((prev) => ({ ...prev, [lesson.id]: true }));
     if (correct / lesson.quiz.length >= 0.6) playSuccessChime();
     else playSoftTap();
@@ -265,7 +289,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
     const p1Clusters = clusters.filter((c) => c.tier === 'P1');
 
     return (
-      <details open className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
+      <details className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
         <summary className="px-4 sm:px-5 py-4 cursor-pointer flex flex-wrap items-center justify-between gap-2 bg-[#FAF9F6] dark:bg-[#161513] list-none">
           <div className="space-y-0.5">
             <h2 className="text-sm sm:text-base font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
@@ -341,7 +365,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                   </div>
                 ))}
               </div>
-            </details>
+              </details>
           )}
         </div>
       </details>
@@ -351,8 +375,11 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
   // DETAIL VIEW FOR SELECTED CLUSTER & LESSON
   if (activeCluster && activeLesson) {
     const entry = devState.lessons[activeLesson.id];
-    const rawSteps = v3State.microSteps[activeLesson.id] || [false, false, false, false];
-    const level = computeHolisticLessonLevel(rawSteps, entry);
+    const evidenceDraft = evidenceDrafts[activeLesson.id] ?? entry?.challenge?.evidence ?? '';
+    const quizComplete = activeLesson.quiz.every(item => typeof quizAnswers[item.id] === 'number');
+    const transferComplete = activeLesson.transferCheck.every(item => typeof transferAnswers[item.id] === 'number');
+    const level = computeHolisticLessonLevel(v3State.microSteps[activeLesson.id], entry, today);
+    const rawSteps = v3State.microSteps[activeLesson.id] || [!!entry?.quizTotal, !!entry?.quizTotal, false, false];
     const badge = LEVEL_BADGE[level];
     const isQuizGraded = Boolean(quizGraded[activeLesson.id]);
     const quizScoreNow = activeLesson.quiz.filter((it) => quizAnswers[it.id] === it.correctIndex).length;
@@ -364,6 +391,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
 
     return (
       <div className="space-y-5">
+        {warning}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -426,7 +454,12 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
 
         {/* 4-Step Stepper */}
         <LessonMicroStepper
-          stepsDone={rawSteps}
+          isHolistic
+          stepsDone={[
+            rawSteps[0], rawSteps[1],
+            Boolean(entry?.quizTotal && (entry.quizBestScore ?? 0) / entry.quizTotal >= 0.6),
+            challengeDaysDone.length >= 5,
+          ]}
           onToggleStep={(idx) => toggleLessonMicroStep(activeLesson, idx)}
         />
 
@@ -566,7 +599,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
         </article>
 
         {/* Step 3: Situational Trap Quiz */}
-        <section className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 space-y-4">
+        <section id="holistic-quiz" className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
@@ -652,10 +685,11 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
             {!isQuizGraded ? (
               <button
                 type="button"
+                disabled={!quizComplete}
                 onClick={() => handleGradeQuiz(activeLesson)}
                 className="px-4 py-2 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold cursor-pointer"
               >
-                Chấm điểm Quiz tình huống
+                {quizComplete ? 'Chấm điểm Quiz tình huống' : 'Trả lời đủ câu hỏi để chấm Quiz'}
               </button>
             ) : (
               <>
@@ -664,7 +698,12 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                 </p>
                 <button
                   type="button"
-                  onClick={() => setQuizGraded((p) => ({ ...p, [activeLesson.id]: false }))}
+                  onClick={() => {
+                    const next = { ...quizAnswers };
+                    for (const item of activeLesson.quiz) delete next[item.id];
+                    setQuizAnswers(next);
+                    setQuizGraded((p) => ({ ...p, [activeLesson.id]: false }));
+                  }}
                   className="px-3 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] text-xs font-semibold cursor-pointer"
                 >
                   Làm lại Quiz
@@ -675,14 +714,14 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
         </section>
 
         {/* Step 4: 7-Day Action Challenge & Transfer Check */}
-        <section className="rounded-2xl border border-emerald-200/80 dark:border-emerald-800/60 bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 space-y-4">
+        <section id="holistic-challenge" className="rounded-2xl border border-emerald-200/80 dark:border-emerald-800/60 bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
                 4. Thử thách Hành động 7 ngày: {activeLesson.challenge7Days.title}
               </h4>
               <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
-                Đạt ≥ 5/7 ngày + ghi minh chứng để mở mức 🛠️ Đã thực hành; hoàn tất bài kiểm tra vận dụng (≥ 4/5) sau 7 ngày để đạt 🏆 Đã vận dụng.
+                Đạt ≥ 60% Quiz và ≥ 5/7 ngày (minh chứng tùy chọn) để mở mức 🛠️ Đã thực hành; hoàn tất bài kiểm tra vận dụng (≥ 4/5) sau 7 ngày để đạt 🏆 Đã vận dụng.
               </p>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/35 text-xs font-semibold text-emerald-800 dark:text-emerald-200 tabular-nums">
@@ -697,10 +736,11 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
               return (
                 <button
                   key={dayId}
+                  aria-pressed={checked}
                   type="button"
                   onClick={() => {
                     playSoftTap();
-                    toggleHolisticChallengeDay(activeLesson.id, activeLesson.contentVersion, dayId);
+                    setSaveError(!toggleHolisticChallengeDay(activeLesson.id, activeLesson.contentVersion, dayId));
                   }}
                   className={`w-full px-3 py-2 rounded-lg border text-left text-xs flex items-center gap-2.5 cursor-pointer transition-colors ${
                     checked
@@ -723,15 +763,21 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
               <input
                 type="text"
                 value={evidenceDraft}
-                onChange={(e) => setEvidenceDraft(e.target.value)}
+                onChange={(e) => setEvidenceDrafts({ ...evidenceDrafts, [activeLesson.id]: e.target.value })}
                 placeholder="Ghi ngắn kết quả/bài học thực tế của bạn..."
                 className="flex-1 px-3 py-2 text-xs rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312]"
               />
               <button
                 type="button"
                 onClick={() => {
-                  saveHolisticChallengeEvidence(activeLesson.id, activeLesson.contentVersion, evidenceDraft.trim());
-                  playSuccessChime();
+                  const saved = saveHolisticChallengeEvidence(activeLesson.id, activeLesson.contentVersion, evidenceDraft.trim());
+                  setSaveError(!saved);
+                  if (saved) {
+                    const next = { ...evidenceDrafts };
+                    delete next[activeLesson.id];
+                    setEvidenceDrafts(next);
+                    playSuccessChime();
+                  }
                 }}
                 className="px-3.5 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold cursor-pointer shrink-0"
               >
@@ -741,13 +787,19 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
           </div>
 
           {/* Transfer Check (Kiểm tra vận dụng tình huống mới) */}
-          <details className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] p-4 space-y-3">
+          {!canTakeTransferCheck(entry, today) ? (
+            <p className="text-xs">
+              Bài kiểm tra vận dụng mở sau 7 ngày khi đạt ≥ 60% Quiz và ≥ 5/7 ngày thực hành.
+              {entry?.challenge && ` Sớm nhất từ ${addDaysToDateKey(entry.challenge.startedDate, 7)} (giờ Việt Nam).`}
+            </p>
+          ) : (
+            <details key={activeLesson.id} className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] p-4 space-y-3">
             <summary className="text-xs font-semibold cursor-pointer text-[#1C1917] dark:text-[#F2EFE9] flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5">
                 <Trophy className="w-3.5 h-3.5 text-amber-500" />
                 <span>Bài kiểm tra Vận dụng Tình huống mới (đạt ≥ 4/5 để chốt 🏆 Đã vận dụng)</span>
               </span>
-              {entry?.transferCheck?.passedAt && (
+              {level === 'applied' && (
                 <span className="text-emerald-700 dark:text-emerald-300">Đã đạt ✓</span>
               )}
             </summary>
@@ -794,19 +846,22 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                 {!isTransferGraded ? (
                   <button
                     type="button"
+                    disabled={!transferComplete}
                     onClick={() => {
-                      recordHolisticTransferCheck(
+                      const saved = recordHolisticTransferCheck(
                         activeLesson.id,
                         activeLesson.contentVersion,
                         transferScoreNow,
                         activeLesson.transferCheck.length
                       );
+                      setSaveError(!saved);
+                      if (!saved) return;
                       setTransferGraded((p) => ({ ...p, [activeLesson.id]: true }));
                       if (transferScoreNow >= 4) playSuccessChime();
                     }}
                     className="px-3.5 py-2 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold cursor-pointer"
                   >
-                    Chấm bài kiểm tra Vận dụng
+                    {transferComplete ? 'Chấm bài kiểm tra Vận dụng' : 'Trả lời đủ câu hỏi để chấm bài'}
                   </button>
                 ) : (
                   <div className="flex items-center justify-between w-full text-xs">
@@ -815,7 +870,12 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                     </span>
                     <button
                       type="button"
-                      onClick={() => setTransferGraded((p) => ({ ...p, [activeLesson.id]: false }))}
+                      onClick={() => {
+                        const next = { ...transferAnswers };
+                        for (const item of activeLesson.transferCheck) delete next[item.id];
+                        setTransferAnswers(next);
+                        setTransferGraded((p) => ({ ...p, [activeLesson.id]: false }));
+                      }}
                       className="underline cursor-pointer"
                     >
                       Thử lại
@@ -824,7 +884,8 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                 )}
               </div>
             </div>
-          </details>
+            </details>
+          )}
         </section>
       </div>
     );
@@ -832,11 +893,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {corruptedWarning && (
-        <div className="p-3.5 rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/30 text-xs text-rose-900 dark:text-rose-200">
-          Phát hiện dữ liệu `scholaros_development_progress_v1` bị hỏng định dạng — hệ thống đang tạm giữ nguyên bản gốc để không ghi đè mất dữ liệu cũ.
-        </div>
-      )}
+      {warning}
 
       {/* Weekly Spotlight (Anti-overwhelm: 1 focus topic + 1 challenge at a time) */}
       <section className="rounded-2xl border border-amber-300/80 dark:border-amber-800/60 bg-gradient-to-br from-[#FFFDF7] via-amber-50/45 to-[#FFFFFF] dark:from-[#1D1B17] dark:via-amber-950/20 dark:to-[#181715] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">

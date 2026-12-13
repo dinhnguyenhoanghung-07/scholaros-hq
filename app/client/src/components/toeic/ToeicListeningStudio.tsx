@@ -51,21 +51,30 @@ function draftKeyForTest(testId: string): string {
     : `scholaros_toeic_test_draft_${testId}_v3`;
 }
 
-function loadDraftForTest(testId: string): MiniTestSessionDraft | null {
+function loadDraftForTest(test: ToeicCatalogTest): MiniTestSessionDraft | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(draftKeyForTest(testId));
+    const raw = window.localStorage.getItem(draftKeyForTest(test.id));
     if (!raw) return null;
     const draft = JSON.parse(raw) as MiniTestSessionDraft;
     if (
-      !Number.isFinite(draft.endsAt) ||
+      !Number.isSafeInteger(draft.endsAt) || draft.endsAt <= 0 ||
+      draft.endsAt > Date.now() + test.durationSeconds * 1000 ||
       typeof draft.submitted !== 'boolean' ||
       !draft.answers ||
-      typeof draft.answers !== 'object'
+      typeof draft.answers !== 'object' || Array.isArray(draft.answers)
     ) {
       return null;
     }
-    return draft;
+    const answers: Record<string, number> = {};
+    const played: Record<string, boolean> = {};
+    for (const q of test.questions) {
+      const choice = draft.answers[q.id];
+      if (Number.isInteger(choice) && choice >= 0 && choice < q.options.length) answers[q.id] = choice;
+      const key = q.audioGroupId || q.id;
+      if (draft.played?.[key] === true) played[key] = true;
+    }
+    return { endsAt: draft.endsAt, submitted: draft.submitted, answers, played };
   } catch {
     return null;
   }
@@ -147,6 +156,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   const [readingBank, setReadingBank] = useState<ToeicReadingPracticeItem[]>([]);
   const [testCatalog, setTestCatalog] = useState<ToeicCatalogTest[]>(FALLBACK_CATALOG);
   const [b1Loaded, setB1Loaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [draftError, setDraftError] = useState(false);
+  const [progressError, setProgressError] = useState(false);
 
   // Listening & Dictation state
   const [listeningPartFilter, setListeningPartFilter] = useState<'all' | 1 | 2 | 3 | 4>('all');
@@ -178,7 +190,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   // Exam Catalog state (4 tests)
   const [selectedTestId, setSelectedTestId] = useState<string>(TOEIC_MINI_TEST_01.id);
   const [miniTestSession, setMiniTestSession] = useState<MiniTestSessionDraft | null>(() =>
-    loadDraftForTest(TOEIC_MINI_TEST_01.id)
+    loadDraftForTest(FALLBACK_CATALOG[0])
   );
   const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
   const [reviewWrong, setReviewWrong] = useState(false);
@@ -188,14 +200,16 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   // Lazy-load B1 data modules cleanly
   useEffect(() => {
     let active = true;
-    Promise.all([
+    Promise.allSettled([
       import('../../data/toeicPhaB1ListeningData'),
       import('../../data/toeicPhaB1VocabData'),
       import('../../data/toeicPhaB1TestsData'),
     ])
-      .then(([listenMod, vocabMod, testMod]) => {
+      .then(([listen, vocab, tests]) => {
         if (!active) return;
-        if (listenMod.TOEIC_B1_LISTENING_SETS.length > 0) {
+        setLoadFailed([listen, vocab, tests].some(result => result.status === 'rejected'));
+        if (listen.status === 'fulfilled' && listen.value.TOEIC_B1_LISTENING_SETS.length > 0) {
+          const listenMod = listen.value;
           setListeningSets(listenMod.TOEIC_B1_LISTENING_SETS);
           setSelectedSetId((prev) =>
             listenMod.TOEIC_B1_LISTENING_SETS.some((s) => s.id === prev)
@@ -203,7 +217,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
               : listenMod.TOEIC_B1_LISTENING_SETS[0].id
           );
         }
-        if (vocabMod.TOEIC_B1_VOCAB_PACKS.length > 0) {
+        if (vocab.status === 'fulfilled' && vocab.value.TOEIC_B1_VOCAB_PACKS.length > 0) {
+          const vocabMod = vocab.value;
+          setPackPushFeedback(null);
           setVocabPacks(vocabMod.TOEIC_B1_VOCAB_PACKS);
           setSelectedPackId((prev) =>
             vocabMod.TOEIC_B1_VOCAB_PACKS.some((p) => p.id === prev)
@@ -211,14 +227,13 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
               : vocabMod.TOEIC_B1_VOCAB_PACKS[0].id
           );
         }
-        setReadingBank(testMod.TOEIC_B1_READING_BANK);
-        if (testMod.TOEIC_MINI_TEST_CATALOG.length > 0) {
-          setTestCatalog(testMod.TOEIC_MINI_TEST_CATALOG);
+        if (tests.status === 'fulfilled') {
+          setReadingBank(tests.value.TOEIC_B1_READING_BANK);
+          if (tests.value.TOEIC_MINI_TEST_CATALOG.length > 0) {
+            setTestCatalog(tests.value.TOEIC_MINI_TEST_CATALOG);
+          }
         }
         setB1Loaded(true);
-      })
-      .catch(() => {
-        if (active) setB1Loaded(true);
       });
     return () => {
       active = false;
@@ -237,6 +252,16 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
       listeningSets[0],
     [filteredListeningSets, selectedSetId, listeningSets]
   );
+
+  useEffect(() => {
+    setShowTranscript(false);
+    setDictationInput('');
+    setDictationResult(null);
+    if (studioTab === 'learn' || studioTab === 'dictation') {
+      toeicAudioController.stop();
+      setAudioError(null);
+    }
+  }, [curSet]);
 
   const cloze = useMemo(
     () => buildCloze(curSet.audioText, curSet.clozeKeywords),
@@ -306,16 +331,12 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
 
   // Persist active Mini-Test session
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const key = draftKeyForTest(activeTest.id);
+    setDraftError(false);
+    if (!miniTestSession) return;
     try {
-      if (miniTestSession) {
-        window.localStorage.setItem(key, JSON.stringify(miniTestSession));
-      } else {
-        window.localStorage.removeItem(key);
-      }
+      window.localStorage.setItem(draftKeyForTest(activeTest.id), JSON.stringify(miniTestSession));
     } catch {
-      // Ignore quota
+      setDraftError(true);
     }
   }, [miniTestSession, activeTest.id]);
 
@@ -336,7 +357,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, [miniTestSession?.endsAt, miniTestSession?.submitted]);
+  }, [activeTest.id, miniTestSession?.endsAt, miniTestSession?.submitted]);
 
   const playSentence = (
     text: string,
@@ -357,14 +378,16 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     });
   };
 
-  const handleSelectTestCatalog = (testId: string) => {
-    if (testId === selectedTestId) return;
+  const handleSelectTestCatalog = (test: ToeicCatalogTest) => {
+    if (test.id === selectedTestId) return;
+    setAudioError(null);
     playSoftTap();
     toeicAudioController.stop();
     submittedRef.current = false;
     setReviewWrong(false);
-    setSelectedTestId(testId);
-    setMiniTestSession(loadDraftForTest(testId));
+    setSelectedTestId(test.id);
+    setMiniTestSession(loadDraftForTest(test));
+    setV3Snapshot(loadProgressV3State());
   };
 
   const dictationContext = {
@@ -397,7 +420,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
           dictationPassedIds: passed,
         },
       };
-      saveProgressV3State(next);
+      setProgressError(!saveProgressV3State(next));
       setV3Snapshot(next);
     } else {
       playSoftTap();
@@ -406,12 +429,14 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
         ...dictationContext,
       });
       const next = { ...curState, mistakeBank: nextBank };
-      saveProgressV3State(next);
+      setProgressError(!saveProgressV3State(next));
       setV3Snapshot(next);
     }
   };
 
   const handleStartMiniTest = () => {
+    if (miniTestSession && !miniTestSession.submitted) return;
+    setAudioError(null);
     playSoftTap();
     toeicAudioController.stop();
     submittedRef.current = false;
@@ -431,6 +456,13 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     const partBreakdown: Record<number, { correct: number; total: number }> = {};
     let correctCount = 0;
     const curState = loadProgressV3State();
+    // The deadline remains stable across reloads and tabs for this attempt.
+    const resultId = `${activeTest.id}-attempt-${miniTestSession.endsAt}`;
+    if (curState.toeicAnalytics.miniTestHistory.some(result => result.id === resultId)) {
+      setMiniTestSession({ ...miniTestSession, submitted: true });
+      setV3Snapshot(curState);
+      return;
+    }
     let nextBank = curState.mistakeBank;
 
     for (const q of activeTest.questions) {
@@ -472,7 +504,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
         ...curState.toeicAnalytics,
         miniTestHistory: [
           {
-            id: `${activeTest.id}-${Date.now()}`,
+            id: resultId,
             completedAt: new Date().toISOString(),
             durationSeconds: Math.max(
               0,
@@ -486,7 +518,8 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
         ].slice(0, 20),
       },
     };
-    saveProgressV3State(nextV3);
+    const saved = saveProgressV3State(nextV3);
+    setProgressError(!saved);
     setV3Snapshot(nextV3);
     playSuccessChime();
   };
@@ -494,7 +527,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   const wrongQuestions = activeTest.questions.filter(
     (q) => miniTestSession?.answers[q.id] !== q.correctIndex
   );
-  const latestMock = v3Snapshot.toeicAnalytics.miniTestHistory[0] || null;
+  const latestMock = v3Snapshot.toeicAnalytics.miniTestHistory.find(
+    result => result.id.startsWith(activeTest.id + '-')
+  );
   const formatTime = (sec: number) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
@@ -588,6 +623,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
           )}
         </div>
 
+        {loadFailed && <p role="alert">Không tải được một số gói B1. Hãy kiểm tra kết nối và tải lại trang.</p>}
+        {draftError && <p role="alert">Không thể lưu bài thi. Tải lại hoặc đổi đề có thể mất câu trả lời.</p>}
+        {progressError && <p role="alert">Không thể lưu tiến độ. Hãy kiểm tra quyền lưu trữ và dung lượng.</p>}
         {audioError && (
           <div className="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 inline-flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -615,6 +653,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                   onClick={() => {
                     playSoftTap();
                     toeicAudioController.stop();
+                    setAudioError(null);
                     setListeningPartFilter(pf.id);
                     const nextList =
                       pf.id === 'all'
@@ -749,7 +788,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                                       ...qContext(idx),
                                     });
                                     const next = { ...cur, mistakeBank: nextBank };
-                                    saveProgressV3State(next);
+                                    setProgressError(!saveProgressV3State(next));
                                     setV3Snapshot(next);
                                   }
                                 }}
@@ -1052,7 +1091,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
 
             {!curReading ? (
               <div className="p-6 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] text-xs text-[#6B655E]">
-                Đang nạp ngân hàng 75 câu Reading...
+                {b1Loaded ? 'Ngân hàng Reading chưa khả dụng.' : 'Đang nạp ngân hàng 75 câu Reading...'}
               </div>
             ) : (
               <div className="space-y-3">
@@ -1148,7 +1187,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                                 explanation: curReading.explanation,
                               });
                               const next = { ...cur, mistakeBank: nextBank };
-                              saveProgressV3State(next);
+                              setProgressError(!saveProgressV3State(next));
                               setV3Snapshot(next);
                             }
                           }}
@@ -1211,7 +1250,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => handleSelectTestCatalog(t.id)}
+                    onClick={() => handleSelectTestCatalog(t)}
                     className={`p-3 rounded-xl border text-left space-y-1 transition-colors cursor-pointer ${
                       active
                         ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/30'
@@ -1251,13 +1290,14 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                 )}
                 <button
                   type="button"
+                  disabled={Boolean(miniTestSession && !miniTestSession.submitted)}
                   onClick={handleStartMiniTest}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold hover:opacity-90 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>
                     {miniTestSession
-                      ? 'Làm lượt mới'
+                      ? (miniTestSession.submitted ? 'Làm lượt mới' : 'Đang làm bài')
                       : `Bắt đầu (${Math.round(activeTest.durationSeconds / 60)}p)`}
                   </span>
                 </button>
@@ -1273,7 +1313,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
               <div className="p-3.5 rounded-xl border border-emerald-300/80 dark:border-emerald-800/60 bg-emerald-50/45 dark:bg-emerald-950/20 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-emerald-950 dark:text-emerald-100">
-                    Kết quả bài thi gần nhất: {latestMock.correctCount}/{latestMock.totalCount} câu (
+                    Kết quả gần nhất của đề này: {latestMock.correctCount}/{latestMock.totalCount} câu (
                     {Math.round(
                       (latestMock.correctCount / Math.max(1, latestMock.totalCount)) * 100
                     )}
@@ -1357,7 +1397,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                         {q.audioText && (
                           <button
                             type="button"
-                            disabled={lockedAudio}
+                            disabled={lockedAudio || (!miniTestSession.submitted && audioPlaying)}
                             onClick={() => {
                               const markPlayed = (played: boolean) => {
                                 setMiniTestSession((prev) =>

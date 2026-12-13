@@ -24,6 +24,7 @@ import {
 } from '../types';
 import type { DirectFlashcardInput } from '../App';
 import {
+  SKILLS_STORAGE_KEY,
   SKILL_CATEGORY_META,
   SKILL_STARTER_IDEAS,
   SkillStarterIdea,
@@ -78,9 +79,10 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
   onOpenStudyPackImporter,
   onAddFlashcardsDirect,
 }) => {
-  const initialSafe = useMemo(() => loadSkillTracksSafe(), []);
+  const [initialSafe] = useState(loadSkillTracksSafe);
   const [tracks, setTracks] = useState<SkillTrack[]>(initialSafe.tracks);
   const [corruptedRaw, setCorruptedRaw] = useState<string | null>(initialSafe.corruptedRaw);
+  const [saveError, setSaveError] = useState(Boolean(initialSafe.unavailable));
   const [hubMode, setHubMode] = useState<'curriculum' | 'personal'>('curriculum');
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | SkillCategory>('all');
@@ -100,19 +102,62 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
   const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
 
   useEffect(() => {
-    if (corruptedRaw) return;
-    saveSkillTracks(tracks);
-  }, [tracks, corruptedRaw]);
+    const sync = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== SKILLS_STORAGE_KEY) return;
+      const next = loadSkillTracksSafe();
+      setTracks(next.tracks);
+      setCorruptedRaw(next.corruptedRaw);
+      setSaveError(Boolean(next.unavailable));
+      setConfirmDeleteId(null);
+      setModalOpen(false);
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+
+  useEffect(() => {
+    setNewMilestoneTitle('');
+    setConfirmDeleteId(null);
+  }, [selectedSkillId]);
+
+  const updateTracks = (update: (prev: SkillTrack[]) => SkillTrack[]) => {
+    const next = update(tracks);
+    if (corruptedRaw !== null || !saveSkillTracks(next)) {
+      setSaveError(true);
+      return false;
+    }
+    setSaveError(false);
+    setTracks(next);
+    return true;
+  };
 
   const handleResetCorruptedTracks = () => {
-    saveSkillTracks(tracks, { allowOverwriteCorruption: true });
+    const current = loadSkillTracksSafe();
+    if (current.corruptedRaw !== corruptedRaw || !saveSkillTracks([], { allowOverwriteCorruption: true })) {
+      setSaveError(true);
+      return;
+    }
+    setTracks([]);
     setCorruptedRaw(null);
+    setSaveError(false);
   };
+
+  const warning = saveError && (
+    <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+      Không thể lưu mục tiêu. Hãy kiểm tra dung lượng và quyền lưu trữ của trình duyệt.
+    </p>
+  );
 
   const activeTrack = useMemo(
     () => tracks.find((t) => t.id === selectedSkillId) || null,
     [tracks, selectedSkillId]
   );
+
+  useEffect(() => {
+    if (categoryFilter !== 'all' && !tracks.some(t => t.category === categoryFilter)) {
+      setCategoryFilter('all');
+    }
+  }, [tracks, categoryFilter]);
 
   const filteredTracks = useMemo(() => {
     if (categoryFilter === 'all') return tracks;
@@ -130,6 +175,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
   }, [tracks]);
 
   const openCreateModal = (idea?: SkillStarterIdea) => {
+    if (corruptedRaw !== null) return;
     playSoftTap();
     setEditingId(null);
     setFormName(idea?.name || '');
@@ -160,7 +206,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
     const now = new Date().toISOString();
 
     if (editingId) {
-      setTracks((prev) =>
+      if (!updateTracks((prev) =>
         prev.map((t) =>
           t.id === editingId
             ? {
@@ -175,7 +221,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
               }
             : t
         )
-      );
+      )) return;
     } else {
       const created: SkillTrack = {
         id: createId('skill'),
@@ -190,7 +236,9 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
         createdAt: now,
         updatedAt: now,
       };
-      setTracks((prev) => [created, ...prev]);
+      if (!updateTracks((prev) => [created, ...prev])) return;
+      setHubMode('personal');
+      setCategoryFilter('all');
       setSelectedSkillId(created.id);
     }
 
@@ -199,7 +247,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
   };
 
   const handleDeleteSkill = (id: string) => {
-    setTracks((prev) => prev.filter((t) => t.id !== id));
+    if (!updateTracks((prev) => prev.filter((t) => t.id !== id))) return;
     if (selectedSkillId === id) {
       setSelectedSkillId(null);
     }
@@ -217,7 +265,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
       completed: false,
       createdAt: new Date().toISOString(),
     };
-    setTracks((prev) =>
+    if (!updateTracks((prev) =>
       prev.map((t) =>
         t.id === activeTrack.id
           ? {
@@ -227,7 +275,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
             }
           : t
       )
-    );
+    )) return;
     setNewMilestoneTitle('');
     playSoftTap();
   };
@@ -235,7 +283,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
   const handleToggleMilestone = (milestoneId: string) => {
     if (!activeTrack) return;
     playSoftTap();
-    setTracks((prev) =>
+    updateTracks((prev) =>
       prev.map((t) =>
         t.id === activeTrack.id
           ? {
@@ -252,7 +300,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
 
   const handleDeleteMilestone = (milestoneId: string) => {
     if (!activeTrack) return;
-    setTracks((prev) =>
+    updateTracks((prev) =>
       prev.map((t) =>
         t.id === activeTrack.id
           ? {
@@ -267,7 +315,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
 
   const handlePracticeLogChange = (value: string) => {
     if (!activeTrack) return;
-    setTracks((prev) =>
+    updateTracks((prev) =>
       prev.map((t) =>
         t.id === activeTrack.id
           ? { ...t, practiceLog: value, updatedAt: new Date().toISOString() }
@@ -416,6 +464,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
           >
             Hủy
           </button>
+          {warning}
           <button
             type="submit"
             className="px-4 py-2 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium cursor-pointer"
@@ -437,6 +486,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-8 pb-24 space-y-6">
         {modalEl}
+        {!modalOpen && warning}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
@@ -618,7 +668,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
                 Nhật ký rèn luyện &amp; Ghi chú
               </h2>
               <span className="text-[11px] text-emerald-700 dark:text-emerald-400">
-                Tự lưu tức thì
+                {saveError ? 'Chưa lưu được' : 'Tự lưu tức thì'}
               </span>
             </div>
             <textarea
@@ -638,6 +688,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-8 py-7 sm:py-9 pb-24 space-y-6">
       {modalEl}
+      {!modalOpen && warning}
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1.5">
@@ -668,6 +719,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
           )}
           <button
             type="button"
+            disabled={corruptedRaw !== null}
             onClick={() => openCreateModal()}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 cursor-pointer"
           >
@@ -711,17 +763,18 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
         </button>
       </div>
 
-      {corruptedRaw && (
+      {corruptedRaw !== null && (
         <div className="rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
             <div className="space-y-1 text-xs">
               <p className="font-semibold text-amber-950 dark:text-amber-100">
-                Phát hiện dữ liệu mục tiêu cá nhân cũ chưa đúng định dạng JSON
+                Phát hiện dữ liệu mục tiêu cá nhân cũ chưa đúng định dạng
               </p>
               <p className="text-amber-900/80 dark:text-amber-200/80">
                 Hệ thống đã khóa tự động ghi đè để không làm mất dữ liệu cũ của anh. Anh có thể sao chép đoạn dữ liệu gốc rồi xác nhận tạo bản sao lưu &amp; khởi tạo lại danh sách.
               </p>
+              <textarea readOnly aria-label="Dữ liệu mục tiêu gốc" value={corruptedRaw} />
             </div>
           </div>
           <button
@@ -803,6 +856,7 @@ export const SkillsHubView: React.FC<SkillsHubViewProps> = ({
                 <button
                   key={idea.name}
                   type="button"
+                  disabled={corruptedRaw !== null}
                   onClick={() => openCreateModal(idea)}
                   className="p-3.5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] hover:border-indigo-400 text-left space-y-1.5 transition-colors cursor-pointer"
                 >
