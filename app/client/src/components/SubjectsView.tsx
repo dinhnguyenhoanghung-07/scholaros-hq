@@ -180,6 +180,7 @@ import {
   saveProgressV3State,
   upsertMistakeRecordV3,
 } from '../utils/progressV3Storage';
+import { partitionSubjectsByCurriculum } from '../features/subjects/subjectGrouping';
 
 const STUDIO_LINKS: Record<string, { tab: StudioTab; label: string }> = {
   'toeic-00-01-ipa-svo-greetings': { tab: 'learn', label: 'Learn' },
@@ -8488,7 +8489,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         </div>
       </div>
 
-      {/* Subjects Card Grid */}
+      {/* Subjects Card Grid — Partitioned into Official Curriculums vs Self-Managed Subjects */}
       {filteredSubjects.length === 0 ? (
         <div className="p-12 rounded-2xl border border-dashed border-[#D8D3C8] dark:border-[#34322E] text-center space-y-3">
           <p className="text-sm text-[#6B655E] dark:text-[#9B958C]">
@@ -8504,8 +8505,15 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
-          {filteredSubjects.map((subj) => {
+        (() => {
+          const { officialSubjects, selfManagedSubjects } = partitionSubjectsByCurriculum(
+            filteredSubjects,
+            (subj) =>
+              getSubjectLessonProgress(subj, completedCurriculumIds).total +
+              importedLessons.filter((l) => l.subjectId === subj.id).length
+          );
+
+          const renderSubjectCard = (subj: SubjectItem) => {
             const color = COLOR_STYLES[subj.colorToken] || COLOR_STYLES.slate;
             const baseProg = getSubjectLessonProgress(subj, completedCurriculumIds);
             const subjImported = importedLessons.filter((l) => l.subjectId === subj.id);
@@ -8758,8 +8766,47 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                 </div>
               </article>
             );
-          })}
-        </div>
+          };
+
+          return (
+            <div className="space-y-8">
+              {officialSubjects.length > 0 && (
+                <section aria-label="Giáo trình chính thức" className="space-y-3.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 className="text-base font-editorial font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                      Giáo trình chính thức
+                    </h2>
+                    <span className="text-xs text-[#6B655E] dark:text-[#9B958C] tabular-nums">
+                      {officialSubjects.length} lộ trình có bài học &amp; thực hành sẵn
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
+                    {officialSubjects.map(renderSubjectCard)}
+                  </div>
+                </section>
+              )}
+
+              {selfManagedSubjects.length > 0 && (
+                <section
+                  aria-label="Môn tự quản lý và tự nhập tài liệu"
+                  className="pt-6 border-t border-[#E6E2DA] dark:border-[#2D2B28] space-y-3.5"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 className="text-base font-editorial font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                      Môn tự quản lý &amp; Tự nhập tài liệu
+                    </h2>
+                    <span className="text-xs text-[#6B655E] dark:text-[#9B958C] tabular-nums">
+                      {selfManagedSubjects.length} môn sẵn sàng nạp PDF / đề cương AI
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
+                    {selfManagedSubjects.map(renderSubjectCard)}
+                  </div>
+                </section>
+              )}
+            </div>
+          );
+        })()
       )}
 
       {subjectModal}

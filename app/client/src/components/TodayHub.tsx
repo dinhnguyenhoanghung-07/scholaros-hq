@@ -76,8 +76,11 @@ import {
   runAIInbox,
 } from '../services/aiClient';
 import { MarkdownRenderer } from './MarkdownRenderer';
-import { KnowledgeTreeCard } from './KnowledgeTreeCard';
+const KnowledgeTreeCard = React.lazy(() =>
+  import('./KnowledgeTreeCard').then((m) => ({ default: m.KnowledgeTreeCard }))
+);
 import { GuidedSessionModal, GuidedSessionSummary } from './GuidedSessionModal';
+import { computeResumeTarget } from '../features/today/todaySummary';
 import { TwoMinuteIgnitionModal } from './TwoMinuteIgnitionModal';
 import { ACTIVITY_UPDATED_EVENT, CPP_ARENA_UPDATED_EVENT } from './CppPracticeArena';
 import { CUSTOM_LESSONS_UPDATED_EVENT } from '../utils/customStudyPackStorage';
@@ -188,6 +191,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
     loadDailySparkCompletedDates()
   );
   const [ignitionOpen, setIgnitionOpen] = useState(false);
+  const [showExtendedToday, setShowExtendedToday] = useState(false);
   const [realActivityTick, setRealActivityTick] = useState(0);
   const [selectedWeekDay, setSelectedWeekDay] = useState<WeekDayRhythmItem | null>(null);
   const toolsMenuRef = useRef<HTMLDivElement | null>(null);
@@ -280,6 +284,18 @@ export const TodayHub: React.FC<TodayHubProps> = ({
   const activeCompletedIds = useMemo(
     () => completedCurriculumIdsProp ?? loadCompletedCurriculumIds(),
     [completedCurriculumIdsProp]
+  );
+
+  const resumeTarget = useMemo(
+    () =>
+      computeResumeTarget({
+        subjects: activeSubjects,
+        completedCurriculumIds: activeCompletedIds,
+        curriculumLessons: CURRICULUM_LESSONS,
+        dueCardsCount: dueCards.length,
+        unresolvedMistakesCount,
+      }),
+    [activeSubjects, activeCompletedIds, dueCards.length, unresolvedMistakesCount]
   );
 
   // 100% Real 7-Day Weekly Rhythm (T2..CN) & 8 Persistence Milestones synced with 365-day heatmap
@@ -754,8 +770,8 @@ export const TodayHub: React.FC<TodayHubProps> = ({
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
-      {/* 1. Top Bar: Clean 1-Row Greeting + Max 2 Actions */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E6E2DA] dark:border-[#2D2B28]">
+      {/* 1. Slim 1-Row Greeting + Tiện ích Dropdown */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E6E2DA] dark:border-[#2D2B28]">
         <div className="min-w-0 flex-1">
           <p className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
             {formatVietnameseDate()}
@@ -769,22 +785,13 @@ export const TodayHub: React.FC<TodayHubProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => (onStartQuickFocus ? onStartQuickFocus() : onNavigate('focus'))}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Timer className="w-4 h-4" />
-            <span>Vào Focus 25p</span>
-          </button>
-
           <div ref={toolsMenuRef} className="relative shrink-0">
             <button
               type="button"
               onClick={() => setToolsMenuOpen((v) => !v)}
               aria-expanded={toolsMenuOpen}
               aria-haspopup="menu"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Tiện ích</span>
               <ChevronDown
@@ -890,6 +897,234 @@ export const TodayHub: React.FC<TodayHubProps> = ({
         </div>
       )}
 
+      {/* 2. Resume Hero Card (Y = 80–260px above the fold) */}
+      <section
+        aria-label="Tiếp tục học hôm nay"
+        className="rounded-2xl border border-[#E2DDD4] dark:border-[#2E2C28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-[0_2px_10px_rgba(28,25,23,0.03)]"
+      >
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#6B655E] dark:text-[#9B958C]">
+            <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Tiếp tục học hôm nay</span>
+            </span>
+            {resumeTarget.badgeText && (
+              <span className="px-2 py-0.5 rounded-full bg-[#F3F1EC] dark:bg-[#262421] text-[11px] tabular-nums text-[#1C1917] dark:text-[#F2EFE9]">
+                {resumeTarget.badgeText}
+              </span>
+            )}
+          </div>
+          <h2 className="text-xl sm:text-2xl font-editorial font-semibold tracking-tight text-[#1C1917] dark:text-[#F2EFE9] leading-snug line-clamp-2">
+            {resumeTarget.title}
+          </h2>
+          <p className="text-[13px] text-stone-600 dark:text-stone-300 line-clamp-1">
+            {resumeTarget.subtitle}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              playSoftTap();
+              onNavigate(resumeTarget.targetTab);
+            }}
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
+          >
+            <span>{resumeTarget.ctaLabel}</span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playSoftTap();
+              if (onStartQuickFocus) onStartQuickFocus();
+              else onNavigate('focus');
+            }}
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Timer className="w-4 h-4 shrink-0" />
+            <span>Vào Focus 25p</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 3. Three Focused Daily Action Cards (Ôn tập đến hạn | Lịch & Deadline | Tiến độ thật) */}
+      <section
+        aria-label="Ba trọng tâm hôm nay"
+        className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch"
+      >
+        {/* Module A: Ôn tập đến hạn */}
+        <article className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 flex flex-col justify-between gap-4 min-w-0">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-stone-600 dark:text-stone-300">
+              <span>Ôn tập đến hạn</span>
+              <Layers className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            </div>
+            <p className="text-2xl font-sans font-semibold tabular-nums text-[#1C1917] dark:text-[#F2EFE9]">
+              {dueCards.length}{' '}
+              <span className="text-xs font-normal text-stone-600 dark:text-stone-300">
+                thẻ SM-2
+              </span>
+            </p>
+            <p className="text-xs text-stone-600 dark:text-stone-300 tabular-nums leading-relaxed">
+              {unresolvedMistakesCount} lỗi sai đang mở · {dueReviewNotes.length} ghi chú cần đọc lại
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playSoftTap();
+              onNavigate(
+                dueCards.length > 0
+                  ? 'flashcards'
+                  : unresolvedMistakesCount > 0
+                    ? 'quiz'
+                    : 'flashcards'
+              );
+            }}
+            className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors cursor-pointer"
+          >
+            <span>
+              {dueCards.length > 0
+                ? 'Ôn thẻ đến hạn'
+                : unresolvedMistakesCount > 0
+                  ? 'Vá lỗi sai ngay'
+                  : 'Mở kho thẻ SM-2'}
+            </span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </article>
+
+        {/* Module B: Deadline & Ưu tiên hôm nay */}
+        <article className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 flex flex-col justify-between gap-3 min-w-0">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-stone-600 dark:text-stone-300">
+              <span>Deadline &amp; Việc hôm nay</span>
+              <span className="tabular-nums">
+                {nearestExam
+                  ? nearestExam.daysLeft === 0
+                    ? 'Thi hôm nay'
+                    : `${nearestExam.title} · Còn ${nearestExam.daysLeft} ngày`
+                  : 'Chưa đặt lịch thi'}
+              </span>
+            </div>
+
+            {priorityTasks.length === 0 ? (
+              <p className="text-xs text-stone-600 dark:text-stone-300 py-2">
+                {data.tasks.length === 0
+                  ? 'Chưa có nhiệm vụ nào hôm nay — có thể thêm ở Kế hoạch.'
+                  : `${anh} đã hoàn thành hết đầu việc hôm nay rồi.`}
+              </p>
+            ) : (
+              <ul className="space-y-1.5">
+                {priorityTasks.slice(0, 3).map((task) => (
+                  <li key={task.id} className="flex items-start gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => onToggleTaskDone(task.id)}
+                      className="min-w-[24px] min-h-[24px] mt-0.5 flex items-center justify-center shrink-0 cursor-pointer group"
+                      aria-label={`Hoàn thành nhiệm vụ: ${task.title}`}
+                    >
+                      <span className="w-4 h-4 rounded border border-stone-500 dark:border-stone-400 group-hover:border-[#1C1917] dark:group-hover:border-[#F2EFE9] transition-colors block" />
+                    </button>
+                    <span className="text-xs text-[#1C1917] dark:text-[#F2EFE9] leading-snug line-clamp-1">
+                      {task.title}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              playSoftTap();
+              onNavigate('planner');
+            }}
+            className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors cursor-pointer"
+          >
+            <span>Mở Kế hoạch &amp; Lịch thi</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </article>
+
+        {/* Module C: Tóm tắt tiến độ thật */}
+        <article className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 flex flex-col justify-between gap-4 min-w-0">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-stone-600 dark:text-stone-300">
+              <span>Tiến độ thật hôm nay</span>
+              <span className="tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                🔥 {effectiveStreak} ngày
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-2xl font-sans font-semibold tabular-nums text-[#1C1917] dark:text-[#F2EFE9]">
+                {todayMinutes}
+                <span className="text-xs font-normal text-stone-600 dark:text-stone-300">
+                  {' '}/ {targetMinutes} phút
+                </span>
+              </p>
+              <span className="text-xs tabular-nums text-stone-600 dark:text-stone-300">
+                {activeCompletedIds.length}/{CURRICULUM_LESSONS.length} bài
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-[#EAE6DE] dark:bg-[#2A2825] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#1C1917] dark:bg-[#F2EFE9] transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              playSoftTap();
+              onNavigate('subjects');
+            }}
+            className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors cursor-pointer"
+          >
+            <span>Xem toàn bộ Giáo trình</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </article>
+      </section>
+
+      {/* 4. On-Demand Disclosure for Extended Workspace (Mood, Knowledge Tree, Hỏi Em, AI Inbox, Charts) */}
+      <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19]">
+        <button
+          type="button"
+          onClick={() => {
+            playSoftTap();
+            setShowExtendedToday((prev) => !prev);
+          }}
+          aria-expanded={showExtendedToday}
+          className="min-h-[48px] w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-[#22201E] rounded-xl transition-colors cursor-pointer"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9]">
+              Không gian đồng hành, Cây Tri Thức, Hỏi Em &amp; Hộp thả AI
+            </p>
+            <p className="text-xs text-stone-600 dark:text-stone-300 truncate">
+              Check-in nhịp học · Nhật ký trưởng thành · Thử thách 3 phút · Biểu đồ 7 ngày
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 dark:text-stone-300 whitespace-nowrap shrink-0">
+            <span>{showExtendedToday ? 'Thu gọn' : 'Mở rộng'}</span>
+            <ChevronDown
+              className={`w-4 h-4 transition-transform duration-150 ${
+                showExtendedToday ? 'rotate-180' : ''
+              }`}
+            />
+          </span>
+        </button>
+      </div>
+
+      {showExtendedToday && (
+        <div className="space-y-6">
       {/* Nhịp học & Cây Tri Thức cùng Em */}
       <section aria-label={`Nhịp học và Cây Tri Thức cùng ${em}`} className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1042,23 +1277,29 @@ export const TodayHub: React.FC<TodayHubProps> = ({
             </div>
           </div>
 
-          {/* Right: Botanical Knowledge Tree */}
+          {/* Right: Botanical Knowledge Tree (Lazy-loaded on demand) */}
           <div className="lg:col-span-7 min-w-0">
-            <KnowledgeTreeCard
-              todayStudyMinutes={todayMinutes}
-              totalStudyMinutes={totalStudyMinutes}
-              completedLessonsCount={activeCompletedIds.length}
-              totalCurriculumLessonsCount={CURRICULUM_LESSONS.length}
-              streakDays={streak}
-              restShieldActiveToday={restShieldActiveToday}
-              companionState={companionState}
-              companionName={em}
-              userName={anh}
-              onStartGuidedSession={() => {
-                playSoftTap();
-                setGuidedSessionOpen(true);
-              }}
-            />
+            <React.Suspense
+              fallback={
+                <div className="h-48 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] animate-pulse bg-[#FAF9F6] dark:bg-[#1C1B19]" />
+              }
+            >
+              <KnowledgeTreeCard
+                todayStudyMinutes={todayMinutes}
+                totalStudyMinutes={totalStudyMinutes}
+                completedLessonsCount={activeCompletedIds.length}
+                totalCurriculumLessonsCount={CURRICULUM_LESSONS.length}
+                streakDays={streak}
+                restShieldActiveToday={restShieldActiveToday}
+                companionState={companionState}
+                companionName={em}
+                userName={anh}
+                onStartGuidedSession={() => {
+                  playSoftTap();
+                  setGuidedSessionOpen(true);
+                }}
+              />
+            </React.Suspense>
           </div>
         </div>
 
@@ -2495,6 +2736,8 @@ export const TodayHub: React.FC<TodayHubProps> = ({
           </section>
         </div>
       </div>
+        </div>
+      )}
 
       {/* Evening Wrap-Up Modal ("Tổng kết cuối ngày cùng em 🌙") */}
       {wrapOpen && (

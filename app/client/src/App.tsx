@@ -6,6 +6,7 @@ import {
   Box,
   CalendarRange,
   CheckCircle2,
+  ChevronDown,
   Compass,
   GraduationCap,
   HelpCircle,
@@ -226,6 +227,16 @@ import {
 import { resetDailySparkHistory } from './data/dailyMicroSparks';
 import { emitLearningProgressSynced } from './utils/subjectGoalProgress';
 import type { GuideCategoryId } from './data/userGuideData';
+import {
+  ALL_NAV_META,
+  MOBILE_BOTTOM_NAV,
+  MOBILE_MORE_NAV,
+  NavItemMeta,
+  PRIMARY_DESKTOP_NAV,
+  SECONDARY_TOOLS_NAV,
+  isMobileMoreTab,
+  isSecondaryDesktopTab,
+} from './features/navigation/navConfig';
 
 const TutorWorkspace = lazy(() =>
   import('./components/TutorWorkspace').then((m) => ({ default: m.TutorWorkspace }))
@@ -378,41 +389,37 @@ export interface DirectFlashcardInput {
   }>;
 }
 
-const NAV_SECTIONS: Array<{ title: string; items: NavItemDef[] }> = [
-  {
-    title: 'HỌC TẬP CHÍNH',
-    items: [
-      { id: 'today', label: 'Trang chủ hôm nay', shortLabel: 'Hôm nay', icon: Compass },
-      { id: 'subjects', label: 'Giáo trình & Lộ trình', shortLabel: 'Giáo trình', icon: GraduationCap },
-      { id: 'skills', label: 'Phát triển toàn diện', shortLabel: 'Toàn diện', icon: Award },
-      { id: 'tutor', label: 'Hỏi Em · Gia sư đồng hành', shortLabel: 'Hỏi Em', icon: MessageCircleHeart },
-      { id: 'research', label: 'Nghiên cứu sâu · Deep Research', shortLabel: 'Nghiên cứu sâu', icon: Microscope },
-      { id: 'voice', label: 'Luyện nói & Vấn đáp', shortLabel: 'Luyện nói & Vấn đáp', icon: Mic },
-    ],
-  },
-  {
-    title: 'KIẾN THỨC & ÔN LUYỆN',
-    items: [
-      { id: 'notes', label: 'Sổ tay Tri thức', shortLabel: 'Sổ tay', icon: BookOpen },
-      { id: 'library', label: 'Thư viện & Đọc tách đôi', shortLabel: 'Thư viện', icon: BookMarked },
-      { id: 'google', label: 'Google & Notebook', shortLabel: 'Google & Notebook', icon: Notebook },
-      { id: 'flashcards', label: 'Flashcard SM-2', shortLabel: 'Thẻ nhớ', icon: Layers },
-      { id: 'quiz', label: 'Quiz & Sổ lỗi sai', shortLabel: 'Quiz', icon: HelpCircle },
-    ],
-  },
-  {
-    title: 'NHỊP HỌC & HỆ THỐNG',
-    items: [
-      { id: 'focus', label: 'Tập trung Pomodoro', shortLabel: 'Focus', icon: Timer },
-      { id: 'planner', label: 'Lộ trình & Kế hoạch', shortLabel: 'Kế hoạch', icon: CalendarRange },
-      { id: 'studio3d', label: 'Không gian AI 3D · Genie 4', shortLabel: 'Không gian 3D', icon: Box },
-      { id: 'capture', label: 'Không gian Khoanh vùng', shortLabel: 'Khoanh vùng', icon: Scissors },
-      { id: 'guide', label: 'Hướng dẫn sử dụng', shortLabel: 'Hướng dẫn', icon: LifeBuoy },
-    ],
-  },
-];
+const NAV_ICON_MAP: Record<ActiveTab, React.FC<{ className?: string }>> = {
+  today: Compass,
+  subjects: GraduationCap,
+  quiz: HelpCircle,
+  flashcards: Layers,
+  planner: CalendarRange,
+  library: BookMarked,
+  skills: Award,
+  tutor: MessageCircleHeart,
+  focus: Timer,
+  notes: BookOpen,
+  studio3d: Box,
+  capture: Scissors,
+  research: Microscope,
+  voice: Mic,
+  google: Notebook,
+  guide: LifeBuoy,
+};
 
-const NAV_ITEMS: NavItemDef[] = NAV_SECTIONS.flatMap((section) => section.items);
+function toNavItemDef(meta: NavItemMeta): NavItemDef {
+  return {
+    id: meta.id,
+    label: meta.label,
+    shortLabel: meta.shortLabel,
+    icon: NAV_ICON_MAP[meta.id],
+  };
+}
+
+const PRIMARY_DESKTOP_ITEMS: NavItemDef[] = PRIMARY_DESKTOP_NAV.map(toNavItemDef);
+const SECONDARY_TOOLS_ITEMS: NavItemDef[] = SECONDARY_TOOLS_NAV.map(toNavItemDef);
+const NAV_ITEMS: NavItemDef[] = ALL_NAV_META.map(toNavItemDef);
 
 /**
  * Safely migrates cached v1 localStorage/IndexedDB state into the v2 ScholarData shape
@@ -546,6 +553,14 @@ export default function App() {
     }
   });
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [secondaryNavOpen, setSecondaryNavOpen] = useState<boolean>(() =>
+    isSecondaryDesktopTab(activeTab)
+  );
+  useEffect(() => {
+    if (isSecondaryDesktopTab(activeTab)) {
+      setSecondaryNavOpen(true);
+    }
+  }, [activeTab]);
   const [focusFullscreen, setFocusFullscreen] = useState(false);
   const [weeklyReviewOpen, setWeeklyReviewOpen] = useState(false);
   const [aiStatus, setAiStatus] = useState<AIStatus>({
@@ -4217,134 +4232,222 @@ export default function App() {
           </button>
         </div>
 
-        {/* Categorized Navigation Links — compact vertical rhythm so all 13 items fit 100% above 4-mood switcher at 1280×800 */}
+        {/* Focused Navigation Shell: 6 primary items + collapsible secondary tools */}
         <nav
           className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${
-            sidebarCollapsed ? 'px-2 py-1.5 space-y-1' : 'px-2.5 py-1.5 space-y-1.5'
+            sidebarCollapsed ? 'px-2 py-2 space-y-1.5' : 'px-2.5 py-2 space-y-2'
           }`}
           aria-label="Điều hướng chính"
         >
-          {NAV_SECTIONS.map((section, sIdx) => (
-            <div key={section.title} className="space-y-0.5">
-              {sidebarCollapsed ? (
-                sIdx > 0 && (
-                  <div className="h-px bg-[#E5E2D9] dark:bg-[#262623] mx-2 my-1" aria-hidden="true" />
-                )
-              ) : (
-                <div className="px-2.5 pt-0.5 pb-0 text-[10px] leading-[14px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 select-none">
-                  {section.title}
-                </div>
-              )}
-              {section.items.map((item) => {
-                const Icon = item.icon;
-                const active = activeTab === item.id;
-                const hasBadgeDot =
-                  (item.id === 'flashcards' && dueCount > 0) ||
-                  (item.id === 'quiz' && unresolvedMistakesCount > 0) ||
-                  (item.id === 'focus' && pomodoro.isRunning);
-                const tooltipText =
-                  item.id === 'flashcards' && dueCount > 0
-                    ? `${item.shortLabel} · ${dueCount} thẻ đến hạn`
-                    : item.id === 'quiz' && unresolvedMistakesCount > 0
-                      ? `${item.shortLabel} · ${unresolvedMistakesCount} lỗi chưa vá`
-                      : item.id === 'focus' && pomodoro.isRunning
-                        ? `${item.shortLabel} · ${formatSecondsTimer(
-                            pomodoro.phase === 'flow'
-                              ? pomodoro.elapsedSeconds
-                              : pomodoro.secondsLeft
-                          )}`
-                        : item.shortLabel;
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleNavigateTab(item.id)}
-                    onMouseEnter={(e) => {
-                      if (!sidebarCollapsed) return;
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      setRailTooltip({ label: tooltipText, top: rect.top + rect.height / 2 });
-                    }}
-                    onMouseLeave={() => setRailTooltip(null)}
-                    onFocus={(e) => {
-                      if (!sidebarCollapsed) return;
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      setRailTooltip({ label: tooltipText, top: rect.top + rect.height / 2 });
-                    }}
-                    onBlur={() => setRailTooltip(null)}
-                    aria-current={active ? 'page' : undefined}
-                    aria-label={sidebarCollapsed ? tooltipText : undefined}
-                    className={`relative rounded-xl flex items-center text-[13px] leading-[18px] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer ${
-                      sidebarCollapsed
-                        ? 'w-10 h-8 mx-auto justify-center'
-                        : 'w-full px-2.5 py-[5px] justify-between gap-2'
-                    } ${
-                      active
-                        ? 'bg-[#FFFFFF] dark:bg-[#1A1A18] text-[#1C1917] dark:text-[#F2EFE9] font-medium border border-[#E5E2D9] dark:border-[#2E2D29] shadow-[0_1px_3px_rgba(28,25,23,0.06)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.35)]'
-                        : 'border border-transparent text-[#5E5851] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#E7E4DC]/65 dark:hover:bg-[#1F1F1C]'
-                    }`}
-                  >
-                    <span className={`inline-flex items-center ${sidebarCollapsed ? '' : 'gap-2.5 truncate'}`}>
-                      <Icon
-                        className={`w-4 h-4 shrink-0 ${
-                          item.id === 'tutor'
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : item.id === 'research'
-                              ? 'text-violet-600 dark:text-violet-400'
-                              : item.id === 'voice'
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : active
-                                  ? 'text-[#1C1917] dark:text-[#F2EFE9]'
-                                  : 'text-[#78716C] dark:text-[#8E887F]'
-                        }`}
-                      />
-                      {!sidebarCollapsed && <span className="truncate">{item.shortLabel}</span>}
-                    </span>
-
-                    {sidebarCollapsed && hasBadgeDot && (
-                      <span
-                        className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${
-                          item.id === 'focus'
-                            ? 'bg-emerald-500 animate-pulse'
-                            : 'bg-amber-500'
-                        }`}
-                        aria-hidden="true"
-                      />
-                    )}
-
-                    {!sidebarCollapsed && item.id === 'flashcards' && dueCount > 0 && (
-                      <span
-                        className={`px-1.5 py-0.5 rounded-md text-[11px] font-sans font-medium tabular-nums ${
-                          active
-                            ? 'bg-[#F7F6F2] dark:bg-[#262623] text-[#44403C] dark:text-[#D6D3CD]'
-                            : 'text-[#6B655E] dark:text-[#9B958C]'
-                        }`}
-                      >
-                        {dueCount}
-                      </span>
-                    )}
-                    {!sidebarCollapsed && item.id === 'quiz' && unresolvedMistakesCount > 0 && (
-                      <span
-                        className="px-1.5 py-0.5 rounded-md bg-amber-500/12 text-[11px] font-sans font-medium tabular-nums text-[#B45309] dark:text-[#FBBF24]"
-                        title={`${unresolvedMistakesCount} lỗ hổng kiến thức cần vá`}
-                      >
-                        {unresolvedMistakesCount}
-                      </span>
-                    )}
-                    {!sidebarCollapsed && item.id === 'focus' && pomodoro.isRunning && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-[#1C1917]/8 dark:bg-[#F2EFE9]/10 text-[11px] font-mono tabular-nums text-[#1C1917] dark:text-[#F2EFE9]">
-                        {formatSecondsTimer(
+          {(() => {
+            const renderDesktopNavButton = (item: NavItemDef) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              const hasBadgeDot =
+                (item.id === 'flashcards' && dueCount > 0) ||
+                (item.id === 'quiz' && unresolvedMistakesCount > 0) ||
+                (item.id === 'focus' && pomodoro.isRunning);
+              const tooltipText =
+                item.id === 'flashcards' && dueCount > 0
+                  ? `${item.shortLabel} · ${dueCount} thẻ đến hạn`
+                  : item.id === 'quiz' && unresolvedMistakesCount > 0
+                    ? `${item.shortLabel} · ${unresolvedMistakesCount} lỗi chưa vá`
+                    : item.id === 'focus' && pomodoro.isRunning
+                      ? `${item.shortLabel} · ${formatSecondsTimer(
                           pomodoro.phase === 'flow'
                             ? pomodoro.elapsedSeconds
                             : pomodoro.secondsLeft
-                        )}
+                        )}`
+                      : item.shortLabel;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNavigateTab(item.id)}
+                  onMouseEnter={(e) => {
+                    if (!sidebarCollapsed) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setRailTooltip({ label: tooltipText, top: rect.top + rect.height / 2 });
+                  }}
+                  onMouseLeave={() => setRailTooltip(null)}
+                  onFocus={(e) => {
+                    if (!sidebarCollapsed) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setRailTooltip({ label: tooltipText, top: rect.top + rect.height / 2 });
+                  }}
+                  onBlur={() => setRailTooltip(null)}
+                  aria-current={active ? 'page' : undefined}
+                  aria-label={sidebarCollapsed ? tooltipText : undefined}
+                  className={`relative rounded-xl flex items-center text-[13px] leading-[18px] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer ${
+                    sidebarCollapsed
+                      ? 'w-10 h-9 mx-auto justify-center'
+                      : 'w-full px-2.5 py-1.5 justify-between gap-2'
+                  } ${
+                    active
+                      ? 'bg-[#FFFFFF] dark:bg-[#1A1A18] text-[#1C1917] dark:text-[#F2EFE9] font-medium border border-[#E5E2D9] dark:border-[#2E2D29] shadow-[0_1px_3px_rgba(28,25,23,0.06)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.35)]'
+                      : 'border border-transparent text-[#5E5851] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#E7E4DC]/65 dark:hover:bg-[#1F1F1C]'
+                  }`}
+                >
+                  <span className={`inline-flex items-center ${sidebarCollapsed ? '' : 'gap-2.5 truncate'}`}>
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        item.id === 'tutor'
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : item.id === 'research'
+                            ? 'text-violet-600 dark:text-violet-400'
+                            : item.id === 'voice'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : active
+                                ? 'text-[#1C1917] dark:text-[#F2EFE9]'
+                                : 'text-[#78716C] dark:text-[#8E887F]'
+                      }`}
+                    />
+                    {!sidebarCollapsed && <span className="truncate">{item.shortLabel}</span>}
+                  </span>
+
+                  {sidebarCollapsed && hasBadgeDot && (
+                    <span
+                      className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${
+                        item.id === 'focus'
+                          ? 'bg-emerald-500 animate-pulse'
+                          : 'bg-amber-500'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {!sidebarCollapsed && item.id === 'flashcards' && dueCount > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[11px] font-sans font-medium tabular-nums ${
+                        active
+                          ? 'bg-[#F7F6F2] dark:bg-[#262623] text-[#44403C] dark:text-[#D6D3CD]'
+                          : 'text-[#6B655E] dark:text-[#9B958C]'
+                      }`}
+                    >
+                      {dueCount}
+                    </span>
+                  )}
+                  {!sidebarCollapsed && item.id === 'quiz' && unresolvedMistakesCount > 0 && (
+                    <span
+                      className="px-1.5 py-0.5 rounded-md bg-amber-500/12 text-[11px] font-sans font-medium tabular-nums text-[#B45309] dark:text-[#FBBF24]"
+                      title={`${unresolvedMistakesCount} lỗ hổng kiến thức cần vá`}
+                    >
+                      {unresolvedMistakesCount}
+                    </span>
+                  )}
+                  {!sidebarCollapsed && item.id === 'focus' && pomodoro.isRunning && (
+                    <span className="px-1.5 py-0.5 rounded-md bg-[#1C1917]/8 dark:bg-[#F2EFE9]/10 text-[11px] font-mono tabular-nums text-[#1C1917] dark:text-[#F2EFE9]">
+                      {formatSecondsTimer(
+                        pomodoro.phase === 'flow'
+                          ? pomodoro.elapsedSeconds
+                          : pomodoro.secondsLeft
+                      )}
+                    </span>
+                  )}
+                </button>
+              );
+            };
+
+            const secondaryHasActive = isSecondaryDesktopTab(activeTab);
+
+            return (
+              <>
+                <div className="space-y-0.5">
+                  {!sidebarCollapsed && (
+                    <div className="px-2.5 pt-0.5 pb-1 text-[10px] leading-[14px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 select-none">
+                      HỌC TẬP CHÍNH
+                    </div>
+                  )}
+                  {PRIMARY_DESKTOP_ITEMS.map(renderDesktopNavButton)}
+                </div>
+
+                <div className="pt-1.5 border-t border-[#E5E2D9] dark:border-[#262623] space-y-0.5">
+                  {sidebarCollapsed ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        setSecondaryNavOpen((v) => !v);
+                      }}
+                      onMouseEnter={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setRailTooltip({
+                          label: secondaryNavOpen
+                            ? 'Thu gọn Công cụ & Không gian khác'
+                            : 'Mở Công cụ & Không gian khác',
+                          top: rect.top + rect.height / 2,
+                        });
+                      }}
+                      onMouseLeave={() => setRailTooltip(null)}
+                      onFocus={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setRailTooltip({
+                          label: secondaryNavOpen
+                            ? 'Thu gọn Công cụ & Không gian khác'
+                            : 'Mở Công cụ & Không gian khác',
+                          top: rect.top + rect.height / 2,
+                        });
+                      }}
+                      onBlur={() => setRailTooltip(null)}
+                      aria-expanded={secondaryNavOpen}
+                      aria-label="Công cụ & Không gian khác"
+                      className={`relative w-10 h-9 mx-auto rounded-xl flex items-center justify-center transition-all cursor-pointer ${
+                        secondaryNavOpen || secondaryHasActive
+                          ? 'bg-[#FFFFFF] dark:bg-[#1A1A18] text-[#1C1917] dark:text-[#F2EFE9] border border-[#E5E2D9] dark:border-[#2E2D29]'
+                          : 'border border-transparent text-[#5E5851] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#E7E4DC]/65 dark:hover:bg-[#1F1F1C]'
+                      }`}
+                    >
+                      <LayoutGrid className="w-4 h-4" />
+                      {(secondaryHasActive || pomodoro.isRunning) && (
+                        <span
+                          className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${
+                            pomodoro.isRunning ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        setSecondaryNavOpen((v) => !v);
+                      }}
+                      aria-expanded={secondaryNavOpen}
+                      className={`w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 text-[12px] font-medium transition-colors cursor-pointer ${
+                        secondaryHasActive
+                          ? 'text-[#1C1917] dark:text-[#F2EFE9] bg-[#E7E4DC]/55 dark:bg-[#1F1F1C]'
+                          : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#E7E4DC]/50 dark:hover:bg-[#1F1F1C]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 truncate">
+                        <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">Công cụ &amp; Không gian khác</span>
                       </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+                      <span className="inline-flex items-center gap-1.5 shrink-0">
+                        {pomodoro.isRunning && (
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+                        )}
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                            secondaryNavOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  )}
+
+                  {secondaryNavOpen && (
+                    <div className="space-y-0.5 pt-0.5">
+                      {SECONDARY_TOOLS_ITEMS.map(renderDesktopNavButton)}
+                    </div>
+                  )}
+                </div>
+              </>
+            );
+          })()}
         </nav>
 
         {/* Quiet Sidebar Footer Utilities + 4-Mood Daily Color Switcher */}
@@ -4557,7 +4660,7 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             {activeTab !== 'focus' && (studyAudio.isPlaying || studyAudio.hasSession) && (
               <div
-                className={`inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full border text-xs transition-colors ${
+                className={`hidden sm:inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full border text-xs transition-colors ${
                   studyAudio.isPlaying
                     ? 'border-amber-300/80 dark:border-amber-700/60 bg-amber-50/85 dark:bg-amber-950/35 text-[#1C1917] dark:text-[#F2EFE9]'
                     : 'border-[#E5E2D9] dark:border-[#2C2B28] bg-[#FFFFFF] dark:bg-[#1A1A18] text-[#6B655E] dark:text-[#9B958C]'
@@ -4617,7 +4720,7 @@ export default function App() {
                   ? 'Âm thanh ăn mừng: Đang bật (bấm để tắt)'
                   : 'Âm thanh ăn mừng: Đang tắt (bấm để bật)'
               }
-              className={`inline-flex items-center justify-center min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 rounded-lg border transition-all active:scale-[0.98] cursor-pointer ${
+              className={`hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-lg border transition-all active:scale-[0.98] cursor-pointer ${
                 celebrationSoundOn
                   ? 'border-[#E5E2D9] dark:border-[#2C2B28] bg-[#FFFFFF] dark:bg-[#1A1A18] text-[#1C1917] dark:text-[#F2EFE9]'
                   : 'border-[#E5E2D9] dark:border-[#2C2B28] bg-transparent text-[#8A837A] dark:text-[#78716C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
@@ -4638,9 +4741,9 @@ export default function App() {
               }}
               aria-label="Tìm nhanh"
               title="Tìm nhanh (Ctrl+K)"
-              className="inline-flex items-center justify-center gap-2 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#E5E2D9] dark:border-[#2C2B28] bg-[#FFFFFF] dark:bg-[#1A1A18] text-xs text-[#6B655E] dark:text-[#B8C4D6] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] shadow-[0_1px_2px_rgba(28,25,23,0.03)] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#E5E2D9] dark:border-[#2C2B28] bg-[#FFFFFF] dark:bg-[#1A1A18] text-xs text-[#6B655E] dark:text-[#B8C4D6] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] shadow-[0_1px_2px_rgba(28,25,23,0.03)] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
             >
-              <Search className="w-3.5 h-3.5 shrink-0" />
+              <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
               <span className="hidden sm:inline">Tìm nhanh</span>
               <kbd className="hidden sm:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F3F1EC] text-[#44403C] border border-[#E5E2D9] dark:bg-white/10 dark:text-stone-200 dark:border-white/15">
                 Ctrl+K
@@ -4655,7 +4758,7 @@ export default function App() {
               }}
               aria-label="Khoanh vùng Hỏi Em"
               title="Khoanh vùng chỗ chưa hiểu để hỏi Em (Alt+S)"
-              className="inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 px-2 sm:px-2.5 py-1.5 rounded-lg border border-amber-300/90 dark:border-amber-700/75 bg-amber-50/90 dark:bg-amber-950/55 text-xs font-medium text-amber-950 dark:text-amber-200 hover:bg-amber-100/90 dark:hover:bg-amber-900/60 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+              className="hidden sm:inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-lg border border-amber-300/90 dark:border-amber-700/75 bg-amber-50/90 dark:bg-amber-950/55 text-xs font-medium text-amber-950 dark:text-amber-200 hover:bg-amber-100/90 dark:hover:bg-amber-900/60 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
             >
               <Scissors className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300 shrink-0" />
               <span className="hidden lg:inline">Khoanh Hỏi {displayCompanion}</span>
@@ -4669,7 +4772,7 @@ export default function App() {
               }}
               aria-label="Khoanh vùng 3D"
               title="Khoanh vùng đề Toán dài để dựng hình 3D (Alt+3)"
-              className="inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 px-2 sm:px-2.5 py-1.5 rounded-lg border border-indigo-300/90 dark:border-indigo-700/75 bg-indigo-50/90 dark:bg-indigo-950/55 text-xs font-medium text-indigo-950 dark:text-indigo-200 hover:bg-indigo-100/90 dark:hover:bg-indigo-900/60 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+              className="hidden sm:inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-lg border border-indigo-300/90 dark:border-indigo-700/75 bg-indigo-50/90 dark:bg-indigo-950/55 text-xs font-medium text-indigo-950 dark:text-indigo-200 hover:bg-indigo-100/90 dark:hover:bg-indigo-900/60 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
             >
               <Box className="w-3.5 h-3.5 text-indigo-700 dark:text-indigo-300 shrink-0" />
               <span className="hidden lg:inline">Khoanh 3D</span>
@@ -4683,7 +4786,7 @@ export default function App() {
               }}
               title={`Mở nhanh gia sư ${displayCompanion} (Ctrl+J)`}
               aria-label={`Hỏi ${displayCompanion}`}
-              className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#F7F6F2] dark:bg-indigo-600 dark:text-white text-xs font-medium hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#F7F6F2] dark:bg-indigo-600 dark:text-white text-xs font-medium hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400 dark:text-amber-200 shrink-0" />
               <span>Hỏi {displayCompanion}</span>
@@ -5446,45 +5549,69 @@ export default function App() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full rounded-t-2xl border-t border-[#E5E2D9] dark:border-[#262623] bg-[#F7F6F2] dark:bg-[#121211] p-4 pb-6 space-y-3 shadow-2xl"
+            className="w-full max-h-[82dvh] overflow-y-auto rounded-t-2xl border-t border-[#E5E2D9] dark:border-[#262623] bg-[#F7F6F2] dark:bg-[#121211] p-4 pb-6 space-y-3 shadow-2xl"
           >
             <div className="flex items-center justify-between px-1">
               <span className="text-sm font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
-                Không gian học khác ✨
+                Không gian học &amp; Công cụ ✨
               </span>
               <button
                 type="button"
                 onClick={() => setMobileMoreOpen(false)}
-                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-[#6B655E] dark:text-[#9B958C]"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[#6B655E] dark:text-[#9B958C]"
                 aria-label="Đóng menu thêm"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
+            {/* Quick capture & audio strip on mobile */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playSoftTap();
+                  setMobileMoreOpen(false);
+                  handleStartRegionCapture('tutor');
+                }}
+                className="min-h-[44px] px-2.5 py-2 rounded-xl border border-amber-300/90 dark:border-amber-700/75 bg-amber-50/90 dark:bg-amber-950/55 text-xs font-medium text-amber-950 dark:text-amber-200 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Scissors className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Khoanh Hỏi</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSoftTap();
+                  setMobileMoreOpen(false);
+                  handleStartRegionCapture('math3d');
+                }}
+                className="min-h-[44px] px-2.5 py-2 rounded-xl border border-indigo-300/90 dark:border-indigo-700/75 bg-indigo-50/90 dark:bg-indigo-950/55 text-xs font-medium text-indigo-950 dark:text-indigo-200 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Box className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Khoanh 3D</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleToggleCelebrationSound();
+                }}
+                className="min-h-[44px] px-2.5 py-2 rounded-xl border border-[#E5E2D9] dark:border-[#2C2B28] bg-[#FFFFFF] dark:bg-[#1A1A18] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {celebrationSoundOn ? (
+                  <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span className="truncate">{celebrationSoundOn ? 'Âm bật' : 'Âm tắt'}</span>
+              </button>
+            </div>
+
             <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  { id: 'skills' as ActiveTab, label: 'Phát triển toàn diện', icon: Award },
-                  { id: 'research' as ActiveTab, label: 'Nghiên cứu sâu', icon: Microscope },
-                  { id: 'voice' as ActiveTab, label: 'Luyện nói & Vấn đáp', icon: Mic },
-                  { id: 'notes' as ActiveTab, label: 'Sổ tay Tri thức', icon: BookOpen },
-                  { id: 'library' as ActiveTab, label: 'Thư viện & Đọc đôi', icon: BookMarked },
-                  { id: 'google' as ActiveTab, label: 'Google & Notebook', icon: Notebook },
-                  {
-                    id: 'flashcards' as ActiveTab,
-                    label: 'Thẻ nhớ SM-2',
-                    icon: Layers,
-                    badge: dueCount > 0 ? dueCount : undefined,
-                  },
-                  { id: 'planner' as ActiveTab, label: 'Kế hoạch học tập', icon: CalendarRange },
-                  { id: 'studio3d' as ActiveTab, label: 'Không gian AI 3D', icon: Box },
-                  { id: 'capture' as ActiveTab, label: 'Không gian Khoanh vùng', icon: Scissors },
-                  { id: 'guide' as ActiveTab, label: 'Hướng dẫn sử dụng', icon: LifeBuoy },
-                ] as const
-              ).map((item) => {
-                const Icon = item.icon;
+              {MOBILE_MORE_NAV.map((item) => {
+                const Icon = NAV_ICON_MAP[item.id];
                 const active = activeTab === item.id;
+                const isRunningFocus = item.id === 'focus' && pomodoro.isRunning;
                 return (
                   <button
                     key={item.id}
@@ -5501,13 +5628,11 @@ export default function App() {
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
                       <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate">{item.shortLabel === 'Toàn diện' ? item.label : item.shortLabel}</span>
                     </span>
-                    {'badge' in item && item.badge ? (
-                      <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-sans font-semibold tabular-nums text-[10px] shrink-0">
-                        {item.badge}
-                      </span>
-                    ) : null}
+                    {isRunningFocus && (
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                    )}
                   </button>
                 );
               })}
@@ -5602,27 +5727,20 @@ export default function App() {
         </div>
       )}
 
-      {/* Crisp 6-Tab Mobile Bottom Navigation Bar */}
+      {/* Crisp 5-Button Mobile Bottom Navigation Bar (4 primary tabs + Thêm) */}
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 border-t border-[#E5E2D9] dark:border-[#262623] bg-[#F7F6F2]/95 dark:bg-[#121211]/95 backdrop-blur-sm grid grid-cols-6 overflow-x-hidden"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 border-t border-[#E5E2D9] dark:border-[#262623] bg-[#F7F6F2]/95 dark:bg-[#121211]/95 backdrop-blur-sm grid grid-cols-5 overflow-x-hidden"
         aria-label="Điều hướng di động"
       >
-        {(
-          [
-            { id: 'today' as ActiveTab, label: 'Hôm nay', icon: Compass },
-            { id: 'subjects' as ActiveTab, label: 'Giáo trình', icon: GraduationCap },
-            { id: 'focus' as ActiveTab, label: 'Focus', icon: Timer, dot: pomodoro.isRunning },
-            {
-              id: 'quiz' as ActiveTab,
-              label: 'Quiz',
-              icon: HelpCircle,
-              badge: unresolvedMistakesCount > 0 ? unresolvedMistakesCount : undefined,
-            },
-            { id: 'tutor' as ActiveTab, label: 'Hỏi Em', icon: MessageCircleHeart },
-          ] as const
-        ).map((item) => {
-          const Icon = item.icon;
+        {MOBILE_BOTTOM_NAV.map((item) => {
+          const Icon = NAV_ICON_MAP[item.id];
           const active = activeTab === item.id;
+          const badge =
+            item.id === 'quiz' && unresolvedMistakesCount > 0
+              ? unresolvedMistakesCount
+              : item.id === 'flashcards' && dueCount > 0
+                ? dueCount
+                : undefined;
           return (
             <button
               key={item.id}
@@ -5631,29 +5749,23 @@ export default function App() {
                 handleNavigateTab(item.id);
                 setMobileMoreOpen(false);
               }}
-              className={`relative min-w-0 px-0.5 flex flex-col items-center justify-center gap-1 active:scale-[0.98] transition-all cursor-pointer ${
+              aria-current={active ? 'page' : undefined}
+              className={`relative min-w-0 min-h-[44px] px-1 flex flex-col items-center justify-center gap-1 active:scale-[0.98] transition-all cursor-pointer ${
                 active
                   ? 'text-[#1C1917] dark:text-[#F2EFE9] font-semibold'
                   : 'text-[#6B655E] dark:text-[#9B958C]'
               }`}
             >
               <div className="relative">
-                <Icon
-                  className={`w-[18px] h-[18px] ${
-                    item.id === 'tutor' ? 'text-amber-600 dark:text-amber-400' : ''
-                  }`}
-                />
-                {'badge' in item && item.badge ? (
+                <Icon className="w-[18px] h-[18px]" />
+                {badge ? (
                   <span className="absolute -top-1.5 -right-2.5 px-1 min-w-[15px] h-[15px] rounded-full bg-amber-600 text-white text-[9px] font-sans font-semibold tabular-nums leading-[15px] text-center">
-                    {item.badge > 99 ? '99+' : item.badge}
+                    {badge > 99 ? '99+' : badge}
                   </span>
                 ) : null}
-                {'dot' in item && item.dot ? (
-                  <span className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                ) : null}
               </div>
-              <span className="text-[10px] leading-tight whitespace-nowrap truncate max-w-full">
-                {item.label}
+              <span className="text-[10.5px] leading-tight whitespace-nowrap truncate max-w-full">
+                {item.shortLabel}
               </span>
             </button>
           );
@@ -5665,9 +5777,8 @@ export default function App() {
             playSoftTap();
             setMobileMoreOpen((v) => !v);
           }}
-          className={`relative min-w-0 px-0.5 flex flex-col items-center justify-center gap-1 active:scale-[0.98] transition-all cursor-pointer ${
-            mobileMoreOpen ||
-            ['skills', 'research', 'voice', 'notes', 'library', 'google', 'flashcards', 'planner', 'studio3d', 'capture', 'guide'].includes(activeTab)
+          className={`relative min-w-0 min-h-[44px] px-1 flex flex-col items-center justify-center gap-1 active:scale-[0.98] transition-all cursor-pointer ${
+            mobileMoreOpen || isMobileMoreTab(activeTab)
               ? 'text-[#1C1917] dark:text-[#F2EFE9] font-semibold'
               : 'text-[#6B655E] dark:text-[#9B958C]'
           }`}
@@ -5676,11 +5787,11 @@ export default function App() {
         >
           <div className="relative">
             <LayoutGrid className="w-[18px] h-[18px]" />
-            {dueCount > 0 && (
-              <span className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-amber-500" />
+            {pomodoro.isRunning && (
+              <span className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             )}
           </div>
-          <span className="text-[10px] leading-tight whitespace-nowrap">Thêm</span>
+          <span className="text-[10.5px] leading-tight whitespace-nowrap">Thêm</span>
         </button>
       </nav>
 

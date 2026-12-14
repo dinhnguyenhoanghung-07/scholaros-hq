@@ -113,6 +113,18 @@ interface GlobalStudyDockProps {
   onCollapsedChange?: (collapsed: boolean) => void;
 }
 
+const MOBILE_AUTO_COLLAPSE_TABS = new Set<string>([
+  'tutor',
+  'subjects',
+  'quiz',
+  'flashcards',
+  'skills',
+]);
+
+function shouldMobileAutoCollapseDock(tab?: string): boolean {
+  return Boolean(tab && MOBILE_AUTO_COLLAPSE_TABS.has(tab));
+}
+
 export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
   activeTab,
   pomodoro,
@@ -137,7 +149,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
   const [isMobile, setIsMobile] = useState<boolean>(() => isMobileViewport());
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     const mobile = isMobileViewport();
-    if (mobile && activeTab === 'tutor') return true;
+    if (mobile && shouldMobileAutoCollapseDock(activeTab)) return true;
     const prefs = loadDockCollapsePrefs();
     if (mobile) {
       return typeof prefs.mobile === 'boolean' ? prefs.mobile : true;
@@ -150,9 +162,9 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
   const [studyAudio, setStudyAudio] = useState<StudyAudioState>(() => getStudyAudioState());
   const dockRef = useRef<HTMLDivElement | null>(null);
 
-  // Auto-collapse GlobalStudyDock into compact corner pill whenever user opens Hỏi Em on mobile (< 768px)
+  // Auto-collapse GlobalStudyDock into compact corner pill whenever user opens study/quiz/tutor routes on mobile (< 768px)
   useEffect(() => {
-    if (isMobile && activeTab === 'tutor') {
+    if (isMobile && shouldMobileAutoCollapseDock(activeTab)) {
       setCollapsed(true);
       setOpenPopover('none');
     }
@@ -165,7 +177,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
         if (prevMobile !== nextMobile) {
           const prefs = loadDockCollapsePrefs();
           const nextCollapsed = nextMobile
-            ? activeTab === 'tutor'
+            ? shouldMobileAutoCollapseDock(activeTab)
               ? true
               : typeof prefs.mobile === 'boolean'
                 ? prefs.mobile
@@ -366,14 +378,14 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
 
   // Collapsed Pill Mode (Desktop bottom-center of active workspace or Mobile compact corner pill)
   if (collapsed) {
-    const isMobileTutorPill = isMobile && activeTab === 'tutor';
+    const isMobileCompactPill = isMobile && shouldMobileAutoCollapseDock(activeTab);
     return (
       <div
         ref={dockRef}
         className={`fixed ${
-          isMobileTutorPill
-            ? 'bottom-[68px] right-2.5 left-auto'
-            : 'bottom-[72px] right-3 left-3'
+          isMobileCompactPill
+            ? 'bottom-[74px] right-2.5 left-auto'
+            : 'bottom-[76px] right-3 left-auto'
         } md:top-auto md:left-1/2 md:right-auto md:-translate-x-1/2 md:absolute md:bottom-3.5 z-30 pointer-events-none flex flex-col items-end md:items-center`}
         role="region"
         aria-label="Bảng dưới học tập thu gọn"
@@ -391,7 +403,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
                 {pomodoro.phase === 'short_break' || pomodoro.phase === 'long_break' ? '☕' : '⏱️'}
               </span>
               <span>{formattedClock}</span>
-              {!isMobileTutorPill && (
+              {!isMobileCompactPill && (
                 <span className="text-[10px] font-sans font-medium text-[#6B655E] dark:text-[#A6A096]">
                   · {autoCycleSummary.compact}
                 </span>
