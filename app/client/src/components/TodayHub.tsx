@@ -67,7 +67,10 @@ import {
   loadCompletedCurriculumIds,
   loadSubjects,
 } from '../utils/subjectsStorage';
-import { CURRICULUM_LESSONS } from '../data/curriculumData';
+import {
+  CATALOG_LESSON_COUNT,
+  CATALOG_LESSON_SUMMARIES,
+} from '../data/catalogIndex.generated';
 import {
   InboxFlashcardsResult,
   InboxQuizResult,
@@ -75,14 +78,22 @@ import {
   generateEveningWrapUp,
   runAIInbox,
 } from '../services/aiClient';
-import { MarkdownRenderer } from './MarkdownRenderer';
+import { BlockRichText } from './RichText';
 const KnowledgeTreeCard = React.lazy(() =>
   import('./KnowledgeTreeCard').then((m) => ({ default: m.KnowledgeTreeCard }))
 );
-import { GuidedSessionModal, GuidedSessionSummary } from './GuidedSessionModal';
+import type { GuidedSessionSummary } from './GuidedSessionModal';
+const GuidedSessionModal = React.lazy(() =>
+  import('./GuidedSessionModal').then((m) => ({ default: m.GuidedSessionModal }))
+);
+const TwoMinuteIgnitionModal = React.lazy(() =>
+  import('./TwoMinuteIgnitionModal').then((m) => ({ default: m.TwoMinuteIgnitionModal }))
+);
 import { computeResumeTarget } from '../features/today/todaySummary';
-import { TwoMinuteIgnitionModal } from './TwoMinuteIgnitionModal';
-import { ACTIVITY_UPDATED_EVENT, CPP_ARENA_UPDATED_EVENT } from './CppPracticeArena';
+import {
+  ACTIVITY_UPDATED_EVENT,
+  CPP_ARENA_UPDATED_EVENT,
+} from '../utils/learningEvents';
 import { CUSTOM_LESSONS_UPDATED_EVENT } from '../utils/customStudyPackStorage';
 import {
   DAILY_MICRO_SPARKS,
@@ -291,7 +302,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
       computeResumeTarget({
         subjects: activeSubjects,
         completedCurriculumIds: activeCompletedIds,
-        curriculumLessons: CURRICULUM_LESSONS,
+        curriculumLessons: CATALOG_LESSON_SUMMARIES,
         dueCardsCount: dueCards.length,
         unresolvedMistakesCount,
       }),
@@ -1068,7 +1079,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
                 </span>
               </p>
               <span className="text-xs tabular-nums text-stone-600 dark:text-stone-300">
-                {activeCompletedIds.length}/{CURRICULUM_LESSONS.length} bài
+                {activeCompletedIds.length}/{CATALOG_LESSON_COUNT} bài
               </span>
             </div>
             <div className="h-2 w-full rounded-full bg-[#EAE6DE] dark:bg-[#2A2825] overflow-hidden">
@@ -1288,7 +1299,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
                 todayStudyMinutes={todayMinutes}
                 totalStudyMinutes={totalStudyMinutes}
                 completedLessonsCount={activeCompletedIds.length}
-                totalCurriculumLessonsCount={CURRICULUM_LESSONS.length}
+                totalCurriculumLessonsCount={CATALOG_LESSON_COUNT}
                 streakDays={streak}
                 restShieldActiveToday={restShieldActiveToday}
                 companionState={companionState}
@@ -2296,7 +2307,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
                       </div>
                     </div>
                     <div className="p-4 rounded-lg bg-[#FAF9F6] dark:bg-[#141312] border border-[#E6E2DA] dark:border-[#2D2B28] max-h-80 overflow-y-auto">
-                      <MarkdownRenderer content={summaryDraft.markdown} compact />
+                      <BlockRichText content={summaryDraft.markdown} compact />
                     </div>
                   </div>
                 )}
@@ -3007,36 +3018,44 @@ export const TodayHub: React.FC<TodayHubProps> = ({
       )}
 
       {/* Frictionless 2-Minute Ignition Modal */}
-      <TwoMinuteIgnitionModal
-        open={ignitionOpen}
-        onClose={() => setIgnitionOpen(false)}
-        dueCards={dueCards}
-        openTasks={priorityTasks}
-        todayStr={todayStr}
-        userName={anh}
-        companionName={em}
-        onCompleteSession={() => {
-          onLogSession(2, 'it', `Khởi động 2 phút siêu nhẹ cùng ${emLower}`, 'micro_review');
-        }}
-        onContinue15Minutes={() => {
-          setGuidedSessionOpen(true);
-        }}
-      />
+      {ignitionOpen && (
+        <React.Suspense fallback={null}>
+          <TwoMinuteIgnitionModal
+            open={ignitionOpen}
+            onClose={() => setIgnitionOpen(false)}
+            dueCards={dueCards}
+            openTasks={priorityTasks}
+            todayStr={todayStr}
+            userName={anh}
+            companionName={em}
+            onCompleteSession={() => {
+              onLogSession(2, 'it', `Khởi động 2 phút siêu nhẹ cùng ${emLower}`, 'micro_review');
+            }}
+            onContinue15Minutes={() => {
+              setGuidedSessionOpen(true);
+            }}
+          />
+        </React.Suspense>
+      )}
 
       {/* Guided 5-min / 15-min Rhythm Session Modal */}
-      <GuidedSessionModal
-        isOpen={guidedSessionOpen}
-        onClose={() => setGuidedSessionOpen(false)}
-        mood={todayMood}
-        flashcards={data.cards}
-        onRateCard={onRateCard}
-        onLogSession={onLogSession}
-        onCompleted={handleGuidedSessionCompleted}
-        userName={anh}
-        companionName={em}
-        totalStudyMinutes={totalStudyMinutes}
-        completedLessonsCount={activeCompletedIds.length}
-      />
+      {guidedSessionOpen && (
+        <React.Suspense fallback={null}>
+          <GuidedSessionModal
+            isOpen={guidedSessionOpen}
+            onClose={() => setGuidedSessionOpen(false)}
+            mood={todayMood}
+            flashcards={data.cards}
+            onRateCard={onRateCard}
+            onLogSession={onLogSession}
+            onCompleted={handleGuidedSessionCompleted}
+            userName={anh}
+            companionName={em}
+            totalStudyMinutes={totalStudyMinutes}
+            completedLessonsCount={activeCompletedIds.length}
+          />
+        </React.Suspense>
+      )}
     </div>
   );
 };

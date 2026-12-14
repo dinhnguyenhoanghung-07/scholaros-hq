@@ -85,8 +85,12 @@ type TopicFilterValue = 'all' | CppArenaTopicId | 'ai';
 type DifficultyFilterValue = 'all' | CppArenaDifficulty;
 type StatusFilterValue = 'all' | 'unsolved' | 'solved';
 
-export const CPP_ARENA_UPDATED_EVENT = 'scholaros:cpp-arena-updated';
-export const ACTIVITY_UPDATED_EVENT = 'scholaros:activity-updated';
+import {
+  ACTIVITY_UPDATED_EVENT,
+  CPP_ARENA_UPDATED_EVENT,
+} from '../utils/learningEvents';
+
+export { ACTIVITY_UPDATED_EVENT, CPP_ARENA_UPDATED_EVENT };
 
 interface ArenaPersistedState {
   solvedIds: string[];

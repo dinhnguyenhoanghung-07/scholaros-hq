@@ -23,7 +23,7 @@ import {
   AutoCyclePresetId,
   PomodoroState,
   getAutoCycleSummaryLabel,
-} from './FocusModeView';
+} from '../utils/pomodoroCore';
 import { BoxBreathingWidget } from './BoxBreathingWidget';
 import {
   AudioPrefs,

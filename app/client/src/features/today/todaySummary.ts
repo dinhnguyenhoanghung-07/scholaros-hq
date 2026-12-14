@@ -17,9 +17,9 @@ export interface ResumeTarget {
 }
 
 export function computeResumeTarget(params: {
-  subjects: SubjectItem[];
-  completedCurriculumIds: string[];
-  curriculumLessons: ResumeCurriculumLesson[];
+  subjects: readonly SubjectItem[];
+  completedCurriculumIds: readonly string[];
+  curriculumLessons: readonly ResumeCurriculumLesson[];
   dueCardsCount: number;
   unresolvedMistakesCount: number;
 }): ResumeTarget {

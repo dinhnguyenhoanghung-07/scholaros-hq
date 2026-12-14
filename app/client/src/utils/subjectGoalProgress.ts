@@ -15,8 +15,13 @@ import {
   loadCompletedCurriculumIds,
 } from './subjectsStorage';
 
-export const LESSON_PROGRESS_UPDATED_EVENT = 'scholaros:lesson-progress-updated';
-const ACTIVITY_UPDATED_EVENT_NAME = 'scholaros:activity-updated';
+import {
+  ACTIVITY_UPDATED_EVENT as ACTIVITY_UPDATED_EVENT_NAME,
+  LESSON_PROGRESS_UPDATED_EVENT,
+  emitLearningProgressSynced,
+} from './learningEvents';
+
+export { LESSON_PROGRESS_UPDATED_EVENT, emitLearningProgressSynced };
 const CPP_ARENA_LS_KEY = 'scholaros_cpp_arena_v1';
 
 export interface LessonMilestoneEntry {
@@ -105,19 +110,7 @@ export interface SemesterGoalSummary {
   totalStagesTotal: number;
 }
 
-/**
- * Emits unified real-time sync events so SubjectsView, LearningAnalyticsCard,
- * TodayHub (7-Day Rhythm), KnowledgeTreeCard & WeeklyReviewModal refresh immediately.
- */
-export function emitLearningProgressSynced(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.dispatchEvent(new CustomEvent(LESSON_PROGRESS_UPDATED_EVENT));
-    window.dispatchEvent(new CustomEvent(ACTIVITY_UPDATED_EVENT_NAME));
-  } catch {
-    // Ignore dispatch errors
-  }
-}
+// emitLearningProgressSynced is imported and re-exported from ./learningEvents
 
 export function readLessonMilestoneMap(): LessonMilestoneMap {
   if (typeof window === 'undefined') return {};

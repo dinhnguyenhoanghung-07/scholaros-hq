@@ -14,6 +14,8 @@
     "audit:ids": "npx tsx scripts/audit-ids.ts",
     "audit:questions": "npx tsx scripts/audit-questions.ts",
     "audit:bundle": "node scripts/audit-bundle.mjs",
+    "audit:storage": "npx tsx scripts/audit-storage.ts",
+    "build:catalog-index": "npx tsx scripts/build-catalog-index.ts",
     "build:judge-suites": "npx tsx scripts/build-judge-suites.ts",
     "audit:toeic": "npx tsx scripts/audit-toeic-assets.ts"
   },

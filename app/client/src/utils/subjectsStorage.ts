@@ -1,4 +1,4 @@
-import { CURRICULUM_LESSONS } from '../data/curriculumData';
+import { CATALOG_LESSON_SUMMARIES } from '../data/catalogIndex.generated';
 import {
   DomainId,
   ExamCountdown,
@@ -453,7 +453,7 @@ export function getSubjectLessonProgress(
   completedCurriculumIds: string[]
 ): { done: number; total: number; percent: number } {
   const curriculumLessons = subject.curriculumTrackId
-    ? CURRICULUM_LESSONS.filter((l) => l.trackId === subject.curriculumTrackId)
+    ? CATALOG_LESSON_SUMMARIES.filter((l) => l.trackId === subject.curriculumTrackId)
     : [];
   const curriculumDone = curriculumLessons.filter((l) =>
     completedCurriculumIds.includes(l.id)

@@ -166,7 +166,7 @@ import type {
   PendingPhaseTransition,
   PomodoroPhase,
   PomodoroState,
-} from './components/FocusModeView';
+} from './utils/pomodoroCore';
 import { GlobalStudyDock } from './components/GlobalStudyDock';
 import { OPEN_FOCUS_MUSIC_EVENT } from './utils/musicHistoryStorage';
 import type { PlannerSubTab } from './components/PlannerView';
@@ -176,11 +176,7 @@ import type {
 } from './components/SubjectsView';
 import type { IllustrationInsertToNotesPayload } from './components/ImageStudioModals';
 import type { MistakeLessonTarget } from './components/QuizView';
-import { CommandPalette } from './components/CommandPalette';
-import { OnboardingResultPayload, OnboardingWizardModal } from './components/OnboardingWizardModal';
-import { GlobalTutorDrawer } from './components/GlobalTutorDrawer';
-import { QuickFlashcardModal } from './components/QuickFlashcardModal';
-import { PrivacyLockScreen } from './components/PrivacyLockScreen';
+import type { OnboardingResultPayload } from './components/OnboardingWizardModal';
 import {
   checkAndNotifyStudyReminders,
   notifyPomodoroComplete,
@@ -196,7 +192,6 @@ import {
   resetCustomLessonsCompleted,
   saveCustomLesson,
 } from './utils/customStudyPackStorage';
-import { exportScholarOSBackup } from './utils/backupStorage';
 import type {
   DeepResearchGeneratedPackMeta,
   SaveResearchStudyPackPayload,
@@ -205,10 +200,7 @@ import type { VoiceImprovementSavePayload } from './components/VoicePracticeView
 import type { CppArenaTopicId } from './data/cppPracticeArenaData';
 import { CelebrationOverlay } from './components/CelebrationOverlay';
 import { saveRegionCaptureRecord } from './utils/regionCaptureHistoryStorage';
-import {
-  RegionCaptureDestination,
-  RegionCaptureOverlay,
-} from './components/RegionCaptureOverlay';
+import type { RegionCaptureDestination } from './components/RegionCaptureOverlay';
 import {
   isCelebrationSoundEnabled,
   playCelebrationChord,
@@ -225,7 +217,7 @@ import {
   saveMoodTheme,
 } from './utils/moodTheme';
 import { resetDailySparkHistory } from './data/dailyMicroSparks';
-import { emitLearningProgressSynced } from './utils/subjectGoalProgress';
+import { emitLearningProgressSynced } from './utils/learningEvents';
 import type { GuideCategoryId } from './data/userGuideData';
 import {
   ALL_NAV_META,
@@ -293,6 +285,24 @@ const StudyPackImporterModal = lazy(() =>
   import('./components/StudyPackImporterModal').then((m) => ({
     default: m.StudyPackImporterModal,
   }))
+);
+const GlobalTutorDrawer = lazy(() =>
+  import('./components/GlobalTutorDrawer').then((m) => ({ default: m.GlobalTutorDrawer }))
+);
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+);
+const QuickFlashcardModal = lazy(() =>
+  import('./components/QuickFlashcardModal').then((m) => ({ default: m.QuickFlashcardModal }))
+);
+const OnboardingWizardModal = lazy(() =>
+  import('./components/OnboardingWizardModal').then((m) => ({ default: m.OnboardingWizardModal }))
+);
+const PrivacyLockScreen = lazy(() =>
+  import('./components/PrivacyLockScreen').then((m) => ({ default: m.PrivacyLockScreen }))
+);
+const RegionCaptureOverlay = lazy(() =>
+  import('./components/RegionCaptureOverlay').then((m) => ({ default: m.RegionCaptureOverlay }))
 );
 
 function ViewLoadingFallback() {
@@ -3417,8 +3427,9 @@ export default function App() {
     setActiveTab('focus');
   }, []);
 
-  const handleDownloadBackup = useCallback(() => {
+  const handleDownloadBackup = useCallback(async () => {
     try {
+      const { exportScholarOSBackup } = await import('./utils/backupStorage');
       const result = exportScholarOSBackup(data);
       showToast(`Đã tải tệp sao lưu ${result.fileName} (đã ẩn API key & mã PIN)`);
     } catch (err) {
@@ -5795,163 +5806,173 @@ export default function App() {
         </button>
       </nav>
 
-      {/* Right Slide-Over Global AI Tutor Drawer */}
-      {activeThread && (
-        <GlobalTutorDrawer
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          onExpandFullPage={() => {
-            setDrawerOpen(false);
-            handleNavigateTab('tutor');
-          }}
-          threads={chatThreads}
-          activeThread={activeThread}
-          onSelectThread={setActiveThreadId}
-          onCreateNewThread={handleCreateNewThread}
-          detectedContext={detectedContext}
-          contextDismissed={contextDismissed}
-          onDismissContext={() =>
-            detectedContext && setDismissedContextId(detectedContext.id)
-          }
-          onRestoreContext={() => setDismissedContextId(null)}
-          sending={tutorSending}
-          errorMsg={tutorError}
-          onClearError={() => setTutorError(null)}
-          aiModel={data.settings.aiModel || DEFAULT_GEMINI_MODEL}
-          onChangeAiModel={(model) => handleUpdateSettings({ aiModel: model })}
-          aiStatus={aiStatus}
-          onRefreshAIStatus={refreshAIStatus}
-          userName={displayUser}
-          companionName={displayCompanion}
-          memories={tutorMemories}
-          onAddMemory={handleAddTutorMemory}
-          onUpdateMemory={handleUpdateTutorMemory}
-          onDeleteMemory={handleDeleteTutorMemory}
-          onSendMessage={({ text, attachment, includeContext }) =>
-            void sendMessageToThread({
-              text,
-              attachment,
-              contextInfo: includeContext ? detectedContext : null,
-            })
-          }
-          hintMode={tutorHintMode}
-          onToggleHintMode={handleToggleHintMode}
-          onSaveReplyToNote={handleSaveReplyToNote}
-          onCreateFlashcardFromReply={handleCreateFlashcardFromReply}
-          pendingAttachment={pendingDrawerAttachment}
-          pendingPrompt={pendingDrawerPrompt}
-          onConsumePendingDraft={() => {
-            setPendingDrawerAttachment(null);
-            setPendingDrawerPrompt(null);
-          }}
-          hiddenWhileCapturing={regionCaptureActive && regionCaptureHideDrawer}
-          onStartRegionCapture={() => handleStartRegionCapture('tutor')}
-          pendingRegionCapture={pendingDrawerRegion}
-          onConsumePendingRegionCapture={() => setPendingDrawerRegion(null)}
-          onOpenMath3DStudio={handleOpenMath3DStudio}
-          onConvertRegionTo3D={handleConvertRegionTo3D}
-        />
+      {/* Right Slide-Over Global AI Tutor Drawer (Lazy-loaded on open) */}
+      {drawerOpen && activeThread && (
+        <Suspense fallback={null}>
+          <GlobalTutorDrawer
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            onExpandFullPage={() => {
+              setDrawerOpen(false);
+              handleNavigateTab('tutor');
+            }}
+            threads={chatThreads}
+            activeThread={activeThread}
+            onSelectThread={setActiveThreadId}
+            onCreateNewThread={handleCreateNewThread}
+            detectedContext={detectedContext}
+            contextDismissed={contextDismissed}
+            onDismissContext={() =>
+              detectedContext && setDismissedContextId(detectedContext.id)
+            }
+            onRestoreContext={() => setDismissedContextId(null)}
+            sending={tutorSending}
+            errorMsg={tutorError}
+            onClearError={() => setTutorError(null)}
+            aiModel={data.settings.aiModel || DEFAULT_GEMINI_MODEL}
+            onChangeAiModel={(model) => handleUpdateSettings({ aiModel: model })}
+            aiStatus={aiStatus}
+            onRefreshAIStatus={refreshAIStatus}
+            userName={displayUser}
+            companionName={displayCompanion}
+            memories={tutorMemories}
+            onAddMemory={handleAddTutorMemory}
+            onUpdateMemory={handleUpdateTutorMemory}
+            onDeleteMemory={handleDeleteTutorMemory}
+            onSendMessage={({ text, attachment, includeContext }) =>
+              void sendMessageToThread({
+                text,
+                attachment,
+                contextInfo: includeContext ? detectedContext : null,
+              })
+            }
+            hintMode={tutorHintMode}
+            onToggleHintMode={handleToggleHintMode}
+            onSaveReplyToNote={handleSaveReplyToNote}
+            onCreateFlashcardFromReply={handleCreateFlashcardFromReply}
+            pendingAttachment={pendingDrawerAttachment}
+            pendingPrompt={pendingDrawerPrompt}
+            onConsumePendingDraft={() => {
+              setPendingDrawerAttachment(null);
+              setPendingDrawerPrompt(null);
+            }}
+            hiddenWhileCapturing={regionCaptureActive && regionCaptureHideDrawer}
+            onStartRegionCapture={() => handleStartRegionCapture('tutor')}
+            pendingRegionCapture={pendingDrawerRegion}
+            onConsumePendingRegionCapture={() => setPendingDrawerRegion(null)}
+            onOpenMath3DStudio={handleOpenMath3DStudio}
+            onConvertRegionTo3D={handleConvertRegionTo3D}
+          />
+        </Suspense>
       )}
 
-      {/* 1-Click Flashcard Creation Modal from AI Replies */}
-      <QuickFlashcardModal
-        open={quickCardDraft.open}
-        initialFront={quickCardDraft.front}
-        initialBack={quickCardDraft.back}
-        initialExample={quickCardDraft.example}
-        initialDomain={quickCardDraft.domain}
-        decks={data.decks}
-        companionName={displayCompanion}
-        onClose={() => setQuickCardDraft((prev) => ({ ...prev, open: false }))}
-        onSave={handleSaveFlashcardsDraft}
-      />
+      {/* 1-Click Flashcard Creation Modal from AI Replies (Lazy-loaded on open) */}
+      {quickCardDraft.open && (
+        <Suspense fallback={null}>
+          <QuickFlashcardModal
+            open={quickCardDraft.open}
+            initialFront={quickCardDraft.front}
+            initialBack={quickCardDraft.back}
+            initialExample={quickCardDraft.example}
+            initialDomain={quickCardDraft.domain}
+            decks={data.decks}
+            companionName={displayCompanion}
+            onClose={() => setQuickCardDraft((prev) => ({ ...prev, open: false }))}
+            onSave={handleSaveFlashcardsDraft}
+          />
+        </Suspense>
+      )}
 
-      {/* Global Command Palette Ultra (Ctrl+K) */}
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        data={data}
-        subjects={subjects}
-        sidebarCollapsed={sidebarCollapsed}
-        moodTheme={moodTheme}
-        onSelectMoodTheme={handleSelectMoodTheme}
-        onNavigate={handleNavigateTab}
-        onSelectNote={setSelectedNoteId}
-        onStartQuiz={(quizId) => {
-          setAutoStartQuizId(quizId);
-          setActiveTab('quiz');
-        }}
-        onOpenDeck={(deckId) => {
-          setFlashcardInitialDeckId(deckId);
-          setActiveTab('flashcards');
-        }}
-        onOpenMistakes={jumpToMistakeBank}
-        onToggleTheme={handleToggleTheme}
-        onToggleSidebar={handleToggleSidebar}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenTutorDrawer={() => setDrawerOpen(true)}
-        onOpenStudyPackImporter={() => handleOpenStudyPackImporter()}
-        onStartFocus25={handleStartFocus25}
-        onOpenLectureTranscriber={() => {
-          setActiveTab('notes');
-          setLectureTranscriberKey((k) => k + 1);
-        }}
-        onOpenVoiceEng101={() => {
-          setVoiceInitialScenario('eng101_speaking');
-          setActiveTab('voice');
-        }}
-        onDownloadBackup={handleDownloadBackup}
-        onOpenPlannerSubTab={(subTab) => {
-          setPlannerInitialSubTab(subTab);
-          setActiveTab('planner');
-        }}
-        onOpenSubjectLesson={(subjectId, lessonId) => {
-          setSubjectLessonTarget({
-            subjectId,
-            lessonId,
-            subTab: 'lessons',
-            requestKey: Date.now(),
-          });
-          setActiveTab('subjects');
-        }}
-        onOpenCppProblem={(problemId: string, topicId: CppArenaTopicId) => {
-          const cppSubject =
-            subjects.find((s) => s.code.toUpperCase() === 'CS101') ||
-            subjects.find((s) => s.id === 'subj-cs101') ||
-            subjects[0];
-          setSubjectLessonTarget({
-            subjectId: cppSubject?.id || 'subj-cs101',
-            subjectCode: cppSubject?.code || 'CS101',
-            subTab: 'cpp_arena',
-            cppTopicId: topicId,
-            cppProblemId: problemId,
-            requestKey: Date.now(),
-          });
-          setActiveTab('subjects');
-        }}
-        onOpenGuideTopic={(category, query) => {
-          setGuideInitialTarget({
-            category,
-            query,
-            requestKey: Date.now(),
-          });
-          setActiveTab('guide');
-        }}
-        onStartRegionCaptureTutor={() => {
-          window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => {
-              handleStartRegionCapture('tutor');
-            });
-          });
-        }}
-        onStartRegionCapture3D={() => {
-          window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => {
-              handleStartRegionCapture('math3d');
-            });
-          });
-        }}
-      />
+      {/* Global Command Palette Ultra (Ctrl+K, Lazy-loaded on open) */}
+      {paletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            data={data}
+            subjects={subjects}
+            sidebarCollapsed={sidebarCollapsed}
+            moodTheme={moodTheme}
+            onSelectMoodTheme={handleSelectMoodTheme}
+            onNavigate={handleNavigateTab}
+            onSelectNote={setSelectedNoteId}
+            onStartQuiz={(quizId) => {
+              setAutoStartQuizId(quizId);
+              setActiveTab('quiz');
+            }}
+            onOpenDeck={(deckId) => {
+              setFlashcardInitialDeckId(deckId);
+              setActiveTab('flashcards');
+            }}
+            onOpenMistakes={jumpToMistakeBank}
+            onToggleTheme={handleToggleTheme}
+            onToggleSidebar={handleToggleSidebar}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenTutorDrawer={() => setDrawerOpen(true)}
+            onOpenStudyPackImporter={() => handleOpenStudyPackImporter()}
+            onStartFocus25={handleStartFocus25}
+            onOpenLectureTranscriber={() => {
+              setActiveTab('notes');
+              setLectureTranscriberKey((k) => k + 1);
+            }}
+            onOpenVoiceEng101={() => {
+              setVoiceInitialScenario('eng101_speaking');
+              setActiveTab('voice');
+            }}
+            onDownloadBackup={handleDownloadBackup}
+            onOpenPlannerSubTab={(subTab) => {
+              setPlannerInitialSubTab(subTab);
+              setActiveTab('planner');
+            }}
+            onOpenSubjectLesson={(subjectId, lessonId) => {
+              setSubjectLessonTarget({
+                subjectId,
+                lessonId,
+                subTab: 'lessons',
+                requestKey: Date.now(),
+              });
+              setActiveTab('subjects');
+            }}
+            onOpenCppProblem={(problemId: string, topicId: CppArenaTopicId) => {
+              const cppSubject =
+                subjects.find((s) => s.code.toUpperCase() === 'CS101') ||
+                subjects.find((s) => s.id === 'subj-cs101') ||
+                subjects[0];
+              setSubjectLessonTarget({
+                subjectId: cppSubject?.id || 'subj-cs101',
+                subjectCode: cppSubject?.code || 'CS101',
+                subTab: 'cpp_arena',
+                cppTopicId: topicId,
+                cppProblemId: problemId,
+                requestKey: Date.now(),
+              });
+              setActiveTab('subjects');
+            }}
+            onOpenGuideTopic={(category, query) => {
+              setGuideInitialTarget({
+                category,
+                query,
+                requestKey: Date.now(),
+              });
+              setActiveTab('guide');
+            }}
+            onStartRegionCaptureTutor={() => {
+              window.requestAnimationFrame(() => {
+                window.requestAnimationFrame(() => {
+                  handleStartRegionCapture('tutor');
+                });
+              });
+            }}
+            onStartRegionCapture3D={() => {
+              window.requestAnimationFrame(() => {
+                window.requestAnimationFrame(() => {
+                  handleStartRegionCapture('math3d');
+                });
+              });
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Settings & Sync Modal (Lazy-loaded on open) */}
       {settingsOpen && (
@@ -6035,24 +6056,30 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* 1-Minute Personal Onboarding Wizard */}
-      <OnboardingWizardModal
-        open={onboardingOpen}
-        initialUserName={displayUser}
-        initialCompanionName={displayCompanion}
-        initialDailyTargetMinutes={data.settings.dailyTargetMinutes}
-        onClose={() => setOnboardingOpen(false)}
-        onComplete={handleCompleteOnboarding}
-      />
+      {/* 1-Minute Personal Onboarding Wizard (Lazy-loaded on open) */}
+      {onboardingOpen && (
+        <Suspense fallback={null}>
+          <OnboardingWizardModal
+            open={onboardingOpen}
+            initialUserName={displayUser}
+            initialCompanionName={displayCompanion}
+            initialDailyTargetMinutes={data.settings.dailyTargetMinutes}
+            onClose={() => setOnboardingOpen(false)}
+            onComplete={handleCompleteOnboarding}
+          />
+        </Suspense>
+      )}
 
-      {/* Privacy Lock Screen Overlay */}
+      {/* Privacy Lock Screen Overlay (Lazy-loaded when locked) */}
       {isLocked && data.settings.privacyLock?.enabled && (
-        <PrivacyLockScreen
-          lockConfig={data.settings.privacyLock}
-          userName={displayUser}
-          companionName={displayCompanion}
-          onUnlock={() => setIsLocked(false)}
-        />
+        <Suspense fallback={null}>
+          <PrivacyLockScreen
+            lockConfig={data.settings.privacyLock}
+            userName={displayUser}
+            companionName={displayCompanion}
+            onUnlock={() => setIsLocked(false)}
+          />
+        </Suspense>
       )}
 
       {/* Quiet Toast Feedback */}
@@ -6078,20 +6105,24 @@ export default function App() {
           </div>
         </div>
       )}
-      {/* Global Quiet Region Capture ("Khoanh vùng hỏi Em / Vẽ 3D từ đề" - Alt+S) */}
-      <RegionCaptureOverlay
-        open={regionCaptureActive}
-        activeTab={activeTab}
-        drawerOpen={drawerOpen}
-        hideDrawer={regionCaptureHideDrawer}
-        defaultDestination={regionCaptureDefaultDest}
-        onToggleHideDrawer={() => setRegionCaptureHideDrawer((v) => !v)}
-        onCancel={() => {
-          setRegionCaptureActive(false);
-          setRegionCaptureHideDrawer(false);
-        }}
-        onCaptured={handleRegionCaptured}
-      />
+      {/* Global Quiet Region Capture ("Khoanh vùng hỏi Em / Vẽ 3D từ đề" - Alt+S, Lazy-loaded on open) */}
+      {regionCaptureActive && (
+        <Suspense fallback={null}>
+          <RegionCaptureOverlay
+            open={regionCaptureActive}
+            activeTab={activeTab}
+            drawerOpen={drawerOpen}
+            hideDrawer={regionCaptureHideDrawer}
+            defaultDestination={regionCaptureDefaultDest}
+            onToggleHideDrawer={() => setRegionCaptureHideDrawer((v) => !v)}
+            onCancel={() => {
+              setRegionCaptureActive(false);
+              setRegionCaptureHideDrawer(false);
+            }}
+            onCaptured={handleRegionCaptured}
+          />
+        </Suspense>
+      )}
 
       {/* Global Subtle Celebration Canvas + Warm Toast from Companion */}
       <CelebrationOverlay companionName={displayCompanion} />
