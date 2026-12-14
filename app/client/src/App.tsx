@@ -70,6 +70,12 @@ import {
   getGeminiModelShortLabel,
   normalizeGeminiModelId,
 } from './types';
+import { canPersist } from './storage/bootstrap';
+import {
+  hasAnyMeaningfulScholarData,
+  sanitizeScholarData,
+} from './storage/sanitize';
+import { ViewErrorBoundary } from './components/ViewErrorBoundary';
 import { createSeedData } from './data/seedData';
 import {
   buildCleanLearningSnapshot,
@@ -407,49 +413,40 @@ const NAV_ITEMS: NavItemDef[] = NAV_SECTIONS.flatMap((section) => section.items)
  * so users keep all their existing notes/cards while receiving new v2 library, mistakes,
  * reflections, and companion persona defaults seamlessly.
  */
+export { hasAnyMeaningfulScholarData };
+
 function normalizeScholarData(raw: Partial<ScholarData> | null): ScholarData {
   const seed = createSeedData();
-  if (!raw || !Array.isArray(raw.notes)) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return seed;
   }
 
+  const { data: safeRaw } = sanitizeScholarData(raw, seed);
+
   const migratedUserName =
-    !raw.settings?.userName || raw.settings.userName.trim() === 'Người học'
+    !safeRaw.settings?.userName || safeRaw.settings.userName.trim() === 'Người học'
       ? 'Anh'
-      : raw.settings.userName;
+      : safeRaw.settings.userName;
 
-  const migratedCompanionName = raw.settings?.companionName?.trim() || 'Em';
+  const migratedCompanionName = safeRaw.settings?.companionName?.trim() || 'Em';
 
-  const migratedAiModel: GeminiModelId = normalizeGeminiModelId(raw.settings?.aiModel);
+  const migratedAiModel: GeminiModelId = normalizeGeminiModelId(safeRaw.settings?.aiModel);
   const migratedFontSize: FontSizeScale =
-    raw.settings?.fontSize === 'small' || raw.settings?.fontSize === 'large'
-      ? raw.settings.fontSize
+    safeRaw.settings?.fontSize === 'small' || safeRaw.settings?.fontSize === 'large'
+      ? safeRaw.settings.fontSize
       : 'medium';
   const migratedHeadingStyle: HeadingStylePreference =
-    raw.settings?.headingStyle === 'modern' ? 'modern' : 'editorial';
-  const storedLock = raw.settings?.privacyLock?.enabled
-    ? raw.settings.privacyLock
+    safeRaw.settings?.headingStyle === 'modern' ? 'modern' : 'editorial';
+  const storedLock = safeRaw.settings?.privacyLock?.enabled
+    ? safeRaw.settings.privacyLock
     : loadPrivacyLockConfig() || undefined;
 
   return {
-    ...seed,
-    ...raw,
-    version: Math.max(2, raw.version || 1),
-    notes: raw.notes,
-    library: Array.isArray(raw.library) ? raw.library : seed.library,
-    decks: Array.isArray(raw.decks) ? raw.decks : seed.decks,
-    cards: Array.isArray(raw.cards) ? raw.cards : seed.cards,
-    quizzes: Array.isArray(raw.quizzes) ? raw.quizzes : seed.quizzes,
-    mistakes: Array.isArray(raw.mistakes) ? raw.mistakes : seed.mistakes,
-    tasks: Array.isArray(raw.tasks) ? raw.tasks : seed.tasks,
-    goals: Array.isArray(raw.goals) ? raw.goals : seed.goals,
-    schedule: Array.isArray(raw.schedule) ? raw.schedule : seed.schedule,
-    sessions: Array.isArray(raw.sessions) ? raw.sessions : seed.sessions,
-    reflections: Array.isArray(raw.reflections) ? raw.reflections : seed.reflections,
-    scratchpad: typeof raw.scratchpad === 'string' ? raw.scratchpad : seed.scratchpad,
+    ...safeRaw,
+    version: Math.max(2, safeRaw.version || 1),
     settings: {
       ...seed.settings,
-      ...(raw.settings || {}),
+      ...(safeRaw.settings || {}),
       userName: migratedUserName,
       companionName: migratedCompanionName,
       aiModel: migratedAiModel,
@@ -458,62 +455,26 @@ function normalizeScholarData(raw: Partial<ScholarData> | null): ScholarData {
       privacyLock: storedLock,
       cloudSync: {
         ...seed.settings.cloudSync,
-        ...(raw.settings?.cloudSync || {}),
-        autoSync: Boolean(raw.settings?.cloudSync?.autoSync),
+        ...(safeRaw.settings?.cloudSync || {}),
+        autoSync: Boolean(safeRaw.settings?.cloudSync?.autoSync),
       },
     },
   };
 }
 
 const CLEAN_REAL_MIGRATION_KEY = 'scholaros_clean_real_v1';
-let cleanRealMigrationEvaluated = false;
-let cleanRealMigrationRanThisBoot = false;
-let cleanRealHadLocalSettings = false;
 
 /**
- * One-time migration to clear legacy fake/seed progress, achievements, and mock records
- * while strictly preserving Settings (API key, theme, fontSize, persona, cloudSync),
- * Privacy PIN, Google Doc/Sheet links, and IndexedDB AI illustrations.
+ * Non-destructive migration check: strictly preserves ALL existing user collections
+ * (tasks, scratchpad, library, goals, schedule, notes, cards, exams, sessions, mistakes).
  */
 function ensureCleanRealMigrationOnce(): void {
-  if (cleanRealMigrationEvaluated || typeof window === 'undefined') return;
-  cleanRealMigrationEvaluated = true;
-
+  if (typeof window === 'undefined') return;
   try {
     if (window.localStorage.getItem(CLEAN_REAL_MIGRATION_KEY) === '1') {
       return;
     }
-
-    const existing = loadLocalSyncFallback();
-    cleanRealHadLocalSettings = Boolean(existing?.settings);
-    const hasExistingUserData = Boolean(
-      (existing?.notes && existing.notes.length > 0) ||
-        (existing?.cards && existing.cards.length > 0) ||
-        (existing?.sessions && existing.sessions.length > 0) ||
-        (existing?.mistakes && existing.mistakes.length > 0) ||
-        loadCompletedCurriculumIds().length > 0
-    );
-    if (hasExistingUserData) {
-      window.localStorage.setItem(CLEAN_REAL_MIGRATION_KEY, '1');
-      return;
-    }
-    const cleaned = buildCleanLearningSnapshot(existing, createSeedData());
-    void saveLocalData(cleaned);
-
-    resetAllSubjectsProgress();
-    resetCompanionState();
-    resetGpaCourses();
-    resetExamsReadiness(loadExams());
-    resetChatThreadsStorage();
-
-    try {
-      window.sessionStorage.removeItem('scholaros_weekly_report_cache_v1');
-    } catch {
-      // Ignore sessionStorage restrictions
-    }
-
     window.localStorage.setItem(CLEAN_REAL_MIGRATION_KEY, '1');
-    cleanRealMigrationRanThisBoot = true;
   } catch {
     // Never block app boot if storage is restricted
   }
@@ -836,6 +797,7 @@ export default function App() {
   }, []);
 
   const hydratedRef = useRef(false);
+  const chatHydratedRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
@@ -847,10 +809,12 @@ export default function App() {
   }, [chatThreads, activeThreadId]);
 
   useEffect(() => {
+    if (!chatHydratedRef.current || !canPersist()) return;
     saveChatThreads(chatThreads);
   }, [chatThreads]);
 
   useEffect(() => {
+    if (!chatHydratedRef.current || !canPersist()) return;
     if (activeThreadId) {
       saveActiveThreadId(activeThreadId);
     }
@@ -862,6 +826,7 @@ export default function App() {
     void Promise.all([hydrateChatThreadsFromIDB(), hydrateTutorOverlayFromIDB()]).then(
       ([idbThreads, overlayMap]) => {
         if (!mounted) return;
+        chatHydratedRef.current = true;
         let recoveredThreads: ChatThread[] = [];
         setChatThreads((prev) => {
           const byId = new Map<string, ChatThread>();
@@ -991,19 +956,6 @@ export default function App() {
     void loadFromIndexedDB().then((idbData) => {
       if (!mounted) return;
       hydratedRef.current = true;
-      if (cleanRealMigrationRanThisBoot) {
-        if (!cleanRealHadLocalSettings && idbData?.settings) {
-          setData((current) => {
-            const preserved = buildCleanLearningSnapshot(
-              { ...current, settings: idbData.settings },
-              createSeedData()
-            );
-            void saveLocalData(preserved);
-            return preserved;
-          });
-        }
-        return;
-      }
       if (idbData && Array.isArray(idbData.notes)) {
         setData((current) => {
           if (!current.updatedAt || (idbData.updatedAt && idbData.updatedAt > current.updatedAt)) {
@@ -1090,20 +1042,25 @@ export default function App() {
 
   // Persist Exam Countdowns & Subjects in localStorage
   useEffect(() => {
+    if (!canPersist()) return;
     saveExams(exams);
   }, [exams]);
 
   useEffect(() => {
+    if (!canPersist()) return;
     saveSubjects(subjects);
   }, [subjects]);
 
   useEffect(() => {
+    if (!canPersist()) return;
     saveCompletedCurriculumIds(completedCurriculumIds);
   }, [completedCurriculumIds]);
 
   // Persist to IndexedDB + localStorage on changes
   useEffect(() => {
+    if (!hydratedRef.current || !canPersist()) return;
     const timeout = window.setTimeout(() => {
+      if (!canPersist()) return;
       void saveLocalData(data);
     }, 150);
     return () => window.clearTimeout(timeout);
@@ -4553,6 +4510,10 @@ export default function App() {
                 : 'tab-view-enter'
             }
           >
+          <ViewErrorBoundary
+            viewName={activeTab}
+            onResetToToday={() => handleNavigateTab('today')}
+          >
           <Suspense fallback={<ViewLoadingFallback />}>
           {activeTab === 'today' && (
             <TodayHub
@@ -5227,6 +5188,7 @@ export default function App() {
             />
           )}
           </Suspense>
+          </ViewErrorBoundary>
           </div>
         </main>
 

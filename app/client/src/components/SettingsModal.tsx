@@ -86,6 +86,7 @@ import {
 import { usePWAInstall } from '../utils/pwaInstall';
 import {
   BackupValidationResult,
+  exportFullScholarOSBackupAsync,
   exportScholarOSBackup,
   getLastBackupAt,
   restoreScholarOSBackup,
@@ -240,20 +241,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const customGeminiKeyCount = countCustomGeminiKeys(settings.geminiApiKey);
   const geminiReady = customGeminiKeyCount > 0 || aiStatus.configured;
 
-  const handleExportProfileBackup = () => {
+  const [fullBackupBusy, setFullBackupBusy] = useState(false);
+
+  const handleExportProfileBackup = async (mode: 'quick' | 'full' = 'quick') => {
     setSyncMessage(null);
+    if (mode === 'full') {
+      setFullBackupBusy(true);
+    }
     try {
-      const result = exportScholarOSBackup(data);
+      const result =
+        mode === 'full'
+          ? await exportFullScholarOSBackupAsync(data)
+          : exportScholarOSBackup(data, { mode: 'quick' });
       setLastBackupAt(result.exportedAt);
-      setSyncMessage({
-        type: 'ok',
-        text: `Đã tải tệp sao lưu ${result.fileName} (đã tự động ẩn toàn bộ API key & mã PIN) ✨`,
-      });
+      if (mode === 'quick' && result.omittedMediaCount > 0) {
+        setSyncMessage({
+          type: 'ok',
+          text: `Đã tải sao lưu nhanh ${result.fileName} (đã ẩn API key & mã PIN). Lưu ý: đã loại trừ ${result.omittedMediaCount} tệp ảnh/audio nặng > 50 KB — dùng "Tải sao lưu đầy đủ" nếu cần giữ toàn bộ media ✨`,
+        });
+      } else if (mode === 'full') {
+        setSyncMessage({
+          type: 'ok',
+          text: `Đã tải sao lưu đầy đủ ${result.fileName} (kèm toàn bộ media + checksum SHA-256, đã ẩn API key & mã PIN) ✨`,
+        });
+      } else {
+        setSyncMessage({
+          type: 'ok',
+          text: `Đã tải tệp sao lưu ${result.fileName} (đã tự động ẩn toàn bộ API key & mã PIN) ✨`,
+        });
+      }
     } catch (err) {
       setSyncMessage({
         type: 'err',
         text: err instanceof Error ? err.message : 'Không thể xuất tệp sao lưu lúc này.',
       });
+    } finally {
+      if (mode === 'full') {
+        setFullBackupBusy(false);
+      }
     }
   };
 
@@ -1625,11 +1650,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={handleExportProfileBackup}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
+                    disabled={fullBackupBusy || restoreBusy}
+                    onClick={() => void handleExportProfileBackup('quick')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 disabled:opacity-50 transition-opacity whitespace-nowrap cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Tải file sao lưu</span>
+                    <span>Tải sao lưu nhanh</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={fullBackupBusy || restoreBusy}
+                    onClick={() => void handleExportProfileBackup('full')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#1C1917]/25 dark:border-[#F2EFE9]/25 bg-[#F6F4EF] dark:bg-[#24221F] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#ECE8DF] dark:hover:bg-[#2E2C27] disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {fullBackupBusy ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" />
+                    )}
+                    <span>Tải sao lưu đầy đủ (kèm media)</span>
                   </button>
 
                   <input
@@ -1641,8 +1681,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                   <button
                     type="button"
+                    disabled={restoreBusy}
                     onClick={() => importInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] transition-colors whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>Khôi phục từ file</span>
@@ -1661,6 +1702,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           Tệp: <span className="font-mono">{pendingRestore.fileName}</span>
                           {pendingRestore.validation.exportedAt
                             ? ` · Xuất lúc ${new Date(pendingRestore.validation.exportedAt).toLocaleString('vi-VN')}`
+                            : ''}
+                          {(pendingRestore.validation.omittedMediaCount ?? 0) > 0
+                            ? ` · ⚠️ Bản sao lưu nhanh (đã lược ${pendingRestore.validation.omittedMediaCount} tệp media nặng)`
                             : ''}
                         </p>
                       </div>

@@ -1,5 +1,11 @@
 import { ScholarData, normalizeGeminiModelId } from '../types';
-import { LS_KEY, saveLocalData } from './storage';
+import { LS_KEY, saveLocalDataStrict } from './storage';
+import { createSeedData } from '../data/seedData';
+import { commitGenerationSnapshot, setRestoreInProgress } from '../storage/bootstrap';
+import type { CoreDomainStoreName, QuarantineRecord } from '../storage/contracts';
+import { sha256Hex } from '../storage/drivers';
+import { sanitizeProgressV3State, sanitizeScholarData } from '../storage/sanitize';
+import { createDefaultProgressV3State } from './progressV3Storage';
 import { COMPANION_STORAGE_KEY, COMPANION_UPDATED_EVENT } from './companionStorage';
 import { CUSTOM_LESSONS_STORAGE_KEY, CUSTOM_LESSONS_UPDATED_EVENT } from './customStudyPackStorage';
 import { CURRICULUM_DONE_DATES_LS_KEY, LESSON_PROGRESS_LS_KEY } from './subjectsStorage';
@@ -41,6 +47,10 @@ export const BACKUP_STORAGE_KEYS = [
   'scholaros_voice_practice_v1',
   'scholaros_pending_studypack_notes_v1',
   'scholaros_progress_v3_state_v1',
+  'scholaros_toeic_minitest_01_v3',
+  'scholaros_toeic_test_draft_toeic-mt-b1-01_v3',
+  'scholaros_toeic_test_draft_toeic-mt-b1-02_v3',
+  'scholaros_toeic_test_draft_toeic-cp-b1-01_v3',
   CHAT_THREADS_KEY,
   TUTOR_OVERLAY_STORAGE_KEY,
   ACTIVE_THREAD_ID_KEY,
@@ -71,30 +81,156 @@ export interface BackupSummaryCounts {
   storageKeyCount: number;
 }
 
+export type BackupMode = 'quick' | 'full';
+
 export interface BackupMediaManifestEntry {
   mediaId: string;
   mimeType: string;
   sizeBytes: number;
   updatedAt: string;
+  sha256?: string;
+  omitted?: boolean;
+}
+
+export interface BackupMediaPayloadEntry {
+  sha256: string;
+  mimeType: string;
+  sizeBytes: number;
+  dataUrl: string;
 }
 
 export interface ScholarOSBackupFile {
   format: 'scholaros-backup';
   schemaVersion: 1 | 2 | 3;
+  backupMode?: BackupMode;
   appName: 'ScholarOS';
   exportedAt: string;
   updatedAt?: string;
   storage: Record<string, unknown>;
   mediaManifest?: BackupMediaManifestEntry[];
+  omittedMediaCount?: number;
+  mediaPayloads?: Record<string, BackupMediaPayloadEntry>;
+  integrityChecksum?: string;
   summary: BackupSummaryCounts;
 }
 
 const HEAVY_MEDIA_THRESHOLD_BYTES = 50_000;
 
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+
+export function sha256Sync(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  const bitLen = bytes.length * 8;
+  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLen);
+  padded.set(bytes);
+  padded[bytes.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+  const h = new Uint32Array([
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+  ]);
+  const w = new Uint32Array(64);
+  const rotr = (n: number, c: number) => (n >>> c) | (n << (32 - c));
+
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(offset + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (hh + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+      hh = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+    h[0] = (h[0] + a) >>> 0;
+    h[1] = (h[1] + b) >>> 0;
+    h[2] = (h[2] + c) >>> 0;
+    h[3] = (h[3] + d) >>> 0;
+    h[4] = (h[4] + e) >>> 0;
+    h[5] = (h[5] + f) >>> 0;
+    h[6] = (h[6] + g) >>> 0;
+    h[7] = (h[7] + hh) >>> 0;
+  }
+
+  return Array.from(h)
+    .map((x) => x.toString(16).padStart(8, '0'))
+    .join('');
+}
+
+export function resolveMediaRefUrl(
+  value: string | null | undefined,
+  payloadMedia?: Record<string, BackupMediaPayloadEntry>
+): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (!trimmed.startsWith('media-ref://')) {
+    return trimmed;
+  }
+  const mediaId = trimmed.slice('media-ref://'.length).trim();
+  if (!mediaId) return null;
+  const resolved = payloadMedia?.[mediaId]?.dataUrl;
+  return typeof resolved === 'string' && resolved.trim() ? resolved : null;
+}
+
+function rehydrateMediaRefs<T>(
+  value: T,
+  mediaPayloads?: Record<string, BackupMediaPayloadEntry>,
+  depth = 0
+): T {
+  if (!mediaPayloads || depth > 25 || value === null || value === undefined) return value;
+  if (typeof value === 'string') {
+    if (value.startsWith('media-ref://')) {
+      const resolved = resolveMediaRefUrl(value, mediaPayloads);
+      return (resolved ?? value) as unknown as T;
+    }
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => rehydrateMediaRefs(item, mediaPayloads, depth + 1)) as unknown as T;
+  }
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = rehydrateMediaRefs(v, mediaPayloads, depth + 1);
+    }
+    return out as T;
+  }
+  return value;
+}
+
 function offloadHeavyDataUrls<T>(
   value: T,
   nowIso: string,
   manifest: BackupMediaManifestEntry[] = [],
+  capturedPayloads?: Record<string, BackupMediaPayloadEntry>,
   depth = 0
 ): T {
   if (depth > 25 || value === null || value === undefined) return value;
@@ -106,24 +242,38 @@ function offloadHeavyDataUrls<T>(
       const sizeBytes = isBase64 ? Math.floor((payload.length * 3) / 4) : payload.length;
       if (sizeBytes > HEAVY_MEDIA_THRESHOLD_BYTES) {
         const mediaId = `med_bkp_${String(manifest.length + 1).padStart(3, '0')}`;
+        const mimeType = match[1].toLowerCase();
+        const sha256 = sha256Sync(value);
         manifest.push({
           mediaId,
-          mimeType: match[1].toLowerCase(),
+          mimeType,
           sizeBytes,
           updatedAt: nowIso,
+          sha256,
+          omitted: !capturedPayloads,
         });
+        if (capturedPayloads) {
+          capturedPayloads[mediaId] = {
+            sha256,
+            mimeType,
+            sizeBytes,
+            dataUrl: value,
+          };
+        }
         return `media-ref://${mediaId}` as unknown as T;
       }
     }
     return value;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => offloadHeavyDataUrls(item, nowIso, manifest, depth + 1)) as unknown as T;
+    return value.map((item) =>
+      offloadHeavyDataUrls(item, nowIso, manifest, capturedPayloads, depth + 1)
+    ) as unknown as T;
   }
   if (typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = offloadHeavyDataUrls(v, nowIso, manifest, depth + 1);
+      out[k] = offloadHeavyDataUrls(v, nowIso, manifest, capturedPayloads, depth + 1);
     }
     return out as T;
   }
@@ -135,6 +285,8 @@ export interface BackupValidationResult {
   error?: string;
   formatKind?: 'full_profile' | 'legacy_scholar_data';
   exportedAt?: string;
+  omittedMediaCount?: number;
+  hasEmbeddedMedia?: boolean;
   summary?: BackupSummaryCounts;
   parsedBackup?: ScholarOSBackupFile;
   legacyData?: Partial<ScholarData>;
@@ -143,12 +295,15 @@ export interface BackupValidationResult {
 export interface ExportBackupResult {
   fileName: string;
   exportedAt: string;
+  mode: BackupMode;
+  omittedMediaCount: number;
   summary: BackupSummaryCounts;
 }
 
 export interface RestoreBackupResult {
   restoredScholarData: ScholarData;
   restoredKeys: string[];
+  quarantineCount?: number;
   summary: BackupSummaryCounts;
 }
 
@@ -286,7 +441,11 @@ export function getLastBackupAt(): string | null {
   }
 }
 
-export function buildScholarOSBackupPayload(liveData?: ScholarData): ScholarOSBackupFile {
+export function buildScholarOSBackupPayload(
+  liveData?: ScholarData,
+  options?: { mode?: BackupMode }
+): ScholarOSBackupFile {
+  const mode: BackupMode = options?.mode === 'full' ? 'full' : 'quick';
   const storageMap: Record<string, unknown> = {};
 
   if (typeof window !== 'undefined') {
@@ -309,37 +468,63 @@ export function buildScholarOSBackupPayload(liveData?: ScholarData): ScholarOSBa
     storageMap[LS_KEY] = stripSensitiveKeys(liveData);
   }
 
-  // Final defense-in-depth scrub pass across the entire payload & offload heavy base64 (>50KB)
+  // Final defense-in-depth scrub pass across the entire payload & handle heavy base64 (>50KB)
   const exportedAt = new Date().toISOString();
   const mediaManifest: BackupMediaManifestEntry[] = [];
+  const mediaPayloads: Record<string, BackupMediaPayloadEntry> | undefined =
+    mode === 'full' ? {} : undefined;
   const sanitizedStorage = offloadHeavyDataUrls(
     stripSensitiveKeys(storageMap),
     exportedAt,
-    mediaManifest
+    mediaManifest,
+    mediaPayloads
   );
   const summary = computeSummaryFromStorage(sanitizedStorage);
+  const omittedMediaCount = mode === 'quick' ? mediaManifest.length : 0;
+  const integrityChecksum = sha256Sync(JSON.stringify(sanitizedStorage));
 
   return {
     format: 'scholaros-backup',
     schemaVersion: 3,
+    backupMode: mode,
     appName: 'ScholarOS',
     exportedAt,
     updatedAt: exportedAt,
     storage: sanitizedStorage,
     ...(mediaManifest.length > 0 ? { mediaManifest } : {}),
+    omittedMediaCount,
+    ...(mediaPayloads && Object.keys(mediaPayloads).length > 0 ? { mediaPayloads } : {}),
+    integrityChecksum,
     summary,
   };
 }
 
-/**
- * Exports all ScholarOS localStorage learning data into `scholaros-backup-YYYY-MM-DD.scholaros.json`.
- * Automatically strips all API keys (`apiKey`, `geminiApiKey`, `customApiKey`), PIN hashes, and Supabase secrets.
- */
-export function exportScholarOSBackup(liveData?: ScholarData): ExportBackupResult {
-  const payload = buildScholarOSBackupPayload(liveData);
-  const datePart = new Date().toISOString().slice(0, 10);
-  const fileName = `scholaros-backup-${datePart}.scholaros.json`;
+export async function buildFullScholarOSBackupPayloadAsync(
+  liveData?: ScholarData
+): Promise<ScholarOSBackupFile> {
+  const payload = buildScholarOSBackupPayload(liveData, { mode: 'full' });
+  if (payload.mediaPayloads) {
+    for (const [mediaId, entry] of Object.entries(payload.mediaPayloads)) {
+      const digest =
+        typeof globalThis.crypto?.subtle !== 'undefined'
+          ? await sha256Hex(entry.dataUrl)
+          : sha256Sync(entry.dataUrl);
+      entry.sha256 = digest;
+      const manifestEntry = payload.mediaManifest?.find((m) => m.mediaId === mediaId);
+      if (manifestEntry) {
+        manifestEntry.sha256 = digest;
+        manifestEntry.omitted = false;
+      }
+    }
+  }
+  payload.integrityChecksum =
+    typeof globalThis.crypto?.subtle !== 'undefined'
+      ? await sha256Hex(JSON.stringify(payload.storage))
+      : sha256Sync(JSON.stringify(payload.storage));
+  return payload;
+}
 
+function triggerBackupDownload(payload: ScholarOSBackupFile, fileName: string): void {
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json;charset=utf-8',
@@ -359,10 +544,47 @@ export function exportScholarOSBackup(liveData?: ScholarData): ExportBackupResul
       // Ignore storage quota errors
     }
   }
+}
+
+/**
+ * Exports ScholarOS learning data into `.scholaros.json` (quick metadata/text mode by default, or full media mode).
+ * Automatically strips all API keys (`apiKey`, `geminiApiKey`, `customApiKey`), PIN hashes, and Supabase secrets.
+ */
+export function exportScholarOSBackup(
+  liveData?: ScholarData,
+  options?: { mode?: BackupMode }
+): ExportBackupResult {
+  const mode: BackupMode = options?.mode === 'full' ? 'full' : 'quick';
+  const payload = buildScholarOSBackupPayload(liveData, { mode });
+  const datePart = new Date().toISOString().slice(0, 10);
+  const fileName =
+    mode === 'full'
+      ? `scholaros-backup-${datePart}.scholaros-full.json`
+      : `scholaros-backup-${datePart}.scholaros.json`;
+
+  triggerBackupDownload(payload, fileName);
 
   return {
     fileName,
     exportedAt: payload.exportedAt,
+    mode,
+    omittedMediaCount: payload.omittedMediaCount ?? 0,
+    summary: payload.summary,
+  };
+}
+
+export async function exportFullScholarOSBackupAsync(
+  liveData?: ScholarData
+): Promise<ExportBackupResult> {
+  const payload = await buildFullScholarOSBackupPayloadAsync(liveData);
+  const datePart = new Date().toISOString().slice(0, 10);
+  const fileName = `scholaros-backup-${datePart}.scholaros-full.json`;
+  triggerBackupDownload(payload, fileName);
+  return {
+    fileName,
+    exportedAt: payload.exportedAt,
+    mode: 'full',
+    omittedMediaCount: 0,
     summary: payload.summary,
   };
 }
@@ -414,6 +636,34 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
       };
     }
 
+    const rawMediaPayloads =
+      obj.mediaPayloads && typeof obj.mediaPayloads === 'object' && !Array.isArray(obj.mediaPayloads)
+        ? (obj.mediaPayloads as Record<string, BackupMediaPayloadEntry>)
+        : undefined;
+
+    if (rawMediaPayloads) {
+      for (const [mediaId, entry] of Object.entries(rawMediaPayloads)) {
+        if (
+          !entry ||
+          typeof entry !== 'object' ||
+          typeof entry.dataUrl !== 'string' ||
+          typeof entry.sha256 !== 'string'
+        ) {
+          return {
+            valid: false,
+            error: `Tệp sao lưu có tệp đính kèm (${mediaId}) bị hỏng cấu trúc.`,
+          };
+        }
+        const computed = sha256Sync(entry.dataUrl);
+        if (computed !== entry.sha256) {
+          return {
+            valid: false,
+            error: `Lỗi kiểm tra checksum media (${mediaId}): dữ liệu tệp sao lưu đã bị sửa hoặc hỏng.`,
+          };
+        }
+      }
+    }
+
     const summary = computeSummaryFromStorage(filteredStorage);
     const exportedAt =
       typeof obj.exportedAt === 'string' && obj.exportedAt.trim() ? obj.exportedAt : undefined;
@@ -421,16 +671,32 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
     const migratedManifest: BackupMediaManifestEntry[] = Array.isArray(obj.mediaManifest)
       ? (obj.mediaManifest as BackupMediaManifestEntry[])
       : [];
-    const normalizedStorage = offloadHeavyDataUrls(filteredStorage, nowIso, migratedManifest);
+    const normalizedStorage = rawMediaPayloads
+      ? filteredStorage
+      : offloadHeavyDataUrls(filteredStorage, nowIso, migratedManifest);
+    const backupMode: BackupMode =
+      obj.backupMode === 'full' || Boolean(rawMediaPayloads) ? 'full' : 'quick';
+    const omittedMediaCount =
+      typeof obj.omittedMediaCount === 'number'
+        ? obj.omittedMediaCount
+        : backupMode === 'quick'
+          ? migratedManifest.length
+          : 0;
 
     const normalizedBackup: ScholarOSBackupFile = {
       format: 'scholaros-backup',
       schemaVersion: obj.schemaVersion === 3 ? 3 : 2,
+      backupMode,
       appName: 'ScholarOS',
       exportedAt: nowIso,
       updatedAt: typeof obj.updatedAt === 'string' && obj.updatedAt.trim() ? obj.updatedAt : nowIso,
       storage: normalizedStorage,
       ...(migratedManifest.length > 0 ? { mediaManifest: migratedManifest } : {}),
+      omittedMediaCount,
+      ...(rawMediaPayloads ? { mediaPayloads: rawMediaPayloads } : {}),
+      ...(typeof obj.integrityChecksum === 'string'
+        ? { integrityChecksum: obj.integrityChecksum }
+        : {}),
       summary,
     };
 
@@ -438,6 +704,8 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
       valid: true,
       formatKind: 'full_profile',
       exportedAt,
+      omittedMediaCount,
+      hasEmbeddedMedia: Boolean(rawMediaPayloads && Object.keys(rawMediaPayloads).length > 0),
       summary,
       parsedBackup: normalizedBackup,
     };
@@ -513,8 +781,45 @@ function mergeRestoredScholarData(
   };
 }
 
+function captureLocalStorageSnapshot(): Map<string, string | null> {
+  const snapshot = new Map<string, string | null>();
+  if (typeof window !== 'undefined') {
+    for (const key of BACKUP_STORAGE_KEYS) {
+      try {
+        snapshot.set(key, window.localStorage.getItem(key));
+      } catch {
+        snapshot.set(key, null);
+      }
+    }
+  }
+  return snapshot;
+}
+
+function rollbackLocalStorageSnapshot(snapshot: Map<string, string | null>): void {
+  if (typeof window === 'undefined') return;
+  for (const [key, prevVal] of snapshot.entries()) {
+    try {
+      if (prevVal === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, prevVal);
+    } catch {
+      // Best-effort rollback
+    }
+  }
+}
+
+function mapStorageKeyToDomainStore(key: string): CoreDomainStoreName {
+  if (key === LS_KEY) return 'profile';
+  if (key.includes('exam') || key.includes('gpa')) return 'planner';
+  if (key.includes('progress_v3') || key.includes('mistake')) return 'review';
+  if (key.includes('chat') || key.includes('companion') || key.includes('tutor')) return 'activity';
+  if (key.includes('mindmap') || key.includes('research') || key.includes('google') || key.includes('math3d')) {
+    return 'library';
+  }
+  return 'learning';
+}
+
 /**
- * Safely restores a validated ScholarOS backup into localStorage + IndexedDB while strictly
+ * Safely restores a validated ScholarOS backup into localStorage + IndexedDB + ScholarOSCore while strictly
  * preserving the locally configured Gemini API Key, Privacy PIN, and Supabase credentials.
  */
 export async function restoreScholarOSBackup(
@@ -526,112 +831,186 @@ export async function restoreScholarOSBackup(
   }
 
   const restoredKeys: string[] = [];
+  const quarantineRecords: QuarantineRecord[] = [];
   let nextScholarData = currentData;
 
-  if (validation.formatKind === 'full_profile' && validation.parsedBackup) {
-    const storageMap = validation.parsedBackup.storage;
-
-    const incomingMain =
-      storageMap[LS_KEY] && typeof storageMap[LS_KEY] === 'object'
-        ? (storageMap[LS_KEY] as Partial<ScholarData>)
-        : undefined;
-    nextScholarData = mergeRestoredScholarData(incomingMain, currentData);
-
-    const preRestoreSnapshot = new Map<string, string | null>();
-    if (typeof window !== 'undefined') {
-      for (const key of BACKUP_STORAGE_KEYS) {
-        try {
-          preRestoreSnapshot.set(key, window.localStorage.getItem(key));
-        } catch {
-          preRestoreSnapshot.set(key, null);
-        }
-      }
-
-      const writeFailures: string[] = [];
-      for (const [key, val] of Object.entries(storageMap)) {
-        if (!ALLOWED_RESTORE_KEY_SET.has(key)) continue;
-        if (key === LS_KEY) continue; // Written via saveLocalData with preserved API key below
-        try {
-          const serialized =
-            key === ACTIVE_THREAD_ID_KEY && typeof val === 'string'
-              ? val
-              : JSON.stringify(stripSensitiveKeys(val));
-          window.localStorage.setItem(key, serialized);
-          if (window.localStorage.getItem(key) === null) {
-            writeFailures.push(key);
-          } else {
-            restoredKeys.push(key);
+  setRestoreInProgress(true);
+  try {
+    if (validation.formatKind === 'full_profile' && validation.parsedBackup) {
+      const mediaPayloads = validation.parsedBackup.mediaPayloads;
+      if (mediaPayloads) {
+        for (const [mediaId, entry] of Object.entries(mediaPayloads)) {
+          if (sha256Sync(entry.dataUrl) !== entry.sha256) {
+            throw new Error(
+              `Lỗi kiểm tra checksum media (${mediaId}). Đã hủy khôi phục để bảo vệ dữ liệu hiện tại.`
+            );
           }
-        } catch {
-          writeFailures.push(key);
         }
       }
 
-      if (writeFailures.length > 0) {
-        for (const [key, prevVal] of preRestoreSnapshot.entries()) {
+      const storageMap = rehydrateMediaRefs(validation.parsedBackup.storage, mediaPayloads);
+      const seed = createSeedData();
+
+      const incomingMain =
+        storageMap[LS_KEY] && typeof storageMap[LS_KEY] === 'object'
+          ? (storageMap[LS_KEY] as Partial<ScholarData>)
+          : undefined;
+      const mergedMain = mergeRestoredScholarData(incomingMain, currentData);
+      const sanitizedMain = sanitizeScholarData(mergedMain, seed);
+      nextScholarData = sanitizedMain.data;
+      quarantineRecords.push(...sanitizedMain.quarantined);
+
+      if (storageMap['scholaros_progress_v3_state_v1'] !== undefined) {
+        const sanitizedV3 = sanitizeProgressV3State(
+          storageMap['scholaros_progress_v3_state_v1'],
+          createDefaultProgressV3State()
+        );
+        storageMap['scholaros_progress_v3_state_v1'] = sanitizedV3.state;
+        quarantineRecords.push(...sanitizedV3.quarantined);
+      }
+
+      const preRestoreSnapshot = captureLocalStorageSnapshot();
+
+      if (typeof window !== 'undefined') {
+        const writeFailures: string[] = [];
+        for (const [key, val] of Object.entries(storageMap)) {
+          if (!ALLOWED_RESTORE_KEY_SET.has(key)) continue;
+          if (key === LS_KEY) continue; // Written via saveLocalDataStrict below
           try {
-            if (prevVal === null) window.localStorage.removeItem(key);
-            else window.localStorage.setItem(key, prevVal);
+            const serialized =
+              key === ACTIVE_THREAD_ID_KEY && typeof val === 'string'
+                ? val
+                : JSON.stringify(stripSensitiveKeys(val));
+            window.localStorage.setItem(key, serialized);
+            if (window.localStorage.getItem(key) !== serialized) {
+              writeFailures.push(key);
+            } else {
+              restoredKeys.push(key);
+            }
           } catch {
-            // Best-effort rollback
+            writeFailures.push(key);
           }
         }
+
+        if (writeFailures.length > 0) {
+          rollbackLocalStorageSnapshot(preRestoreSnapshot);
+          throw new Error(
+            `Không thể ghi đầy đủ dữ liệu khôi phục (${writeFailures.length} khóa bị lỗi/đầy bộ nhớ). Đã hoàn tác về trạng thái cũ để tránh mất dữ liệu.`
+          );
+        }
+      }
+
+      const saveRes = await saveLocalDataStrict(nextScholarData);
+      if (!saveRes.ok) {
+        rollbackLocalStorageSnapshot(preRestoreSnapshot);
         throw new Error(
-          `Không thể ghi đầy đủ dữ liệu khôi phục (${writeFailures.length} khóa bị lỗi/đầy bộ nhớ). Đã hoàn tác về trạng thái cũ để tránh mất dữ liệu.`
+          saveRes.error ||
+            'Bộ nhớ trình duyệt bị đầy hoặc bị chặn khi khôi phục hồ sơ chính. Đã hoàn tác về trạng thái cũ.'
         );
       }
-    }
 
-    try {
-      await saveLocalData(nextScholarData);
-      if (typeof window !== 'undefined' && !window.localStorage.getItem(LS_KEY)) {
-        throw new Error('localStorage verification failed for main profile');
-      }
-      restoredKeys.push(LS_KEY);
-    } catch {
-      for (const [key, prevVal] of preRestoreSnapshot.entries()) {
+      if (saveRes.savedLocal && typeof window !== 'undefined') {
         try {
-          if (prevVal === null) window.localStorage.removeItem(key);
-          else window.localStorage.setItem(key, prevVal);
+          const readBackRaw = window.localStorage.getItem(LS_KEY);
+          const readBackParsed = readBackRaw ? (JSON.parse(readBackRaw) as Partial<ScholarData>) : null;
+          if (!readBackParsed || readBackParsed.updatedAt !== nextScholarData.updatedAt) {
+            throw new Error('localStorage read-back mismatch');
+          }
         } catch {
-          // Best-effort rollback
+          rollbackLocalStorageSnapshot(preRestoreSnapshot);
+          throw new Error(
+            'Xác thực đọc lại hồ sơ chính sau khôi phục thất bại. Đã hoàn tác về trạng thái cũ.'
+          );
         }
       }
-      throw new Error(
-        'Bộ nhớ trình duyệt bị đầy hoặc bị chặn khi khôi phục hồ sơ chính. Đã hoàn tác về trạng thái cũ.'
-      );
+      restoredKeys.push(LS_KEY);
+
+      const coreRecords: Array<{ store: CoreDomainStoreName; key: string; value: unknown }> = [
+        { store: 'profile', key: LS_KEY, value: nextScholarData },
+      ];
+      for (const [key, val] of Object.entries(storageMap)) {
+        if (key === LS_KEY || !ALLOWED_RESTORE_KEY_SET.has(key)) continue;
+        coreRecords.push({
+          store: mapStorageKeyToDomainStore(key),
+          key,
+          value: stripSensitiveKeys(val),
+        });
+      }
+
+      try {
+        await commitGenerationSnapshot({
+          records: coreRecords,
+          quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
+        });
+      } catch (err) {
+        rollbackLocalStorageSnapshot(preRestoreSnapshot);
+        throw new Error(
+          err instanceof Error
+            ? `Không thể hoàn tất giao dịch khôi phục nguyên tử: ${err.message}. Đã hoàn tác về trạng thái cũ.`
+            : 'Không thể hoàn tất giao dịch khôi phục nguyên tử. Đã hoàn tác về trạng thái cũ.'
+        );
+      }
+
+      if (storageMap[TUTOR_OVERLAY_STORAGE_KEY] && typeof storageMap[TUTOR_OVERLAY_STORAGE_KEY] === 'object') {
+        replaceTutorOverlaySnapshot(
+          stripSensitiveKeys(storageMap[TUTOR_OVERLAY_STORAGE_KEY]) as OverlayMap
+        );
+      }
+      if (storageMap[CHAT_THREADS_KEY]) {
+        saveChatThreads(loadChatThreads());
+      }
+    } else if (validation.formatKind === 'legacy_scholar_data' && validation.legacyData) {
+      const preRestoreSnapshot = captureLocalStorageSnapshot();
+      const seed = createSeedData();
+      const merged = mergeRestoredScholarData(validation.legacyData, currentData);
+      const sanitized = sanitizeScholarData(merged, seed);
+      nextScholarData = sanitized.data;
+      quarantineRecords.push(...sanitized.quarantined);
+
+      const saveRes = await saveLocalDataStrict(nextScholarData);
+      if (!saveRes.ok) {
+        rollbackLocalStorageSnapshot(preRestoreSnapshot);
+        throw new Error(
+          saveRes.error ||
+            'Không thể lưu hồ sơ khi khôi phục tệp sao lưu cũ. Đã hoàn tác về trạng thái cũ.'
+        );
+      }
+      restoredKeys.push(LS_KEY);
+      try {
+        await commitGenerationSnapshot({
+          records: [{ store: 'profile', key: LS_KEY, value: nextScholarData }],
+          quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
+        });
+      } catch (err) {
+        rollbackLocalStorageSnapshot(preRestoreSnapshot);
+        throw new Error(
+          err instanceof Error
+            ? `Không thể hoàn tất giao dịch khôi phục nguyên tử: ${err.message}`
+            : 'Không thể hoàn tất giao dịch khôi phục nguyên tử.'
+        );
+      }
+    } else {
+      throw new Error('Không tìm thấy dữ liệu hợp lệ để khôi phục.');
     }
 
-    if (storageMap[TUTOR_OVERLAY_STORAGE_KEY] && typeof storageMap[TUTOR_OVERLAY_STORAGE_KEY] === 'object') {
-      replaceTutorOverlaySnapshot(
-        stripSensitiveKeys(storageMap[TUTOR_OVERLAY_STORAGE_KEY]) as OverlayMap
-      );
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new CustomEvent(COMPANION_UPDATED_EVENT));
+        window.dispatchEvent(new CustomEvent(CUSTOM_LESSONS_UPDATED_EVENT));
+        window.dispatchEvent(new CustomEvent(GPA_UPDATED_EVENT));
+        window.dispatchEvent(new CustomEvent('scholaros:cpp-arena-updated'));
+      } catch {
+        // Ignore event dispatch restrictions
+      }
     }
-    if (storageMap[CHAT_THREADS_KEY]) {
-      saveChatThreads(loadChatThreads());
-    }
-  } else if (validation.formatKind === 'legacy_scholar_data' && validation.legacyData) {
-    nextScholarData = mergeRestoredScholarData(validation.legacyData, currentData);
-    await saveLocalData(nextScholarData);
-    restoredKeys.push(LS_KEY);
-  } else {
-    throw new Error('Không tìm thấy dữ liệu hợp lệ để khôi phục.');
+
+    return {
+      restoredScholarData: nextScholarData,
+      restoredKeys,
+      quarantineCount: quarantineRecords.length,
+      summary: validation.summary || computeSummaryFromStorage({ [LS_KEY]: nextScholarData }),
+    };
+  } finally {
+    setRestoreInProgress(false);
   }
-
-  if (typeof window !== 'undefined') {
-    try {
-      window.dispatchEvent(new CustomEvent(COMPANION_UPDATED_EVENT));
-      window.dispatchEvent(new CustomEvent(CUSTOM_LESSONS_UPDATED_EVENT));
-      window.dispatchEvent(new CustomEvent(GPA_UPDATED_EVENT));
-      window.dispatchEvent(new CustomEvent('scholaros:cpp-arena-updated'));
-    } catch {
-      // Ignore event dispatch restrictions
-    }
-  }
-
-  return {
-    restoredScholarData: nextScholarData,
-    restoredKeys,
-    summary: validation.summary || computeSummaryFromStorage({ [LS_KEY]: nextScholarData }),
-  };
 }

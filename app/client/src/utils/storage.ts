@@ -129,28 +129,71 @@ export async function loadFromIndexedDB(): Promise<ScholarData | null> {
   });
 }
 
-export async function saveLocalData(data: ScholarData): Promise<void> {
+export interface StrictSaveResult {
+  ok: boolean;
+  savedLocal: boolean;
+  savedIdb: boolean;
+  error?: string;
+}
+
+export async function saveLocalDataStrict(data: ScholarData): Promise<StrictSaveResult> {
   const { data: migrated } = migrateStoredScholarData(data);
   const payload = migrated || data;
-  try {
-    window.localStorage.setItem(LS_KEY, JSON.stringify(payload));
-  } catch {
-    // localStorage quota exceeded — IndexedDB still persists full payload
+  const serialized = JSON.stringify(payload);
+
+  let savedLocal = false;
+  let localError: string | undefined;
+  if (typeof window !== 'undefined' && 'localStorage' in window) {
+    try {
+      window.localStorage.setItem(LS_KEY, serialized);
+      const readBack = window.localStorage.getItem(LS_KEY);
+      if (readBack === serialized) {
+        savedLocal = true;
+      } else {
+        localError = 'Dữ liệu đọc lại từ localStorage không khớp.';
+      }
+    } catch (err) {
+      localError = err instanceof Error ? err.message : 'localStorage từ chối ghi dữ liệu.';
+    }
   }
 
+  let savedIdb = false;
+  let idbError: string | undefined;
   const db = await openIDB();
-  if (!db) return;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      const store = tx.objectStore(IDB_STORE);
-      store.put(payload, IDB_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+  if (db) {
+    savedIdb = await new Promise<boolean>((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        store.put(payload, IDB_KEY);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => {
+          idbError = tx.error?.message || 'IndexedDB lỗi khi ghi.';
+          resolve(false);
+        };
+        tx.onabort = () => {
+          idbError = tx.error?.message || 'IndexedDB hủy giao dịch ghi.';
+          resolve(false);
+        };
+      } catch (err) {
+        idbError = err instanceof Error ? err.message : 'IndexedDB lỗi ngoại lệ.';
+        resolve(false);
+      }
+    });
+  }
+
+  const ok = savedLocal || savedIdb;
+  return {
+    ok,
+    savedLocal,
+    savedIdb,
+    error: ok ? undefined : [localError, idbError].filter(Boolean).join(' | ') || 'Không thể lưu dữ liệu.',
+  };
+}
+
+export async function saveLocalData(data: ScholarData): Promise<boolean> {
+  const res = await saveLocalDataStrict(data);
+  return res.ok;
 }
 
 export function validateSupabaseUrl(url: string): string | null {

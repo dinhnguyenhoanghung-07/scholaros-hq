@@ -332,26 +332,57 @@ export function loadProgressV3State(): ProgressV3State {
             completedTaskIds: [],
             minutesDone: 0,
           };
+    const validMistakes = Array.isArray(parsed.mistakeBank)
+      ? parsed.mistakeBank.filter(
+          (m): m is MistakeRecordV3 =>
+            Boolean(
+              m &&
+                typeof m === 'object' &&
+                !Array.isArray(m) &&
+                typeof m.dedupKey === 'string' &&
+                m.dedupKey.trim() !== '' &&
+                typeof m.questionId === 'string'
+            )
+        )
+      : [];
+
     const rolledStreak = rolloverStreakState(
-      { ...base.streak, ...(parsed.streak || {}) },
+      { ...base.streak, ...(parsed.streak && typeof parsed.streak === 'object' ? parsed.streak : {}) },
       todayKey
     );
     return {
       schemaVersion: 3,
-      lastActive: parsed.lastActive ?? null,
-      microSteps: Object.fromEntries(Object.entries(parsed.microSteps || {}).filter(([, steps]) =>
-        Array.isArray(steps) && steps.length === 4 && steps.every(value => typeof value === 'boolean')
-      )),
-      drafts: parsed.drafts || {},
-      mastery: parsed.mastery || {},
+      lastActive:
+        parsed.lastActive && typeof parsed.lastActive === 'object' ? parsed.lastActive : null,
+      microSteps: Object.fromEntries(
+        Object.entries(
+          parsed.microSteps && typeof parsed.microSteps === 'object' ? parsed.microSteps : {}
+        ).filter(
+          ([, steps]) =>
+            Array.isArray(steps) && steps.length === 4 && steps.every((value) => typeof value === 'boolean')
+        )
+      ),
+      drafts:
+        parsed.drafts && typeof parsed.drafts === 'object' && !Array.isArray(parsed.drafts)
+          ? parsed.drafts
+          : {},
+      mastery:
+        parsed.mastery && typeof parsed.mastery === 'object' && !Array.isArray(parsed.mastery)
+          ? parsed.mastery
+          : {},
       quest,
       streak: rolledStreak,
-      mistakeBank: Array.isArray(parsed.mistakeBank) ? parsed.mistakeBank : [],
+      mistakeBank: validMistakes,
       toeicAnalytics: {
         dictationPassedIds: Array.isArray(parsed.toeicAnalytics?.dictationPassedIds)
-          ? parsed.toeicAnalytics.dictationPassedIds : [],
+          ? parsed.toeicAnalytics.dictationPassedIds.filter(
+              (id): id is string => typeof id === 'string'
+            )
+          : [],
         miniTestHistory: Array.isArray(parsed.toeicAnalytics?.miniTestHistory)
-          ? parsed.toeicAnalytics.miniTestHistory.filter(item => typeof item?.id === 'string')
+          ? parsed.toeicAnalytics.miniTestHistory.filter(
+              (item) => Boolean(item && typeof item === 'object' && typeof item.id === 'string')
+            )
           : [],
       },
     };

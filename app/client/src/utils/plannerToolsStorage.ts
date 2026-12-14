@@ -157,27 +157,53 @@ function sanitizeLoadedExams(rawList: unknown[]): { exams: ExamCountdown[]; chan
 export function loadExams(): ExamCountdown[] {
   if (typeof window === 'undefined') return createSeedExams();
   try {
+    const raw = window.localStorage.getItem(EXAMS_STORAGE_KEY);
     const migrated = window.localStorage.getItem(EXAMS_FINAL5_MIGRATION_KEY) === '1';
+
+    if (raw !== null) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const validOnly = parsed.filter(
+            (item): item is ExamCountdown =>
+              Boolean(item && typeof item === 'object' && typeof (item as ExamCountdown).id === 'string' && typeof (item as ExamCountdown).title === 'string')
+          );
+          const { exams, changed } = sanitizeLoadedExams(validOnly);
+          if (!migrated) {
+            try {
+              window.localStorage.setItem(EXAMS_FINAL5_MIGRATION_KEY, '1');
+            } catch {
+              // Ignore quota
+            }
+          }
+          if (changed || validOnly.length !== parsed.length) {
+            saveExams(exams);
+          }
+          return exams;
+        }
+      } catch {
+        // Corrupt exams JSON — do not overwrite silently; fall through to default only if unparseable
+      }
+    }
+
     if (!migrated) {
       const seed = createSeedExams();
-      window.localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(seed));
-      window.localStorage.setItem(EXAMS_FINAL5_MIGRATION_KEY, '1');
+      try {
+        window.localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(seed));
+        window.localStorage.setItem(EXAMS_FINAL5_MIGRATION_KEY, '1');
+      } catch {
+        // Ignore quota
+      }
       return seed;
     }
 
-    const raw = window.localStorage.getItem(EXAMS_STORAGE_KEY);
-    if (!raw) {
-      const seed = createSeedExams();
+    const seed = createSeedExams();
+    try {
       window.localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(seed));
-      return seed;
+    } catch {
+      // Ignore quota
     }
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return createSeedExams();
-    const { exams, changed } = sanitizeLoadedExams(parsed);
-    if (changed) {
-      saveExams(exams);
-    }
-    return exams;
+    return seed;
   } catch {
     return createSeedExams();
   }
