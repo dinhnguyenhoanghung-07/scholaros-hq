@@ -13,6 +13,8 @@ export interface ResumeTarget {
   subtitle: string;
   ctaLabel: string;
   targetTab: ActiveTab;
+  subjectId?: string;
+  lessonId?: string;
   badgeText?: string;
 }
 
@@ -111,6 +113,8 @@ function buildLessonResumeTarget(
     subtitle: parts.join(' · '),
     ctaLabel: 'Học tiếp bài này',
     targetTab: 'subjects',
+    subjectId: subject.id,
+    lessonId: nextLesson.id,
     badgeText: `${doneCount}/${totalCount} bài`,
   };
 }

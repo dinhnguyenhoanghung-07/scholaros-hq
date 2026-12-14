@@ -44,7 +44,11 @@ import {
   shuffleAssessmentQuestion,
 } from '../../utils/assessmentCore';
 import { resolveToeicPart1Scene } from '../../data/toeicImageManifest';
-import { formatIibcMaskedOptionLabel } from '../../utils/toeicAudioSource';
+import {
+  buildIibcExamAudioScript,
+  formatIibcMaskedOptionLabel,
+  formatIibcMaskedPrompt,
+} from '../../utils/toeicAudioSource';
 
 export type StudioTab = 'learn' | 'dictation' | 'reading' | 'exam';
 
@@ -1356,7 +1360,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                     onChange={(e) => setIibcStrictMode(e.target.checked)}
                     className="rounded border-[#C8C2B8]"
                   />
-                  <span>Thi thật IIBC (Ẩn chữ đáp án Part 1–2 trước khi nộp)</span>
+                  <span>Thi thật IIBC (Ẩn chữ câu hỏi Part 2 & đáp án Part 1–2 trước khi nộp)</span>
                 </label>
               </div>
               <div className="flex items-center gap-2">
@@ -1471,6 +1475,15 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                   const picked = miniTestSession.answers[q.id];
                   const playKey = q.audioGroupId || q.id;
                   const lockedAudio = !miniTestSession.submitted && miniTestSession.played?.[playKey];
+                  const examAudioText =
+                    iibcStrictMode && (q.part === 1 || q.part === 2)
+                      ? buildIibcExamAudioScript({
+                          part: q.part,
+                          prompt: q.prompt,
+                          options: q.options,
+                          script: q.audioText,
+                        })
+                      : q.audioText || '';
                   if (reviewWrong && picked === q.correctIndex) return null;
                   return (
                     <div
@@ -1483,7 +1496,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                           {q.part === 2 ? ' (3 đáp án A/B/C)' : ''}
                           {q.audioGroupId ? ' · Nhóm nghe chung' : ''}
                         </span>
-                        {q.audioText && (
+                        {examAudioText && (
                           <button
                             type="button"
                             disabled={lockedAudio || (!miniTestSession.submitted && audioPlaying)}
@@ -1496,7 +1509,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                                 );
                               };
                               markPlayed(true);
-                              playSentence(q.audioText!, 1.0, undefined, () =>
+                              playSentence(examAudioText, 1.0, undefined, () =>
                                 markPlayed(false)
                               );
                             }}
@@ -1531,7 +1544,14 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                           {q.passage}
                         </p>
                       )}
-                      <p className="font-medium text-[#1C1917] dark:text-[#F2EFE9]">{q.prompt}</p>
+                      <p className="font-medium text-[#1C1917] dark:text-[#F2EFE9]">
+                        {formatIibcMaskedPrompt(
+                          q.part,
+                          iibcStrictMode,
+                          miniTestSession.submitted,
+                          q.prompt
+                        )}
+                      </p>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         {shuffleAssessmentQuestion(

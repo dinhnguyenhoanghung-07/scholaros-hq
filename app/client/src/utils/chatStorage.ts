@@ -131,11 +131,7 @@ export function resetChatThreadsStorage(): ChatThread[] {
   return fresh;
 }
 
-export function saveChatThreads(threads: ChatThread[]): void {
-  if (typeof window === 'undefined') return;
-  // Always persist complete threads durably to IndexedDB
-  void writeThreadsToIDB(threads);
-
+function saveChatThreadsLocalStorageCompact(threads: ChatThread[]): void {
   const compactThreads = threads.map((t) => ({
     ...t,
     messages: compactMessagesForChatThread(t.messages),
@@ -159,6 +155,19 @@ export function saveChatThreads(threads: ChatThread[]): void {
       // IndexedDB still persists threads reliably
     }
   }
+}
+
+export function saveChatThreads(threads: ChatThread[]): void {
+  if (typeof window === 'undefined') return;
+  // Always persist complete threads durably to IndexedDB
+  void writeThreadsToIDB(threads);
+  saveChatThreadsLocalStorageCompact(threads);
+}
+
+export async function saveChatThreadsDurable(threads: ChatThread[]): Promise<void> {
+  if (typeof window === 'undefined') return;
+  await writeThreadsToIDB(threads);
+  saveChatThreadsLocalStorageCompact(threads);
 }
 
 export function deriveThreadTitleFromPrompt(prompt: string): string {

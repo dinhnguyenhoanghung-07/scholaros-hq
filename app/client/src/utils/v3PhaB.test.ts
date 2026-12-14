@@ -141,11 +141,18 @@ test('B0-06: developmentProgressStorage tracks 3 levels, dedupes VN dates, and r
     assert.equal(streakAfterTwoToggles.filter((d) => d === '2026-12-13').length, 1);
 
     for (let d = 3; d <= 5; d++) {
-      state = toggleHolisticChallengeDay('dev-s01-l01', '1.0', `d${d}`, `2026-12-1${d}`);
+      state = toggleHolisticChallengeDay('dev-s01-l01', '1.0', `d${d}`, `2026-12-1${d + 1}`);
       assert.ok(state);
     }
+    // Only 4 distinct dates ('13', '14', '15', '16') -> still 'learned', not 'practiced'
     assert.equal(
-      computeHolisticLessonLevel(undefined, state.lessons['dev-s01-l01'], '2026-12-15'),
+      computeHolisticLessonLevel(undefined, state.lessons['dev-s01-l01'], '2026-12-16'),
+      'learned'
+    );
+    state = toggleHolisticChallengeDay('dev-s01-l01', '1.0', 'd6', '2026-12-17');
+    assert.ok(state);
+    assert.equal(
+      computeHolisticLessonLevel(undefined, state.lessons['dev-s01-l01'], '2026-12-17'),
       'practiced'
     );
 
@@ -279,11 +286,26 @@ test('Micro-steps alone, failed quizzes and legacy early passes cannot unlock la
     assert.equal(computeHolisticLessonLevel([true, true, false, false], undefined), 'not_started');
     assert.equal(recordHolisticTransferCheck('x', '1', 5, 5), null);
     for (let day = 1; day <= 5; day++) toggleHolisticChallengeDay('x', '1', 'd' + day, '2026-12-13');
-    recordHolisticQuizScore('x', '1', 2, 5);
+    // 60% quiz cannot reach learned/practiced or unlock Transfer Check
+    recordHolisticQuizScore('x', '1', 3, 5);
+    assert.equal(computeHolisticLessonLevel(undefined, loadDevelopmentProgressSafe().state.lessons.x), 'not_started');
     assert.equal(recordHolisticTransferCheck('x', '1', 5, 5, '2026-12-20'), null);
-    const state = recordHolisticQuizScore('x', '1', 3, 5);
+
+    // 80% quiz with 5 same-day clicks stays 'learned' (cannot reach 'practiced' or unlock Transfer Check)
+    const sameDayState = recordHolisticQuizScore('x', '1', 4, 5);
+    assert.ok(sameDayState);
+    assert.equal(computeHolisticLessonLevel(undefined, sameDayState.lessons.x), 'learned');
+    assert.equal(recordHolisticTransferCheck('x', '1', 5, 5, '2026-12-20'), null);
+
+    // 80% quiz + 5 distinct calendar days ('2026-12-13'..'2026-12-17') unlock 'practiced' and D+7 Transfer Check
+    for (let day = 1; day <= 5; day++) {
+      toggleHolisticChallengeDay('y', '1', 'd' + day, `2026-12-${12 + day}`);
+    }
+    const state = recordHolisticQuizScore('y', '1', 4, 5);
     assert.ok(state);
-    const entry = state.lessons.x;
+    assert.equal(computeHolisticLessonLevel(undefined, state.lessons.y), 'practiced');
+    assert.ok(recordHolisticTransferCheck('y', '1', 5, 5, '2026-12-20'));
+    const entry = loadDevelopmentProgressSafe().state.lessons.y;
     assert.ok(entry.transferCheck);
     entry.transferCheck.passedAt = '2026-12-19T16:59:59Z';
     entry.transferCheck.correctCount = entry.transferCheck.totalCount = 5;

@@ -370,6 +370,7 @@ export async function askAIChat(payload: AskAITutorPayload): Promise<TutorChatRe
 
 interface NDJSONStreamEvent {
   type?: 'meta' | 'chunk' | 'sources' | 'done' | 'error';
+  delta?: string;
   text?: string;
   reply?: string;
   resolvedModel?: string;
@@ -500,10 +501,16 @@ export async function streamTutorChat(
       }
 
       if (event.type === 'chunk') {
-        if (typeof event.text === 'string' && event.text.length > 0) {
+        const deltaText =
+          typeof event.delta === 'string' && event.delta.length > 0
+            ? event.delta
+            : typeof event.text === 'string' && event.text.length > 0
+              ? event.text
+              : '';
+        if (deltaText.length > 0) {
           receivedAnyChunk = true;
-          accumulatedText += event.text;
-          callbacks.onChunk?.(event.text, accumulatedText);
+          accumulatedText += deltaText;
+          callbacks.onChunk?.(deltaText, accumulatedText);
         }
         return;
       }

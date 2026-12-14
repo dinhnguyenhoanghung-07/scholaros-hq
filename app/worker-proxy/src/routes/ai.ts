@@ -1,11 +1,43 @@
 export const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com';
 
-interface ParsedAiBody {
+interface TutorAttachmentInput {
+  mimeType?: string;
+  data?: string;
+  fileName?: string;
+  textContent?: string;
+}
+
+type PastedImageInput =
+  | string
+  | {
+      data?: string;
+      base64?: string;
+      mimeType?: string;
+      label?: string;
+    };
+
+export interface ParsedAiBody {
   message?: string;
   prompt?: string;
   model?: string;
   systemInstruction?: string;
   history?: Array<{ role?: string; content?: string; text?: string }>;
+  noteTitle?: string;
+  noteContent?: string;
+  action?: 'feynman' | 'socratic' | 'key_points' | 'chat';
+  tutorMode?: string;
+  hintMode?: boolean;
+  longTermMemory?: string[];
+  attachments?: TutorAttachmentInput[];
+  pastedImages?: PastedImageInput[];
+  enableWebSearch?: boolean;
+  companionName?: string;
+  userName?: string;
+}
+
+export interface GeminiContentPart {
+  text?: string;
+  inlineData?: { mimeType: string; data: string };
 }
 
 function decodeBase64Utf8(b64: string): string {
@@ -32,8 +64,64 @@ async function parseAiRequestPayload(request: Request): Promise<ParsedAiBody> {
   return raw || {};
 }
 
-function buildGeminiContents(body: ParsedAiBody) {
-  const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+function parseInlineImageInput(item: PastedImageInput): { mimeType: string; data: string } | null {
+  if (typeof item === 'string') {
+    const trimmed = item.trim();
+    if (!trimmed) return null;
+    const match = /^data:([^;,]+);base64,(.+)$/i.exec(trimmed);
+    if (match) {
+      return { mimeType: match[1], data: match[2] };
+    }
+    return { mimeType: 'image/png', data: trimmed };
+  }
+  if (!item || typeof item !== 'object') return null;
+  const rawData = (item.data || item.base64 || '').trim();
+  if (!rawData) return null;
+  const match = /^data:([^;,]+);base64,(.+)$/i.exec(rawData);
+  if (match) {
+    return { mimeType: item.mimeType || match[1], data: match[2] };
+  }
+  return { mimeType: item.mimeType || 'image/png', data: rawData };
+}
+
+export function buildWorkerSystemInstruction(body: ParsedAiBody): string {
+  const sections: string[] = [];
+  if (body.systemInstruction && body.systemInstruction.trim()) {
+    sections.push(body.systemInstruction.trim());
+  }
+
+  const personaParts: string[] = [];
+  if (body.companionName?.trim()) personaParts.push(`Tên gia sư AI: ${body.companionName.trim()}`);
+  if (body.userName?.trim()) personaParts.push(`Người học: ${body.userName.trim()}`);
+  if (body.action) personaParts.push(`Hành động: ${body.action}`);
+  if (body.tutorMode) personaParts.push(`Chế độ gia sư: ${body.tutorMode}`);
+  if (body.hintMode) {
+    personaParts.push('Chế độ gợi ý (hintMode): Gợi mở từng bước, không giải hộ đáp án ngay.');
+  }
+  if (personaParts.length > 0) {
+    sections.push(personaParts.join(' | '));
+  }
+
+  if (body.noteTitle?.trim() || body.noteContent?.trim()) {
+    const noteTitle = body.noteTitle?.trim() || 'Tài liệu đang học';
+    const noteContent = (body.noteContent || '').trim().slice(0, 8000);
+    sections.push(`Ngữ cảnh bài học (${noteTitle}):\n${noteContent}`);
+  }
+
+  if (Array.isArray(body.longTermMemory) && body.longTermMemory.length > 0) {
+    const cleanMemory = body.longTermMemory
+      .filter((m): m is string => typeof m === 'string' && m.trim().length > 0)
+      .slice(0, 20);
+    if (cleanMemory.length > 0) {
+      sections.push(`Trí nhớ dài hạn của người học:\n- ${cleanMemory.join('\n- ')}`);
+    }
+  }
+
+  return sections.join('\n\n').trim();
+}
+
+export function buildGeminiContents(body: ParsedAiBody) {
+  const contents: Array<{ role: 'user' | 'model'; parts: GeminiContentPart[] }> = [];
   if (Array.isArray(body.history)) {
     for (const h of body.history.slice(-12)) {
       const txt = (h.content || h.text || '').trim();
@@ -44,9 +132,48 @@ function buildGeminiContents(body: ParsedAiBody) {
       });
     }
   }
-  const userText = (body.message || body.prompt || '').trim();
-  if (userText) {
-    contents.push({ role: 'user', parts: [{ text: userText }] });
+
+  const userParts: GeminiContentPart[] = [];
+  const rawUserText = (body.message || body.prompt || '').trim();
+  const fallbackActionPrompt =
+    !rawUserText && body.action && body.action !== 'chat'
+      ? `Thực hiện chế độ ${body.action} cho bài học "${body.noteTitle?.trim() || 'hiện tại'}".`
+      : '';
+  const effectiveUserText = rawUserText || fallbackActionPrompt;
+  if (effectiveUserText) {
+    userParts.push({ text: effectiveUserText });
+  }
+
+  if (Array.isArray(body.attachments)) {
+    for (const att of body.attachments) {
+      if (!att || typeof att !== 'object') continue;
+      if (typeof att.textContent === 'string' && att.textContent.trim()) {
+        userParts.push({
+          text: `[Tệp đính kèm: ${att.fileName || att.mimeType || 'document'}]\n${att.textContent.trim().slice(0, 12000)}`,
+        });
+      } else if (typeof att.data === 'string' && att.data.trim()) {
+        const parsed = parseInlineImageInput({
+          data: att.data,
+          mimeType: att.mimeType || 'application/octet-stream',
+        });
+        if (parsed) {
+          userParts.push({ inlineData: parsed });
+        }
+      }
+    }
+  }
+
+  if (Array.isArray(body.pastedImages)) {
+    for (const img of body.pastedImages) {
+      const parsed = parseInlineImageInput(img);
+      if (parsed) {
+        userParts.push({ inlineData: parsed });
+      }
+    }
+  }
+
+  if (userParts.length > 0) {
+    contents.push({ role: 'user', parts: userParts });
   }
   return contents;
 }
@@ -95,7 +222,7 @@ function createSseToNdjsonStream(
           enqueueJsonLine(controller, {
             type: 'chunk',
             delta,
-            text: accumulatedText,
+            text: delta,
           });
         }
       } catch {
@@ -210,9 +337,10 @@ export async function handleAiCompletionRoute(
   }
 
   const upstreamPayload: Record<string, unknown> = { contents };
-  if (body.systemInstruction && body.systemInstruction.trim()) {
+  const resolvedSystemInstruction = buildWorkerSystemInstruction(body);
+  if (resolvedSystemInstruction) {
     upstreamPayload.systemInstruction = {
-      parts: [{ text: body.systemInstruction.trim() }],
+      parts: [{ text: resolvedSystemInstruction }],
     };
   }
 

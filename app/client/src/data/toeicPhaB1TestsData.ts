@@ -118,7 +118,7 @@ const PART6_QUESTIONS: ToeicReadingPracticeItem[] = [
   // Passage 1
   rItem('tr6-01', 6, '[Part 6 · Đoạn 1 (1)] Chọn từ loại hợp nghĩa:', ['temporary', 'temporarily', 'temporize', 'temporaryness'], 1, 'Kẹp giữa `will be` và phân từ `suspended` -> trạng từ `temporarily`.', 'toeic.part6.adverb', 'be-adv-ved', { groupId: 'p6-1', passageTitle: 'Memo Kiểm kê Kho hàng', passage: P6_1 }),
   rItem('tr6-02', 6, '[Part 6 · Đoạn 1 (2)] Chọn dạng đúng:', ['label', 'labeling', 'labeled', 'labels'], 2, 'Thùng hàng được dán nhãn rõ ràng (`are clearly labeled`).', 'toeic.part6.passive', 'passive-participle', { groupId: 'p6-1', passageTitle: 'Memo Kiểm kê Kho hàng', passage: P6_1 }),
-  rItem('tr6-03', 6, '[Part 6 · Đoạn 1 (3)] Chọn câu chèn mạch lạc nhất:', ['Yesterday’s regional logistics summit was unexpectedly moved to Hanoi.', 'Please discard all cracked plastic safety helmets near Gate 1 immediately.', 'Overtime pay follows standard weekend rates.', 'Our ground-floor staff cafeteria closed permanently during last winter.'], 2, 'Đoạn nói về làm việc thứ Bảy kiểm kê nên câu giải thích chế độ làm thêm giờ cuối tuần liên kết trực tiếp.', 'toeic.part6.sentence-insertion', 'context-coherence', { groupId: 'p6-1', passageTitle: 'Memo Kiểm kê Kho hàng', passage: P6_1 }),
+  rItem('tr6-03', 6, '[Part 6 · Đoạn 1 (3)] Chọn câu chèn mạch lạc nhất:', ['The summit moved to Hanoi.', 'Please discard all cracked plastic safety helmets near Gate 1 immediately.', 'Overtime pay follows standard weekend rates.', 'Our ground-floor staff cafeteria closed permanently during last winter.'], 2, 'Đoạn nói về làm việc thứ Bảy kiểm kê nên câu giải thích chế độ làm thêm giờ cuối tuần liên kết trực tiếp.', 'toeic.part6.sentence-insertion', 'context-coherence', { groupId: 'p6-1', passageTitle: 'Memo Kiểm kê Kho hàng', passage: P6_1 }),
   rItem('tr6-04', 6, '[Part 6 · Đoạn 1 (4)] Chọn danh từ hợp ngữ cảnh:', ['warranty', 'itinerary', 'defect', 'cafeteria'], 3, 'Phát cơm trưa và nước uống lúc trưa diễn ra tại `cafeteria` (căng-tin).', 'toeic.part6.vocab', 'context-noun', { groupId: 'p6-1', passageTitle: 'Memo Kiểm kê Kho hàng', passage: P6_1 }),
 
   // Passage 2
@@ -129,20 +129,20 @@ const PART6_QUESTIONS: ToeicReadingPracticeItem[] = [
 
   // Passage 3
   rItem('tr6-09', 6, '[Part 6 · Đoạn 3 (9)] Chọn trạng từ nhấn mạnh:', ['strict', 'strictness', 'strictly', 'stricter'], 2, '`are strictly limited to` = bị giới hạn chặt chẽ ở mức.', 'toeic.part6.adverb', 'be-adv-ved', { groupId: 'p6-3', passageTitle: 'Email Xác nhận Workshop', passage: P6_3 }),
-  rItem('tr6-10', 6, '[Part 6 · Đoạn 3 (10)] Chọn câu phù hợp nhất:', ['Waitlisted guests are notified if seats open.', 'Heavy winter snowstorms delayed several regional morning flights yesterday.', 'The itemized monthly corporate bank statement arrived early yesterday.', 'Our factory permanently stopped producing molded plastic office chairs.'], 0, 'Ngay sau câu giới hạn 24 chỗ, thông báo về danh sách chờ (`Waitlisted guests...`) rất logic.', 'toeic.part6.sentence-insertion', 'context-coherence', { groupId: 'p6-3', passageTitle: 'Email Xác nhận Workshop', passage: P6_3 }),
+  rItem('tr6-10', 6, '[Part 6 · Đoạn 3 (10)] Chọn câu phù hợp nhất:', ['Waitlisted guests are notified if seats open.', 'Snowstorms delayed morning flights yesterday.', 'The itemized monthly corporate bank statement arrived early yesterday.', 'Our factory permanently stopped producing molded plastic office chairs.'], 0, 'Ngay sau câu giới hạn 24 chỗ, thông báo về danh sách chờ (`Waitlisted guests...`) rất logic.', 'toeic.part6.sentence-insertion', 'context-coherence', { groupId: 'p6-3', passageTitle: 'Email Xác nhận Workshop', passage: P6_3 }),
   rItem('tr6-11', 6, '[Part 6 · Đoạn 3 (11)] Chọn động từ nguyên mẫu:', ['downloaded', 'download', 'downloading', 'downloads'], 1, 'Cụm `for you to download ahead of time`.', 'toeic.part6.infinitive', 'to-v0', { groupId: 'p6-3', passageTitle: 'Email Xác nhận Workshop', passage: P6_3 }),
   rItem('tr6-12', 6, '[Part 6 · Đoạn 3 (12)] Chọn liên từ chỉ lý do:', ['though', 'until', 'nor', 'as'], 3, '`as` = bởi vì (ổ cắm dự phòng rất khan hiếm).', 'toeic.part6.conjunction', 'cause-link', { groupId: 'p6-3', passageTitle: 'Email Xác nhận Workshop', passage: P6_3 }),
 
   // Passage 4
   rItem('tr6-13', 6, '[Part 6 · Đoạn 4 (13)] Chọn giới từ:', ['to', 'at', 'of', 'from'], 0, '`pay to international merchants` / trả tiền cho đơn vị bán hàng.', 'toeic.part6.prep', 'collocation', { groupId: 'p6-4', passageTitle: 'Thư Thông báo Harbor Bank', passage: P6_4 }),
   rItem('tr6-14', 6, '[Part 6 · Đoạn 4 (14)] Chọn tính từ hợp nghĩa:', ['tentative', 'substantial', 'fragile', 'overdue'], 1, '`substantial savings` = khoản tiết kiệm đáng kể.', 'toeic.part6.vocab', 'collocation', { groupId: 'p6-4', passageTitle: 'Thư Thông báo Harbor Bank', passage: P6_4 }),
-  rItem('tr6-15', 6, '[Part 6 · Đoạn 4 (15)] Chọn câu chuyển ý đúng:', ['Our regional fulfillment warehouse recently expanded into six provinces.', 'Please turn off all overhead ceiling lights after evening department meetings.', 'Airfare reward points remain completely unchanged.', 'Approved safety helmets must always be worn on Floor 2 starting Monday.'], 2, 'Bổ sung thông tin quyền lợi điểm thưởng thẻ trên cùng chủ đề ngân hàng.', 'toeic.part6.sentence-insertion', 'topic-match', { groupId: 'p6-4', passageTitle: 'Thư Thông báo Harbor Bank', passage: P6_4 }),
+  rItem('tr6-15', 6, '[Part 6 · Đoạn 4 (15)] Chọn câu chuyển ý đúng:', ['Our regional warehouse expanded recently.', 'Please turn off all overhead ceiling lights after evening department meetings.', 'Airfare reward points remain completely unchanged.', 'Approved safety helmets must always be worn on Floor 2 starting Monday.'], 2, 'Bổ sung thông tin quyền lợi điểm thưởng thẻ trên cùng chủ đề ngân hàng.', 'toeic.part6.sentence-insertion', 'topic-match', { groupId: 'p6-4', passageTitle: 'Thư Thông báo Harbor Bank', passage: P6_4 }),
   rItem('tr6-16', 6, '[Part 6 · Đoạn 4 (16)] Chọn tính từ đúng:', ['necessity', 'necessarily', 'necessitate', 'necessary'], 3, 'Sau `is` cần tính từ `necessary` ("không cần thiết yêu cầu đổi thẻ").', 'toeic.part6.adj', 'be-adj', { groupId: 'p6-4', passageTitle: 'Thư Thông báo Harbor Bank', passage: P6_4 }),
 
   // Passage 5
   rItem('tr6-17', 6, '[Part 6 · Đoạn 5 (17)] Chọn động từ hợp nghĩa:', ['establish', 'established', 'establishing', 'establishment'], 0, '`has decided to establish` = quyết định thiết lập giờ lõi.', 'toeic.part6.vocab', 'to-v0', { groupId: 'p6-5', passageTitle: 'Memo Giờ làm linh hoạt', passage: P6_5 }),
   rItem('tr6-18', 6, '[Part 6 · Đoạn 5 (18)] Chọn tính từ đúng:', ['promptly', 'prior', 'priority', 'previously'], 1, '`prior supervisor sign-off` = sự chấp thuận trước của quản lý.', 'toeic.part6.vocab', 'prior-adj', { groupId: 'p6-5', passageTitle: 'Memo Giờ làm linh hoạt', passage: P6_5 }),
-  rItem('tr6-19', 6, '[Part 6 · Đoạn 5 (19)] Chọn câu bổ sung hợp lý:', ['Complimentary hotel breakfast coupons expire promptly at eight A.M.', 'Our main office printer vendor recently lowered bulk color ink rates.', 'Core meetings stay within those five hours.', 'The express airport shuttle bus departs hourly from Terminal 1 entrance.'], 2, 'Nhấn mạnh quy tắc đặt cuộc họp nhóm bám vào 5 tiếng lõi (10:00–15:00).', 'toeic.part6.sentence-insertion', 'context-coherence', { groupId: 'p6-5', passageTitle: 'Memo Giờ làm linh hoạt', passage: P6_5 }),
+  rItem('tr6-19', 6, '[Part 6 · Đoạn 5 (19)] Chọn câu bổ sung hợp lý:', ['Breakfast coupons expire at eight A.M.', 'Our main office printer vendor recently lowered bulk color ink rates.', 'Core meetings stay within those five hours.', 'The express airport shuttle bus departs hourly from Terminal 1 entrance.'], 2, 'Nhấn mạnh quy tắc đặt cuộc họp nhóm bám vào 5 tiếng lõi (10:00–15:00).', 'toeic.part6.sentence-insertion', 'context-coherence', { groupId: 'p6-5', passageTitle: 'Memo Giờ làm linh hoạt', passage: P6_5 }),
   rItem('tr6-20', 6, '[Part 6 · Đoạn 5 (20)] Chọn danh từ phù hợp:', ['Itinerary', 'Discount', 'Customs', 'Manual'], 3, '`Policy Manual` = Sổ tay chính sách công ty.', 'toeic.part6.vocab', 'compound-noun', { groupId: 'p6-5', passageTitle: 'Memo Giờ làm linh hoạt', passage: P6_5 }),
 ];
 
@@ -184,33 +184,33 @@ A recent study of 180 mid-sized firms shows that neighborhood cafés near suburb
 
 const PART7_QUESTIONS: ToeicReadingPracticeItem[] = [
   // P7-1 (3q)
-  rItem('tr7-01', 7, '[Part 7 · Đoạn 1] Vì sao nhân viên phải đỗ xe ở Central Plaza ngày 10–12/5?', ['Bãi phía Bắc đang lát lại mặt nhựa', 'Có lễ hội cộng đồng ngoài trời dọc đường Oak', 'Giá vé gửi xe tháng ở bãi cũ vừa tăng gấp đôi', 'Bãi cũ đang thi công thêm trụ thang máy mới'], 0, '`asphalt repaving from May 10 through May 12`.', 'toeic.part7.cause', 'detail-scan', { groupId: 'p7-1', passageTitle: 'Memo Bãi đỗ xe', passage: P7_1 }),
-  rItem('tr7-02', 7, '[Part 7 · Đoạn 1] Nhân viên cần xuất trình gì khi rời Central Plaza để được miễn phí?', ['Hóa đơn đổ xăng tháng hiện tại', 'Thẻ nhân viên công ty (ID)', 'Email xác nhận lịch từ phòng HR', 'Giấy phép lái xe hạng B còn hạn'], 1, '`present your company ID badge to the garage attendant upon exiting`.', 'toeic.part7.detail', 'detail-scan', { groupId: 'p7-1', passageTitle: 'Memo Bãi đỗ xe', passage: P7_1 }),
-  rItem('tr7-03', 7, '[Part 7 · Đoạn 1] Ai được phép đỗ ở khu vực tầng trệt lối vào phía Tây?', ['Tất cả khách vãng lai ghé thăm tòa nhà', 'Xe máy chở hàng từ kho trung tâm công ty', 'Xe đi chung từ 3 nhân viên trở lên', 'Chỉ riêng xe cá nhân của ban giám đốc'], 2, '`Carpool vehicles carrying three or more staff members`.', 'toeic.part7.condition', 'number-threshold', { groupId: 'p7-1', passageTitle: 'Memo Bãi đỗ xe', passage: P7_1 }),
+  rItem('tr7-01', 7, '[Part 7 · Đoạn 1] Vì sao nhân viên phải đỗ xe ở Central Plaza ngày 10–12/5?', ['Bãi phía Bắc đang lát lại mặt nhựa', 'Có lễ hội trên đường Oak', 'Giá vé gửi xe tháng ở bãi cũ vừa tăng gấp đôi', 'Bãi cũ đang thi công thêm trụ thang máy mới'], 0, '`asphalt repaving from May 10 through May 12`.', 'toeic.part7.cause', 'detail-scan', { groupId: 'p7-1', passageTitle: 'Memo Bãi đỗ xe', passage: P7_1 }),
+  rItem('tr7-02', 7, '[Part 7 · Đoạn 1] Nhân viên cần xuất trình gì khi rời Central Plaza để được miễn phí?', ['Hóa đơn đổ xăng', 'Thẻ nhân viên công ty (ID)', 'Email xác nhận lịch từ phòng HR', 'Giấy phép lái xe hạng B còn hạn'], 1, '`present your company ID badge to the garage attendant upon exiting`.', 'toeic.part7.detail', 'detail-scan', { groupId: 'p7-1', passageTitle: 'Memo Bãi đỗ xe', passage: P7_1 }),
+  rItem('tr7-03', 7, '[Part 7 · Đoạn 1] Ai được phép đỗ ở khu vực tầng trệt lối vào phía Tây?', ['Khách vãng lai ghé tòa nhà', 'Xe máy chở hàng từ kho trung tâm công ty', 'Xe đi chung từ 3 nhân viên trở lên', 'Chỉ riêng xe cá nhân của ban giám đốc'], 2, '`Carpool vehicles carrying three or more staff members`.', 'toeic.part7.condition', 'number-threshold', { groupId: 'p7-1', passageTitle: 'Memo Bãi đỗ xe', passage: P7_1 }),
 
   // P7-2 (3q)
-  rItem('tr7-04', 7, '[Part 7 · Đoạn 2] Tại sao đơn hàng #TG-8821 được tách làm 2 đợt giao?', ['Khách yêu cầu tách giao sang hai địa chỉ khác nhau', 'Xe tải vận chuyển SwiftCourier vừa bị hỏng trục sau', 'Khách mới chuyển khoản đặt cọc một nửa giá trị đơn', 'Màu charcoal tạm hết hàng ở kho'], 3, '`the charcoal model is temporarily out of stock`.', 'toeic.part7.cause', 'reason-scan', { groupId: 'p7-2', passageTitle: 'Email Cập nhật Đơn hàng', passage: P7_2 }),
-  rItem('tr7-05', 7, '[Part 7 · Đoạn 2] Anh Phạm có phải trả thêm phí vận chuyển cho lần giao thứ hai không?', ['Không, công ty chịu phí tách đơn thêm', 'Có, anh phải trả thêm 15% phí kho vận phát sinh', 'Chỉ miễn phí nếu anh đặt mua thêm bàn làm việc', 'Chưa xác định rõ vì cần chờ báo giá từ hãng vận tải'], 0, '`split the delivery at no extra freight cost to you`.', 'toeic.part7.paraphrase', 'negative-fee', { groupId: 'p7-2', passageTitle: 'Email Cập nhật Đơn hàng', passage: P7_2 }),
+  rItem('tr7-04', 7, '[Part 7 · Đoạn 2] Tại sao đơn hàng #TG-8821 được tách làm 2 đợt giao?', ['Khách tách giao 2 địa chỉ', 'Xe tải vận chuyển SwiftCourier vừa bị hỏng trục sau', 'Khách mới chuyển khoản đặt cọc một nửa giá trị đơn', 'Màu charcoal tạm hết hàng ở kho'], 3, '`the charcoal model is temporarily out of stock`.', 'toeic.part7.cause', 'reason-scan', { groupId: 'p7-2', passageTitle: 'Email Cập nhật Đơn hàng', passage: P7_2 }),
+  rItem('tr7-05', 7, '[Part 7 · Đoạn 2] Anh Phạm có phải trả thêm phí vận chuyển cho lần giao thứ hai không?', ['Không, công ty chịu phí tách đơn thêm', 'Có, trả thêm 15% phí ship', 'Chỉ miễn phí nếu anh đặt mua thêm bàn làm việc', 'Chưa xác định rõ vì cần chờ báo giá từ hãng vận tải'], 0, '`split the delivery at no extra freight cost to you`.', 'toeic.part7.paraphrase', 'negative-fee', { groupId: 'p7-2', passageTitle: 'Email Cập nhật Đơn hàng', passage: P7_2 }),
   rItem('tr7-06', 7, '[Part 7 · Đoạn 2] Trước 5:00 chiều nay anh Phạm có thể làm gì nếu muốn nhận đủ hàng ngay?', ['Hủy toàn bộ đơn hàng bốn chiếc ghế văn phòng cũ', 'Trả lời email đổi 2 ghế sang màu slate blue', 'Lái xe tới trực tiếp kho trung tâm để nhận trước', 'Gọi tổng đài chăm sóc của hãng SwiftCourier'], 1, '`reply by 5:00 PM today` nếu muốn `switching the backordered color to slate blue`.', 'toeic.part7.next-action', 'conditional-offer', { groupId: 'p7-2', passageTitle: 'Email Cập nhật Đơn hàng', passage: P7_2 }),
 
   // P7-3 (3q)
   rItem('tr7-07', 7, '[Part 7 · Đoạn 3] Làm sao để vào cửa miễn phí tại City Career Fair?', ['Mang theo thẻ sinh viên khi tới cửa', 'Nộp lệ phí $8 lấy hoàn tiền sau', 'Đăng ký online trước ngày 14/4', 'Đến sau 2:00 chiều cùng ngày'], 2, '`Standard entry is free with online registration before April 14`.', 'toeic.part7.detail', 'free-condition', { groupId: 'p7-3', passageTitle: 'Thông báo Ngày hội Việc làm', passage: P7_3 }),
-  rItem('tr7-08', 7, '[Part 7 · Đoạn 3] Người tham dự được khuyên mang theo thứ gì?', ['Laptop cá nhân đã cài sẵn bộ phần mềm', 'Thư giới thiệu ký tay của giảng viên khoa', 'Bản hộ chiếu gốc để đối chiếu thông tin', 'Năm bản in sơ yếu lý lịch (resume)'], 3, '`Bring five printed copies of your resume`.', 'toeic.part7.detail', 'detail-scan', { groupId: 'p7-3', passageTitle: 'Thông báo Ngày hội Việc làm', passage: P7_3 }),
-  rItem('tr7-09', 7, '[Part 7 · Đoạn 3] Hoạt động nào diễn ra từ 10:00 đến 14:00 ở Gian C?', ['Phỏng vấn thử miễn phí 15 phút', 'Lễ trao chứng chỉ hoàn thành chương trình thực tập', 'Hội thảo hướng dẫn thiết kế slide thuyết trình đẹp', 'Ký hợp đồng tuyển dụng chính thức ngay tại quầy'], 0, '`Free 15-minute mock interviews... between 10:00 AM and 2:00 PM in Booth C`.', 'toeic.part7.detail', 'time-window', { groupId: 'p7-3', passageTitle: 'Thông báo Ngày hội Việc làm', passage: P7_3 }),
+  rItem('tr7-08', 7, '[Part 7 · Đoạn 3] Người tham dự được khuyên mang theo thứ gì?', ['Laptop đã cài phần mềm', 'Thư giới thiệu ký tay của giảng viên khoa', 'Bản hộ chiếu gốc để đối chiếu thông tin', 'Năm bản in sơ yếu lý lịch (resume)'], 3, '`Bring five printed copies of your resume`.', 'toeic.part7.detail', 'detail-scan', { groupId: 'p7-3', passageTitle: 'Thông báo Ngày hội Việc làm', passage: P7_3 }),
+  rItem('tr7-09', 7, '[Part 7 · Đoạn 3] Hoạt động nào diễn ra từ 10:00 đến 14:00 ở Gian C?', ['Phỏng vấn thử miễn phí 15 phút', 'Lễ trao chứng chỉ thực tập', 'Hội thảo hướng dẫn thiết kế slide thuyết trình đẹp', 'Ký hợp đồng tuyển dụng chính thức ngay tại quầy'], 0, '`Free 15-minute mock interviews... between 10:00 AM and 2:00 PM in Booth C`.', 'toeic.part7.detail', 'time-window', { groupId: 'p7-3', passageTitle: 'Thông báo Ngày hội Việc làm', passage: P7_3 }),
 
   // P7-4 (3q)
   rItem('tr7-10', 7, '[Part 7 · Đoạn 4] Buổi thuyết trình khách hàng (client pitch) bắt đầu lúc mấy giờ?', ['09:12 sáng', '11:00 sáng', '09:30 sáng', '04:02 chiều'], 1, '`for our 11:00 AM client pitch`. (402 là số phòng họp!).', 'toeic.part7.time-vs-room', 'number-distractor', { groupId: 'p7-4', passageTitle: 'Tin nhắn Nội bộ Trước giờ Họp', passage: P7_4 }),
-  rItem('tr7-11', 7, '[Part 7 · Đoạn 4] Bạn Linh nhận làm việc gì sau tin nhắn lúc 09:14?', ['Upload bản slide v4 lên thư mục chung nhóm', 'Mang thêm cáp HDMI dự phòng tới phòng họp 402', 'Kiểm tra bảng giảm giá với Tài chính', 'Tự sửa màn hình trần đang bị chập chờn hình ảnh'], 2, '`I will verify those numbers with Finance now`.', 'toeic.part7.detail', 'speaker-swap', { groupId: 'p7-4', passageTitle: 'Tin nhắn Nội bộ Trước giờ Họp', passage: P7_4 }),
-  rItem('tr7-12', 7, '[Part 7 · Đoạn 4] Tại sao bạn Huy lại mang theo thêm một USB-C hub dự phòng?', ['Vì bộ slide số 9 hiện vẫn chưa được duyệt xong', 'Vì khách hàng yêu cầu quay lại video buổi thuyết trình', 'Vì địa điểm họp vừa đổi từ phòng 402 sang 405', 'Vì màn hình phòng 402 hôm qua bị nháy'], 3, 'Linh nhắc `Yesterday the ceiling screen flickered` nên Huy chủ động chuẩn bị thiết bị dự phòng.', 'toeic.part7.inference', 'chat-context', { groupId: 'p7-4', passageTitle: 'Tin nhắn Nội bộ Trước giờ Họp', passage: P7_4 }),
+  rItem('tr7-11', 7, '[Part 7 · Đoạn 4] Bạn Linh nhận làm việc gì sau tin nhắn lúc 09:14?', ['Upload slide v4 lên nhóm', 'Mang thêm cáp HDMI dự phòng tới phòng họp 402', 'Kiểm tra bảng giảm giá với Tài chính', 'Tự sửa màn hình trần đang bị chập chờn hình ảnh'], 2, '`I will verify those numbers with Finance now`.', 'toeic.part7.detail', 'speaker-swap', { groupId: 'p7-4', passageTitle: 'Tin nhắn Nội bộ Trước giờ Họp', passage: P7_4 }),
+  rItem('tr7-12', 7, '[Part 7 · Đoạn 4] Tại sao bạn Huy lại mang theo thêm một USB-C hub dự phòng?', ['Vì slide số 9 vẫn chưa duyệt', 'Vì khách hàng yêu cầu quay lại video buổi thuyết trình', 'Vì địa điểm họp vừa đổi từ phòng 402 sang 405', 'Vì màn hình phòng 402 hôm qua bị nháy'], 3, 'Linh nhắc `Yesterday the ceiling screen flickered` nên Huy chủ động chuẩn bị thiết bị dự phòng.', 'toeic.part7.inference', 'chat-context', { groupId: 'p7-4', passageTitle: 'Tin nhắn Nội bộ Trước giờ Họp', passage: P7_4 }),
 
   // P7-5 Double Passage (4q)
   rItem('tr7-13', 7, '[Part 7 · Đoạn kép (1)] Món hàng nào KHÔNG được nhân đôi điểm thưởng trong tuần 1–7/6?', ['Sách bìa cứng (hardcover books)', 'Các bộ văn phòng phẩm đồng bộ', 'Thẻ quà điện tử và hàng giảm giá', 'Đơn hàng giao xe đạp khu vực nội thành'], 2, '`discounted clearance items and digital gift cards are excluded`.', 'toeic.part7.not-true', 'exclusion-clause', { groupId: 'p7-5', passageTitle: 'Đoạn kép · Thông báo Nhà sách & Email Phản hồi', passage: P7_5 }),
-  rItem('tr7-14', 7, '[Part 7 · Đoạn kép (2)] Tại sao đơn #ML-504 của An Võ đáng lẽ phải được miễn phí giao hàng?', ['Vì 2 cuốn sách đã tổng $58 (vượt $50)', 'Vì An là khách hàng thành viên VIP lâu năm tại tiệm', 'Vì An đặt hàng đúng khung giờ vàng buổi sáng thứ Tư', 'Vì mọi thẻ quà tặng luôn mặc định đi kèm miễn ship'], 0, 'Thông báo ghi `Purchases over $50 qualify for free local bike delivery`, mà An mua 2 sách hết $58!', 'toeic.part7.cross-reference', 'two-doc-synthesis', { groupId: 'p7-5', passageTitle: 'Đoạn kép · Thông báo Nhà sách & Email Phản hồi', passage: P7_5 }),
-  rItem('tr7-15', 7, '[Part 7 · Đoạn kép (3)] Trong đơn #ML-504, món nào không đủ điều kiện nhân đôi điểm?', ['Hai cuốn sách bìa cứng về kiến trúc', 'Toàn bộ các món đặt trong ngày 4/6', 'Khoản phí giao hàng xe đạp nội thành $4', 'Thẻ quà tặng $20 (gift card)'], 3, 'Sách bìa cứng được nhân đôi điểm (cần cửa hàng cộng bù), còn `gift card` bị loại trừ theo chính sách.', 'toeic.part7.cross-reference', 'two-doc-synthesis', { groupId: 'p7-5', passageTitle: 'Đoạn kép · Thông báo Nhà sách & Email Phản hồi', passage: P7_5 }),
-  rItem('tr7-16', 7, '[Part 7 · Đoạn kép (4)] Khả năng cao nhân viên hỗ trợ sẽ phản hồi email của An như thế nào?', ['Yêu cầu An gửi trả lại sách vì đã hết hạn khuyến mãi', 'Cộng bù điểm sách bìa cứng và hoàn $4 ship', 'Thông báo rằng ngày 4/6 nằm ngoài khung thời gian áp dụng', 'Đề nghị giảm giá 50% cho đơn thẻ quà tặng tiếp theo sau'], 1, 'Đặt ngày 4/6 (nằm trong 1–7/6) với $58 sách bìa cứng -> đúng điều kiện được nhân đôi điểm + freeship.', 'toeic.part7.inference', 'logical-resolution', { groupId: 'p7-5', passageTitle: 'Đoạn kép · Thông báo Nhà sách & Email Phản hồi', passage: P7_5 }),
+  rItem('tr7-14', 7, '[Part 7 · Đoạn kép (2)] Tại sao đơn #ML-504 của An Võ đáng lẽ phải được miễn phí giao hàng?', ['Vì 2 cuốn sách đã tổng $58 (vượt $50)', 'Vì An là khách thành viên VIP', 'Vì An đặt hàng đúng khung giờ vàng buổi sáng thứ Tư', 'Vì mọi thẻ quà tặng luôn mặc định đi kèm miễn ship'], 0, 'Thông báo ghi `Purchases over $50 qualify for free local bike delivery`, mà An mua 2 sách hết $58!', 'toeic.part7.cross-reference', 'two-doc-synthesis', { groupId: 'p7-5', passageTitle: 'Đoạn kép · Thông báo Nhà sách & Email Phản hồi', passage: P7_5 }),
+  rItem('tr7-15', 7, '[Part 7 · Đoạn kép (3)] Trong đơn #ML-504, món nào không đủ điều kiện nhân đôi điểm?', ['Hai cuốn sách bìa cứng', 'Toàn bộ các món đặt trong ngày 4/6', 'Khoản phí giao hàng xe đạp nội thành $4', 'Thẻ quà tặng $20 (gift card)'], 3, 'Sách bìa cứng được nhân đôi điểm (cần cửa hàng cộng bù), còn `gift card` bị loại trừ theo chính sách.', 'toeic.part7.cross-reference', 'two-doc-synthesis', { groupId: 'p7-5', passageTitle: 'Đoạn kép · Thông báo Nhà sách & Email Phản hồi', passage: P7_5 }),
+  rItem('tr7-16', 7, '[Part 7 · Đoạn kép (4)] Khả năng cao nhân viên hỗ trợ sẽ phản hồi email của An như thế nào?', ['Yêu cầu An gửi trả sách lại', 'Cộng bù điểm sách bìa cứng và hoàn $4 ship', 'Thông báo rằng ngày 4/6 nằm ngoài khung thời gian áp dụng', 'Đề nghị giảm giá 50% cho đơn thẻ quà tặng tiếp theo sau'], 1, 'Đặt ngày 4/6 (nằm trong 1–7/6) với $58 sách bìa cứng -> đúng điều kiện được nhân đôi điểm + freeship.', 'toeic.part7.inference', 'logical-resolution', { groupId: 'p7-5', passageTitle: 'Đoạn kép · Thông báo Nhà sách & Email Phản hồi', passage: P7_5 }),
 
   // P7-6 (4q)
-  rItem('tr7-17', 7, '[Part 7 · Đoạn 6] Nghiên cứu cho thấy các quán cà phê gần ga vùng ngoại ô đạt kết quả gì?', ['Phải đóng cửa sớm hơn vào mỗi thứ Sáu hàng tuần', 'Doanh thu sáng ngày thường tăng 22%', 'Giảm giá vé tàu tháng cho nhóm nhân viên đi làm', 'Chuyển đổi không gian thành thư viện công cộng mới'], 1, '`gained 22% more weekday morning revenue over the past year`.', 'toeic.part7.detail', 'percent-scan', { groupId: 'p7-6', passageTitle: 'Bài báo · Mô hình Làm việc Hybrid', passage: P7_6 }),
+  rItem('tr7-17', 7, '[Part 7 · Đoạn 6] Nghiên cứu cho thấy các quán cà phê gần ga vùng ngoại ô đạt kết quả gì?', ['Đóng cửa sớm mỗi thứ Sáu', 'Doanh thu sáng ngày thường tăng 22%', 'Giảm giá vé tàu tháng cho nhóm nhân viên đi làm', 'Chuyển đổi không gian thành thư viện công cộng mới'], 1, '`gained 22% more weekday morning revenue over the past year`.', 'toeic.part7.detail', 'percent-scan', { groupId: 'p7-6', passageTitle: 'Bài báo · Mô hình Làm việc Hybrid', passage: P7_6 }),
   rItem('tr7-18', 7, '[Part 7 · Đoạn 6] Nhân viên văn phòng thường làm việc từ xa vào những ngày nào?', ['Thứ Ba và thứ Năm hàng tuần', 'Những ngày cuối tuần thứ Bảy', 'Giữa tuần vào mỗi sáng thứ Tư', 'Thứ Hai và thứ Sáu hàng tuần'], 3, '`working remotely on Mondays and Fridays`.', 'toeic.part7.detail', 'days-match', { groupId: 'p7-6', passageTitle: 'Bài báo · Mô hình Làm việc Hybrid', passage: P7_6 }),
   rItem('tr7-19', 7, '[Part 7 · Đoạn 6] Chủ quán KHÔNG thực hiện giải pháp nào sau đây để hút khách làm việc từ xa?', ['Lắp Wi-Fi tốc độ cao', 'Bố trí góc ngồi yên tĩnh có ổ cắm điện', 'Phát miễn phí laptop cho sinh viên', 'Cung cấp thẻ cà phê trả trước theo tháng'], 2, 'Ba ý đầu đều có trong bài; ý phát laptop miễn phí không được nhắc tới.', 'toeic.part7.not', 'not-exception', { groupId: 'p7-6', passageTitle: 'Bài báo · Mô hình Làm việc Hybrid', passage: P7_6 }),
   rItem('tr7-20', 7, '[Part 7 · Đoạn 6] Từ `adapted` trong bài gần nghĩa nhất với:', ['thích nghi và điều chỉnh lại', 'phản ứng chống đối quyết liệt', 'tạm thời đóng cửa ngừng hoạt động', 'từ bỏ hoàn toàn mô hình quán cũ'], 0, '`adapted` = thích nghi, điều chỉnh mô hình quán theo thói quen khách hàng mới.', 'toeic.part7.vocab-context', 'synonym-in-context', { groupId: 'p7-6', passageTitle: 'Bài báo · Mô hình Làm việc Hybrid', passage: P7_6 }),
@@ -242,50 +242,50 @@ const MT1_QUESTIONS: ToeicMiniTestQuestion[] = [
   {
     id: 'mt1-p1-1', part: 1, audioText: 'Two engineers are examining blueprints spread out on a desk.',
     prompt: '[Part 1] Nghe và chọn mô tả đúng:',
-    options: ['Công nhân nhà máy đang sơn lại toàn bộ khung cửa sổ.', 'Hai kỹ sư đang xem bản thiết kế trên bàn.', 'Các cuộn bản vẽ cũ đang được cất vào trong ngăn kéo.', 'Mọi người đang đứng xếp hàng trước chiếc máy in màu.'],
+    options: ['Thợ sơn lại toàn bộ cửa sổ.', 'Hai kỹ sư đang xem bản thiết kế trên bàn.', 'Các cuộn bản vẽ cũ đang được cất vào trong ngăn kéo.', 'Mọi người đang đứng xếp hàng trước chiếc máy in màu.'],
     correctIndex: 1, explanation: '`examining blueprints spread out on a desk`.', skillId: 'toeic.part1.action', trapType: 'verb-object',
   },
   {
     id: 'mt1-p1-2', part: 1, audioText: 'Empty coffee cups have been cleared from the meeting table.',
     prompt: '[Part 1] Nghe và chọn câu đúng (ảnh không người):',
-    options: ['Những tách cà phê nóng đầy đang được rót cẩn thận.', 'Nhân viên phục vụ đang bưng khay cốc chén vào phòng.', 'Các tách cà phê rỗng đã được dọn khỏi bàn.', 'Chiếc bàn họp dài đã bị di chuyển hẳn ra ngoài hành lang.'],
+    options: ['Cà phê nóng đang được rót đều.', 'Nhân viên phục vụ đang bưng khay cốc chén vào phòng.', 'Các tách cà phê rỗng đã được dọn khỏi bàn.', 'Chiếc bàn họp dài đã bị di chuyển hẳn ra ngoài hành lang.'],
     correctIndex: 2, explanation: '`have been cleared` mô tả trạng thái đã dọn sạch.', skillId: 'toeic.part1.state-passive', trapType: 'being-vs-state',
   },
   // P2 (6q, STRICTLY 3 OPTIONS!)
   {
     id: 'mt1-p2-1', part: 2, audioText: 'Who is in charge of ordering new office badges?',
     prompt: '[Part 2 · 3 đáp án] Nghe "Who is in charge of ordering new office badges?":',
-    options: ['About two hundred new visitor badges.', 'Ask Ms. Tran in Security.', 'Yes, please wear it near the lobby desk.'],
+    options: ['About two hundred badges.', 'Ask Ms. Tran in Security.', 'Yes, please wear it near the lobby desk.'],
     correctIndex: 1, explanation: 'Câu hỏi `Who` trả lời bằng người/bộ phận phụ trách (`Ask Ms. Tran`).', skillId: 'toeic.part2.who', trapType: 'indirect-answer',
   },
   {
     id: 'mt1-p2-2', part: 2, audioText: 'When should we send the quarterly invoice to Nexa Corp?',
     prompt: '[Part 2 · 3 đáp án] Nghe "When should we send the quarterly invoice to Nexa Corp?":',
-    options: ['Yes, the invoice total was quite high.', 'Up on the fourth floor near accounting.', 'By Tuesday afternoon at the latest.'],
+    options: ['Yes, the invoice was high.', 'Up on the fourth floor near accounting.', 'By Tuesday afternoon at the latest.'],
     correctIndex: 2, explanation: '`When` trả lời bằng mốc hạn `By Tuesday afternoon`.', skillId: 'toeic.part2.when', trapType: 'wh-type-mismatch',
   },
   {
     id: 'mt1-p2-3', part: 2, audioText: 'Would you rather attend the morning workshop or the afternoon webinar?',
     prompt: '[Part 2 · 3 đáp án] Nghe "Would you rather attend the morning workshop or the afternoon webinar?":',
-    options: ['Morning sounds best.', 'Yes, I really love interactive workshops.', 'Inside Conference Hall A near the lobby.'],
+    options: ['Morning sounds best.', 'Yes, I love workshops.', 'Inside Conference Hall A near the lobby.'],
     correctIndex: 0, explanation: 'Câu hỏi lựa chọn `A or B` chọn 1 vế (`Morning...`), cấm Yes/No.', skillId: 'toeic.part2.choice', trapType: 'yes-no-on-choice',
   },
   {
     id: 'mt1-p2-4', part: 2, audioText: 'Have you backed up the shared client database yet?',
     prompt: '[Part 2 · 3 đáp án] Nghe "Have you backed up the shared client database yet?":',
-    options: ['It backed slowly into a tight parking spot.', 'I’ll run it after lunch.', 'Roughly twenty-five newly signed clients.'],
+    options: ['It backed slowly in.', 'I’ll run it after lunch.', 'Roughly twenty-five newly signed clients.'],
     correctIndex: 1, explanation: 'Trả lời gián tiếp chưa xong nhưng nêu rõ kế hoạch (`after lunch`).', skillId: 'toeic.part2.yes-no', trapType: 'homonym-back-up',
   },
   {
     id: 'mt1-p2-5', part: 2, audioText: 'Why was the team lunch relocated to the garden patio?',
     prompt: '[Part 2 · 3 đáp án] Nghe "Why was the team lunch relocated to the garden patio?":',
-    options: ['Wait, let me locate the printed lunch menu.', 'At twelve-fifteen sharp in the afternoon.', 'The cafeteria is being painted.'],
+    options: ['Let me find the lunch menu.', 'At twelve-fifteen sharp in the afternoon.', 'The cafeteria is being painted.'],
     correctIndex: 2, explanation: 'Nêu lý do thực tế không cần chữ `Because`.', skillId: 'toeic.part2.why', trapType: 'no-because-reason',
   },
   {
     id: 'mt1-p2-6', part: 2, audioText: 'The printer tray is out of letter-size paper again.',
     prompt: '[Part 2 · 3 đáp án] Nghe "The printer tray is out of letter-size paper again.":',
-    options: ['The urgent letter arrived here late yesterday.', 'No, I usually prefer standard black ink.', 'I’ll grab a pack from Supply.'],
+    options: ['An urgent letter came.', 'No, I usually prefer standard black ink.', 'I’ll grab a pack from Supply.'],
     correctIndex: 2, explanation: 'Câu trần thuật nêu vấn đề -> giải pháp xử lý (`grab a pack from Supply`).', skillId: 'toeic.part2.statement', trapType: 'word-repeat',
   },
   // P3 (1 group x 3q)
@@ -315,21 +315,21 @@ const MT1_QUESTIONS: ToeicMiniTestQuestion[] = [
     id: 'mt1-p4-1', part: 4, audioGroupId: 'mt1-g4',
     audioText: 'Attention applicants attending today’s engineering interviews. Check in at Desk B in the main lobby with your photo ID. While waiting, feel free to pick up a company benefits pamphlet and water bottle near the window lounge.',
     prompt: '[Part 4 · Câu 1/3] Thông báo này dành cho đối tượng nào?',
-    options: ['Đội ngũ nhân viên bảo trì điện của tòa nhà', 'Nhóm khách hàng đang khiếu nại lỗi sản phẩm', 'Ứng viên phỏng vấn vị trí kỹ sư', 'Đại diện nhà cung cấp thiết bị văn phòng phẩm'],
+    options: ['Thợ bảo trì điện tòa nhà', 'Nhóm khách hàng đang khiếu nại lỗi sản phẩm', 'Ứng viên phỏng vấn vị trí kỹ sư', 'Đại diện nhà cung cấp thiết bị văn phòng phẩm'],
     correctIndex: 2, explanation: '`Attention applicants attending today’s engineering interviews`.', skillId: 'toeic.part4.audience', trapType: 'audience-scan',
   },
   {
     id: 'mt1-p4-2', part: 4, audioGroupId: 'mt1-g4',
     audioText: 'Attention applicants attending today’s engineering interviews. Check in at Desk B in the main lobby with your photo ID. While waiting, feel free to pick up a company benefits pamphlet and water bottle near the window lounge.',
     prompt: '[Part 4 · Câu 2/3] Ứng viên cần mang theo giấy tờ gì khi làm thủ tục ở Quầy B?',
-    options: ['Thẻ tín dụng ngân hàng đứng tên công ty', 'Hóa đơn cước xe taxi đi từ nhà tới công ty', 'Giấy tờ tùy thân có ảnh (ID)', 'Phiếu bảo hành thiết bị máy tính xách tay'],
+    options: ['Thẻ tín dụng công ty', 'Hóa đơn cước xe taxi đi từ nhà tới công ty', 'Giấy tờ tùy thân có ảnh (ID)', 'Phiếu bảo hành thiết bị máy tính xách tay'],
     correctIndex: 2, explanation: '`with your photo ID`.', skillId: 'toeic.part4.detail', trapType: 'detail-scan',
   },
   {
     id: 'mt1-p4-3', part: 4, audioGroupId: 'mt1-g4',
     audioText: 'Attention applicants attending today’s engineering interviews. Check in at Desk B in the main lobby with your photo ID. While waiting, feel free to pick up a company benefits pamphlet and water bottle near the window lounge.',
     prompt: '[Part 4 · Câu 3/3] Ứng viên có thể lấy gì miễn phí tại khu vực chờ cạnh cửa sổ?',
-    options: ['Thẻ gửi xe theo tháng tại hầm bãi đỗ tòa nhà', 'Suất bữa trưa miễn phí từ khu vực căng-tin chung', 'Áo khoác đồng phục dành cho nhân viên kỹ sư mới', 'Tờ gấp phúc lợi và chai nước'],
+    options: ['Thẻ gửi xe hầm tòa nhà', 'Suất bữa trưa miễn phí từ khu vực căng-tin chung', 'Áo khoác đồng phục dành cho nhân viên kỹ sư mới', 'Tờ gấp phúc lợi và chai nước'],
     correctIndex: 3, explanation: '`pick up a company benefits pamphlet and water bottle`.', skillId: 'toeic.part4.detail', trapType: 'detail-scan',
   },
   // P5 (6q)
@@ -358,37 +358,37 @@ const MT2_QUESTIONS: ToeicMiniTestQuestion[] = [
   {
     id: 'mt2-p2-1', part: 2, audioText: 'How much did we save by switching to annual cloud billing?',
     prompt: '[Part 2 · 3 đáp án] Nghe "How much did we save by switching to annual cloud billing?":',
-    options: ['Yes, that switch happens every March.', 'Roughly fifteen percent total.', 'At the downtown central bank branch.'],
+    options: ['Yes, it flips every March.', 'Roughly fifteen percent total.', 'At the downtown central bank branch.'],
     correctIndex: 1, explanation: '`How much` hỏi số tiền/tỷ lệ tiết kiệm -> `Roughly fifteen percent`.', skillId: 'toeic.part2.how-much', trapType: 'wh-type-mismatch',
   },
   {
     id: 'mt2-p2-2', part: 2, audioText: 'Where can visitors park during Saturday’s garage repaving?',
     prompt: '[Part 2 · 3 đáp án] Nghe "Where can visitors park during Saturday’s garage repaving?":',
-    options: ['Only between eight in the morning and noon.', 'Yes, I saw the paving crew outside.', 'The Central Plaza lot nearby.'],
+    options: ['From eight until noon.', 'Yes, I saw the paving crew outside.', 'The Central Plaza lot nearby.'],
     correctIndex: 2, explanation: '`Where` -> `Central Plaza lot nearby`.', skillId: 'toeic.part2.where', trapType: 'wh-type-mismatch',
   },
   {
     id: 'mt2-p2-3', part: 2, audioText: 'Didn’t Finance already reimburse your hotel receipts?',
     prompt: '[Part 2 · 3 đáp án] Nghe "Didn’t Finance already reimburse your hotel receipts?":',
-    options: ['Please keep the paper receipt inside your suitcase.', 'The deposit posts Friday.', 'Three nights booked right near Airport Terminal 1.'],
+    options: ['Keep the receipt inside.', 'The deposit posts Friday.', 'Three nights booked right near Airport Terminal 1.'],
     correctIndex: 1, explanation: 'Câu hỏi phủ định về thanh toán -> cập nhật lịch tiền về thứ Sáu.', skillId: 'toeic.part2.negative-q', trapType: 'word-repeat',
   },
   {
     id: 'mt2-p2-4', part: 2, audioText: 'You ordered extra fragile stickers for the ceramic bowls, right?',
     prompt: '[Part 2 · 3 đáp án] Nghe "You ordered extra fragile stickers for the ceramic bowls, right?":',
-    options: ['The large dining bowls are made of dark blue glass.', 'Five rolls just arrived at Desk A.', 'Yes, please stick around here with us until five.'],
+    options: ['These bowls are blue glass.', 'Five rolls just arrived at Desk A.', 'Yes, please stick around here with us until five.'],
     correctIndex: 1, explanation: 'Tag question xác nhận đặt hàng -> báo đã giao 5 cuộn ở quầy vận chuyển.', skillId: 'toeic.part2.tag-question', trapType: 'homonym-stick',
   },
   {
     id: 'mt2-p2-5', part: 2, audioText: 'Could you share the link to next week’s seminar handout?',
     prompt: '[Part 2 · 3 đáp án] Nghe "Could you share the link to next week’s seminar handout?":',
-    options: ['No, I did not hand the printed draft in yesterday.', 'Nearly twenty-four wooden chairs arranged in total.', 'Sure, I’ll post it in team chat.'],
+    options: ['No, I kept the draft.', 'Nearly twenty-four wooden chairs arranged in total.', 'Sure, I’ll post it in team chat.'],
     correctIndex: 2, explanation: 'Lời nhờ vả -> đồng ý gửi ngay vào chat nhóm.', skillId: 'toeic.part2.request', trapType: 'phrasal-trap-hand-in',
   },
   {
     id: 'mt2-p2-6', part: 2, audioText: 'Let’s double-check the late-payment fee clause before signing.',
     prompt: '[Part 2 · 3 đáp án] Nghe "Let’s double-check the late-payment fee clause before signing.":',
-    options: ['Good idea, let’s check Section 4.', 'I signed up earlier for a local gym membership.', 'By express overnight courier service yesterday.'],
+    options: ['Good idea, let’s check Section 4.', 'I joined a local gym earlier.', 'By express overnight courier service yesterday.'],
     correctIndex: 0, explanation: 'Câu đề xuất (`Let’s...`) -> đồng ý kèm chi tiết `Section 4`.', skillId: 'toeic.part2.suggestion', trapType: 'word-repeat-sign',
   },
   // P3 (1 group x 3q)
@@ -396,21 +396,21 @@ const MT2_QUESTIONS: ToeicMiniTestQuestion[] = [
     id: 'mt2-p3-1', part: 3, audioGroupId: 'mt2-g3',
     audioText: 'Man: Ms. Vo, the customs office cleared our textile shipment early this morning. Woman: Wonderful news! Do we have space in the east warehouse to store all forty pallets? Man: Half fits in East Bay, and drivers can distribute the rest directly to retail stores this afternoon.',
     prompt: '[Part 3 · Câu 1/3] Lô hàng dệt may vừa hoàn thành thủ tục gì sáng nay?',
-    options: ['Đóng gói lại tem nhãn hàng hóa dễ vỡ', 'Bán thanh lý trực tiếp tại hội chợ xuân', 'Đã được thông quan hải quan', 'Hoàn trả lô lỗi về cho nhà cung cấp cũ'],
+    options: ['Đóng gói lại tem nhãn', 'Bán thanh lý trực tiếp tại hội chợ xuân', 'Đã được thông quan hải quan', 'Hoàn trả lô lỗi về cho nhà cung cấp cũ'],
     correctIndex: 2, explanation: '`customs office cleared our textile shipment early this morning`.', skillId: 'toeic.part3.detail', trapType: 'vocab-customs',
   },
   {
     id: 'mt2-p3-2', part: 3, audioGroupId: 'mt2-g3',
     audioText: 'Man: Ms. Vo, the customs office cleared our textile shipment early this morning. Woman: Wonderful news! Do we have space in the east warehouse to store all forty pallets? Man: Half fits in East Bay, and drivers can distribute the rest directly to retail stores this afternoon.',
     prompt: '[Part 3 · Câu 2/3] Cô Võ băn khoăn điều gì về 40 kiện pallet hàng?',
-    options: ['Các tài xế đã có đủ bằng lái xe nâng hàng chưa', 'Kho phía Đông còn đủ chỗ chứa không', 'Hóa đơn thuế có bị ghi sai số lượng hàng không', 'Trời mưa bão có làm ướt lớp bao bì giấy không'],
+    options: ['Tài xế đủ bằng lái chưa', 'Kho phía Đông còn đủ chỗ chứa không', 'Hóa đơn thuế có bị ghi sai số lượng hàng không', 'Trời mưa bão có làm ướt lớp bao bì giấy không'],
     correctIndex: 1, explanation: '`Do we have space in the east warehouse to store all forty pallets?`', skillId: 'toeic.part3.concern', trapType: 'question-focus',
   },
   {
     id: 'mt2-p3-3', part: 3, audioGroupId: 'mt2-g3',
     audioText: 'Man: Ms. Vo, the customs office cleared our textile shipment early this morning. Woman: Wonderful news! Do we have space in the east warehouse to store all forty pallets? Man: Half fits in East Bay, and drivers can distribute the rest directly to retail stores this afternoon.',
     prompt: '[Part 3 · Câu 3/3] Một nửa số hàng còn lại sẽ được xử lý thế nào chiều nay?',
-    options: ['Thuê thêm kho lạnh bên ngoài để lưu trữ tạm', 'Giữ nguyên kiện hàng trên tàu biển thêm 2 ngày', 'Gửi trả bớt phần hàng dư cho nhà sản xuất gốc', 'Giao thẳng tới các cửa hàng bán lẻ'],
+    options: ['Thuê thêm kho lạnh tạm thời', 'Giữ nguyên kiện hàng trên tàu biển thêm 2 ngày', 'Gửi trả bớt phần hàng dư cho nhà sản xuất gốc', 'Giao thẳng tới các cửa hàng bán lẻ'],
     correctIndex: 3, explanation: '`drivers can distribute the rest directly to retail stores this afternoon`.', skillId: 'toeic.part3.plan', trapType: 'detail-split',
   },
   // P4 (1 group x 3q)
@@ -418,7 +418,7 @@ const MT2_QUESTIONS: ToeicMiniTestQuestion[] = [
     id: 'mt2-p4-1', part: 4, audioGroupId: 'mt2-g4',
     audioText: 'Welcome to NorthBridge Financial’s quarterly webcast. Today we review how lower fuel expenses improved net profit by twelve percent, even though overseas shipping delays briefly disrupted our spring rollout. Please submit audience questions in the chat window.',
     prompt: '[Part 4 · Câu 1/3] Đây là loại sự kiện gì?',
-    options: ['Lớp học lập trình ứng dụng Web nội bộ công ty', 'Cuộc họp bảo trì hệ thống nhà máy điện mới', 'Webcast báo cáo tài chính quý', 'Lễ tổng kết trao cúp giải thể thao công ty'],
+    options: ['Lớp lập trình Web nội bộ', 'Cuộc họp bảo trì hệ thống nhà máy điện mới', 'Webcast báo cáo tài chính quý', 'Lễ tổng kết trao cúp giải thể thao công ty'],
     correctIndex: 2, explanation: '`NorthBridge Financial’s quarterly webcast`.', skillId: 'toeic.part4.context', trapType: 'topic-scan',
   },
   {
@@ -448,27 +448,27 @@ const CP_B1_QUESTIONS: ToeicMiniTestQuestion[] = [
   {
     id: 'cp1-p1-1', part: 1, audioText: 'A woman is typing on a laptop while looking at some documents.',
     prompt: '[Part 1 · 1/3] Chọn câu khớp nhất:',
-    options: ['Cô ấy đang sửa máy in văn phòng kẹt giấy.', 'Cô ấy đang rời khỏi khu vực sảnh tòa nhà.', 'Cô ấy đang gõ laptop và xem vài tài liệu.', 'Cô ấy đang tắt nguồn máy chiếu phòng họp.'],
+    options: ['Cô ấy đang sửa máy in kẹt.', 'Cô ấy đang rời khỏi khu vực sảnh tòa nhà.', 'Cô ấy đang gõ laptop và xem vài tài liệu.', 'Cô ấy đang tắt nguồn máy chiếu phòng họp.'],
     correctIndex: 2, explanation: '`typing on a laptop while looking at some documents`.', skillId: 'toeic.part1.action', trapType: 'verb-tense',
   },
   {
     id: 'cp1-p1-2', part: 1, audioText: 'Several chairs are arranged neatly around an oval conference table.',
     prompt: '[Part 1 · 2/3] Chọn câu khớp trạng thái:',
-    options: ['Nhân viên kho đang khiêng nhiều bàn ra ngoài.', 'Khung cửa sổ đang được đội thợ sơn sửa lại.', 'Tài liệu họp đang nằm rải rác trên sàn gạch.', 'Ghế xếp ngay ngắn quanh bàn họp bầu dục.'],
+    options: ['Nhân viên đang khiêng bàn.', 'Khung cửa sổ đang được đội thợ sơn sửa lại.', 'Tài liệu họp đang nằm rải rác trên sàn gạch.', 'Ghế xếp ngay ngắn quanh bàn họp bầu dục.'],
     correctIndex: 3, explanation: '`arranged neatly around an oval conference table`.', skillId: 'toeic.part1.state-passive', trapType: 'being-vs-state',
   },
   {
     id: 'cp1-p1-3', part: 1, audioText: 'A delivery worker is loading cardboard boxes onto a parked truck.',
     prompt: '[Part 1 · 3/3] Chọn câu mô tả đúng:',
-    options: ['Chiếc xe tải lớn đang chạy nhanh trên đường cao tốc.', 'Người giao hàng đang chất thùng lên xe tải đỗ.', 'Các thùng hàng nặng đang bị dỡ xuống mặt vỉa hè.', 'Kho hàng trung tâm đang đóng cửa để bảo trì điện.'],
+    options: ['Xe tải lớn chạy ngoài đường.', 'Người giao hàng đang chất thùng lên xe tải đỗ.', 'Các thùng hàng nặng đang bị dỡ xuống mặt vỉa hè.', 'Kho hàng trung tâm đang đóng cửa để bảo trì điện.'],
     correctIndex: 1, explanation: '`loading cardboard boxes onto a parked truck`.', skillId: 'toeic.part1.action', trapType: 'opposite-preposition',
   },
   // P2 (9q, STRICTLY 3 OPTIONS!)
-  { id: 'cp1-p2-1', part: 2, audioText: 'When will the annual budget audit conclude?', prompt: '[Part 2 · 3 đáp án] Nghe "When will the annual budget audit conclude?":', options: ['By next Friday evening.', 'Yes, the external auditor just arrived.', 'Inside Accounting Office Room 501.'], correctIndex: 0, explanation: '`When` -> `By next Friday evening`.', skillId: 'toeic.part2.when', trapType: 'wh-type-mismatch' },
-  { id: 'cp1-p2-2', part: 2, audioText: 'Who is responsible for updating the client portal?', prompt: '[Part 2 · 3 đáp án] Nghe "Who is responsible for updating the client portal?":', options: ['Yes, I logged into my portal yesterday.', 'Our two summer IT interns.', 'At nine-thirty AM right before lunch.'], correctIndex: 1, explanation: '`Who` -> chỉ người phụ trách `Our two summer IT interns`.', skillId: 'toeic.part2.who', trapType: 'yes-no-on-wh' },
-  { id: 'cp1-p2-3', part: 2, audioText: 'Where should I place the newly signed supply agreements?', prompt: '[Part 2 · 3 đáp án] Nghe "Where should I place the newly signed supply agreements?":', options: ['In Ms. Lin’s locked cabinet.', 'They finally agreed on a ten percent discount.', 'Yes, please sign along the bottom dotted line.'], correctIndex: 0, explanation: '`Where` -> vị trí cụ thể `In Ms. Lin’s locked cabinet`.', skillId: 'toeic.part2.where', trapType: 'word-repeat' },
-  { id: 'cp1-p2-4', part: 2, audioText: 'Would you prefer express courier or standard parcel delivery?', prompt: '[Part 2 · 3 đáp án] Nghe "Would you prefer express courier or standard parcel delivery?":', options: ['Standard is fine—no rush.', 'Yes, the shipment was delivered this morning.', 'About two kilograms of color brochures.'], correctIndex: 0, explanation: 'Câu hỏi lựa chọn `A or B` -> chọn vế `Standard is fine`.', skillId: 'toeic.part2.choice', trapType: 'yes-no-on-choice' },
-  { id: 'cp1-p2-5', part: 2, audioText: 'Why did Dr. Sato postpone Thursday’s keynote demonstration?', prompt: '[Part 2 · 3 đáp án] Nghe "Why did Dr. Sato postpone Thursday’s keynote demonstration?":', options: ['In Main Auditorium B with four hundred seats.', 'Her Osaka flight was delayed.', 'Yes, we schedule one every Thursday morning.'], correctIndex: 1, explanation: 'Nêu lý do trực tiếp chuyến bay trễ.', skillId: 'toeic.part2.why', trapType: 'no-because-reason' },
+  { id: 'cp1-p2-1', part: 2, audioText: 'When will the annual budget audit conclude?', prompt: '[Part 2 · 3 đáp án] Nghe "When will the annual budget audit conclude?":', options: ['By next Friday evening.', 'Yes, an auditor just came.', 'Inside Accounting Office Room 501.'], correctIndex: 0, explanation: '`When` -> `By next Friday evening`.', skillId: 'toeic.part2.when', trapType: 'wh-type-mismatch' },
+  { id: 'cp1-p2-2', part: 2, audioText: 'Who is responsible for updating the client portal?', prompt: '[Part 2 · 3 đáp án] Nghe "Who is responsible for updating the client portal?":', options: ['Yes, I logged in yesterday.', 'Our two summer IT interns.', 'At nine-thirty AM right before lunch.'], correctIndex: 1, explanation: '`Who` -> chỉ người phụ trách `Our two summer IT interns`.', skillId: 'toeic.part2.who', trapType: 'yes-no-on-wh' },
+  { id: 'cp1-p2-3', part: 2, audioText: 'Where should I place the newly signed supply agreements?', prompt: '[Part 2 · 3 đáp án] Nghe "Where should I place the newly signed supply agreements?":', options: ['In Ms. Lin’s locked cabinet.', 'They agreed on a discount.', 'Yes, please sign along the bottom dotted line.'], correctIndex: 0, explanation: '`Where` -> vị trí cụ thể `In Ms. Lin’s locked cabinet`.', skillId: 'toeic.part2.where', trapType: 'word-repeat' },
+  { id: 'cp1-p2-4', part: 2, audioText: 'Would you prefer express courier or standard parcel delivery?', prompt: '[Part 2 · 3 đáp án] Nghe "Would you prefer express courier or standard parcel delivery?":', options: ['Standard is fine—no rush.', 'Yes, it came this morning.', 'About two kilograms of color brochures.'], correctIndex: 0, explanation: 'Câu hỏi lựa chọn `A or B` -> chọn vế `Standard is fine`.', skillId: 'toeic.part2.choice', trapType: 'yes-no-on-choice' },
+  { id: 'cp1-p2-5', part: 2, audioText: 'Why did Dr. Sato postpone Thursday’s keynote demonstration?', prompt: '[Part 2 · 3 đáp án] Nghe "Why did Dr. Sato postpone Thursday’s keynote demonstration?":', options: ['In Main Hall B upstairs.', 'Her Osaka flight was delayed.', 'Yes, we schedule one every Thursday morning.'], correctIndex: 1, explanation: 'Nêu lý do trực tiếp chuyến bay trễ.', skillId: 'toeic.part2.why', trapType: 'no-because-reason' },
   { id: 'cp1-p2-6', part: 2, audioText: 'Isn’t the complimentary hotel breakfast included in our rate?', prompt: '[Part 2 · 3 đáp án] Nghe "Isn’t the complimentary hotel breakfast included in our rate?":', options: ['Yes, just show your room key.', 'At eight o’clock on last Sunday morning.', 'The head chef always wore a tall white coat.'], correctIndex: 0, explanation: 'Câu hỏi phủ định xác nhận -> `Yes, just show your room key`.', skillId: 'toeic.part2.negative-q', trapType: 'neg-q-polarity' },
   { id: 'cp1-p2-7', part: 2, audioText: 'How long has the west wing elevator been out of order?', prompt: '[Part 2 · 3 đáp án] Nghe "How long has the west wing elevator been out of order?":', options: ['Since yesterday morning.', 'Please take the side stairs to the left.', 'Yes, I already ordered spare repair parts.'], correctIndex: 0, explanation: '`How long` -> `Since yesterday morning`.', skillId: 'toeic.part2.how-long', trapType: 'homonym-order' },
   { id: 'cp1-p2-8', part: 2, audioText: 'Could you verify whether the invoice totals match the estimate?', prompt: '[Part 2 · 3 đáp án] Nghe "Could you verify whether the invoice totals match the estimate?":', options: ['Safety matches are kept inside the kitchen.', 'Sure, I’ll check both files.', 'Next Tuesday morning at three o’clock sharp.'], correctIndex: 1, explanation: 'Nhờ vả -> đồng ý thực hiện ngay.', skillId: 'toeic.part2.request', trapType: 'homonym-match' },

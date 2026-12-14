@@ -196,6 +196,27 @@ export async function saveLocalData(data: ScholarData): Promise<boolean> {
   return res.ok;
 }
 
+export async function restoreLegacyIdbSnapshot(snapshot: ScholarData | null): Promise<boolean> {
+  const db = await openIDB();
+  if (!db) return true;
+  return new Promise<boolean>((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      if (snapshot === null) {
+        store.delete(IDB_KEY);
+      } else {
+        store.put(snapshot, IDB_KEY);
+      }
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
 export function validateSupabaseUrl(url: string): string | null {
   try {
     const trimmed = url.trim().replace(/\/+$/, '');

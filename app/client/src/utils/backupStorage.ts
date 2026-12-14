@@ -1,5 +1,5 @@
 import { ScholarData, normalizeGeminiModelId } from '../types';
-import { LS_KEY, saveLocalDataStrict } from './storage';
+import { LS_KEY, loadFromIndexedDB, restoreLegacyIdbSnapshot, saveLocalDataStrict } from './storage';
 import { createSeedData } from '../data/seedData';
 import { commitGenerationSnapshot, setRestoreInProgress } from '../storage/bootstrap';
 import type { CoreDomainStoreName, QuarantineRecord } from '../storage/contracts';
@@ -13,13 +13,14 @@ import { GPA_UPDATED_EVENT } from './plannerToolsStorage';
 import {
   ACTIVE_THREAD_ID_KEY,
   CHAT_THREADS_KEY,
-  loadChatThreads,
-  saveChatThreads,
+  hydrateChatThreadsFromIDB,
+  saveChatThreadsDurable,
 } from './chatStorage';
 import {
   OverlayMap,
   TUTOR_OVERLAY_STORAGE_KEY,
-  replaceTutorOverlaySnapshot,
+  hydrateTutorOverlayFromIDB,
+  replaceTutorOverlaySnapshotDurable,
 } from './tutorOverlayStore';
 
 export const LAST_BACKUP_AT_KEY = 'scholaros_last_backup_at_v1';
@@ -115,6 +116,11 @@ export interface ScholarOSBackupFile {
 }
 
 const HEAVY_MEDIA_THRESHOLD_BYTES = 50_000;
+const FULL_MEDIA_THRESHOLD_BYTES = 256;
+
+export function computeBackupStorageChecksum(storageMap: Record<string, unknown>): string {
+  return sha256Sync(JSON.stringify(storageMap));
+}
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -231,7 +237,8 @@ function offloadHeavyDataUrls<T>(
   nowIso: string,
   manifest: BackupMediaManifestEntry[] = [],
   capturedPayloads?: Record<string, BackupMediaPayloadEntry>,
-  depth = 0
+  depth = 0,
+  thresholdBytes = HEAVY_MEDIA_THRESHOLD_BYTES
 ): T {
   if (depth > 25 || value === null || value === undefined) return value;
   if (typeof value === 'string') {
@@ -240,7 +247,7 @@ function offloadHeavyDataUrls<T>(
       const payload = value.slice(match[0].length);
       const isBase64 = /;base64,/i.test(match[0]);
       const sizeBytes = isBase64 ? Math.floor((payload.length * 3) / 4) : payload.length;
-      if (sizeBytes > HEAVY_MEDIA_THRESHOLD_BYTES) {
+      if (sizeBytes > thresholdBytes) {
         const mediaId = `med_bkp_${String(manifest.length + 1).padStart(3, '0')}`;
         const mimeType = match[1].toLowerCase();
         const sha256 = sha256Sync(value);
@@ -267,13 +274,13 @@ function offloadHeavyDataUrls<T>(
   }
   if (Array.isArray(value)) {
     return value.map((item) =>
-      offloadHeavyDataUrls(item, nowIso, manifest, capturedPayloads, depth + 1)
+      offloadHeavyDataUrls(item, nowIso, manifest, capturedPayloads, depth + 1, thresholdBytes)
     ) as unknown as T;
   }
   if (typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = offloadHeavyDataUrls(v, nowIso, manifest, capturedPayloads, depth + 1);
+      out[k] = offloadHeavyDataUrls(v, nowIso, manifest, capturedPayloads, depth + 1, thresholdBytes);
     }
     return out as T;
   }
@@ -441,11 +448,7 @@ export function getLastBackupAt(): string | null {
   }
 }
 
-export function buildScholarOSBackupPayload(
-  liveData?: ScholarData,
-  options?: { mode?: BackupMode }
-): ScholarOSBackupFile {
-  const mode: BackupMode = options?.mode === 'full' ? 'full' : 'quick';
+function collectLocalStorageBackupMap(liveData?: ScholarData): Record<string, unknown> {
   const storageMap: Record<string, unknown> = {};
 
   if (typeof window !== 'undefined') {
@@ -468,7 +471,13 @@ export function buildScholarOSBackupPayload(
     storageMap[LS_KEY] = stripSensitiveKeys(liveData);
   }
 
-  // Final defense-in-depth scrub pass across the entire payload & handle heavy base64 (>50KB)
+  return storageMap;
+}
+
+function assembleScholarOSBackupPayload(
+  storageMap: Record<string, unknown>,
+  mode: BackupMode
+): ScholarOSBackupFile {
   const exportedAt = new Date().toISOString();
   const mediaManifest: BackupMediaManifestEntry[] = [];
   const mediaPayloads: Record<string, BackupMediaPayloadEntry> | undefined =
@@ -477,7 +486,9 @@ export function buildScholarOSBackupPayload(
     stripSensitiveKeys(storageMap),
     exportedAt,
     mediaManifest,
-    mediaPayloads
+    mediaPayloads,
+    0,
+    mode === 'full' ? FULL_MEDIA_THRESHOLD_BYTES : HEAVY_MEDIA_THRESHOLD_BYTES
   );
   const summary = computeSummaryFromStorage(sanitizedStorage);
   const omittedMediaCount = mode === 'quick' ? mediaManifest.length : 0;
@@ -499,10 +510,31 @@ export function buildScholarOSBackupPayload(
   };
 }
 
+export function buildScholarOSBackupPayload(
+  liveData?: ScholarData,
+  options?: { mode?: BackupMode }
+): ScholarOSBackupFile {
+  const mode: BackupMode = options?.mode === 'full' ? 'full' : 'quick';
+  const storageMap = collectLocalStorageBackupMap(liveData);
+  return assembleScholarOSBackupPayload(storageMap, mode);
+}
+
 export async function buildFullScholarOSBackupPayloadAsync(
   liveData?: ScholarData
 ): Promise<ScholarOSBackupFile> {
-  const payload = buildScholarOSBackupPayload(liveData, { mode: 'full' });
+  const storageMap = collectLocalStorageBackupMap(liveData);
+  const [idbThreads, idbOverlay] = await Promise.all([
+    hydrateChatThreadsFromIDB(),
+    hydrateTutorOverlayFromIDB(),
+  ]);
+  if (idbThreads && idbThreads.length > 0) {
+    storageMap[CHAT_THREADS_KEY] = stripSensitiveKeys(idbThreads);
+  }
+  if (idbOverlay && Object.keys(idbOverlay).length > 0) {
+    storageMap[TUTOR_OVERLAY_STORAGE_KEY] = stripSensitiveKeys(idbOverlay);
+  }
+
+  const payload = assembleScholarOSBackupPayload(storageMap, 'full');
   if (payload.mediaPayloads) {
     for (const [mediaId, entry] of Object.entries(payload.mediaPayloads)) {
       const digest =
@@ -634,6 +666,26 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
         valid: false,
         error: 'Tệp sao lưu không chứa khóa dữ liệu học tập nào của ScholarOS.',
       };
+    }
+
+    const hasUnexpectedKeys = Object.keys(rawStorage).some((k) => !ALLOWED_RESTORE_KEY_SET.has(k));
+    const hasIntegrityChecksum =
+      typeof obj.integrityChecksum === 'string' && obj.integrityChecksum.trim().length > 0;
+    if (obj.schemaVersion === 3 && !hasIntegrityChecksum) {
+      return {
+        valid: false,
+        error: 'Tệp sao lưu thiếu mã kiểm tra checksum toàn vẹn (integrityChecksum).',
+      };
+    }
+    if (hasIntegrityChecksum) {
+      const expectedChecksum = (obj.integrityChecksum as string).trim();
+      const computedChecksum = sha256Sync(JSON.stringify(filteredStorage));
+      if (hasUnexpectedKeys || computedChecksum !== expectedChecksum) {
+        return {
+          valid: false,
+          error: 'Lỗi kiểm tra checksum dữ liệu (integrityChecksum): tệp sao lưu đã bị sửa hoặc hỏng.',
+        };
+      }
     }
 
     const rawMediaPayloads =
@@ -870,12 +922,40 @@ export async function restoreScholarOSBackup(
       }
 
       const preRestoreSnapshot = captureLocalStorageSnapshot();
+      const preRestoreLegacyIdb = await loadFromIndexedDB();
+      const preRestoreChatThreads = await hydrateChatThreadsFromIDB();
+      const preRestoreOverlay = await hydrateTutorOverlayFromIDB();
+
+      const rollbackAll = async (): Promise<void> => {
+        rollbackLocalStorageSnapshot(preRestoreSnapshot);
+        await restoreLegacyIdbSnapshot(preRestoreLegacyIdb);
+        if (preRestoreChatThreads && preRestoreChatThreads.length > 0) {
+          await saveChatThreadsDurable(preRestoreChatThreads);
+        }
+        if (preRestoreOverlay && Object.keys(preRestoreOverlay).length > 0) {
+          await replaceTutorOverlaySnapshotDurable(preRestoreOverlay);
+        }
+      };
+
+      const coreRecords: Array<{ store: CoreDomainStoreName; key: string; value: unknown }> = [
+        { store: 'profile', key: LS_KEY, value: nextScholarData },
+      ];
+      for (const [key, val] of Object.entries(storageMap)) {
+        if (key === LS_KEY || !ALLOWED_RESTORE_KEY_SET.has(key)) continue;
+        coreRecords.push({
+          store: mapStorageKeyToDomainStore(key),
+          key,
+          value: stripSensitiveKeys(val),
+        });
+      }
 
       if (typeof window !== 'undefined') {
         const writeFailures: string[] = [];
         for (const [key, val] of Object.entries(storageMap)) {
           if (!ALLOWED_RESTORE_KEY_SET.has(key)) continue;
-          if (key === LS_KEY) continue; // Written via saveLocalDataStrict below
+          if (key === LS_KEY || key === CHAT_THREADS_KEY || key === TUTOR_OVERLAY_STORAGE_KEY) {
+            continue; // LS_KEY written via saveLocalDataStrict; chat/overlay written durably to IDB + compacted LS after commit
+          }
           try {
             const serialized =
               key === ACTIVE_THREAD_ID_KEY && typeof val === 'string'
@@ -893,7 +973,7 @@ export async function restoreScholarOSBackup(
         }
 
         if (writeFailures.length > 0) {
-          rollbackLocalStorageSnapshot(preRestoreSnapshot);
+          await rollbackAll();
           throw new Error(
             `Không thể ghi đầy đủ dữ liệu khôi phục (${writeFailures.length} khóa bị lỗi/đầy bộ nhớ). Đã hoàn tác về trạng thái cũ để tránh mất dữ liệu.`
           );
@@ -902,7 +982,7 @@ export async function restoreScholarOSBackup(
 
       const saveRes = await saveLocalDataStrict(nextScholarData);
       if (!saveRes.ok) {
-        rollbackLocalStorageSnapshot(preRestoreSnapshot);
+        await rollbackAll();
         throw new Error(
           saveRes.error ||
             'Bộ nhớ trình duyệt bị đầy hoặc bị chặn khi khôi phục hồ sơ chính. Đã hoàn tác về trạng thái cũ.'
@@ -917,7 +997,7 @@ export async function restoreScholarOSBackup(
             throw new Error('localStorage read-back mismatch');
           }
         } catch {
-          rollbackLocalStorageSnapshot(preRestoreSnapshot);
+          await rollbackAll();
           throw new Error(
             'Xác thực đọc lại hồ sơ chính sau khôi phục thất bại. Đã hoàn tác về trạng thái cũ.'
           );
@@ -925,25 +1005,13 @@ export async function restoreScholarOSBackup(
       }
       restoredKeys.push(LS_KEY);
 
-      const coreRecords: Array<{ store: CoreDomainStoreName; key: string; value: unknown }> = [
-        { store: 'profile', key: LS_KEY, value: nextScholarData },
-      ];
-      for (const [key, val] of Object.entries(storageMap)) {
-        if (key === LS_KEY || !ALLOWED_RESTORE_KEY_SET.has(key)) continue;
-        coreRecords.push({
-          store: mapStorageKeyToDomainStore(key),
-          key,
-          value: stripSensitiveKeys(val),
-        });
-      }
-
       try {
         await commitGenerationSnapshot({
           records: coreRecords,
           quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
         });
       } catch (err) {
-        rollbackLocalStorageSnapshot(preRestoreSnapshot);
+        await rollbackAll();
         throw new Error(
           err instanceof Error
             ? `Không thể hoàn tất giao dịch khôi phục nguyên tử: ${err.message}. Đã hoàn tác về trạng thái cũ.`
@@ -952,15 +1020,20 @@ export async function restoreScholarOSBackup(
       }
 
       if (storageMap[TUTOR_OVERLAY_STORAGE_KEY] && typeof storageMap[TUTOR_OVERLAY_STORAGE_KEY] === 'object') {
-        replaceTutorOverlaySnapshot(
+        await replaceTutorOverlaySnapshotDurable(
           stripSensitiveKeys(storageMap[TUTOR_OVERLAY_STORAGE_KEY]) as OverlayMap
         );
+        restoredKeys.push(TUTOR_OVERLAY_STORAGE_KEY);
       }
-      if (storageMap[CHAT_THREADS_KEY]) {
-        saveChatThreads(loadChatThreads());
+      if (Array.isArray(storageMap[CHAT_THREADS_KEY])) {
+        await saveChatThreadsDurable(
+          stripSensitiveKeys(storageMap[CHAT_THREADS_KEY]) as Parameters<typeof saveChatThreadsDurable>[0]
+        );
+        restoredKeys.push(CHAT_THREADS_KEY);
       }
     } else if (validation.formatKind === 'legacy_scholar_data' && validation.legacyData) {
       const preRestoreSnapshot = captureLocalStorageSnapshot();
+      const preRestoreLegacyIdb = await loadFromIndexedDB();
       const seed = createSeedData();
       const merged = mergeRestoredScholarData(validation.legacyData, currentData);
       const sanitized = sanitizeScholarData(merged, seed);
@@ -970,12 +1043,14 @@ export async function restoreScholarOSBackup(
       const saveRes = await saveLocalDataStrict(nextScholarData);
       if (!saveRes.ok) {
         rollbackLocalStorageSnapshot(preRestoreSnapshot);
+        await restoreLegacyIdbSnapshot(preRestoreLegacyIdb);
         throw new Error(
           saveRes.error ||
             'Không thể lưu hồ sơ khi khôi phục tệp sao lưu cũ. Đã hoàn tác về trạng thái cũ.'
         );
       }
       restoredKeys.push(LS_KEY);
+
       try {
         await commitGenerationSnapshot({
           records: [{ store: 'profile', key: LS_KEY, value: nextScholarData }],
@@ -983,6 +1058,7 @@ export async function restoreScholarOSBackup(
         });
       } catch (err) {
         rollbackLocalStorageSnapshot(preRestoreSnapshot);
+        await restoreLegacyIdbSnapshot(preRestoreLegacyIdb);
         throw new Error(
           err instanceof Error
             ? `Không thể hoàn tất giao dịch khôi phục nguyên tử: ${err.message}`

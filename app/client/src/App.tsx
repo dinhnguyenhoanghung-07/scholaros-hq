@@ -4842,6 +4842,15 @@ export default function App() {
               subjects={subjects}
               completedCurriculumIds={completedCurriculumIds}
               onNavigate={handleNavigateTab}
+              onOpenSubjectLesson={(subjectId, lessonId) => {
+                setSubjectLessonTarget({
+                  subjectId,
+                  lessonId,
+                  subTab: 'lessons',
+                  requestKey: Date.now(),
+                });
+                handleNavigateTab('subjects');
+              }}
               onStartQuickFocus={() => {
                 resumeAudioContext();
                 setPomodoro((prev) =>

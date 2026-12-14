@@ -154,6 +154,7 @@ export interface QuestionBankAuditConfig {
   maxFourOptShare?: number;
   maxThreeOptShare?: number;
   maxLongestAdvantagePp?: number;
+  maxShortestAdvantagePp?: number;
   checkDuplicatesWithinBank?: boolean;
 }
 
@@ -169,8 +170,12 @@ export interface QuestionBankAuditReport {
   uniquelyLongestCount: number;
   uniquelyLongestEligible: number;
   uniquelyLongestRate: number;
+  uniquelyShortestCount: number;
+  uniquelyShortestEligible: number;
+  uniquelyShortestRate: number;
   randomBaselineRate: number;
   longestAdvantagePp: number;
+  shortestAdvantagePp: number;
   hardcodedLetterLeakIds: string[];
   invalidPart2Ids: string[];
   duplicatePromptGroups: Array<{ prompt: string; ids: string[] }>;
@@ -185,6 +190,7 @@ export function analyzeQuestionBankIntegrity(
   const maxFourOptShare = config.maxFourOptShare ?? 0.35;
   const maxThreeOptShare = config.maxThreeOptShare ?? 0.42;
   const maxLongestAdvantagePp = config.maxLongestAdvantagePp ?? 15;
+  const maxShortestAdvantagePp = config.maxShortestAdvantagePp ?? 15;
   const checkDuplicatesWithinBank = config.checkDuplicatesWithinBank ?? true;
 
   const distribution4: [number, number, number, number] = [0, 0, 0, 0];
@@ -193,6 +199,7 @@ export function analyzeQuestionBankIntegrity(
   let threeOptCount = 0;
 
   let uniquelyLongestCount = 0;
+  let uniquelyShortestCount = 0;
   let uniquelyLongestEligible = 0;
   let weightedBaselineSum = 0;
 
@@ -219,11 +226,16 @@ export function analyzeQuestionBankIntegrity(
       uniquelyLongestEligible += 1;
       weightedBaselineSum += 1 / q.options.length;
       const correctLen = q.options[correctIdx].text.trim().length;
-      const maxDistractorLen = Math.max(
-        ...q.options.filter((_, idx) => idx !== correctIdx).map((o) => o.text.trim().length)
-      );
+      const distractorLens = q.options
+        .filter((_, idx) => idx !== correctIdx)
+        .map((o) => o.text.trim().length);
+      const maxDistractorLen = Math.max(...distractorLens);
+      const minDistractorLen = Math.min(...distractorLens);
       if (correctLen > maxDistractorLen) {
         uniquelyLongestCount += 1;
+      }
+      if (correctLen < minDistractorLen) {
+        uniquelyShortestCount += 1;
       }
     }
 
@@ -254,10 +266,15 @@ export function analyzeQuestionBankIntegrity(
   const maxShare3 = threeOptCount > 0 ? Math.max(...distribution3) / threeOptCount : 0;
   const uniquelyLongestRate =
     uniquelyLongestEligible > 0 ? uniquelyLongestCount / uniquelyLongestEligible : 0;
+  const uniquelyShortestRate =
+    uniquelyLongestEligible > 0 ? uniquelyShortestCount / uniquelyLongestEligible : 0;
   const randomBaselineRate =
     uniquelyLongestEligible > 0 ? weightedBaselineSum / uniquelyLongestEligible : 0.25;
   const longestAdvantagePp = Number(
     ((uniquelyLongestRate - randomBaselineRate) * 100).toFixed(2)
+  );
+  const shortestAdvantagePp = Number(
+    ((uniquelyShortestRate - randomBaselineRate) * 100).toFixed(2)
   );
 
   const duplicatePromptGroups: Array<{ prompt: string; ids: string[] }> = [];
@@ -281,6 +298,11 @@ export function analyzeQuestionBankIntegrity(
   if (uniquelyLongestEligible >= 8 && longestAdvantagePp > maxLongestAdvantagePp) {
     violations.push(
       `Uniquely-longest option bias ${(uniquelyLongestRate * 100).toFixed(1)}% (+${longestAdvantagePp.toFixed(1)}pp > +${maxLongestAdvantagePp}pp baseline)`
+    );
+  }
+  if (uniquelyLongestEligible >= 8 && shortestAdvantagePp > maxShortestAdvantagePp) {
+    violations.push(
+      `Uniquely-shortest option bias ${(uniquelyShortestRate * 100).toFixed(1)}% (+${shortestAdvantagePp.toFixed(1)}pp > +${maxShortestAdvantagePp}pp baseline)`
     );
   }
   if (hardcodedLetterLeakIds.length > 0) {
@@ -311,8 +333,12 @@ export function analyzeQuestionBankIntegrity(
     uniquelyLongestCount,
     uniquelyLongestEligible,
     uniquelyLongestRate,
+    uniquelyShortestCount,
+    uniquelyShortestEligible: uniquelyLongestEligible,
+    uniquelyShortestRate,
     randomBaselineRate,
     longestAdvantagePp,
+    shortestAdvantagePp,
     hardcodedLetterLeakIds,
     invalidPart2Ids,
     duplicatePromptGroups,

@@ -99,6 +99,8 @@ import {
   normalizeLegacyQuestion,
   shuffleAssessmentQuestion,
 } from '../utils/assessmentCore';
+import { JUDGE_SUITE_HASHES } from '../data/judgeSuiteHashes.generated';
+import { isStrictVerifiedCompilerAc } from '../utils/judgeVerification';
 import {
   askAITutor,
   CodeCapabilities,
@@ -2190,27 +2192,22 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
         if (
           withTests &&
           activeCodeExercise.sourceKind === 'exercise' &&
-          res.status === 'AC' &&
-          typeof res.passed === 'number' &&
-          typeof res.total === 'number' &&
-          res.total > 0 &&
-          res.passed === res.total
+          isStrictVerifiedCompilerAc({
+            problemId: activeCodeExercise.id,
+            result: res,
+            expectedHashMap: JUDGE_SUITE_HASHES,
+          })
         ) {
           markLessonExercisePassed(activeCodeExercise.lessonId, activeCodeExercise.id);
-          const isSimulated = /ai|mock|simulat/i.test(
-            `${res.engine || ''} ${res.engineLabel || ''}`
+          const usedHint =
+            (revealedHintTiers[activeCodeExercise.id] || 0) > 0 ||
+            Boolean(expandedHints[activeCodeExercise.id]);
+          const viewedSol = Boolean(expandedSolutions[activeCodeExercise.id]);
+          recordV3Mastery(
+            activeCodeExercise.lessonId,
+            activeCodeExercise.id,
+            viewedSol ? 'solution' : usedHint ? 'hint' : 'independent'
           );
-          if (res.verified !== false && !isSimulated) {
-            const usedHint =
-              (revealedHintTiers[activeCodeExercise.id] || 0) > 0 ||
-              Boolean(expandedHints[activeCodeExercise.id]);
-            const viewedSol = Boolean(expandedSolutions[activeCodeExercise.id]);
-            recordV3Mastery(
-              activeCodeExercise.lessonId,
-              activeCodeExercise.id,
-              viewedSol ? 'solution' : usedHint ? 'hint' : 'independent'
-            );
-          }
         } else if (activeCodeExercise.sourceKind === 'example' && res.status === 'AC') {
           markLessonMilestone(activeCodeExercise.lessonId, 'examplesDone');
         }

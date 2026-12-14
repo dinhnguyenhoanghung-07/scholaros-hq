@@ -149,7 +149,7 @@ console.log('\n[audit:questions] Question Integrity Report:');
 for (const r of reports) {
   const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
   console.log(
-    `  - ${r.datasetName}: total=${r.total} | 4-opt=[${r.distribution4.join('/')}] (max ${pct(r.maxShare4)}) | 3-opt=[${r.distribution3.join('/')}] (max ${pct(r.maxShare3)}) | longest=${r.uniquelyLongestCount}/${r.uniquelyLongestEligible} (${pct(r.uniquelyLongestRate)}, +${r.longestAdvantagePp}pp) | leaks=${r.hardcodedLetterLeakIds.length} | badP2=${r.invalidPart2Ids.length} | dups=${r.duplicatePromptGroups.length} => ${r.pass ? 'PASS' : 'FAIL'}`
+    `  - ${r.datasetName}: total=${r.total} | 4-opt=[${r.distribution4.join('/')}] (max ${pct(r.maxShare4)}) | 3-opt=[${r.distribution3.join('/')}] (max ${pct(r.maxShare3)}) | longest=${r.uniquelyLongestCount}/${r.uniquelyLongestEligible} (${pct(r.uniquelyLongestRate)}, ${r.longestAdvantagePp >= 0 ? '+' : ''}${r.longestAdvantagePp}pp) | shortest=${r.uniquelyShortestCount}/${r.uniquelyShortestEligible} (${pct(r.uniquelyShortestRate)}, ${r.shortestAdvantagePp >= 0 ? '+' : ''}${r.shortestAdvantagePp}pp) | leaks=${r.hardcodedLetterLeakIds.length} | badP2=${r.invalidPart2Ids.length} | dups=${r.duplicatePromptGroups.length} => ${r.pass ? 'PASS' : 'FAIL'}`
   );
   if (!r.pass) {
     for (const v of r.violations) {

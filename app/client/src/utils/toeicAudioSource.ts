@@ -73,3 +73,47 @@ export function formatIibcMaskedOptionLabel(
   }
   return `${letter}. ${optionText}`;
 }
+
+export function formatIibcMaskedPrompt(
+  part: number,
+  iibcMaskActive: boolean,
+  submitted: boolean,
+  prompt: string
+): string {
+  if (iibcMaskActive && !submitted && part === 2) {
+    return '(Part 2 IIBC: Nghe câu hỏi và 3 đáp án A / B / C qua Audio trước khi nộp bài)';
+  }
+  return prompt;
+}
+
+export function buildIibcExamAudioScript(params: {
+  part: number;
+  prompt?: string;
+  options?: readonly string[];
+  script?: string;
+}): string {
+  const baseScript = (params.script || '').trim();
+  const options = Array.isArray(params.options) ? params.options : [];
+  if (params.part !== 1 && params.part !== 2) {
+    return baseScript || (params.prompt || '').trim();
+  }
+
+  const hasSpokenOptions = /\(A\)/i.test(baseScript) && /\(B\)/i.test(baseScript);
+  if (hasSpokenOptions && baseScript) {
+    return baseScript;
+  }
+
+  const letters = ['A', 'B', 'C', 'D'];
+  const optionsNarration = options
+    .slice(0, params.part === 2 ? 3 : 4)
+    .map((opt, idx) => `${letters[idx]}. ${opt.trim()}`)
+    .filter(Boolean)
+    .join('. ');
+
+  if (params.part === 2) {
+    const questionText = baseScript || (params.prompt || '').trim();
+    return [questionText, optionsNarration].filter(Boolean).join('. ');
+  }
+
+  return optionsNarration || baseScript;
+}

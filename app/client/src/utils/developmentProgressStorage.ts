@@ -309,8 +309,11 @@ export function recordHolisticTransferCheck(
 }
 
 function hasPracticed(entry?: DevelopmentLessonProgressEntry): boolean {
-  return Boolean(entry?.quizTotal && (entry.quizBestScore ?? 0) / entry.quizTotal >= 0.6 &&
-    (entry.challenge?.completedDayIds.length ?? 0) >= 5);
+  return Boolean(
+    entry?.quizTotal &&
+      (entry.quizBestScore ?? 0) / entry.quizTotal >= 0.8 &&
+      countDistinctHolisticChallengeDays(entry.challenge) >= 5
+  );
 }
 
 export function canTakeTransferCheck(
@@ -369,13 +372,15 @@ export function computeHolisticLessonLevel(
   entry: DevelopmentLessonProgressEntry | undefined,
   todayKey: string = getVietnamDateKey()
 ): HolisticProgressLevel {
-  const check = entry?.transferCheck;
-  if (check?.passedAt && check.totalCount > 0 && check.correctCount / check.totalCount >= 0.8 &&
-      canTakeTransferCheck(entry, todayKey) &&
-      canTakeTransferCheck(entry, getVietnamDateKey(new Date(check.passedAt)))) {
+  const honest = computeHolisticHonestMastery(stepsDone, entry, todayKey);
+  if (honest.state === 'applied_d7') {
     return 'applied';
   }
-  if (hasPracticed(entry)) return 'practiced';
-  if (entry?.quizTotal && (!stepsDone || (stepsDone[0] && stepsDone[1]))) return 'learned';
+  if (hasPracticed(entry)) {
+    return 'practiced';
+  }
+  if (honest.quizPassed && (!stepsDone || (stepsDone[0] && stepsDone[1]))) {
+    return 'learned';
+  }
   return 'not_started';
 }

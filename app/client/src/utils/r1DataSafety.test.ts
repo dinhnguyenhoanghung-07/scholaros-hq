@@ -20,6 +20,7 @@ import {
   BACKUP_STORAGE_KEYS,
   buildFullScholarOSBackupPayloadAsync,
   buildScholarOSBackupPayload,
+  computeBackupStorageChecksum,
   resolveMediaRefUrl,
   restoreScholarOSBackup,
   validateBackupFile,
@@ -166,6 +167,7 @@ test('P0-02: restoreScholarOSBackup rolls back all keys on QuotaExceededError an
 
       const backupPayload = buildScholarOSBackupPayload(incomingProfile);
       backupPayload.storage['scholaros_subjects_v1'] = [{ id: 'new-subj', name: 'New Subject' }];
+      backupPayload.integrityChecksum = computeBackupStorageChecksum(backupPayload.storage);
       const validation = validateBackupFile(JSON.stringify(backupPayload));
       assert.equal(validation.valid, true);
 
@@ -192,6 +194,7 @@ test('P0-02: restoreScholarOSBackup rolls back all keys on QuotaExceededError an
     backupPayload.storage['scholaros_toeic_test_draft_toeic-mt-b1-01_v3'] = {
       answers: { q1: 'B' },
     };
+    backupPayload.integrityChecksum = computeBackupStorageChecksum(backupPayload.storage);
     const validation = validateBackupFile(JSON.stringify(backupPayload));
     assert.equal(validation.valid, true);
 

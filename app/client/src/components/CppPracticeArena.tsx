@@ -41,6 +41,8 @@ import {
 } from '../data/cppPracticeArenaData';
 import { CodeRunResponse, CodeVerdict, MistakeItem } from '../types';
 import { getScholarAuthHeaders, resolveAiUrl, runCodeRemote } from '../services/aiClient';
+import { JUDGE_SUITE_HASHES } from '../data/judgeSuiteHashes.generated';
+import { isStrictVerifiedCompilerAc } from '../utils/judgeVerification';
 import { InlineMathText, MarkdownRenderer } from './MarkdownRenderer';
 import {
   isTypingSoundEnabled,
@@ -772,15 +774,12 @@ export const CppPracticeArena: React.FC<CppPracticeArenaProps> = ({
           typeof res.passed === 'number'
             ? Math.max(0, Math.min(totalTests, res.passed))
             : 0;
-        const isSimulatedEngine = /ai|mock|simulat/i.test(
-          `${res.engine || ''} ${res.engineLabel || ''}`
-        );
-        const isVerifiedCompilerAc =
-          res.verified !== false &&
-          !isSimulatedEngine &&
-          res.status === 'AC' &&
-          totalTests > 0 &&
-          passedTests === totalTests;
+        const isOfficialSuite = Boolean(JUDGE_SUITE_HASHES[activeProblem.id]);
+        const isVerifiedCompilerAc = isStrictVerifiedCompilerAc({
+          problemId: isOfficialSuite ? activeProblem.id : undefined,
+          result: res,
+          expectedHashMap: isOfficialSuite ? JUDGE_SUITE_HASHES : undefined,
+        });
         const isFullAc = isVerifiedCompilerAc;
         const inContestNow = Boolean(activeContestRef.current && arenaMode === 'contest');
 

@@ -133,6 +133,7 @@ interface TodayHubProps {
   subjects?: SubjectItem[];
   completedCurriculumIds?: string[];
   onNavigate: (tab: ActiveTab) => void;
+  onOpenSubjectLesson?: (subjectId: string, lessonId: string) => void;
   onStartQuickFocus?: () => void;
   onOpenExams?: () => void;
   onOpenNote: (noteId: string) => void;
@@ -169,6 +170,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
   subjects: subjectsProp,
   completedCurriculumIds: completedCurriculumIdsProp,
   onNavigate,
+  onOpenSubjectLesson,
   onStartQuickFocus,
   onOpenExams,
   onOpenNote,
@@ -780,9 +782,9 @@ export const TodayHub: React.FC<TodayHubProps> = ({
     : undefined;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+    <div className="max-w-6xl mx-auto px-4 sm:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6">
       {/* 1. Slim 1-Row Greeting + Tiện ích Dropdown */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E6E2DA] dark:border-[#2D2B28]">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 sm:pb-4 border-b border-[#E6E2DA] dark:border-[#2D2B28]">
         <div className="min-w-0 flex-1">
           <p className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
             {formatVietnameseDate()}
@@ -911,9 +913,9 @@ export const TodayHub: React.FC<TodayHubProps> = ({
       {/* 2. Resume Hero Card (Y = 80–260px above the fold) */}
       <section
         aria-label="Tiếp tục học hôm nay"
-        className="rounded-2xl border border-[#E2DDD4] dark:border-[#2E2C28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-[0_2px_10px_rgba(28,25,23,0.03)]"
+        className="rounded-2xl border border-[#E2DDD4] dark:border-[#2E2C28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-5 shadow-[0_2px_10px_rgba(28,25,23,0.03)]"
       >
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="min-w-0 flex-1 space-y-1 sm:space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#6B655E] dark:text-[#9B958C]">
             <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
               <Sparkles className="w-3.5 h-3.5" />
@@ -925,7 +927,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
               </span>
             )}
           </div>
-          <h2 className="text-xl sm:text-2xl font-editorial font-semibold tracking-tight text-[#1C1917] dark:text-[#F2EFE9] leading-snug line-clamp-2">
+          <h2 className="text-lg sm:text-2xl font-editorial font-semibold tracking-tight text-[#1C1917] dark:text-[#F2EFE9] leading-snug line-clamp-2">
             {resumeTarget.title}
           </h2>
           <p className="text-[13px] text-stone-600 dark:text-stone-300 line-clamp-1">
@@ -938,7 +940,11 @@ export const TodayHub: React.FC<TodayHubProps> = ({
             type="button"
             onClick={() => {
               playSoftTap();
-              onNavigate(resumeTarget.targetTab);
+              if (resumeTarget.subjectId && resumeTarget.lessonId && onOpenSubjectLesson) {
+                onOpenSubjectLesson(resumeTarget.subjectId, resumeTarget.lessonId);
+              } else {
+                onNavigate(resumeTarget.targetTab);
+              }
             }}
             className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
           >

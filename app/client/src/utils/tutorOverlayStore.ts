@@ -176,11 +176,8 @@ function stripHeavyMediaForLocalStorage(map: OverlayMap, dropMediaMessages = fal
   return compact;
 }
 
-function persistCache(next: OverlayMap): void {
+function persistLocalStorageOnly(next: OverlayMap): void {
   if (typeof window === 'undefined') return;
-  // Always persist complete history (including images/videos/music & pasted screenshots) to IndexedDB
-  void writeOverlayToIDB(next);
-
   try {
     const compactWithMediaMeta = stripHeavyMediaForLocalStorage(next, false);
     window.localStorage.setItem(TUTOR_OVERLAY_STORAGE_KEY, JSON.stringify(compactWithMediaMeta));
@@ -194,6 +191,13 @@ function persistCache(next: OverlayMap): void {
       // IndexedDB still retains full conversation history even if 5MB localStorage is full
     }
   }
+}
+
+function persistCache(next: OverlayMap): void {
+  if (typeof window === 'undefined') return;
+  // Always persist complete history (including images/videos/music & pasted screenshots) to IndexedDB
+  void writeOverlayToIDB(next);
+  persistLocalStorageOnly(next);
 }
 
 function emitOverlayChanged(detail?: TutorOverlayChangedDetail): void {
@@ -270,6 +274,17 @@ export function replaceTutorOverlaySnapshot(nextMap: OverlayMap): OverlayMap {
   const safeMap = nextMap && typeof nextMap === 'object' && !Array.isArray(nextMap) ? nextMap : {};
   memoryCache = safeMap;
   persistCache(safeMap);
+  emitOverlayChanged({ persisted: false });
+  return safeMap;
+}
+
+export async function replaceTutorOverlaySnapshotDurable(nextMap: OverlayMap): Promise<OverlayMap> {
+  const safeMap = nextMap && typeof nextMap === 'object' && !Array.isArray(nextMap) ? nextMap : {};
+  memoryCache = safeMap;
+  if (typeof window !== 'undefined') {
+    await writeOverlayToIDB(safeMap);
+    persistLocalStorageOnly(safeMap);
+  }
   emitOverlayChanged({ persisted: false });
   return safeMap;
 }

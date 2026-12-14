@@ -70,20 +70,19 @@ export function rehydratePomodoroDraft(
     return {
       ...draft,
       elapsedSeconds: draft.elapsedSeconds + deltaSec,
-      activeStudySeconds: draft.activeStudySeconds + deltaSec,
+      activeStudySeconds: draft.activeStudySeconds,
       savedAtMs: nowMs,
     };
   }
 
   const consumed = Math.min(Math.max(0, draft.secondsLeft), deltaSec);
   const nextSecondsLeft = Math.max(0, draft.secondsLeft - deltaSec);
-  const nextActiveAdd = draft.phase === 'focus' ? consumed : 0;
 
   return {
     ...draft,
     secondsLeft: nextSecondsLeft,
     elapsedSeconds: draft.elapsedSeconds + consumed,
-    activeStudySeconds: draft.activeStudySeconds + nextActiveAdd,
+    activeStudySeconds: draft.activeStudySeconds,
     isRunning: nextSecondsLeft > 0,
     savedAtMs: nowMs,
   };

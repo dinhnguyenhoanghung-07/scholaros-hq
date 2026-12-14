@@ -63,7 +63,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         id: 'tb1-p1-02-q1',
         prompt: 'Chi tiết nào đúng với đoạn mô tả vừa nghe?',
         options: [
-          'Nhân viên đang khiêng hàng loạt ghế vào phòng.',
+          'Nhân viên đang khiêng ghế vào phòng.',
           'Các chiếc ghế đang được đặt chồng lên góc tường.',
           'Máy chiếu trong phòng đang phát bài thuyết trình.',
           'Ghế xếp ngay ngắn quanh bàn họp hình bầu dục.',
@@ -90,7 +90,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         prompt: 'Người lao động đang thực hiện thao tác gì?',
         options: [
           'Đang chất thùng các-tông lên xe tải đang đỗ.',
-          'Đang lái xe tải chở hàng rời khỏi cổng nhà kho.',
+          'Đang lái xe tải rời cổng nhà kho.',
           'Đang quét dọn sạch mặt đường ngay trước cửa kho.',
           'Đang kiểm đếm giấy tờ xuất kho trên chiếc xe nâng.',
         ],
@@ -115,7 +115,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         id: 'tb1-p1-04-q1',
         prompt: 'Tình huống nào đang diễn ra?',
         options: [
-          'Khách hàng đang xếp hàng thanh toán hóa đơn ở quầy.',
+          'Khách đang xếp hàng trả hóa đơn ở quầy.',
           'Nhân viên phục vụ đang lau chùi sạch bàn ăn còn trống.',
           'Phục vụ đang rót nước vào ly cho khách ngồi bàn.',
           'Đầu bếp nhà hàng đang bày món ăn nóng lên đĩa sứ.',
@@ -141,7 +141,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         id: 'tb1-p1-05-q1',
         prompt: 'Vị trí màn hình lớn nằm ở đâu?',
         options: [
-          'Được đặt thẳng trên mặt bàn làm việc bằng kính.',
+          'Đặt ngay trên mặt bàn làm việc.',
           'Nằm tựa gọn dưới sàn nhà ngay bên cửa ra vào.',
           'Đặt bên trong chiếc tủ kính trưng bày sát tường.',
           'Được gắn phía trên quầy lễ tân bằng gỗ sẫm.',
@@ -195,7 +195,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         id: 'tb1-p2-01-q1',
         prompt: 'Nghe: "When will the new printer arrive?" — Chọn phản hồi đúng (3 đáp án A/B/C):',
         options: [
-          'Yes, it arrived at reception yesterday.',
+          'Yes, it arrived yesterday.',
           'Next to the main hallway beside Room 2.',
           'The supplier has not confirmed yet.',
         ],
@@ -221,7 +221,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         prompt: 'Nghe: "Who is leading the marketing orientation this afternoon?" — Chọn A/B/C:',
         options: [
           'Someone from the HR office.',
-          'At three o’clock inside Room B.',
+          'At three inside Room B.',
           'Yes, the session was informative.',
         ],
         correctIndex: 0,
@@ -245,7 +245,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         id: 'tb1-p2-03-q1',
         prompt: 'Nghe: "Where should I store these extra paper cartons?" — Chọn A/B/C:',
         options: [
-          'Only twenty clean sheets are remaining.',
+          'Only twenty sheets are left.',
           'Ask the supply clerk down the hall.',
           'The campus bookstore closes tonight at eight.',
         ],
@@ -270,7 +270,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         id: 'tb1-p2-04-q1',
         prompt: 'Nghe: "Would you prefer to meet on Tuesday morning or Thursday afternoon?" — Chọn A/B/C:',
         options: [
-          'Yes, let’s schedule an extra team meeting.',
+          'Yes, let’s meet soon.',
           'It lasted nearly forty minutes this morning.',
           'Friday works best for me.',
         ],
@@ -296,7 +296,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         prompt: 'Nghe: "How long does the airport shuttle ride usually take?" — Chọn A/B/C:',
         options: [
           'About twenty-five minutes.',
-          'From Terminal 1 Gate C near departures.',
+          'From Terminal 1 Gate C.',
           'Every half hour during busy weekdays.',
         ],
         correctIndex: 0,
@@ -320,7 +320,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         id: 'tb1-p2-06-q1',
         prompt: 'Nghe: "Did you receive the updated invoice from our vendor?" — Chọn A/B/C:',
         options: [
-          'Please put it directly onto my calendar.',
+          'Put it on my calendar.',
           'Not yet, let me check my inbox.',
           'Because the office color printer jammed.',
         ],
@@ -345,7 +345,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         id: 'tb1-p2-07-q1',
         prompt: 'Nghe: "Isn’t the regional conference taking place in Danang this year?" — Chọn A/B/C:',
         options: [
-          'I prefer taking the early morning train.',
+          'I take the early train.',
           'No, they moved it to Nha Trang.',
           'Roughly three hundred registered delegates.',
         ],
@@ -370,7 +370,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         id: 'tb1-p2-08-q1',
         prompt: 'Nghe: "Why was Friday’s safety inspection postponed until next month?" — Chọn A/B/C:',
         options: [
-          'Yes, please inspect the emergency exits.',
+          'Yes, check the side exits.',
           'Every first Friday of the new quarter.',
           'Our lead inspector is out on leave.',
         ],
@@ -396,7 +396,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         prompt: 'Nghe: "We still have enough folders for the seminar, don’t we?" — Chọn A/B/C:',
         options: [
           'Order two more boxes just in case.',
-          'Fold all the papers neatly along the line.',
+          'Fold papers along the line.',
           'Yes, the opening keynote speaker was brilliant.',
         ],
         correctIndex: 0,
@@ -420,7 +420,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         id: 'tb1-p2-10-q1',
         prompt: 'Nghe: "Would you like me to print extra handouts for the guests?" — Chọn A/B/C:',
         options: [
-          'The updated guest list is still on my desk.',
+          'The guest list is on my desk.',
           'Thanks, twenty copies are enough.',
           'No, the office color printer is bright blue.',
         ],
@@ -470,7 +470,7 @@ export const TOEIC_B1_LISTENING_SETS: ToeicListeningB1Set[] = [
         id: 'tb1-p2-12-q1',
         prompt: 'Nghe: "How much do we charge for expedited overnight shipping?" — Chọn A/B/C:',
         options: [
-          'Yes, we only accept payment by credit card.',
+          'Yes, credit card only.',
           'Please drop them at the post office yesterday.',
           'It depends—please check our rate chart.',
         ],

@@ -144,13 +144,13 @@ test('W25: Durable Pomodoro & Quiz runtime drafts rehydrate elapsed clocks and s
   const after120s = rehydratePomodoroDraft(runningPomodoro, t0 + 120_000);
   assert.equal(after120s.secondsLeft, 480);
   assert.equal(after120s.elapsedSeconds, 1020);
-  assert.equal(after120s.activeStudySeconds, 1020);
+  assert.equal(after120s.activeStudySeconds, 900);
   assert.equal(after120s.isRunning, true);
 
   const afterExpiry = rehydratePomodoroDraft(runningPomodoro, t0 + 900_000);
   assert.equal(afterExpiry.secondsLeft, 0);
   assert.equal(afterExpiry.elapsedSeconds, 1500);
-  assert.equal(afterExpiry.activeStudySeconds, 1500);
+  assert.equal(afterExpiry.activeStudySeconds, 900);
   assert.equal(afterExpiry.isRunning, false);
 
   const flowRehydrated = rehydratePomodoroDraft(
@@ -158,7 +158,7 @@ test('W25: Durable Pomodoro & Quiz runtime drafts rehydrate elapsed clocks and s
     t0 + 45_000
   );
   assert.equal(flowRehydrated.elapsedSeconds, 345);
-  assert.equal(flowRehydrated.activeStudySeconds, 345);
+  assert.equal(flowRehydrated.activeStudySeconds, 300);
 
   const quizDraft = {
     quizSnapshot: {
