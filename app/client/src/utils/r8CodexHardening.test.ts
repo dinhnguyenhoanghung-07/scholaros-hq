@@ -22,6 +22,7 @@ import {
   validateBackupFile,
 } from './backupStorage';
 import { CHAT_THREADS_KEY } from './chatStorage';
+import { makeValidTestPngDataUrl } from './testPngFixture';
 import {
   computeHolisticHonestMastery,
   computeHolisticLessonLevel,
@@ -297,7 +298,7 @@ test('R8 P0-01: Failed/aborted IDB writes or read errors propagate and roll back
 });
 
 test('R8 P1-11: Rejects string schemaVersion "3" bypass and full backups with missing mediaPayloads', async () => {
-  const samplePng = `data:image/png;base64,${'A'.repeat(2048)}`;
+  const samplePng = makeValidTestPngDataUrl(1500, 'r8-media');
   const profile = createSeedData();
   profile.notes = [
     {

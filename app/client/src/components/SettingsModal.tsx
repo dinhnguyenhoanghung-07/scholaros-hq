@@ -93,6 +93,7 @@ import {
   restoreScholarOSBackup,
   validateBackupFile,
 } from '../utils/backupStorage';
+import { getBootState } from '../storage/bootstrap';
 
 interface SettingsModalProps {
   open: boolean;
@@ -151,6 +152,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     validation: BackupValidationResult;
   } | null>(null);
   const [restoreBusy, setRestoreBusy] = useState(false);
+  const [recoveryRequired, setRecoveryRequired] = useState<boolean>(
+    () => getBootState() === 'recovery'
+  );
   const [copiedSql, setCopiedSql] = useState(false);
   const [confirmCleanSlate, setConfirmCleanSlate] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -310,7 +314,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleConfirmRestoreBackup = async () => {
-    if (!pendingRestore || restoreBusy) return;
+    if (!pendingRestore || restoreBusy || recoveryRequired) return;
+    if (getBootState() === 'recovery') {
+      setRecoveryRequired(true);
+      setSyncMessage({
+        type: 'err',
+        text: 'Phát hiện nhật ký phục hồi chưa giải quyết. Vui lòng tải lại trang để hoàn tất phục hồi trước khi thử khôi phục mới.',
+      });
+      return;
+    }
     setRestoreBusy(true);
     setSyncMessage(null);
     try {
@@ -326,9 +338,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         text: `${displayCompanion} đã khôi phục hồ sơ thành công cho ${userLower} (giữ nguyên Gemini API Key & mã PIN trên máy) ✨`,
       });
     } catch (err) {
+      const errText =
+        err instanceof Error ? err.message : 'Không thể khôi phục hồ sơ từ tệp sao lưu.';
+      if (
+        getBootState() === 'recovery' ||
+        /nhật ký phục hồi|tải lại trang để hoàn tất phục hồi|pending_restore/i.test(errText)
+      ) {
+        setRecoveryRequired(true);
+      }
       setSyncMessage({
         type: 'err',
-        text: err instanceof Error ? err.message : 'Không thể khôi phục hồ sơ từ tệp sao lưu.',
+        text: errText,
       });
     } finally {
       setRestoreBusy(false);
@@ -1751,9 +1771,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       >
                         Hủy
                       </button>
+                      {recoveryRequired && (
+                        <button
+                          type="button"
+                          onClick={() => window.location.reload()}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-medium hover:bg-amber-700 cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Tải lại trang để hoàn tất phục hồi</span>
+                        </button>
+                      )}
                       <button
                         type="button"
-                        disabled={restoreBusy}
+                        disabled={restoreBusy || recoveryRequired}
                         onClick={() => void handleConfirmRestoreBackup()}
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
                       >

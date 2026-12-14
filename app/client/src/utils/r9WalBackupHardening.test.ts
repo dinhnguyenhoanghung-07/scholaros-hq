@@ -20,6 +20,7 @@ import {
 } from './backupStorage';
 import { CHAT_THREADS_KEY, loadChatThreads } from './chatStorage';
 import { LS_KEY } from './storage';
+import { makeValidTestPngDataUrl } from './testPngFixture';
 
 interface MockEnvCfg {
   failLegacyRead?: boolean;
@@ -384,7 +385,7 @@ test('R9 P0-02 & P1-11: Full export throws on IDB read errors; validation blocks
     );
   });
 
-  const samplePng = `data:image/png;base64,${'A'.repeat(2048)}`;
+  const samplePng = makeValidTestPngDataUrl(1500, 'r9-media');
   const profile = createSeedData();
   profile.notes = [
     {

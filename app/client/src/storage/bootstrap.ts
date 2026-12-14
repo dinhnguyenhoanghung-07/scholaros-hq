@@ -7,7 +7,10 @@ import {
   StorageDriver,
 } from './contracts';
 import { IndexedDbStorageDriver, MemoryStorageDriver } from './drivers';
-import { recoverPendingRestoreIfNeeded } from './restoreJournal';
+import {
+  recoverPendingRestoreIfNeeded,
+  withBootRecoveryExclusiveLock,
+} from './restoreJournal';
 
 let activeDriver: StorageDriver | null = null;
 let bootState: BootState = typeof window === 'undefined' ? 'ready' : 'cold';
@@ -17,6 +20,8 @@ let restoreInProgress = false;
 let migrationInProgress = false;
 let broadcast: BroadcastChannel | null = null;
 let lastBootError: string | null = null;
+let usingInjectedTestDriver = false;
+let bootInFlight: Promise<BootInitResult> | null = null;
 
 function createDriver(): StorageDriver {
   if (typeof window !== 'undefined' && 'indexedDB' in window) {
@@ -34,6 +39,11 @@ export function getActiveDriver(): StorageDriver {
 
 export function setActiveDriverForTests(driver: StorageDriver | null): void {
   activeDriver = driver;
+  usingInjectedTestDriver = driver !== null;
+}
+
+export function isInjectedTestDriver(): boolean {
+  return usingInjectedTestDriver;
 }
 
 export function getBootState(): BootState {
@@ -44,10 +54,24 @@ export function getGenerationState(): { activeGeneration: string; activeRevision
   return { activeGeneration, activeRevision };
 }
 
+export function syncGenerationState(meta: GenerationMeta): void {
+  activeGeneration = meta.activeGeneration;
+  activeRevision = meta.revision;
+}
+
+export function markRecoveryRequired(reason: string): void {
+  bootState = 'recovery';
+  lastBootError = reason;
+}
+
 export function canPersist(): boolean {
   if (typeof window === 'undefined') return true;
   if (restoreInProgress || migrationInProgress) return false;
-  return bootState === 'ready' || bootState === 'degraded';
+  if (bootState === 'ready') return true;
+  if (bootState === 'degraded') {
+    return usingInjectedTestDriver || !('indexedDB' in window);
+  }
+  return false;
 }
 
 export function setRestoreInProgress(active: boolean): void {
@@ -89,76 +113,88 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
   if (bootState === 'ready') {
     return { status: 'ready', activeGeneration, activeRevision };
   }
+  if (bootInFlight) {
+    return bootInFlight;
+  }
   bootState = 'booting';
   lastBootError = null;
 
-  try {
-    if (typeof window !== 'undefined' && 'BroadcastChannel' in window && !broadcast) {
-      broadcast = new BroadcastChannel('scholaros_core_sync');
-      broadcast.onmessage = (event) => {
-        const msg = event.data as
-          | { type?: string; activeGeneration?: string; revision?: number }
-          | undefined;
-        if (
-          msg?.type === 'GENERATION_CHANGED' &&
-          typeof msg.activeGeneration === 'string' &&
-          typeof msg.revision === 'number' &&
-          msg.activeGeneration !== activeGeneration
-        ) {
-          activeGeneration = msg.activeGeneration;
-          activeRevision = msg.revision;
-          window.dispatchEvent(new CustomEvent('scholaros:core-generation-changed', { detail: msg }));
+  bootInFlight = (async (): Promise<BootInitResult> => {
+    try {
+      if (typeof window !== 'undefined' && 'BroadcastChannel' in window && !broadcast) {
+        broadcast = new BroadcastChannel('scholaros_core_sync');
+        broadcast.onmessage = (event) => {
+          const msg = event.data as
+            | { type?: string; activeGeneration?: string; revision?: number }
+            | undefined;
+          if (
+            msg?.type === 'GENERATION_CHANGED' &&
+            typeof msg.activeGeneration === 'string' &&
+            typeof msg.revision === 'number' &&
+            msg.activeGeneration !== activeGeneration
+          ) {
+            activeGeneration = msg.activeGeneration;
+            activeRevision = msg.revision;
+            window.dispatchEvent(new CustomEvent('scholaros:core-generation-changed', { detail: msg }));
+          }
+        };
+      }
+
+      return await withBootRecoveryExclusiveLock(async (hasWebLock) => {
+        const driver = getActiveDriver();
+        const existingMeta = await driver.get<GenerationMeta>('meta', 'generations');
+        const preBootMeta: GenerationMeta = existingMeta || {
+          id: 'generations',
+          activeGeneration: 'G0',
+          revision: 0,
+          updatedAt: new Date().toISOString(),
+          schemaVersion: STORAGE_SCHEMA_VERSION,
+        };
+
+        const journalRecovery = await recoverPendingRestoreIfNeeded(driver, preBootMeta, {
+          hasWebLock,
+        });
+        if (journalRecovery.error) {
+          lastBootError = journalRecovery.error;
+          bootState = 'recovery';
+          return {
+            status: 'recovery',
+            activeGeneration: preBootMeta.activeGeneration,
+            activeRevision: preBootMeta.revision,
+            error: journalRecovery.error,
+          };
         }
-      };
-    }
 
-    const driver = getActiveDriver();
-    let existingMeta = await driver.get<GenerationMeta>('meta', 'generations');
-    const preBootMeta: GenerationMeta = existingMeta || {
-      id: 'generations',
-      activeGeneration: 'G0',
-      revision: 0,
-      updatedAt: new Date().toISOString(),
-      schemaVersion: STORAGE_SCHEMA_VERSION,
-    };
+        if (existingMeta) {
+          activeGeneration = existingMeta.activeGeneration;
+          activeRevision = existingMeta.revision;
+        } else {
+          const initMeta: GenerationMeta = {
+            id: 'generations',
+            activeGeneration: 'G1',
+            revision: 1,
+            updatedAt: new Date().toISOString(),
+            schemaVersion: STORAGE_SCHEMA_VERSION,
+          };
+          await driver.put('meta', 'generations', initMeta);
+          activeGeneration = initMeta.activeGeneration;
+          activeRevision = initMeta.revision;
+        }
 
-    const journalRecovery = await recoverPendingRestoreIfNeeded(driver, preBootMeta);
-    if (journalRecovery.error) {
-      lastBootError = journalRecovery.error;
+        bootState = driver.kind === 'indexeddb' ? 'ready' : 'degraded';
+        return { status: bootState, activeGeneration, activeRevision };
+      });
+    } catch (err) {
+      lastBootError = err instanceof Error ? err.message : 'Lỗi khởi tạo bộ nhớ ScholarOSCore.';
+      // Fail closed into recovery mode whenever journal status, cross-tab lock, or durable driver fails
       bootState = 'recovery';
-      return {
-        status: 'recovery',
-        activeGeneration: preBootMeta.activeGeneration,
-        activeRevision: preBootMeta.revision,
-        error: journalRecovery.error,
-      };
+      return { status: 'recovery', activeGeneration, activeRevision, error: lastBootError };
+    } finally {
+      bootInFlight = null;
     }
+  })();
 
-    if (existingMeta) {
-      activeGeneration = existingMeta.activeGeneration;
-      activeRevision = existingMeta.revision;
-    } else {
-      const initMeta: GenerationMeta = {
-        id: 'generations',
-        activeGeneration: 'G1',
-        revision: 1,
-        updatedAt: new Date().toISOString(),
-        schemaVersion: STORAGE_SCHEMA_VERSION,
-      };
-      await driver.put('meta', 'generations', initMeta);
-      activeGeneration = initMeta.activeGeneration;
-      activeRevision = initMeta.revision;
-    }
-
-    bootState = driver.kind === 'indexeddb' ? 'ready' : 'degraded';
-    return { status: bootState, activeGeneration, activeRevision };
-  } catch (err) {
-    lastBootError = err instanceof Error ? err.message : 'Lỗi khởi tạo bộ nhớ ScholarOSCore.';
-    // Degrade gracefully to MemoryStorageDriver without crashing or wiping localStorage
-    activeDriver = new MemoryStorageDriver();
-    bootState = 'degraded';
-    return { status: 'degraded', activeGeneration, activeRevision, error: lastBootError };
-  }
+  return bootInFlight;
 }
 
 export async function commitGenerationSnapshot(params: {
@@ -188,4 +224,6 @@ export function resetBootStateForTests(): void {
   migrationInProgress = false;
   lastBootError = null;
   activeDriver = null;
+  usingInjectedTestDriver = false;
+  bootInFlight = null;
 }

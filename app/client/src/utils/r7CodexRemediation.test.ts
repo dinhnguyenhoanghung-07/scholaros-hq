@@ -28,6 +28,7 @@ import {
 } from './developmentProgressStorage';
 import { isStrictVerifiedCompilerAc } from './judgeVerification';
 import { rehydratePomodoroDraft } from './sessionPersistence';
+import { makeValidTestPngDataUrl } from './testPngFixture';
 import { LS_KEY } from './storage';
 import { buildIibcExamAudioScript, formatIibcMaskedPrompt } from './toeicAudioSource';
 import { TUTOR_OVERLAY_STORAGE_KEY } from './tutorOverlayStore';
@@ -113,7 +114,7 @@ test('R7 P0-02: Full async backup captures chat/media cleanly and restores witho
     setActiveDriverForTests(driver);
     await initializeStorageBoot();
 
-    const samplePng = `data:image/png;base64,${'A'.repeat(2048)}`;
+    const samplePng = makeValidTestPngDataUrl(1500, 'r7-media');
     const threadId = 'thr_r7_media';
     saveChatThreads([
       {

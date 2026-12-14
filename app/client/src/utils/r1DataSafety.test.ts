@@ -28,6 +28,7 @@ import {
 import { loadExams } from './plannerToolsStorage';
 import { createDefaultProgressV3State } from './progressV3Storage';
 import { LS_KEY } from './storage';
+import { makeValidTestPngDataUrl } from './testPngFixture';
 
 interface MockWindowOptions {
   failSetItemKeys?: Set<string>;
@@ -212,7 +213,7 @@ test('P0-02: restoreScholarOSBackup rolls back all keys on QuotaExceededError an
 });
 
 test('P0-03: quick mode reports omitted media truthfully while full mode embeds SHA-256 media, rejects tampering & rehydrates', async () => {
-  const heavyDataUrl = `data:image/png;base64,${'A'.repeat(76_000)}`;
+  const heavyDataUrl = makeValidTestPngDataUrl(60_000, 'r1-heavy');
   const profile = createSeedData();
   profile.notes = [
     {
@@ -252,7 +253,7 @@ test('P0-03: quick mode reports omitted media truthfully while full mode embeds 
 
   // Tamper checksum/payload -> validation must fail
   const tampered = structuredClone(full);
-  tampered.mediaPayloads!.med_bkp_001.dataUrl = `data:image/png;base64,${'B'.repeat(76_000)}`;
+  tampered.mediaPayloads!.med_bkp_001.dataUrl = makeValidTestPngDataUrl(60_000, 'r1-tampered');
   const tamperedRes = validateBackupFile(JSON.stringify(tampered));
   assert.equal(tamperedRes.valid, false);
   assert.match(tamperedRes.error || '', /checksum/i);
