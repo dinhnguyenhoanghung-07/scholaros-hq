@@ -43,6 +43,8 @@ import {
   normalizeLegacyQuestion,
   shuffleAssessmentQuestion,
 } from '../../utils/assessmentCore';
+import { resolveToeicPart1Scene } from '../../data/toeicImageManifest';
+import { formatIibcMaskedOptionLabel } from '../../utils/toeicAudioSource';
 
 export type StudioTab = 'learn' | 'dictation' | 'reading' | 'exam';
 
@@ -201,6 +203,8 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   );
   const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
   const [reviewWrong, setReviewWrong] = useState(false);
+  const [iibcStrictMode, setIibcStrictMode] = useState(true);
+  const [audioTierLabel, setAudioTierLabel] = useState<string>(() => toeicAudioController.lastPlanLabel);
   const [submitWarning, setSubmitWarning] = useState<string | null>(null);
   const submittedRef = useRef(false);
   const unmountedRef = useRef(false);
@@ -308,6 +312,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     const unsub = toeicAudioController.subscribe(() => {
       if (!unmountedRef.current) {
         setAudioPlaying(toeicAudioController.isPlaying);
+        setAudioTierLabel(toeicAudioController.lastPlanLabel);
       }
     });
 
@@ -371,12 +376,14 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     text: string,
     speed: number,
     audioUrl?: string,
-    onFailure?: () => void
+    onFailure?: () => void,
+    accentHint?: string
   ) => {
     setAudioError(null);
-    toeicAudioController.play({
+    const plan = toeicAudioController.play({
       text,
       audioUrl,
+      accentHint,
       rate: speed,
       voiceURI: selectedVoiceUri || undefined,
       onError: (msg) => {
@@ -384,6 +391,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
         onFailure?.();
       },
     });
+    setAudioTierLabel(plan.labelVi);
   };
 
   const handleSelectTestCatalog = (test: ToeicCatalogTest) => {
@@ -749,7 +757,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                   ))}
                   <button
                     type="button"
-                    onClick={() => playSentence(curSet.audioText, rate, curSet.audioUrl)}
+                    onClick={() =>
+                      playSentence(curSet.audioText, rate, curSet.audioUrl, undefined, curSet.accentHint)
+                    }
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
@@ -757,6 +767,26 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                   </button>
                 </div>
               </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6B655E] dark:text-[#9B958C]">
+                <span>Nguồn phát: <strong className="font-medium text-[#1C1917] dark:text-[#F2EFE9]">{audioTierLabel}</strong></span>
+              </div>
+
+              {curSet.part === 1 && (() => {
+                const scene = resolveToeicPart1Scene(curSet.id, curSet.audioText);
+                return (
+                  <figure className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-3 space-y-1.5">
+                    <img
+                      src={scene.svgDataUri}
+                      alt={scene.altVi}
+                      className="w-full max-w-md mx-auto h-44 object-contain rounded-lg"
+                    />
+                    <figcaption className="text-[11px] text-center text-[#6B655E] dark:text-[#9B958C]">
+                      Tranh minh họa Part 1 · {scene.titleVi}
+                    </figcaption>
+                  </figure>
+                );
+              })()}
 
               {studioTab === 'learn' ? (
                 <div className="space-y-4">
@@ -1319,6 +1349,15 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                 <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
                   {activeTest.subtitle} — Exam Mode khóa 1.0x, ẩn Transcript và giữ hạn nộp qua reload.
                 </p>
+                <label className="mt-1 inline-flex items-center gap-2 text-xs text-[#1C1917] dark:text-[#F2EFE9] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={iibcStrictMode}
+                    onChange={(e) => setIibcStrictMode(e.target.checked)}
+                    className="rounded border-[#C8C2B8]"
+                  />
+                  <span>Thi thật IIBC (Ẩn chữ đáp án Part 1–2 trước khi nộp)</span>
+                </label>
               </div>
               <div className="flex items-center gap-2">
                 {miniTestSession && !miniTestSession.submitted && (
@@ -1471,6 +1510,22 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                         )}
                       </div>
 
+                      {q.part === 1 && (() => {
+                        const scene = resolveToeicPart1Scene(q.id, q.audioText);
+                        return (
+                          <figure className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-2.5 space-y-1">
+                            <img
+                              src={scene.svgDataUri}
+                              alt={scene.altVi}
+                              className="w-full max-w-sm mx-auto h-36 object-contain rounded"
+                            />
+                            <figcaption className="text-[10.5px] text-center text-[#6B655E] dark:text-[#9B958C]">
+                              Tranh Part 1 · {scene.titleVi}
+                            </figcaption>
+                          </figure>
+                        );
+                      })()}
+
                       {q.passage && (
                         <p className="p-2.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#292524] dark:text-[#E5E0D8] whitespace-pre-line leading-relaxed">
                           {q.passage}
@@ -1522,7 +1577,13 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                                     : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9]'
                               }`}
                             >
-                              {String.fromCharCode(65 + displayIdx)}. {optItem.text}
+                              {formatIibcMaskedOptionLabel(
+                                displayIdx,
+                                q.part,
+                                iibcStrictMode,
+                                miniTestSession.submitted,
+                                optItem.text
+                              )}
                             </button>
                           );
                         })}

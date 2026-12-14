@@ -61,3 +61,100 @@ export function utf8ToBase64(text: string): string {
   }
   return btoa(binary);
 }
+
+function isAbortLikeError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    (err.name === 'AbortError' || /aborted/i.test(err.message))
+  );
+}
+
+function shouldAttemptSingleFallback(status: number): boolean {
+  return status === 429 || status === 503;
+}
+
+async function fetchWithLinkedTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  fetchImpl: typeof fetch
+): Promise<Response> {
+  const callerSignal = init.signal;
+  if (callerSignal?.aborted) {
+    const err = new Error('The operation was aborted.');
+    err.name = 'AbortError';
+    throw err;
+  }
+
+  const controller = new AbortController();
+  const onCallerAbort = () => controller.abort();
+  callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
+
+  const timer = setTimeout(() => controller.abort(), Math.max(1, timeoutMs));
+  try {
+    return await fetchImpl(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
+  }
+}
+
+export async function executeAiFetchWithPolicy(params: {
+  url: string;
+  init: RequestInit;
+  fallbackUrl?: string;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}): Promise<{ response: Response; usedFallback: boolean }> {
+  const {
+    url,
+    init,
+    fallbackUrl,
+    timeoutMs = 30_000,
+    fetchImpl = fetch,
+  } = params;
+
+  try {
+    const primaryRes = await fetchWithLinkedTimeout(url, init, timeoutMs, fetchImpl);
+    if (
+      fallbackUrl &&
+      fallbackUrl !== url &&
+      shouldAttemptSingleFallback(primaryRes.status) &&
+      !init.signal?.aborted
+    ) {
+      const fallbackRes = await fetchWithLinkedTimeout(fallbackUrl, init, timeoutMs, fetchImpl);
+      return { response: fallbackRes, usedFallback: true };
+    }
+    return { response: primaryRes, usedFallback: false };
+  } catch (err) {
+    if (isAbortLikeError(err) || init.signal?.aborted || !fallbackUrl || fallbackUrl === url) {
+      throw err;
+    }
+    const fallbackRes = await fetchWithLinkedTimeout(fallbackUrl, init, timeoutMs, fetchImpl);
+    return { response: fallbackRes, usedFallback: true };
+  }
+}
+
+export function parseNdjsonStreamChunk(buffer: string): {
+  events: Array<Record<string, unknown>>;
+  remainder: string;
+} {
+  const lines = buffer.split(/\r?\n/);
+  const remainder = lines.pop() ?? '';
+  const events: Array<Record<string, unknown>> = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        events.push(parsed as Record<string, unknown>);
+      }
+    } catch {
+      // Ignore partial or malformed lines
+    }
+  }
+
+  return { events, remainder };
+}

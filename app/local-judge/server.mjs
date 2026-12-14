@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { loadJudgeSuiteRegistry, resolveSubmissionTestSuite } from './judgeRegistry.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -266,7 +267,7 @@ async function runSingleExecution(exePath, input, timeLimitMs, childEnv) {
   });
 }
 
-async function handleCppRun(body, compilerInfo) {
+async function handleCppRun(body, compilerInfo, suiteRegistry) {
   const language = typeof body.language === 'string' ? body.language.toLowerCase() : 'cpp';
   if (language !== 'cpp') {
     return {
@@ -282,15 +283,14 @@ async function handleCppRun(body, compilerInfo) {
     return { statusCode: 400, payload: { error: 'Thiếu mã nguồn C++.' } };
   }
 
-  const requestedLimit = Number(body.timeLimitMs);
+  const resolvedSuite = resolveSubmissionTestSuite(body, suiteRegistry);
+  const requestedLimit = Number(resolvedSuite.timeLimitMs ?? body.timeLimitMs);
   const timeLimitMs =
     Number.isFinite(requestedLimit) && requestedLimit > 0
       ? Math.min(requestedLimit, HARD_MAX_TIMEOUT_MS)
       : HARD_MAX_TIMEOUT_MS;
 
-  const rawCases = Array.isArray(body.testCases) && body.testCases.length > 0
-    ? body.testCases.slice(0, MAX_TEST_CASES)
-    : [{ input: typeof body.stdin === 'string' ? body.stdin : '', expectedOutput: body.expectedOutput }];
+  const rawCases = (resolvedSuite.testCases || []).slice(0, MAX_TEST_CASES);
 
   const workDir = path.join(TMP_ROOT, randomUUID());
   const sourcePath = path.join(workDir, 'main.cpp');
@@ -323,6 +323,9 @@ async function handleCppRun(body, compilerInfo) {
           timeMs: 0,
           passed: 0,
           total: rawCases.length,
+          verified: resolvedSuite.verified,
+          verifiedSuiteHash: resolvedSuite.suiteHash,
+          engine: 'local-g++',
           compiler: compilerInfo.compiler,
           compilerError: msg.trim(),
           testResults: [],
@@ -395,6 +398,9 @@ async function handleCppRun(body, compilerInfo) {
         passed,
         total: rawCases.length,
         timeLimitMs,
+        verified: resolvedSuite.verified,
+        verifiedSuiteHash: resolvedSuite.suiteHash,
+        engine: 'local-g++',
         compiler: compilerInfo.compiler,
         testResults,
         results,
@@ -408,6 +414,7 @@ async function handleCppRun(body, compilerInfo) {
 async function start() {
   await fs.mkdir(TMP_ROOT, { recursive: true });
   const compilerInfo = await resolveCompiler();
+  const suiteRegistry = loadJudgeSuiteRegistry();
 
   const server = http.createServer(async (req, res) => {
     if (req.headers.origin && !isOriginAllowed(req.headers.origin)) {
@@ -442,6 +449,8 @@ async function start() {
         cpp: true,
         python: false,
         javascript: false,
+        verifiedSuitesCount: suiteRegistry.totalSuites || 0,
+        verifiedTestsCount: suiteRegistry.totalTests || 0,
         versions: {
           cpp: compilerInfo.version,
         },
@@ -467,7 +476,7 @@ async function start() {
       activeJobsCount += 1;
       try {
         const body = await readJsonBody(req);
-        const { statusCode, payload } = await handleCppRun(body, compilerInfo);
+        const { statusCode, payload } = await handleCppRun(body, compilerInfo, suiteRegistry);
         sendJson(req, res, statusCode, payload);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);

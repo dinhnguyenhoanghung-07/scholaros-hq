@@ -218,6 +218,9 @@ export interface CodeRunResponse {
   testResults?: CodeTestCaseResult[];
   passed?: number;
   total?: number;
+  verified?: boolean;
+  verifiedSuiteHash?: string | null;
+  engine?: string;
 }
 
 export interface TutorMemoryItem {

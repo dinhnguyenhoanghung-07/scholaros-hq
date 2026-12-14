@@ -749,6 +749,8 @@ export const CppPracticeArena: React.FC<CppPracticeArenaProps> = ({
         code: currentCode,
         stdin: mode === 'custom' ? customStdin : undefined,
         testCases: mode === 'tests' ? activeProblem.testCases : undefined,
+        problemId: mode === 'tests' ? activeProblem.id : undefined,
+        mode,
       })) as ExtendedRunResponse;
 
       if (activeProblemIdRef.current !== runProblemId) {
@@ -770,6 +772,7 @@ export const CppPracticeArena: React.FC<CppPracticeArenaProps> = ({
           `${res.engine || ''} ${res.engineLabel || ''}`
         );
         const isVerifiedCompilerAc =
+          res.verified !== false &&
           !isSimulatedEngine &&
           res.status === 'AC' &&
           totalTests > 0 &&

@@ -132,6 +132,8 @@ export async function runCodeRemote(payload: {
   code: string;
   stdin?: string;
   testCases?: CodeTestCase[];
+  problemId?: string;
+  mode?: 'tests' | 'custom';
 }): Promise<CodeRunResponse> {
   const rawJson = JSON.stringify(payload);
   const encodedBody = JSON.stringify({

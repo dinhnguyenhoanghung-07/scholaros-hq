@@ -1,3 +1,9 @@
+import {
+  resolveToeicAudioPlan,
+  type ResolvedToeicAudioPlan,
+  type ToeicAudioTier,
+} from './toeicAudioSource';
+
 /**
  * Pure Dictation scorer + Single Audio Controller for TOEIC Listening Studio.
  */
@@ -126,6 +132,8 @@ class ToeicSingleAudioController {
   private playbackId = 0;
   private activeHtmlAudio: HTMLAudioElement | null = null;
   private isPlayingState = false;
+  private lastTierState: ToeicAudioTier = 'web_speech';
+  private lastPlanLabelState = 'Web Speech TTS';
   private listeners = new Set<() => void>();
 
   subscribe(listener: () => void): () => void {
@@ -141,6 +149,14 @@ class ToeicSingleAudioController {
 
   get isPlaying(): boolean {
     return this.isPlayingState;
+  }
+
+  get lastTier(): ToeicAudioTier {
+    return this.lastTierState;
+  }
+
+  get lastPlanLabel(): string {
+    return this.lastPlanLabelState;
   }
 
   hasWebSpeechSupport(): boolean {
@@ -180,16 +196,71 @@ class ToeicSingleAudioController {
     }
   }
 
+  private speakViaWebSpeech(
+    id: number,
+    options: {
+      text: string;
+      rate?: number;
+      voiceURI?: string;
+      lang: 'en-US' | 'en-GB' | 'en-AU';
+      finish: (error?: string) => void;
+      onUnsupported: () => void;
+    }
+  ): void {
+    if (!this.hasWebSpeechSupport()) {
+      options.onUnsupported();
+      return;
+    }
+
+    const voices = this.getEnglishVoices();
+    const langPattern = new RegExp(options.lang.replace('-', '[-_]'), 'i');
+    const chosenVoice =
+      (options.voiceURI ? voices.find((v) => v.voiceURI === options.voiceURI) : undefined) ||
+      voices.find((v) => langPattern.test(v.lang)) ||
+      voices.find((v) => /en[-_]US/i.test(v.lang)) ||
+      voices[0];
+
+    const utter = new SpeechSynthesisUtterance(options.text);
+    utter.lang = chosenVoice?.lang || options.lang;
+    if (chosenVoice) utter.voice = chosenVoice;
+    utter.rate = Math.max(0.7, Math.min(1.3, options.rate || 1));
+
+    this.lastTierState = 'web_speech';
+    this.lastPlanLabelState = `Web Speech TTS (${options.lang})`;
+    this.isPlayingState = true;
+    this.notify();
+
+    utter.onend = () => options.finish();
+    utter.onerror = () => options.finish('Không thể phát giọng tiếng Anh trên thiết bị này.');
+
+    try {
+      window.speechSynthesis.speak(utter);
+    } catch {
+      if (id === this.playbackId) {
+        options.finish('Lỗi khởi tạo phát âm Web Speech.');
+      }
+    }
+  }
+
   play(options: {
     text: string;
     audioUrl?: string;
+    accentHint?: string;
     rate?: number;
     voiceURI?: string;
     onError?: (msg: string) => void;
     onEnded?: () => void;
-  }): void {
+  }): ResolvedToeicAudioPlan {
     this.stop();
     const id = this.playbackId;
+    const plan = resolveToeicAudioPlan({
+      audioUrl: options.audioUrl,
+      accentHint: options.accentHint,
+      hasWebSpeech: this.hasWebSpeechSupport(),
+    });
+    this.lastTierState = plan.tier;
+    this.lastPlanLabelState = plan.labelVi;
+
     const finish = (error?: string) => {
       if (id !== this.playbackId) return;
       this.playbackId++;
@@ -200,49 +271,53 @@ class ToeicSingleAudioController {
       else options.onEnded?.();
     };
 
-    if (options.audioUrl && typeof Audio !== 'undefined') {
-      const audio = new Audio(options.audioUrl);
+    const startWebSpeechFallback = () => {
+      if (id !== this.playbackId) return;
+      this.speakViaWebSpeech(id, {
+        text: options.text,
+        rate: options.rate,
+        voiceURI: options.voiceURI,
+        lang: plan.lang,
+        finish,
+        onUnsupported: () => {
+          this.lastTierState = 'transcript_fallback';
+          this.lastPlanLabelState = 'Chỉ hiển thị Transcript (thiếu bộ phát)';
+          options.onError?.(
+            'Trình duyệt hiện tại không hỗ trợ Web Speech TTS. Hãy đọc Transcript luyện tập hoặc dùng Chrome/Edge.'
+          );
+        },
+      });
+    };
+
+    if (plan.url && typeof Audio !== 'undefined') {
+      const audio = new Audio(plan.url);
       audio.playbackRate = options.rate || 1;
       this.activeHtmlAudio = audio;
       this.isPlayingState = true;
       this.notify();
       audio.onended = () => finish();
-      audio.onerror = () => finish('Không tải được file audio. Hãy thử lại hoặc đọc Transcript.');
-      void audio.play().catch(() =>
-        finish('Không thể phát âm thanh. Hãy bấm Nghe lại.')
-      );
-      return;
+      audio.onerror = () => {
+        this.activeHtmlAudio = null;
+        if (this.hasWebSpeechSupport()) {
+          startWebSpeechFallback();
+        } else {
+          finish('Không tải được file audio. Hãy thử lại hoặc đọc Transcript.');
+        }
+      };
+      void audio.play().catch(() => {
+        if (id !== this.playbackId) return;
+        this.activeHtmlAudio = null;
+        if (this.hasWebSpeechSupport()) {
+          startWebSpeechFallback();
+        } else {
+          finish('Không thể phát âm thanh. Hãy bấm Nghe lại.');
+        }
+      });
+      return plan;
     }
 
-    if (!this.hasWebSpeechSupport()) {
-      options.onError?.(
-        'Trình duyệt hiện tại không hỗ trợ Web Speech TTS. Hãy đọc Transcript luyện tập hoặc dùng Chrome/Edge.'
-      );
-      return;
-    }
-
-    const voices = this.getEnglishVoices();
-    const chosenVoice =
-      (options.voiceURI ? voices.find((v) => v.voiceURI === options.voiceURI) : undefined) ||
-      voices.find((v) => /en[-_]US/i.test(v.lang)) ||
-      voices[0];
-
-    const utter = new SpeechSynthesisUtterance(options.text);
-    utter.lang = chosenVoice?.lang || 'en-US';
-    if (chosenVoice) utter.voice = chosenVoice;
-    utter.rate = Math.max(0.7, Math.min(1.3, options.rate || 1));
-
-    this.isPlayingState = true;
-    this.notify();
-
-    utter.onend = () => finish();
-    utter.onerror = () => finish('Không thể phát giọng tiếng Anh trên thiết bị này.');
-
-    try {
-      window.speechSynthesis.speak(utter);
-    } catch {
-      finish('Lỗi khởi tạo phát âm Web Speech.');
-    }
+    startWebSpeechFallback();
+    return plan;
   }
 }
 

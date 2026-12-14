@@ -1,0 +1,3438 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-14T11:27:38.073Z",
+  "arenaProblems": 70,
+  "arenaTests": 368,
+  "curriculumExercises": 39,
+  "curriculumTests": 121,
+  "totalSuites": 109,
+  "totalTests": 489,
+  "suites": {
+    "cpp-s1-01": {
+      "id": "cpp-s1-01",
+      "source": "arena",
+      "title": "Tính tiền điện bậc thang",
+      "timeLimitMs": 1500,
+      "suiteHash": "7386f76c1093b30a",
+      "testCases": [
+        {
+          "label": "Mẫu (150 kWh - Bậc 3)",
+          "input": "150",
+          "expectedOutput": "315000"
+        },
+        {
+          "label": "Biên 0 kWh",
+          "input": "0",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Bậc 1 (45 kWh)",
+          "input": "45",
+          "expectedOutput": "81000"
+        },
+        {
+          "label": "Đúng mốc 100 kWh",
+          "input": "100",
+          "expectedOutput": "190000"
+        },
+        {
+          "label": "Bậc 4 (250 kWh)",
+          "input": "250",
+          "expectedOutput": "590000"
+        }
+      ]
+    },
+    "cpp-s1-02": {
+      "id": "cpp-s1-02",
+      "source": "arena",
+      "title": "Kiểm tra tam giác & diện tích Heron",
+      "timeLimitMs": 1500,
+      "suiteHash": "2a25fbc4e39f482b",
+      "testCases": [
+        {
+          "label": "Tam giác vuông 3-4-5",
+          "input": "3 4 5",
+          "expectedOutput": "VALID 6.00"
+        },
+        {
+          "label": "Tam giác suy biến (1+2=3)",
+          "input": "1 2 3",
+          "expectedOutput": "INVALID"
+        },
+        {
+          "label": "Tam giác đều cạnh 5",
+          "input": "5 5 5",
+          "expectedOutput": "VALID 10.83"
+        },
+        {
+          "label": "Tam giác thường 7-8-9",
+          "input": "7 8 9",
+          "expectedOutput": "VALID 26.83"
+        },
+        {
+          "label": "Cạnh âm không hợp lệ",
+          "input": "-3 4 5",
+          "expectedOutput": "INVALID"
+        }
+      ]
+    },
+    "cpp-s1-03": {
+      "id": "cpp-s1-03",
+      "source": "arena",
+      "title": "Năm nhuận & số ngày trong tháng",
+      "timeLimitMs": 1500,
+      "suiteHash": "dfea100350a1ceb0",
+      "testCases": [
+        {
+          "label": "Tháng 2 năm nhuận 2024",
+          "input": "2 2024",
+          "expectedOutput": "29"
+        },
+        {
+          "label": "Tháng 2 năm thế kỷ chia hết 400",
+          "input": "2 2000",
+          "expectedOutput": "29"
+        },
+        {
+          "label": "Bẫy năm thế kỷ 1900 (không nhuận)",
+          "input": "2 1900",
+          "expectedOutput": "28"
+        },
+        {
+          "label": "Tháng có 30 ngày",
+          "input": "4 2025",
+          "expectedOutput": "30"
+        },
+        {
+          "label": "Tháng 12 có 31 ngày",
+          "input": "12 2025",
+          "expectedOutput": "31"
+        }
+      ]
+    },
+    "cpp-s1-04": {
+      "id": "cpp-s1-04",
+      "source": "arena",
+      "title": "Giải phương trình bậc 2 đầy đủ mọi trường hợp",
+      "timeLimitMs": 1500,
+      "suiteHash": "c6c825b325fc6895",
+      "testCases": [
+        {
+          "label": "2 nghiệm phân biệt",
+          "input": "1 -3 2",
+          "expectedOutput": "1.00 2.00"
+        },
+        {
+          "label": "Nghiệm kép (Delta = 0)",
+          "input": "1 -2 1",
+          "expectedOutput": "1.00"
+        },
+        {
+          "label": "Vô nghiệm (Delta < 0)",
+          "input": "1 0 1",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Vô số nghiệm (0=0)",
+          "input": "0 0 0",
+          "expectedOutput": "INF"
+        },
+        {
+          "label": "Suy biến bậc nhất (a=0, b!=0)",
+          "input": "0 2 -5",
+          "expectedOutput": "2.50"
+        }
+      ]
+    },
+    "cpp-s1-05": {
+      "id": "cpp-s1-05",
+      "source": "arena",
+      "title": "Chuẩn hóa giờ phút giây +1 giây",
+      "timeLimitMs": 1500,
+      "suiteHash": "d6f5f4401cb4b8ce",
+      "testCases": [
+        {
+          "label": "Bình thường trong phút",
+          "input": "10 20 30",
+          "expectedOutput": "10:20:31"
+        },
+        {
+          "label": "Nhớ sang phút mới",
+          "input": "10 20 59",
+          "expectedOutput": "10:21:00"
+        },
+        {
+          "label": "Nhớ sang giờ mới",
+          "input": "10 59 59",
+          "expectedOutput": "11:00:00"
+        },
+        {
+          "label": "Biên nửa đêm (23:59:59)",
+          "input": "23 59 59",
+          "expectedOutput": "00:00:00"
+        },
+        {
+          "label": "Biên đầu ngày (00:00:00)",
+          "input": "0 0 0",
+          "expectedOutput": "00:00:01"
+        }
+      ]
+    },
+    "cpp-s2-01": {
+      "id": "cpp-s2-01",
+      "source": "arena",
+      "title": "Đếm & tính tổng số nguyên tố trong đoạn [L, R]",
+      "timeLimitMs": 1500,
+      "suiteHash": "624f2439023d7e66",
+      "testCases": [
+        {
+          "label": "Đoạn [1, 10]",
+          "input": "1 10",
+          "expectedOutput": "4 17"
+        },
+        {
+          "label": "Đoạn [10, 20]",
+          "input": "10 20",
+          "expectedOutput": "4 60"
+        },
+        {
+          "label": "Biên không có số nguyên tố",
+          "input": "-5 1",
+          "expectedOutput": "0 0"
+        },
+        {
+          "label": "Biên đoạn đúng số 2",
+          "input": "2 2",
+          "expectedOutput": "1 2"
+        },
+        {
+          "label": "Đoạn [1, 100]",
+          "input": "1 100",
+          "expectedOutput": "25 1060"
+        }
+      ]
+    },
+    "cpp-s2-02": {
+      "id": "cpp-s2-02",
+      "source": "arena",
+      "title": "Phân tích thừa số nguyên tố",
+      "timeLimitMs": 1500,
+      "suiteHash": "9ff8265a86a89dee",
+      "testCases": [
+        {
+          "label": "Mẫu 360",
+          "input": "360",
+          "expectedOutput": "2^3 * 3^2 * 5"
+        },
+        {
+          "label": "Số nhỏ 12",
+          "input": "12",
+          "expectedOutput": "2^2 * 3"
+        },
+        {
+          "label": "Số nguyên tố nhỏ 17",
+          "input": "17",
+          "expectedOutput": "17"
+        },
+        {
+          "label": "Số chính phương 100",
+          "input": "100",
+          "expectedOutput": "2^2 * 5^2"
+        },
+        {
+          "label": "Số nguyên tố lớn 10^9 + 7",
+          "input": "1000000007",
+          "expectedOutput": "1000000007"
+        }
+      ]
+    },
+    "cpp-s2-03": {
+      "id": "cpp-s2-03",
+      "source": "arena",
+      "title": "Số thuận nghịch & tổng chữ số",
+      "timeLimitMs": 1500,
+      "suiteHash": "ef6b6073b26a90a0",
+      "testCases": [
+        {
+          "label": "Thuận nghịch 12321",
+          "input": "12321",
+          "expectedOutput": "YES 9"
+        },
+        {
+          "label": "Không thuận nghịch 1234",
+          "input": "1234",
+          "expectedOutput": "NO 10"
+        },
+        {
+          "label": "Biên số 0",
+          "input": "0",
+          "expectedOutput": "YES 0"
+        },
+        {
+          "label": "Số có số 0 ở giữa",
+          "input": "1001",
+          "expectedOutput": "YES 2"
+        },
+        {
+          "label": "Số lớn 64-bit",
+          "input": "1000000000001",
+          "expectedOutput": "YES 2"
+        }
+      ]
+    },
+    "cpp-s2-04": {
+      "id": "cpp-s2-04",
+      "source": "arena",
+      "title": "Ước chung lớn nhất & Bội chung nhỏ nhất (Euclid)",
+      "timeLimitMs": 1500,
+      "suiteHash": "15637dad6a2114cc",
+      "testCases": [
+        {
+          "label": "Mẫu 12 và 18",
+          "input": "12 18",
+          "expectedOutput": "6 36"
+        },
+        {
+          "label": "Hai số nguyên tố cùng nhau",
+          "input": "7 13",
+          "expectedOutput": "1 91"
+        },
+        {
+          "label": "Hai số bằng nhau",
+          "input": "24 24",
+          "expectedOutput": "24 24"
+        },
+        {
+          "label": "Biên lớn gần 10^9 (test tràn số)",
+          "input": "1000000000 999999999",
+          "expectedOutput": "1 999999999000000000"
+        },
+        {
+          "label": "Một số chia hết số kia",
+          "input": "100 25",
+          "expectedOutput": "25 100"
+        }
+      ]
+    },
+    "cpp-s2-05": {
+      "id": "cpp-s2-05",
+      "source": "arena",
+      "title": "Dãy Fibonacci & tìm số Fibo thứ N",
+      "timeLimitMs": 1500,
+      "suiteHash": "9f3db8237af27209",
+      "testCases": [
+        {
+          "label": "Biên N = 0",
+          "input": "0",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Biên N = 1",
+          "input": "1",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Mẫu N = 10",
+          "input": "10",
+          "expectedOutput": "55"
+        },
+        {
+          "label": "Vượt int 32-bit (N = 50)",
+          "input": "50",
+          "expectedOutput": "12586269025"
+        },
+        {
+          "label": "Biên tối đa long long (N = 92)",
+          "input": "92",
+          "expectedOutput": "7540113804746346429"
+        }
+      ]
+    },
+    "cpp-s3-01": {
+      "id": "cpp-s3-01",
+      "source": "arena",
+      "title": "Tìm phần tử lớn thứ hai (xử lý trùng nhau)",
+      "timeLimitMs": 1500,
+      "suiteHash": "68d518d072a3052f",
+      "testCases": [
+        {
+          "label": "Có phần tử lớn nhất bị trùng",
+          "input": "5\n3 7 7 2 5",
+          "expectedOutput": "5"
+        },
+        {
+          "label": "Mọi phần tử bằng nhau",
+          "input": "4\n5 5 5 5",
+          "expectedOutput": "NONE"
+        },
+        {
+          "label": "Mảng toàn số âm",
+          "input": "5\n-10 -3 -20 -3 -5",
+          "expectedOutput": "-5"
+        },
+        {
+          "label": "Biên chỉ có 1 phần tử",
+          "input": "1\n42",
+          "expectedOutput": "NONE"
+        },
+        {
+          "label": "Mảng tăng dần chuẩn",
+          "input": "6\n1 2 3 4 5 6",
+          "expectedOutput": "5"
+        }
+      ]
+    },
+    "cpp-s3-02": {
+      "id": "cpp-s3-02",
+      "source": "arena",
+      "title": "Lọc & đếm tần suất xuất hiện",
+      "timeLimitMs": 1500,
+      "suiteHash": "f857da46646dc082",
+      "testCases": [
+        {
+          "label": "Mẫu cơ bản",
+          "input": "6\n4 2 4 1 2 4",
+          "expectedOutput": "1 1\n2 2\n4 3"
+        },
+        {
+          "label": "Có số âm và số 0",
+          "input": "5\n-5 -5 0 3 0",
+          "expectedOutput": "-5 2\n0 2\n3 1"
+        },
+        {
+          "label": "Biên 1 phần tử",
+          "input": "1\n99",
+          "expectedOutput": "99 1"
+        },
+        {
+          "label": "Tất cả giống nhau",
+          "input": "4\n7 7 7 7",
+          "expectedOutput": "7 4"
+        },
+        {
+          "label": "Nhiều cặp trùng nhau",
+          "input": "5\n10 5 10 5 1",
+          "expectedOutput": "1 1\n5 2\n10 2"
+        }
+      ]
+    },
+    "cpp-s3-03": {
+      "id": "cpp-s3-03",
+      "source": "arena",
+      "title": "Dịch xoay mảng phải k bước",
+      "timeLimitMs": 1500,
+      "suiteHash": "79d9137aec2f927b",
+      "testCases": [
+        {
+          "label": "Mẫu xoay phải 2 bước",
+          "input": "5 2\n1 2 3 4 5",
+          "expectedOutput": "4 5 1 2 3"
+        },
+        {
+          "label": "Biên k = 0",
+          "input": "5 0\n1 2 3 4 5",
+          "expectedOutput": "1 2 3 4 5"
+        },
+        {
+          "label": "Biên k > n (k = 12)",
+          "input": "5 12\n1 2 3 4 5",
+          "expectedOutput": "4 5 1 2 3"
+        },
+        {
+          "label": "Biên n = 1, k = 10^9",
+          "input": "1 1000000000\n9",
+          "expectedOutput": "9"
+        },
+        {
+          "label": "Xoay phải 3 bước",
+          "input": "4 3\n10 20 30 40",
+          "expectedOutput": "20 30 40 10"
+        }
+      ]
+    },
+    "cpp-s3-04": {
+      "id": "cpp-s3-04",
+      "source": "arena",
+      "title": "Truy vấn tổng đoạn [L, R] bằng Prefix Sum",
+      "timeLimitMs": 1500,
+      "suiteHash": "bce36d2bd24302f8",
+      "testCases": [
+        {
+          "label": "Mẫu 3 truy vấn hỗn hợp",
+          "input": "5 3\n2 -1 4 3 5\n1 3\n2 5\n4 4",
+          "expectedOutput": "5\n11\n3"
+        },
+        {
+          "label": "Tổng vượt int 32-bit",
+          "input": "4 2\n1000000000 1000000000 1000000000 1000000000\n1 4\n2 3",
+          "expectedOutput": "4000000000\n2000000000"
+        },
+        {
+          "label": "Mảng toàn số âm",
+          "input": "3 2\n-5 -2 -8\n1 3\n2 2",
+          "expectedOutput": "-15\n-2"
+        },
+        {
+          "label": "Biên n = 1, q = 1",
+          "input": "1 1\n7\n1 1",
+          "expectedOutput": "7"
+        }
+      ]
+    },
+    "cpp-s3-05": {
+      "id": "cpp-s3-05",
+      "source": "arena",
+      "title": "Dãy con liên tiếp có tổng lớn nhất (Kadane)",
+      "timeLimitMs": 1500,
+      "suiteHash": "03f7f9e762c8cb3f",
+      "testCases": [
+        {
+          "label": "Mẫu kinh điển Kadane",
+          "input": "9\n-2 1 -3 4 -1 2 1 -5 4",
+          "expectedOutput": "6"
+        },
+        {
+          "label": "Bẫy mảng toàn số âm",
+          "input": "4\n-5 -2 -9 -3",
+          "expectedOutput": "-2"
+        },
+        {
+          "label": "Biên 1 phần tử âm",
+          "input": "1\n-100",
+          "expectedOutput": "-100"
+        },
+        {
+          "label": "Mảng toàn số dương",
+          "input": "5\n1 2 3 4 5",
+          "expectedOutput": "15"
+        },
+        {
+          "label": "Đoạn tối ưu ở đầu mảng",
+          "input": "6\n5 -2 3 -1 2 -10",
+          "expectedOutput": "7"
+        }
+      ]
+    },
+    "cpp-s4-01": {
+      "id": "cpp-s4-01",
+      "source": "arena",
+      "title": "Đường chéo chính/phụ & xoay ma trận 90°",
+      "timeLimitMs": 1500,
+      "suiteHash": "14154abe8432c7ef",
+      "testCases": [
+        {
+          "label": "Ma trận 3x3 chuẩn",
+          "input": "3\n1 2 3\n4 5 6\n7 8 9",
+          "expectedOutput": "15 15\n7 4 1\n8 5 2\n9 6 3"
+        },
+        {
+          "label": "Ma trận 2x2",
+          "input": "2\n1 2\n3 4",
+          "expectedOutput": "5 5\n3 1\n4 2"
+        },
+        {
+          "label": "Biên ma trận 1x1",
+          "input": "1\n42",
+          "expectedOutput": "42 42\n42"
+        },
+        {
+          "label": "Có phần tử âm",
+          "input": "2\n-1 5\n2 3",
+          "expectedOutput": "2 7\n2 -1\n3 5"
+        }
+      ]
+    },
+    "cpp-s4-02": {
+      "id": "cpp-s4-02",
+      "source": "arena",
+      "title": "Tìm điểm yên ngựa trên ma trận",
+      "timeLimitMs": 1500,
+      "suiteHash": "ee2cc8232b16e308",
+      "testCases": [
+        {
+          "label": "Ma trận 3x3 có 1 yên ngựa",
+          "input": "3 3\n1 2 3\n4 5 6\n7 8 9",
+          "expectedOutput": "3 1 7"
+        },
+        {
+          "label": "Không có điểm yên ngựa",
+          "input": "2 2\n1 4\n3 2",
+          "expectedOutput": "NONE"
+        },
+        {
+          "label": "Ma trận chữ nhật 2x3",
+          "input": "2 3\n3 7 8\n9 11 13",
+          "expectedOutput": "2 1 9"
+        },
+        {
+          "label": "Biên ma trận bằng nhau hết",
+          "input": "2 2\n5 5\n5 5",
+          "expectedOutput": "1 1 5\n1 2 5\n2 1 5\n2 2 5"
+        }
+      ]
+    },
+    "cpp-s4-03": {
+      "id": "cpp-s4-03",
+      "source": "arena",
+      "title": "Chuẩn hóa họ tên (xóa khoảng trắng & viết hoa đầu từ)",
+      "timeLimitMs": 1500,
+      "suiteHash": "40451292059e120b",
+      "testCases": [
+        {
+          "label": "Nhiều khoảng trắng thừa + hoa thường lộn xộn",
+          "input": "   nGuYeN   vAn   An  ",
+          "expectedOutput": "Nguyen Van An"
+        },
+        {
+          "label": "Chữ in hoa toàn bộ từ đầu",
+          "input": "TRAN thi   bich",
+          "expectedOutput": "Tran Thi Bich"
+        },
+        {
+          "label": "Chỉ có 1 từ kèm khoảng trắng",
+          "input": "   aLENA   ",
+          "expectedOutput": "Alena"
+        },
+        {
+          "label": "Ba từ nhiều dấu cách",
+          "input": "hoang    MINH  tuan",
+          "expectedOutput": "Hoang Minh Tuan"
+        },
+        {
+          "label": "Biên 1 ký tự đơn",
+          "input": "x",
+          "expectedOutput": "X"
+        }
+      ]
+    },
+    "cpp-s4-04": {
+      "id": "cpp-s4-04",
+      "source": "arena",
+      "title": "Kiểm tra chuỗi đối xứng bỏ khoảng trắng & hoa thường",
+      "timeLimitMs": 1500,
+      "suiteHash": "5d01dcda816c0ec8",
+      "testCases": [
+        {
+          "label": "Câu đối xứng kinh điển",
+          "input": "A man a plan a canal Panama",
+          "expectedOutput": "YES"
+        },
+        {
+          "label": "Không đối xứng",
+          "input": "Race a car",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Có dấu phẩy & chấm than",
+          "input": "No lemon, no melon!",
+          "expectedOutput": "YES"
+        },
+        {
+          "label": "Chuỗi chữ số đối xứng",
+          "input": "12321",
+          "expectedOutput": "YES"
+        },
+        {
+          "label": "Câu bình thường",
+          "input": "Hello World",
+          "expectedOutput": "NO"
+        }
+      ]
+    },
+    "cpp-s4-05": {
+      "id": "cpp-s4-05",
+      "source": "arena",
+      "title": "Tìm kiếm nhị phân vị trí xuất hiện đầu tiên",
+      "timeLimitMs": 1500,
+      "suiteHash": "9e12b625da489ce8",
+      "testCases": [
+        {
+          "label": "Mẫu có nhiều phần tử trùng",
+          "input": "6 4\n1 2 2 2 5 9\n2\n5\n3\n9",
+          "expectedOutput": "2\n5\n-1\n6"
+        },
+        {
+          "label": "Toàn bộ mảng giống nhau",
+          "input": "5 3\n4 4 4 4 4\n4\n3\n5",
+          "expectedOutput": "1\n-1\n-1"
+        },
+        {
+          "label": "Biên mảng 1 phần tử",
+          "input": "1 2\n10\n10\n0",
+          "expectedOutput": "1\n-1"
+        },
+        {
+          "label": "Mảng có số âm",
+          "input": "5 3\n-10 -5 -5 0 7\n-5\n-10\n7",
+          "expectedOutput": "2\n1\n5"
+        }
+      ]
+    },
+    "cpp-s5-01": {
+      "id": "cpp-s5-01",
+      "source": "arena",
+      "title": "Kiểm tra lũy thừa của 2 & đếm số bit 1",
+      "timeLimitMs": 1500,
+      "suiteHash": "8b39ed78b26ac1ea",
+      "testCases": [
+        {
+          "label": "Lũy thừa của 2 (16 = 2^4)",
+          "input": "16",
+          "expectedOutput": "YES 1"
+        },
+        {
+          "label": "Biên n = 0 (không phải 2^k)",
+          "input": "0",
+          "expectedOutput": "NO 0"
+        },
+        {
+          "label": "Biên n = 1 (2^0)",
+          "input": "1",
+          "expectedOutput": "YES 1"
+        },
+        {
+          "label": "Nhiều bit 1 (15 = 1111_2)",
+          "input": "15",
+          "expectedOutput": "NO 4"
+        },
+        {
+          "label": "Lũy thừa lớn 64-bit (2^60)",
+          "input": "1152921504606846976",
+          "expectedOutput": "YES 1"
+        }
+      ]
+    },
+    "cpp-s5-02": {
+      "id": "cpp-s5-02",
+      "source": "arena",
+      "title": "Lũy thừa nhị phân (a^b) % MOD",
+      "timeLimitMs": 1500,
+      "suiteHash": "7691bb3a75ddf9fb",
+      "testCases": [
+        {
+          "label": "Mẫu 2^10",
+          "input": "2 10",
+          "expectedOutput": "1024"
+        },
+        {
+          "label": "Biên số mũ 0 (3^0)",
+          "input": "3 0",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Biên cơ số 0 (0^5)",
+          "input": "0 5",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Số mũ lớn 10^9 (2^(10^9))",
+          "input": "2 1000000000",
+          "expectedOutput": "140625001"
+        },
+        {
+          "label": "Cơ số lớn 10^18 (test a %= MOD)",
+          "input": "1000000000000000000 3",
+          "expectedOutput": "117649"
+        }
+      ]
+    },
+    "cpp-s5-03": {
+      "id": "cpp-s5-03",
+      "source": "arena",
+      "title": "Liệt kê số nguyên tố trong [1, N] bằng Sàng Eratosthenes",
+      "timeLimitMs": 1500,
+      "suiteHash": "93c13d82c01110d4",
+      "testCases": [
+        {
+          "label": "Mẫu N = 20",
+          "input": "20",
+          "expectedOutput": "2 3 5 7 11 13 17 19"
+        },
+        {
+          "label": "Biên N = 1 (không có số nguyên tố)",
+          "input": "1",
+          "expectedOutput": "NONE"
+        },
+        {
+          "label": "Biên N = 2",
+          "input": "2",
+          "expectedOutput": "2"
+        },
+        {
+          "label": "N = 10",
+          "input": "10",
+          "expectedOutput": "2 3 5 7"
+        },
+        {
+          "label": "N = 50",
+          "input": "50",
+          "expectedOutput": "2 3 5 7 11 13 17 19 23 29 31 37 41 43 47"
+        }
+      ]
+    },
+    "cpp-s5-04": {
+      "id": "cpp-s5-04",
+      "source": "arena",
+      "title": "Đổi hệ cơ số 10 sang Nhị phân & Hệ 16 bằng đệ quy",
+      "timeLimitMs": 1500,
+      "suiteHash": "1f6d9764d77dda5c",
+      "testCases": [
+        {
+          "label": "Mẫu 255",
+          "input": "255",
+          "expectedOutput": "11111111\nFF"
+        },
+        {
+          "label": "Biên n = 0",
+          "input": "0",
+          "expectedOutput": "0\n0"
+        },
+        {
+          "label": "Số nhỏ 10 (A trong hệ 16)",
+          "input": "10",
+          "expectedOutput": "1010\nA"
+        },
+        {
+          "label": "Lũy thừa của 16 (4096)",
+          "input": "4096",
+          "expectedOutput": "1000000000000\n1000"
+        },
+        {
+          "label": "Số lớn 1000000",
+          "input": "1000000",
+          "expectedOutput": "11110100001001000000\nF4240"
+        }
+      ]
+    },
+    "cpp-s5-05": {
+      "id": "cpp-s5-05",
+      "source": "arena",
+      "title": "Đếm số cách bước cầu thang N bậc (1, 2 hoặc 3 bậc)",
+      "timeLimitMs": 1500,
+      "suiteHash": "abb81faaedfbbcbc",
+      "testCases": [
+        {
+          "label": "Mẫu N = 4 (7 cách)",
+          "input": "4",
+          "expectedOutput": "7"
+        },
+        {
+          "label": "Biên N = 0",
+          "input": "0",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Biên N = 1",
+          "input": "1",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "N = 10",
+          "input": "10",
+          "expectedOutput": "274"
+        },
+        {
+          "label": "N = 40 (kiểm tra Memo/DP + long long)",
+          "input": "40",
+          "expectedOutput": "23837527729"
+        }
+      ]
+    },
+    "cpp-s6-01": {
+      "id": "cpp-s6-01",
+      "source": "arena",
+      "title": "Gộp hai mảng đã sắp xếp tăng dần O(N + M)",
+      "timeLimitMs": 1500,
+      "suiteHash": "37982f16abd161bc",
+      "testCases": [
+        {
+          "label": "Mẫu xen kẽ & có phần tử trùng",
+          "input": "4 3\n1 3 5 8\n2 3 7",
+          "expectedOutput": "1 2 3 3 5 7 8"
+        },
+        {
+          "label": "Hai miền tách biệt hoàn toàn",
+          "input": "3 3\n1 2 3\n10 20 30",
+          "expectedOutput": "1 2 3 10 20 30"
+        },
+        {
+          "label": "Có số âm và số 0",
+          "input": "3 4\n-10 -2 5\n-5 0 0 4",
+          "expectedOutput": "-10 -5 -2 0 0 4 5"
+        },
+        {
+          "label": "Biên n = 1, m = 1",
+          "input": "1 1\n9\n4",
+          "expectedOutput": "4 9"
+        },
+        {
+          "label": "Mảng B toàn phần tử nhỏ hơn A",
+          "input": "2 3\n100 200\n1 2 3",
+          "expectedOutput": "1 2 3 100 200"
+        }
+      ]
+    },
+    "cpp-s6-02": {
+      "id": "cpp-s6-02",
+      "source": "arena",
+      "title": "Tìm cặp phần tử có tổng bằng K trong mảng đã sắp xếp",
+      "timeLimitMs": 1500,
+      "suiteHash": "418ab6e27dc107da",
+      "testCases": [
+        {
+          "label": "Mẫu có 2 cặp -> chọn i nhỏ nhất (2+7=9)",
+          "input": "6 9\n1 2 4 5 7 11",
+          "expectedOutput": "2 5"
+        },
+        {
+          "label": "Không có cặp nào thỏa mãn",
+          "input": "5 100\n1 3 5 7 9",
+          "expectedOutput": "-1"
+        },
+        {
+          "label": "Mảng có số âm & tổng âm",
+          "input": "5 -3\n-8 -4 -1 1 5",
+          "expectedOutput": "1 5"
+        },
+        {
+          "label": "Biên n = 2 đúng bằng K",
+          "input": "2 10\n3 7",
+          "expectedOutput": "1 2"
+        },
+        {
+          "label": "Tổng vượt int 32-bit",
+          "input": "4 3000000000\n500000000 1000000000 2000000000 2500000000",
+          "expectedOutput": "1 4"
+        }
+      ]
+    },
+    "cpp-s6-03": {
+      "id": "cpp-s6-03",
+      "source": "arena",
+      "title": "Tổng lớn nhất của dãy con liên tiếp độ dài K (Sliding Window)",
+      "timeLimitMs": 1500,
+      "suiteHash": "d422f0a0715bad4a",
+      "testCases": [
+        {
+          "label": "Mẫu cửa sổ [5, 1, 3] = 9",
+          "input": "6 3\n2 1 5 1 3 2",
+          "expectedOutput": "9"
+        },
+        {
+          "label": "Bẫy mảng toàn số âm",
+          "input": "5 2\n-5 -2 -8 -1 -4",
+          "expectedOutput": "-5"
+        },
+        {
+          "label": "Biên K = 1",
+          "input": "4 1\n-3 7 2 5",
+          "expectedOutput": "7"
+        },
+        {
+          "label": "Biên K = N",
+          "input": "4 4\n10 -2 3 5",
+          "expectedOutput": "16"
+        },
+        {
+          "label": "Tổng vượt int 32-bit",
+          "input": "4 3\n1000000000 1000000000 1000000000 -500",
+          "expectedOutput": "3000000000"
+        }
+      ]
+    },
+    "cpp-s6-04": {
+      "id": "cpp-s6-04",
+      "source": "arena",
+      "title": "Độ dài đoạn con dài nhất có tổng <= S",
+      "timeLimitMs": 1500,
+      "suiteHash": "8121733a0eefb3d2",
+      "testCases": [
+        {
+          "label": "Mẫu đoạn [2, 6, 4, 3] độ dài 4",
+          "input": "7 20\n2 6 4 3 6 8 9",
+          "expectedOutput": "4"
+        },
+        {
+          "label": "Mọi phần tử đều lớn hơn S",
+          "input": "4 5\n6 7 8 9",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Tổng cả mảng <= S",
+          "input": "5 100\n10 20 15 25 30",
+          "expectedOutput": "5"
+        },
+        {
+          "label": "Biên S = 0",
+          "input": "3 0\n1 2 3",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Đoạn tối ưu nằm cuối mảng",
+          "input": "6 10\n9 8 2 3 2 3",
+          "expectedOutput": "4"
+        }
+      ]
+    },
+    "cpp-s6-05": {
+      "id": "cpp-s6-05",
+      "source": "arena",
+      "title": "Xóa phần tử trùng lặp tại chỗ (Two Pointers)",
+      "timeLimitMs": 1500,
+      "suiteHash": "60f5e5413d53c38d",
+      "testCases": [
+        {
+          "label": "Mẫu nhiều phần tử trùng",
+          "input": "8\n1 1 2 2 2 3 5 5",
+          "expectedOutput": "4\n1 2 3 5"
+        },
+        {
+          "label": "Tất cả phần tử giống nhau",
+          "input": "5\n7 7 7 7 7",
+          "expectedOutput": "1\n7"
+        },
+        {
+          "label": "Đã phân biệt sẵn",
+          "input": "4\n-10 -5 0 9",
+          "expectedOutput": "4\n-10 -5 0 9"
+        },
+        {
+          "label": "Biên n = 1",
+          "input": "1\n42",
+          "expectedOutput": "1\n42"
+        },
+        {
+          "label": "Có số âm và số 0 lặp lại",
+          "input": "7\n-3 -3 -1 0 0 0 2",
+          "expectedOutput": "4\n-3 -1 0 2"
+        }
+      ]
+    },
+    "cpp-s7-01": {
+      "id": "cpp-s7-01",
+      "source": "arena",
+      "title": "Kiểm tra hai chuỗi Anagram (hoán vị ký tự)",
+      "timeLimitMs": 1500,
+      "suiteHash": "9afbe8a2ef599fed",
+      "testCases": [
+        {
+          "label": "Mẫu listen & silent",
+          "input": "listen\nsilent",
+          "expectedOutput": "YES"
+        },
+        {
+          "label": "Không phải Anagram (rat & car)",
+          "input": "rat\ncar",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Khác độ dài",
+          "input": "ab\naba",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Tần suất ký tự khác nhau cùng tập chữ",
+          "input": "aab\nabb",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Chuỗi dài lặp nhiều ký tự",
+          "input": "anagram\nnagaram",
+          "expectedOutput": "YES"
+        }
+      ]
+    },
+    "cpp-s7-02": {
+      "id": "cpp-s7-02",
+      "source": "arena",
+      "title": "Mã hóa độ dài chuỗi (Run-Length Encoding)",
+      "timeLimitMs": 1500,
+      "suiteHash": "b02dd6ca72e3020a",
+      "testCases": [
+        {
+          "label": "Mẫu aaabbc",
+          "input": "aaabbc",
+          "expectedOutput": "a3b2c1"
+        },
+        {
+          "label": "Biên 1 ký tự đơn",
+          "input": "z",
+          "expectedOutput": "z1"
+        },
+        {
+          "label": "Mọi ký tự khác nhau",
+          "input": "abcd",
+          "expectedOutput": "a1b1c1d1"
+        },
+        {
+          "label": "Ký tự lặp lại ở nhiều đoạn rời nhau",
+          "input": "aaabbbaa",
+          "expectedOutput": "a3b3a2"
+        },
+        {
+          "label": "Độ dài đoạn >= 10 & phân biệt hoa thường",
+          "input": "aaaaaaaaaaaaAA",
+          "expectedOutput": "a12A2"
+        }
+      ]
+    },
+    "cpp-s7-03": {
+      "id": "cpp-s7-03",
+      "source": "arena",
+      "title": "Đếm số từ & tìm từ dài nhất trong câu",
+      "timeLimitMs": 1500,
+      "suiteHash": "807ac3e29a0bbc46",
+      "testCases": [
+        {
+          "label": "Nhiều khoảng trắng đầu/giữa/cuối",
+          "input": "   Lap trinh   Cplusplus   rat  thu vi  ",
+          "expectedOutput": "6 Cplusplus"
+        },
+        {
+          "label": "Nhiều từ đồng hạng độ dài -> lấy từ đầu",
+          "input": "cat dog bird fish",
+          "expectedOutput": "4 bird"
+        },
+        {
+          "label": "Chỉ có 1 từ kèm khoảng trắng",
+          "input": "  Hello  ",
+          "expectedOutput": "1 Hello"
+        },
+        {
+          "label": "Biên chỉ toàn khoảng trắng",
+          "input": "     ",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Từ dài nhất ở cuối câu",
+          "input": "a bb ccc dddd",
+          "expectedOutput": "4 dddd"
+        }
+      ]
+    },
+    "cpp-s7-04": {
+      "id": "cpp-s7-04",
+      "source": "arena",
+      "title": "Tìm ký tự xuất hiện đầu tiên không lặp lại",
+      "timeLimitMs": 1500,
+      "suiteHash": "d3d0cd53bb627474",
+      "testCases": [
+        {
+          "label": "Mẫu loveleetcode -> vị trí 2 là v",
+          "input": "loveleetcode",
+          "expectedOutput": "2 v"
+        },
+        {
+          "label": "Ký tự ngay đầu chuỗi",
+          "input": "leetcode",
+          "expectedOutput": "0 l"
+        },
+        {
+          "label": "Mọi ký tự đều lặp lại",
+          "input": "aabbcc",
+          "expectedOutput": "-1"
+        },
+        {
+          "label": "Phân biệt hoa thường (AaBbA)",
+          "input": "AaBbA",
+          "expectedOutput": "1 a"
+        },
+        {
+          "label": "Biên chuỗi 1 ký tự",
+          "input": "z",
+          "expectedOutput": "0 z"
+        }
+      ]
+    },
+    "cpp-s7-05": {
+      "id": "cpp-s7-05",
+      "source": "arena",
+      "title": "Cộng hai số nguyên rất lớn dạng chuỗi (BigInt)",
+      "timeLimitMs": 1500,
+      "suiteHash": "df78345b82c8c3f3",
+      "testCases": [
+        {
+          "label": "Nhớ tràn liên tiếp 20 chữ số 9",
+          "input": "99999999999999999999\n1",
+          "expectedOutput": "100000000000000000000"
+        },
+        {
+          "label": "Hai số khác độ dài rất lớn",
+          "input": "123456789012345678901234567890\n9876543210",
+          "expectedOutput": "123456789012345678911111111100"
+        },
+        {
+          "label": "Biên 0 + 0",
+          "input": "0\n0",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Có số 0 thừa ở đầu input",
+          "input": "000123\n00077",
+          "expectedOutput": "200"
+        },
+        {
+          "label": "Cộng 2 số 25 chữ số nhớ nhiều vị trí",
+          "input": "5555555555555555555555555\n4444444444444444444444445",
+          "expectedOutput": "10000000000000000000000000"
+        }
+      ]
+    },
+    "cpp-s8-01": {
+      "id": "cpp-s8-01",
+      "source": "arena",
+      "title": "Sắp xếp danh sách sinh viên (struct & comparator)",
+      "timeLimitMs": 1500,
+      "suiteHash": "6cb4687cf07d7d1a",
+      "testCases": [
+        {
+          "label": "Mẫu có 2 bạn cùng GPA 3.8",
+          "input": "4\nMinh 3.5\nAn 3.8\nBinh 3.8\nCuong 3.2",
+          "expectedOutput": "An 3.80\nBinh 3.80\nMinh 3.50\nCuong 3.20"
+        },
+        {
+          "label": "Tất cả cùng GPA -> xếp theo tên",
+          "input": "3\nZed 3.0\nAn 3.0\nKhoa 3.0",
+          "expectedOutput": "An 3.00\nKhoa 3.00\nZed 3.00"
+        },
+        {
+          "label": "Biên 1 sinh viên",
+          "input": "1\nLinh 4",
+          "expectedOutput": "Linh 4.00"
+        },
+        {
+          "label": "GPA phân biệt sát nhau",
+          "input": "4\nA 3.25\nB 3.26\nC 3.24\nD 3.25",
+          "expectedOutput": "B 3.26\nA 3.25\nD 3.25\nC 3.24"
+        },
+        {
+          "label": "Đã sắp xếp ngược sẵn",
+          "input": "3\nTrang 2.1\nNam 3.45\nHuy 3.99",
+          "expectedOutput": "Huy 3.99\nNam 3.45\nTrang 2.10"
+        }
+      ]
+    },
+    "cpp-s8-02": {
+      "id": "cpp-s8-02",
+      "source": "arena",
+      "title": "Đếm tần suất từ trong đoạn văn bằng std::map",
+      "timeLimitMs": 1500,
+      "suiteHash": "9f91fe4ec9b01ba1",
+      "testCases": [
+        {
+          "label": "Mẫu hoa thường lẫn lộn",
+          "input": "Cpp is fun and cpp is fast",
+          "expectedOutput": "and 1\ncpp 2\nfast 1\nfun 1\nis 2"
+        },
+        {
+          "label": "Đoạn văn nhiều dòng",
+          "input": "Code daily\nCODE clean\ncode fast",
+          "expectedOutput": "clean 1\ncode 3\ndaily 1\nfast 1"
+        },
+        {
+          "label": "Biên chỉ có 1 từ",
+          "input": "Algorithm",
+          "expectedOutput": "algorithm 1"
+        },
+        {
+          "label": "Mọi từ giống nhau khác hoa thường",
+          "input": "AI ai Ai aI",
+          "expectedOutput": "ai 4"
+        },
+        {
+          "label": "Mọi từ phân biệt xếp ngược",
+          "input": "zeta beta alpha",
+          "expectedOutput": "alpha 1\nbeta 1\nzeta 1"
+        }
+      ]
+    },
+    "cpp-s8-03": {
+      "id": "cpp-s8-03",
+      "source": "arena",
+      "title": "Đếm phần tử phân biệt, Hợp & Giao 2 tập hợp (std::set)",
+      "timeLimitMs": 1500,
+      "suiteHash": "991f987b56b9a1c0",
+      "testCases": [
+        {
+          "label": "Mẫu có giao và trùng lặp",
+          "input": "5 4\n1 2 2 3 5\n3 4 5 5",
+          "expectedOutput": "4 3\n1 2 3 4 5\n3 5"
+        },
+        {
+          "label": "Hai tập rời nhau (Giao rỗng)",
+          "input": "3 3\n1 2 3\n4 5 6",
+          "expectedOutput": "3 3\n1 2 3 4 5 6\nEMPTY"
+        },
+        {
+          "label": "Hai tập hoàn toàn giống nhau",
+          "input": "4 3\n5 5 2 2\n2 5 2",
+          "expectedOutput": "2 2\n2 5\n2 5"
+        },
+        {
+          "label": "Có số âm và số 0",
+          "input": "4 4\n-5 0 3 -5\n0 -2 3 10",
+          "expectedOutput": "3 4\n-5 -2 0 3 10\n0 3"
+        },
+        {
+          "label": "Biên mỗi tập 1 phần tử giống nhau",
+          "input": "1 1\n9\n9",
+          "expectedOutput": "1 1\n9\n9"
+        }
+      ]
+    },
+    "cpp-s8-04": {
+      "id": "cpp-s8-04",
+      "source": "arena",
+      "title": "Kiểm tra dãy ngoặc hợp lệ ()[]{} bằng std::stack",
+      "timeLimitMs": 1500,
+      "suiteHash": "99043b23717d1934",
+      "testCases": [
+        {
+          "label": "Lồng nhau chuẩn ({[]})",
+          "input": "({[]})",
+          "expectedOutput": "YES"
+        },
+        {
+          "label": "Đóng sai thứ tự ([)]",
+          "input": "([)]",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Nhiều cụm liên tiếp ()[]{}",
+          "input": "()[]{}",
+          "expectedOutput": "YES"
+        },
+        {
+          "label": "Bẫy thừa ngoặc mở (((",
+          "input": "(((",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Bẫy ngoặc đóng khi stack rỗng",
+          "input": "]()",
+          "expectedOutput": "NO"
+        }
+      ]
+    },
+    "cpp-s8-05": {
+      "id": "cpp-s8-05",
+      "source": "arena",
+      "title": "Tính giá trị biểu thức hậu tố (RPN) bằng std::stack",
+      "timeLimitMs": 1500,
+      "suiteHash": "d5deaac6d4faa156",
+      "testCases": [
+        {
+          "label": "Mẫu (2 + 1) * 3",
+          "input": "5\n2 1 + 3 *",
+          "expectedOutput": "9"
+        },
+        {
+          "label": "Phép chia nguyên 4 + (13 / 5)",
+          "input": "5\n4 13 5 / +",
+          "expectedOutput": "6"
+        },
+        {
+          "label": "Kiểm tra đúng thứ tự phép trừ (10 - 3)",
+          "input": "3\n10 3 -",
+          "expectedOutput": "7"
+        },
+        {
+          "label": "Số âm & chia hướng về 0 (-7 / 2 = -3)",
+          "input": "5\n-7 2 / -4 +",
+          "expectedOutput": "-7"
+        },
+        {
+          "label": "Biểu thức nhiều tầng phức tạp",
+          "input": "9\n5 1 2 + 4 * + 3 -",
+          "expectedOutput": "14"
+        }
+      ]
+    },
+    "cpp-s9-01": {
+      "id": "cpp-s9-01",
+      "source": "arena",
+      "title": "Nhân hai ma trận kích thước M×P và P×N",
+      "timeLimitMs": 1500,
+      "suiteHash": "7ee451345daa1e0f",
+      "testCases": [
+        {
+          "label": "Mẫu 2x3 nhân 3x2",
+          "input": "2 3 2\n1 2 3\n4 5 6\n7 8\n9 10\n11 12",
+          "expectedOutput": "58 64\n139 154"
+        },
+        {
+          "label": "Nhân với ma trận đơn vị I2",
+          "input": "2 2 2\n5 -3\n2 7\n1 0\n0 1",
+          "expectedOutput": "5 -3\n2 7"
+        },
+        {
+          "label": "Biên 1x1 nhân 1x1",
+          "input": "1 1 1\n-6\n7",
+          "expectedOutput": "-42"
+        },
+        {
+          "label": "Vector cột 2x1 nhân vector hàng 1x3",
+          "input": "2 1 3\n2\n-3\n4 5 -1",
+          "expectedOutput": "8 10 -2\n-12 -15 3"
+        },
+        {
+          "label": "Ma trận có nhiều phần tử 0 và âm",
+          "input": "2 2 2\n1 -1\n0 2\n3 4\n-2 5",
+          "expectedOutput": "5 -1\n-4 10"
+        }
+      ]
+    },
+    "cpp-s9-02": {
+      "id": "cpp-s9-02",
+      "source": "arena",
+      "title": "Duyệt ma trận theo hình xoắn ốc (Spiral Order)",
+      "timeLimitMs": 1500,
+      "suiteHash": "418448075a9c8094",
+      "testCases": [
+        {
+          "label": "Ma trận chữ nhật 3x4",
+          "input": "3 4\n1 2 3 4\n5 6 7 8\n9 10 11 12",
+          "expectedOutput": "1 2 3 4 8 12 11 10 9 5 6 7"
+        },
+        {
+          "label": "Ma trận vuông 3x3",
+          "input": "3 3\n1 2 3\n4 5 6\n7 8 9",
+          "expectedOutput": "1 2 3 6 9 8 7 4 5"
+        },
+        {
+          "label": "Biên ma trận 1 hàng (1x5)",
+          "input": "1 5\n10 20 30 40 50",
+          "expectedOutput": "10 20 30 40 50"
+        },
+        {
+          "label": "Biên ma trận 1 cột (4x1)",
+          "input": "4 1\n1\n2\n3\n4",
+          "expectedOutput": "1 2 3 4"
+        },
+        {
+          "label": "Biên ma trận 1x1",
+          "input": "1 1\n99",
+          "expectedOutput": "99"
+        }
+      ]
+    },
+    "cpp-s9-03": {
+      "id": "cpp-s9-03",
+      "source": "arena",
+      "title": "Đếm số vùng đảo trên lưới nhị phân (DFS / BFS)",
+      "timeLimitMs": 1500,
+      "suiteHash": "148d862c4c804c9c",
+      "testCases": [
+        {
+          "label": "Mẫu 3 hòn đảo rời nhau",
+          "input": "4 5\n1 1 0 0 0\n1 1 0 0 0\n0 0 1 0 0\n0 0 0 1 1",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Biên toàn nước (0 đảo)",
+          "input": "2 3\n0 0 0\n0 0 0",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Biên toàn đất liền (1 đảo)",
+          "input": "2 2\n1 1\n1 1",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Các ô 1 chỉ chạm chéo (không nối 4 hướng)",
+          "input": "3 3\n1 0 1\n0 1 0\n1 0 1",
+          "expectedOutput": "5"
+        },
+        {
+          "label": "Một đảo hình chữ U uốn lượn",
+          "input": "3 4\n1 0 0 1\n1 0 0 1\n1 1 1 1",
+          "expectedOutput": "1"
+        }
+      ]
+    },
+    "cpp-s9-04": {
+      "id": "cpp-s9-04",
+      "source": "arena",
+      "title": "Sinh tất cả hoán vị độ dài N theo thứ tự từ điển (Quay lui)",
+      "timeLimitMs": 1500,
+      "suiteHash": "071cc6f0fb0d8573",
+      "testCases": [
+        {
+          "label": "Mẫu N = 3 (6 hoán vị)",
+          "input": "3",
+          "expectedOutput": "1 2 3\n1 3 2\n2 1 3\n2 3 1\n3 1 2\n3 2 1"
+        },
+        {
+          "label": "Biên N = 1",
+          "input": "1",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "N = 2 (2 hoán vị)",
+          "input": "2",
+          "expectedOutput": "1 2\n2 1"
+        },
+        {
+          "label": "N = 4 (24 hoán vị đúng thứ tự từ điển)",
+          "input": "4",
+          "expectedOutput": "1 2 3 4\n1 2 4 3\n1 3 2 4\n1 3 4 2\n1 4 2 3\n1 4 3 2\n2 1 3 4\n2 1 4 3\n2 3 1 4\n2 3 4 1\n2 4 1 3\n2 4 3 1\n3 1 2 4\n3 1 4 2\n3 2 1 4\n3 2 4 1\n3 4 1 2\n3 4 2 1\n4 1 2 3\n4 1 3 2\n4 2 1 3\n4 2 3 1\n4 3 1 2\n4 3 2 1"
+        }
+      ]
+    },
+    "cpp-s9-05": {
+      "id": "cpp-s9-05",
+      "source": "arena",
+      "title": "Bài toán Balo 0/1 cơ bản (Knapsack DP)",
+      "timeLimitMs": 1500,
+      "suiteHash": "5f4189284f3f8aa4",
+      "testCases": [
+        {
+          "label": "Mẫu kinh điển (chọn vật 2 + vật 3 = 220)",
+          "input": "3 50\n10 60\n20 100\n30 120",
+          "expectedOutput": "220"
+        },
+        {
+          "label": "Bẫy tham lam (tỉ lệ v/w cao nhất không tối ưu)",
+          "input": "3 6\n4 5\n3 4\n3 4",
+          "expectedOutput": "8"
+        },
+        {
+          "label": "Biên không vật nào nhét vừa balo",
+          "input": "2 3\n5 10\n4 8",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Nhét vừa toàn bộ các vật",
+          "input": "3 10\n2 15\n3 25\n4 30",
+          "expectedOutput": "70"
+        },
+        {
+          "label": "Giá trị lớn vượt int 32-bit",
+          "input": "3 5\n2 1000000000\n3 1000000000\n5 1500000000",
+          "expectedOutput": "2000000000"
+        }
+      ]
+    },
+    "cpp-s8b-01": {
+      "id": "cpp-s8b-01",
+      "source": "arena",
+      "title": "Đếm cặp tổng bằng K (Hash Table O(N))",
+      "timeLimitMs": 1500,
+      "suiteHash": "0d76dd02c7b19842",
+      "testCases": [
+        {
+          "label": "Mẫu chuẩn",
+          "input": "5 6\n1 5 7 -1 5",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Toàn phần tử giống nhau",
+          "input": "4 10\n5 5 5 5",
+          "expectedOutput": "6"
+        },
+        {
+          "label": "Số âm lớn",
+          "input": "6 0\n-1000000000 1000000000 0 0 -1000000000 1000000000",
+          "expectedOutput": "5"
+        }
+      ]
+    },
+    "cpp-s8b-02": {
+      "id": "cpp-s8b-02",
+      "source": "arena",
+      "title": "Đếm số đoạn con có tổng đúng bằng K (Prefix + Hash)",
+      "timeLimitMs": 1500,
+      "suiteHash": "9850cd09b89234b0",
+      "testCases": [
+        {
+          "label": "Xen kẽ 1, -1 tổng 0",
+          "input": "5 0\n1 -1 1 -1 1",
+          "expectedOutput": "6"
+        },
+        {
+          "label": "Mảng toàn 0",
+          "input": "4 0\n0 0 0 0",
+          "expectedOutput": "10"
+        },
+        {
+          "label": "Số âm và K bất kỳ",
+          "input": "5 7\n3 4 7 2 -3",
+          "expectedOutput": "2"
+        }
+      ]
+    },
+    "cpp-s8b-03": {
+      "id": "cpp-s8b-03",
+      "source": "arena",
+      "title": "Đoạn con liên tiếp dài nhất không trùng phần tử",
+      "timeLimitMs": 1500,
+      "suiteHash": "0c217553988c30fe",
+      "testCases": [
+        {
+          "label": "Mẫu chuẩn",
+          "input": "8\n1 2 1 3 2 7 4 2",
+          "expectedOutput": "5"
+        },
+        {
+          "label": "Toàn khác nhau",
+          "input": "4\n10 20 30 40",
+          "expectedOutput": "4"
+        },
+        {
+          "label": "Toàn giống nhau",
+          "input": "4\n7 7 7 7",
+          "expectedOutput": "1"
+        }
+      ]
+    },
+    "cpp-s8b-04": {
+      "id": "cpp-s8b-04",
+      "source": "arena",
+      "title": "Đếm số điểm lưới 2D phân biệt (Nén Pair 64-bit)",
+      "timeLimitMs": 1500,
+      "suiteHash": "fd959cd7d02acbb1",
+      "testCases": [
+        {
+          "label": "Có điểm trùng và âm",
+          "input": "5\n-3 5\n1 2\n-3 5\n0 -1\n1 2",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Bẫy dấu âm trên y",
+          "input": "3\n1 -1\n0 -1\n1 -1",
+          "expectedOutput": "2"
+        }
+      ]
+    },
+    "cpp-s9a-01": {
+      "id": "cpp-s9a-01",
+      "source": "arena",
+      "title": "Quay lui: Đếm số tập con tổng bằng S",
+      "timeLimitMs": 1500,
+      "suiteHash": "e6ce6ce0a5155749",
+      "testCases": [
+        {
+          "label": "Mẫu chuẩn",
+          "input": "4 5\n1 2 3 2",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Tổng S = 0",
+          "input": "3 0\n1 2 3",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Không có cách nào",
+          "input": "3 10\n2 2 2",
+          "expectedOutput": "0"
+        }
+      ]
+    },
+    "cpp-s9a-02": {
+      "id": "cpp-s9a-02",
+      "source": "arena",
+      "title": "Quay lui sinh mọi dãy ngoặc đúng độ dài 2N",
+      "timeLimitMs": 1500,
+      "suiteHash": "ae50f4062ab5403c",
+      "testCases": [
+        {
+          "label": "n = 2",
+          "input": "2",
+          "expectedOutput": "(())\n()()"
+        },
+        {
+          "label": "n = 3",
+          "input": "3",
+          "expectedOutput": "((()))\n(()())\n(())()\n()(())\n()()()"
+        }
+      ]
+    },
+    "cpp-s9a-03": {
+      "id": "cpp-s9a-03",
+      "source": "arena",
+      "title": "Đệ quy có nhớ (Memoization): Đường đi lưới tránh vật cản",
+      "timeLimitMs": 1500,
+      "suiteHash": "630c88d188d98f93",
+      "testCases": [
+        {
+          "label": "Lưới 3x3 có 1 vật cản giữa",
+          "input": "3 3\n...\n.#.\n...",
+          "expectedOutput": "2"
+        },
+        {
+          "label": "Đích bị chặn",
+          "input": "2 2\n..\n.#",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Không có vật cản 3x4",
+          "input": "3 4\n....\n....\n....",
+          "expectedOutput": "10"
+        }
+      ]
+    },
+    "cpp-s9b-01": {
+      "id": "cpp-s9b-01",
+      "source": "arena",
+      "title": "Đổi xu tối thiểu (Unbounded Coin Change)",
+      "timeLimitMs": 1500,
+      "suiteHash": "d46bc14edd4c8512",
+      "testCases": [
+        {
+          "label": "Bẫy tham lam (1,3,4 đổi 6 = 3+3)",
+          "input": "3 6\n1 3 4",
+          "expectedOutput": "2"
+        },
+        {
+          "label": "Không thể đổi",
+          "input": "2 7\n2 4",
+          "expectedOutput": "-1"
+        },
+        {
+          "label": "Mệnh giá chuẩn",
+          "input": "3 11\n1 2 5",
+          "expectedOutput": "3"
+        }
+      ]
+    },
+    "cpp-s9b-02": {
+      "id": "cpp-s9b-02",
+      "source": "arena",
+      "title": "Dãy con tăng nghiêm ngặt dài nhất (LIS)",
+      "timeLimitMs": 1500,
+      "suiteHash": "0182fb46ad6fb91f",
+      "testCases": [
+        {
+          "label": "Mẫu chuẩn",
+          "input": "6\n10 9 2 5 3 7",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Giảm dần",
+          "input": "4\n8 6 4 2",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Bằng nhau toàn bộ",
+          "input": "4\n5 5 5 5",
+          "expectedOutput": "1"
+        }
+      ]
+    },
+    "cpp-s9b-03": {
+      "id": "cpp-s9b-03",
+      "source": "arena",
+      "title": "Trộm nhà không liền kề (House Robber 1D DP)",
+      "timeLimitMs": 1500,
+      "suiteHash": "4efeffd0553624b6",
+      "testCases": [
+        {
+          "label": "Mẫu (2 + 9 + 1 = 12)",
+          "input": "5\n2 7 9 3 1",
+          "expectedOutput": "12"
+        },
+        {
+          "label": "Chỉ 1 nhà",
+          "input": "1\n42",
+          "expectedOutput": "42"
+        },
+        {
+          "label": "Số lớn tràn int",
+          "input": "4\n1000000000 5 5 1000000000",
+          "expectedOutput": "2000000000"
+        }
+      ]
+    },
+    "cpp-b1-p01": {
+      "id": "cpp-b1-p01",
+      "source": "arena",
+      "title": "Tích cặp số lớn nhất (Tránh tràn int 64-bit)",
+      "timeLimitMs": 1500,
+      "suiteHash": "3f333d140f95f5fa",
+      "testCases": [
+        {
+          "label": "Mẫu cơ bản",
+          "input": "2 3 4",
+          "expectedOutput": "12"
+        },
+        {
+          "label": "Hai số âm nhỏ tạo tích lớn",
+          "input": "-5 -4 3",
+          "expectedOutput": "20"
+        },
+        {
+          "label": "Tràn int 10^6 * 10^6",
+          "input": "1000000 1000000 2",
+          "expectedOutput": "1000000000000"
+        },
+        {
+          "label": "Cực biên âm -10^9 * -10^9",
+          "input": "-1000000000 -1000000000 1",
+          "expectedOutput": "1000000000000000000"
+        },
+        {
+          "label": "Có số 0 làm tích max = 0",
+          "input": "0 -10 5",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Toàn bộ âm",
+          "input": "-1 -2 -3",
+          "expectedOutput": "6"
+        },
+        {
+          "label": "Một số dương, hai số lớn trái dấu",
+          "input": "-1000000 1000000 5",
+          "expectedOutput": "5000000"
+        },
+        {
+          "label": "Tất cả bằng 0",
+          "input": "0 0 0",
+          "expectedOutput": "0"
+        }
+      ]
+    },
+    "cpp-b1-p02": {
+      "id": "cpp-b1-p02",
+      "source": "arena",
+      "title": "Chia xe chở hàng (Làm tròn lên chính xác 10^12)",
+      "timeLimitMs": 1500,
+      "suiteHash": "7f8cbc0eadb47fcb",
+      "testCases": [
+        {
+          "label": "Mẫu 10 chia 3 dư 1 -> 4",
+          "input": "10 3",
+          "expectedOutput": "4"
+        },
+        {
+          "label": "Chia hết 9 / 3 -> 3",
+          "input": "9 3",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "A < B",
+          "input": "1 1000000000",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Số lớn 10^12 chia 3",
+          "input": "1000000000000 3",
+          "expectedOutput": "333333333334"
+        },
+        {
+          "label": "A bằng B",
+          "input": "7 7",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Dư đúng 1 kiện hàng",
+          "input": "1000000001 1000000000",
+          "expectedOutput": "2"
+        },
+        {
+          "label": "Ví dụ lẻ 25 / 4",
+          "input": "25 4",
+          "expectedOutput": "7"
+        },
+        {
+          "label": "Ví dụ chẵn 18 / 6",
+          "input": "18 6",
+          "expectedOutput": "3"
+        }
+      ]
+    },
+    "cpp-b1-p03": {
+      "id": "cpp-b1-p03",
+      "source": "arena",
+      "title": "Tổng 1 đến N siêu tốc O(1) (Chống TLE)",
+      "timeLimitMs": 1500,
+      "suiteHash": "430ef9380f67dbef",
+      "testCases": [
+        {
+          "label": "Mẫu N=5",
+          "input": "5",
+          "expectedOutput": "15"
+        },
+        {
+          "label": "Biên nhỏ N=1",
+          "input": "1",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "N=10",
+          "input": "10",
+          "expectedOutput": "55"
+        },
+        {
+          "label": "N=100 (Gauss)",
+          "input": "100",
+          "expectedOutput": "5050"
+        },
+        {
+          "label": "N=10^6",
+          "input": "1000000",
+          "expectedOutput": "500000500000"
+        },
+        {
+          "label": "Cực biên N=10^9",
+          "input": "1000000000",
+          "expectedOutput": "500000000500000000"
+        },
+        {
+          "label": "N chẵn nhỏ N=2",
+          "input": "2",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "N lẻ lớn 999999",
+          "input": "999999",
+          "expectedOutput": "499999500000"
+        }
+      ]
+    },
+    "cpp-b1-p04": {
+      "id": "cpp-b1-p04",
+      "source": "arena",
+      "title": "Thống kê luồng dữ liệu EOF (Min, Max, Sum)",
+      "timeLimitMs": 1500,
+      "suiteHash": "eebd6122b5798cc7",
+      "testCases": [
+        {
+          "label": "Mẫu 4 số",
+          "input": "3 -1 7 2",
+          "expectedOutput": "-1 7 11"
+        },
+        {
+          "label": "Đúng 1 phần tử",
+          "input": "42",
+          "expectedOutput": "42 42 42"
+        },
+        {
+          "label": "Toàn số âm",
+          "input": "-5 -10 -2",
+          "expectedOutput": "-10 -2 -17"
+        },
+        {
+          "label": "Tổng vượt ngưỡng int",
+          "input": "1000000000 1000000000",
+          "expectedOutput": "1000000000 1000000000 2000000000"
+        },
+        {
+          "label": "Toàn số 0",
+          "input": "0 0 0",
+          "expectedOutput": "0 0 0"
+        },
+        {
+          "label": "Nhiều dòng khác nhau",
+          "input": "5\n-5",
+          "expectedOutput": "-5 5 0"
+        },
+        {
+          "label": "Dãy tăng 1..5",
+          "input": "1 2 3 4 5",
+          "expectedOutput": "1 5 15"
+        },
+        {
+          "label": "Hai biên âm dương lớn",
+          "input": "-1000000000 1000000000",
+          "expectedOutput": "-1000000000 1000000000 0"
+        }
+      ]
+    },
+    "cpp-b1-p05": {
+      "id": "cpp-b1-p05",
+      "source": "arena",
+      "title": "Chuẩn hóa Họ Tên qua getline (Bẫy cin >> N)",
+      "timeLimitMs": 1500,
+      "suiteHash": "a70dc146e238b8c6",
+      "testCases": [
+        {
+          "label": "Mẫu 2 tên lộn xộn",
+          "input": "2\n  nGUYEN   van  a  \n  tRAN  thi   BINH",
+          "expectedOutput": "Nguyen Van A\nTran Thi Binh"
+        },
+        {
+          "label": "1 từ đơn viết hoa hết",
+          "input": "1\n  HUNG  ",
+          "expectedOutput": "Hung"
+        },
+        {
+          "label": "Đã chuẩn sẵn",
+          "input": "1\nLe Minh Khoa",
+          "expectedOutput": "Le Minh Khoa"
+        },
+        {
+          "label": "Dư nhiều dấu cách giữa",
+          "input": "1\na     b     c",
+          "expectedOutput": "A B C"
+        },
+        {
+          "label": "Ký tự thường toàn bộ",
+          "input": "2\npham hoai nam\ndao thu ha",
+          "expectedOutput": "Pham Hoai Nam\nDao Thu Ha"
+        },
+        {
+          "label": "3 dòng xen kẽ",
+          "input": "3\n  vo  duc\nAN\n  bui   NGOC  anh ",
+          "expectedOutput": "Vo Duc\nAn\nBui Ngoc Anh"
+        },
+        {
+          "label": "Tên 4 âm tiết",
+          "input": "1\n  nguyen   HOANG  minh   TUAN ",
+          "expectedOutput": "Nguyen Hoang Minh Tuan"
+        },
+        {
+          "label": "1 chữ cái",
+          "input": "1\n  z ",
+          "expectedOutput": "Z"
+        }
+      ]
+    },
+    "cpp-b1-p06": {
+      "id": "cpp-b1-p06",
+      "source": "arena",
+      "title": "Đếm từ & Tìm từ dài nhất trên 1 dòng",
+      "timeLimitMs": 1500,
+      "suiteHash": "4c64e1a2fe93b4e4",
+      "testCases": [
+        {
+          "label": "Mẫu câu 6 từ",
+          "input": "hoc lap trinh cpp tai scholaros",
+          "expectedOutput": "6 scholaros"
+        },
+        {
+          "label": "Hòa độ dài -> lấy từ đầu tiên",
+          "input": "cat dog fox",
+          "expectedOutput": "3 cat"
+        },
+        {
+          "label": "Chỉ toàn dấu cách",
+          "input": "     ",
+          "expectedOutput": "0 -"
+        },
+        {
+          "label": "Một từ duy nhất",
+          "input": "  algorithm  ",
+          "expectedOutput": "1 algorithm"
+        },
+        {
+          "label": "Nhiều khoảng trắng xen kẽ",
+          "input": "toeic   reading   part5   practice",
+          "expectedOutput": "4 practice"
+        },
+        {
+          "label": "Từ ngắn 1 ký tự xen từ dài",
+          "input": "a bb ccc dd e",
+          "expectedOutput": "5 ccc"
+        },
+        {
+          "label": "Có chữ số lẫn ký tự",
+          "input": "v3 b1 cpp17",
+          "expectedOutput": "3 cpp17"
+        },
+        {
+          "label": "Từ dài ở đầu câu",
+          "input": "programming is fun",
+          "expectedOutput": "3 programming"
+        }
+      ]
+    },
+    "cpp-b1-p07": {
+      "id": "cpp-b1-p07",
+      "source": "arena",
+      "title": "Mảng cộng dồn Prefix Sum (Q truy vấn đoạn [L, R])",
+      "timeLimitMs": 1500,
+      "suiteHash": "514af5f9aab94214",
+      "testCases": [
+        {
+          "label": "Mẫu 3 truy vấn",
+          "input": "5 3\n2 -1 4 0 5\n1 3\n2 5\n4 4",
+          "expectedOutput": "5\n8\n0"
+        },
+        {
+          "label": "1 phần tử 1 truy vấn",
+          "input": "1 1\n-7\n1 1",
+          "expectedOutput": "-7"
+        },
+        {
+          "label": "Tổng vượt int 32-bit",
+          "input": "3 2\n1000000000 1000000000 1000000000\n1 3\n2 3",
+          "expectedOutput": "3000000000\n2000000000"
+        },
+        {
+          "label": "Toàn số âm",
+          "input": "4 2\n-3 -2 -5 -1\n1 4\n2 3",
+          "expectedOutput": "-11\n-7"
+        },
+        {
+          "label": "Biên đầu và cuối",
+          "input": "4 2\n10 20 30 40\n1 1\n4 4",
+          "expectedOutput": "10\n40"
+        },
+        {
+          "label": "Tổng triệt tiêu bằng 0",
+          "input": "4 1\n5 -5 10 -10\n1 4",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Truy vấn lặp giống nhau",
+          "input": "3 2\n1 2 3\n1 2\n1 2",
+          "expectedOutput": "3\n3"
+        },
+        {
+          "label": "Mảng toàn 0",
+          "input": "3 2\n0 0 0\n1 3\n2 2",
+          "expectedOutput": "0\n0"
+        }
+      ]
+    },
+    "cpp-b1-p08": {
+      "id": "cpp-b1-p08",
+      "source": "arena",
+      "title": "Lọc phần tử đạt chuẩn (>= K) không thừa khoảng trắng",
+      "timeLimitMs": 1500,
+      "suiteHash": "5c254f4ff3c91a2f",
+      "testCases": [
+        {
+          "label": "Mẫu chuẩn 3 số",
+          "input": "5 10\n4 10 25 9 12",
+          "expectedOutput": "10 25 12"
+        },
+        {
+          "label": "Không có phần tử nào đạt -> EMPTY",
+          "input": "3 100\n10 50 99",
+          "expectedOutput": "EMPTY"
+        },
+        {
+          "label": "Ngưỡng âm",
+          "input": "4 -3\n-5 -3 0 -10",
+          "expectedOutput": "-3 0"
+        },
+        {
+          "label": "Đúng 1 phần tử đạt",
+          "input": "3 5\n1 5 2",
+          "expectedOutput": "5"
+        },
+        {
+          "label": "Tất cả cùng đạt",
+          "input": "3 0\n0 1 2",
+          "expectedOutput": "0 1 2"
+        },
+        {
+          "label": "Ngưỡng rất lớn 10^9",
+          "input": "3 1000000000\n999999999 1000000000 -1000000000",
+          "expectedOutput": "1000000000"
+        },
+        {
+          "label": "N=1 không đạt",
+          "input": "1 1\n0",
+          "expectedOutput": "EMPTY"
+        },
+        {
+          "label": "N=1 vừa bằng K",
+          "input": "1 -10\n-10",
+          "expectedOutput": "-10"
+        }
+      ]
+    },
+    "cpp-b1-p09": {
+      "id": "cpp-b1-p09",
+      "source": "arena",
+      "title": "Struct Điểm 2D — Sắp xếp gần gốc tọa độ (0, 0)",
+      "timeLimitMs": 1500,
+      "suiteHash": "73143cc138d2caf4",
+      "testCases": [
+        {
+          "label": "Mẫu (1,1)->(0,-2)->(0,5)->(3,4)",
+          "input": "4\n3 4\n0 5\n1 1\n0 -2",
+          "expectedOutput": "1 1\n0 -2\n0 5\n3 4"
+        },
+        {
+          "label": "Gốc (0,0) luôn đầu tiên",
+          "input": "3\n1 0\n0 0\n0 -1",
+          "expectedOutput": "0 0\n0 -1\n1 0"
+        },
+        {
+          "label": "Hòa khoảng cách lẫn hoành độ (x giống nhau)",
+          "input": "2\n2 3\n2 -3",
+          "expectedOutput": "2 -3\n2 3"
+        },
+        {
+          "label": "Tọa độ lớn 10^6 tránh tràn int",
+          "input": "2\n1000000 0\n700000 700000",
+          "expectedOutput": "700000 700000\n1000000 0"
+        },
+        {
+          "label": "1 điểm duy nhất",
+          "input": "1\n-4 5",
+          "expectedOutput": "-4 5"
+        },
+        {
+          "label": "Điểm trùng tọa độ nhau",
+          "input": "3\n1 2\n1 2\n0 1",
+          "expectedOutput": "0 1\n1 2\n1 2"
+        },
+        {
+          "label": "4 điểm đối xứng bán kính 1",
+          "input": "4\n1 0\n0 1\n-1 0\n0 -1",
+          "expectedOutput": "-1 0\n0 -1\n0 1\n1 0"
+        },
+        {
+          "label": "3 điểm cùng trục Y",
+          "input": "3\n0 10\n0 -2\n0 -10",
+          "expectedOutput": "0 -2\n0 -10\n0 10"
+        }
+      ]
+    },
+    "cpp-b1-p10": {
+      "id": "cpp-b1-p10",
+      "source": "arena",
+      "title": "Struct Đơn hàng — Top K doanh thu cao nhất",
+      "timeLimitMs": 1500,
+      "suiteHash": "a5017ad0142d5886",
+      "testCases": [
+        {
+          "label": "Mẫu Top 2 có hòa 2000",
+          "input": "4 2\nORD01 500 3\nORD02 1000 2\nORD03 400 5\nORD04 100 2",
+          "expectedOutput": "ORD02 2000\nORD03 2000"
+        },
+        {
+          "label": "Tràn int 10^6 * 10^6 = 10^12",
+          "input": "2 1\nA 1000000 1000000\nB 999999 1000000",
+          "expectedOutput": "A 1000000000000"
+        },
+        {
+          "label": "K = N in toàn bộ",
+          "input": "3 3\nZ 10 2\nA 10 2\nM 5 5",
+          "expectedOutput": "M 25\nA 20\nZ 20"
+        },
+        {
+          "label": "K = 1 phần tử duy nhất",
+          "input": "1 1\nX9 45 2",
+          "expectedOutput": "X9 90"
+        },
+        {
+          "label": "Tất cả total bằng nhau -> sắp theo mã",
+          "input": "3 2\nC1 10 1\nA1 2 5\nB1 5 2",
+          "expectedOutput": "A1 10\nB1 10"
+        },
+        {
+          "label": "Đơn giá 0 hoặc số lượng 0",
+          "input": "2 2\nFREE 0 100\nPAID 10 1",
+          "expectedOutput": "PAID 10\nFREE 0"
+        },
+        {
+          "label": "Thứ tự nhập ngược",
+          "input": "3 2\nD1 100 1\nD2 200 1\nD3 300 1",
+          "expectedOutput": "D3 300\nD2 200"
+        },
+        {
+          "label": "Mã dài ngắn khác nhau",
+          "input": "2 2\nAA 50 2\nA 50 2",
+          "expectedOutput": "A 100\nAA 100"
+        }
+      ]
+    },
+    "cpp-b1-p11": {
+      "id": "cpp-b1-p11",
+      "source": "arena",
+      "title": "Đếm tần suất bằng map — Tìm số xuất hiện nhiều nhất",
+      "timeLimitMs": 1500,
+      "suiteHash": "5d31203b17a2a3c3",
+      "testCases": [
+        {
+          "label": "Mẫu số 5 xuất hiện 3 lần",
+          "input": "6\n5 2 5 3 2 5",
+          "expectedOutput": "5 3"
+        },
+        {
+          "label": "Hòa tần suất -> lấy số nhỏ hơn",
+          "input": "4\n10 2 10 2",
+          "expectedOutput": "2 2"
+        },
+        {
+          "label": "Số âm lớn -10^9",
+          "input": "3\n-1000000000 5 -1000000000",
+          "expectedOutput": "-1000000000 2"
+        },
+        {
+          "label": "Tất cả khác nhau hoàn toàn",
+          "input": "4\n9 1 7 3",
+          "expectedOutput": "1 1"
+        },
+        {
+          "label": "Chỉ 1 phần tử",
+          "input": "1\n99",
+          "expectedOutput": "99 1"
+        },
+        {
+          "label": "Tất cả giống nhau",
+          "input": "5\n0 0 0 0 0",
+          "expectedOutput": "0 5"
+        },
+        {
+          "label": "Hai số âm hòa nhau",
+          "input": "4\n-5 -10 -5 -10",
+          "expectedOutput": "-10 2"
+        },
+        {
+          "label": "Biên dương 10^9 thắng",
+          "input": "5\n1000000000 1 1000000000 2 1000000000",
+          "expectedOutput": "1000000000 3"
+        }
+      ]
+    },
+    "cpp-b1-p12": {
+      "id": "cpp-b1-p12",
+      "source": "arena",
+      "title": "Two Sum O(N) — Tìm cặp phần tử khác vị trí có tổng bằng S",
+      "timeLimitMs": 1500,
+      "suiteHash": "0f29d98937487479",
+      "testCases": [
+        {
+          "label": "Mẫu 2 + 7 = 9 -> YES",
+          "input": "4 9\n2 7 11 15",
+          "expectedOutput": "YES"
+        },
+        {
+          "label": "Bẫy tự cộng chính mình (4 + 4 = 8 nhưng chỉ có một số 4)",
+          "input": "3 8\n4 1 2",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Có 2 số 4 khác vị trí -> YES",
+          "input": "3 8\n4 1 4",
+          "expectedOutput": "YES"
+        },
+        {
+          "label": "Số âm triệt tiêu dương",
+          "input": "4 0\n-5 3 8 5",
+          "expectedOutput": "YES"
+        },
+        {
+          "label": "Chỉ 1 phần tử -> NO",
+          "input": "1 10\n5",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Không có cặp nào -> NO",
+          "input": "4 100\n1 2 3 4",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Giá trị lớn 10^9 + 10^9 = 2*10^9",
+          "input": "3 2000000000\n5 1000000000 1000000000",
+          "expectedOutput": "YES"
+        },
+        {
+          "label": "Hai số 0 cộng nhau = 0",
+          "input": "3 0\n7 0 0",
+          "expectedOutput": "YES"
+        }
+      ]
+    },
+    "cpp-b1-p13": {
+      "id": "cpp-b1-p13",
+      "source": "arena",
+      "title": "Hai con trỏ O(N) — Đếm số cặp có tổng <= K",
+      "timeLimitMs": 1500,
+      "suiteHash": "6cedbec613674a24",
+      "testCases": [
+        {
+          "label": "Mẫu (1,2),(1,4),(2,4) = 3",
+          "input": "4 6\n1 2 4 7",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Mọi cặp đều thỏa mãn n*(n-1)/2",
+          "input": "5 100\n1 2 3 4 5",
+          "expectedOutput": "10"
+        },
+        {
+          "label": "Không cặp nào thỏa mãn",
+          "input": "4 3\n2 3 4 5",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "N = 1 -> 0 cặp",
+          "input": "1 10\n5",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Có phần tử trùng nhau",
+          "input": "4 4\n2 2 2 2",
+          "expectedOutput": "6"
+        },
+        {
+          "label": "Số âm và K âm",
+          "input": "4 -5\n-10 -4 -1 3",
+          "expectedOutput": "4"
+        },
+        {
+          "label": "Vừa đúng bằng K",
+          "input": "3 5\n1 2 3",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Giá trị lớn 10^9",
+          "input": "3 2000000000\n1000000000 1000000000 1000000001",
+          "expectedOutput": "1"
+        }
+      ]
+    },
+    "cpp-b1-p14": {
+      "id": "cpp-b1-p14",
+      "source": "arena",
+      "title": "Cửa sổ trượt (Sliding Window) — Tổng đoạn K phần tử lớn nhất",
+      "timeLimitMs": 1500,
+      "suiteHash": "91aff78f2f185f9c",
+      "testCases": [
+        {
+          "label": "Mẫu [5, 1, 3] = 9",
+          "input": "6 3\n2 1 5 1 3 2",
+          "expectedOutput": "9"
+        },
+        {
+          "label": "Toàn số âm -> max âm",
+          "input": "4 2\n-5 -2 -9 -1",
+          "expectedOutput": "-7"
+        },
+        {
+          "label": "K = N cả mảng",
+          "input": "4 4\n10 -3 4 2",
+          "expectedOutput": "13"
+        },
+        {
+          "label": "K = 1 lấy max toàn mảng",
+          "input": "4 1\n-10 42 7 0",
+          "expectedOutput": "42"
+        },
+        {
+          "label": "Đoạn tốt nhất nằm ở cuối mảng",
+          "input": "5 2\n1 1 1 8 9",
+          "expectedOutput": "17"
+        },
+        {
+          "label": "Tổng vượt int 32-bit",
+          "input": "3 2\n1000000000 1000000000 1000000000",
+          "expectedOutput": "2000000000"
+        },
+        {
+          "label": "N = 1, K = 1",
+          "input": "1 1\n-99",
+          "expectedOutput": "-99"
+        },
+        {
+          "label": "Xen kẽ dương âm",
+          "input": "5 3\n-5 10 -2 10 -5",
+          "expectedOutput": "18"
+        }
+      ]
+    },
+    "cpp-b1-p15": {
+      "id": "cpp-b1-p15",
+      "source": "arena",
+      "title": "Struct Lịch họp (Interval Scheduling — Chọn tối đa không trùng)",
+      "timeLimitMs": 1500,
+      "suiteHash": "96dac120e088be3a",
+      "testCases": [
+        {
+          "label": "Mẫu (2,3) & (3,5) -> 2",
+          "input": "4\n1 4\n2 3\n3 5\n4 6",
+          "expectedOutput": "2"
+        },
+        {
+          "label": "Bẫy cuộc họp đầu dài nhất (0,10)",
+          "input": "4\n0 10\n1 2\n3 4\n5 6",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Nối đuôi sát nút [1,2],[2,3],[3,4]",
+          "input": "3\n1 2\n2 3\n3 4",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Tất cả giao nhau -> chỉ chọn 1",
+          "input": "3\n1 5\n2 6\n3 7",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Chỉ 1 cuộc họp",
+          "input": "1\n5 9",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Hòa thời điểm kết thúc e",
+          "input": "3\n1 5\n4 5\n5 8",
+          "expectedOutput": "2"
+        },
+        {
+          "label": "Mốc lớn 10^9",
+          "input": "3\n0 100000000\n100000000 500000000\n400000000 1000000000",
+          "expectedOutput": "2"
+        },
+        {
+          "label": "Chứa hoàn toàn nhau [1,8], [2,7], [3,4]",
+          "input": "3\n1 8\n2 7\n3 4",
+          "expectedOutput": "1"
+        }
+      ]
+    },
+    "cpp-0-01-e1": {
+      "id": "cpp-0-01-e1",
+      "source": "curriculum",
+      "title": "Code: Tính trung bình cộng 2 số nguyên làm tròn 2 chữ số",
+      "timeLimitMs": 1500,
+      "suiteHash": "3afe2e0ee485e6c4",
+      "testCases": [
+        {
+          "label": "Số lẻ tổng lẻ",
+          "input": "5 2",
+          "expectedOutput": "3.50"
+        },
+        {
+          "label": "Số âm bù trừ",
+          "input": "-3 4",
+          "expectedOutput": "0.50"
+        }
+      ]
+    },
+    "cpp-0-03-e1": {
+      "id": "cpp-0-03-e1",
+      "source": "curriculum",
+      "title": "Mini-Project: Máy tính CLI an toàn chia 0",
+      "timeLimitMs": 1500,
+      "suiteHash": "fd9aa92e76552598",
+      "testCases": [
+        {
+          "label": "Phép cộng",
+          "input": "7 + 2",
+          "expectedOutput": "9.00"
+        },
+        {
+          "label": "Phép trừ",
+          "input": "2 - 7",
+          "expectedOutput": "-5.00"
+        },
+        {
+          "label": "Phép chia hợp lệ",
+          "input": "7 / 2",
+          "expectedOutput": "3.50"
+        },
+        {
+          "label": "Chặn chia 0 an toàn",
+          "input": "9 / 0",
+          "expectedOutput": "ERROR_DIV_ZERO"
+        },
+        {
+          "label": "Phép nhân số âm",
+          "input": "-2.5 * 4",
+          "expectedOutput": "-10.00"
+        }
+      ]
+    },
+    "cpp-1-e1": {
+      "id": "cpp-1-e1",
+      "source": "curriculum",
+      "title": "In lời chào kèm ký tự thoát",
+      "timeLimitMs": 1500,
+      "suiteHash": "bf9c784ac7fdd2db",
+      "testCases": [
+        {
+          "label": "Sinh viên An",
+          "input": "An 2006",
+          "expectedOutput": "Xin chao \"An\"!\nNam sinh: 2006"
+        },
+        {
+          "label": "Sinh viên Minh",
+          "input": "Minh 2005",
+          "expectedOutput": "Xin chao \"Minh\"!\nNam sinh: 2005"
+        },
+        {
+          "label": "Tên Coder",
+          "input": "Coder 2000",
+          "expectedOutput": "Xin chao \"Coder\"!\nNam sinh: 2000"
+        }
+      ]
+    },
+    "cpp-1-e2": {
+      "id": "cpp-1-e2",
+      "source": "curriculum",
+      "title": "Chu vi và diện tích hình tròn",
+      "timeLimitMs": 1500,
+      "suiteHash": "d3ce50086937d77d",
+      "testCases": [
+        {
+          "label": "Bán kính R = 1",
+          "input": "1",
+          "expectedOutput": "6.28 3.14"
+        },
+        {
+          "label": "Bán kính R = 2.5",
+          "input": "2.5",
+          "expectedOutput": "15.71 19.63"
+        },
+        {
+          "label": "Bán kính R = 10",
+          "input": "10",
+          "expectedOutput": "62.83 314.16"
+        }
+      ]
+    },
+    "cpp-1-e3": {
+      "id": "cpp-1-e3",
+      "source": "curriculum",
+      "title": "Đổi tổng số giây sang định dạng HH:MM:SS",
+      "timeLimitMs": 1500,
+      "suiteHash": "d1f18ad026971d12",
+      "testCases": [
+        {
+          "label": "3665 giây",
+          "input": "3665",
+          "expectedOutput": "01:01:05"
+        },
+        {
+          "label": "59 giây",
+          "input": "59",
+          "expectedOutput": "00:00:59"
+        },
+        {
+          "label": "Giây cuối ngày",
+          "input": "86399",
+          "expectedOutput": "23:59:59"
+        }
+      ]
+    },
+    "cpp-2-e1": {
+      "id": "cpp-2-e1",
+      "source": "curriculum",
+      "title": "Chuyển chữ thường sang chữ HOA & mã ASCII",
+      "timeLimitMs": 1500,
+      "suiteHash": "e4601c8ba3fef9a6",
+      "testCases": [
+        {
+          "label": "Ký tự a",
+          "input": "a",
+          "expectedOutput": "A 65"
+        },
+        {
+          "label": "Ký tự m",
+          "input": "m",
+          "expectedOutput": "M 77"
+        },
+        {
+          "label": "Ký tự z",
+          "input": "z",
+          "expectedOutput": "Z 90"
+        }
+      ]
+    },
+    "cpp-2-e2": {
+      "id": "cpp-2-e2",
+      "source": "curriculum",
+      "title": "Tổng điểm và điểm trung bình 3 môn",
+      "timeLimitMs": 1500,
+      "suiteHash": "afcaa22ce54f8d2e",
+      "testCases": [
+        {
+          "label": "Chia hết",
+          "input": "8 9 10",
+          "expectedOutput": "27\n9.00"
+        },
+        {
+          "label": "Chia lẻ làm tròn lên",
+          "input": "8 9 9",
+          "expectedOutput": "26\n8.67"
+        },
+        {
+          "label": "Điểm thang 100",
+          "input": "75 82 91",
+          "expectedOutput": "248\n82.67"
+        }
+      ]
+    },
+    "cpp-2-e3": {
+      "id": "cpp-2-e3",
+      "source": "curriculum",
+      "title": "Tổng 1 + 2 + ... + n chống tràn số 64-bit",
+      "timeLimitMs": 1500,
+      "suiteHash": "c51b3593bc70fea0",
+      "testCases": [
+        {
+          "label": "n = 10",
+          "input": "10",
+          "expectedOutput": "55"
+        },
+        {
+          "label": "n = 100000 (tràn int)",
+          "input": "100000",
+          "expectedOutput": "5000050000"
+        },
+        {
+          "label": "n = 10^9 (giới hạn lớn)",
+          "input": "1000000000",
+          "expectedOutput": "500000000500000000"
+        }
+      ]
+    },
+    "cpp-3-e1": {
+      "id": "cpp-3-e1",
+      "source": "curriculum",
+      "title": "Tách 3 chữ số và tính tổng",
+      "timeLimitMs": 1500,
+      "suiteHash": "98a7638ee8bbdb25",
+      "testCases": [
+        {
+          "label": "Số 472",
+          "input": "472",
+          "expectedOutput": "4 7 2\n13"
+        },
+        {
+          "label": "Có chữ số 0 ở giữa",
+          "input": "905",
+          "expectedOutput": "9 0 5\n14"
+        },
+        {
+          "label": "Số nhỏ nhất 3 chữ số",
+          "input": "100",
+          "expectedOutput": "1 0 0\n1"
+        }
+      ]
+    },
+    "cpp-3-e2": {
+      "id": "cpp-3-e2",
+      "source": "curriculum",
+      "title": "Khoảng cách Euclid giữa hai điểm",
+      "timeLimitMs": 1500,
+      "suiteHash": "4863414ba762b07e",
+      "testCases": [
+        {
+          "label": "Tam giác 3-4-5",
+          "input": "0 0 3 4",
+          "expectedOutput": "5.00"
+        },
+        {
+          "label": "Căn bậc hai của 2",
+          "input": "0 0 1 1",
+          "expectedOutput": "1.41"
+        },
+        {
+          "label": "Tọa độ âm",
+          "input": "-2 1 3 -1",
+          "expectedOutput": "5.39"
+        }
+      ]
+    },
+    "cpp-3-e3": {
+      "id": "cpp-3-e3",
+      "source": "curriculum",
+      "title": "Chẵn/lẻ Bitwise & chia hết an toàn bằng Short-circuit",
+      "timeLimitMs": 1500,
+      "suiteHash": "7841b89b88c53b01",
+      "testCases": [
+        {
+          "label": "Chẵn và chia hết",
+          "input": "12 4",
+          "expectedOutput": "CHAN\nCHIA_HET"
+        },
+        {
+          "label": "Tránh chia cho 0",
+          "input": "7 0",
+          "expectedOutput": "LE\nKHONG"
+        },
+        {
+          "label": "Số âm lẻ chia hết",
+          "input": "-15 5",
+          "expectedOutput": "LE\nCHIA_HET"
+        }
+      ]
+    },
+    "cpp-4-e1": {
+      "id": "cpp-4-e1",
+      "source": "curriculum",
+      "title": "Xếp loại học lực theo thang điểm 10",
+      "timeLimitMs": 1500,
+      "suiteHash": "7b811a6b4bdce68f",
+      "testCases": [
+        {
+          "label": "Điểm Giỏi",
+          "input": "9.0",
+          "expectedOutput": "GIOI"
+        },
+        {
+          "label": "Điểm Khá",
+          "input": "7.25",
+          "expectedOutput": "KHA"
+        },
+        {
+          "label": "Điểm Yếu",
+          "input": "4.9",
+          "expectedOutput": "YEU"
+        }
+      ]
+    },
+    "cpp-4-e2": {
+      "id": "cpp-4-e2",
+      "source": "curriculum",
+      "title": "Số ngày trong tháng (switch-case & năm nhuận)",
+      "timeLimitMs": 1500,
+      "suiteHash": "7f002f97cde959ae",
+      "testCases": [
+        {
+          "label": "Tháng 2 năm nhuận",
+          "input": "2 2024",
+          "expectedOutput": "29"
+        },
+        {
+          "label": "Năm tròn thế kỷ không nhuận",
+          "input": "2 1900",
+          "expectedOutput": "28"
+        },
+        {
+          "label": "Tháng 30 ngày",
+          "input": "4 2025",
+          "expectedOutput": "30"
+        }
+      ]
+    },
+    "cpp-4-e3": {
+      "id": "cpp-4-e3",
+      "source": "curriculum",
+      "title": "Giải phương trình bậc 2 an toàn sai số thực",
+      "timeLimitMs": 1500,
+      "suiteHash": "9345372fe834166a",
+      "testCases": [
+        {
+          "label": "2 nghiệm phân biệt",
+          "input": "1 -3 2",
+          "expectedOutput": "1.00 2.00"
+        },
+        {
+          "label": "Nghiệm kép",
+          "input": "1 -2 1",
+          "expectedOutput": "1.00"
+        },
+        {
+          "label": "Vô nghiệm",
+          "input": "1 2 5",
+          "expectedOutput": "VO_NGHIEM"
+        }
+      ]
+    },
+    "cpp-5-e1": {
+      "id": "cpp-5-e1",
+      "source": "curriculum",
+      "title": "Tổng các chữ số và số đảo ngược",
+      "timeLimitMs": 1500,
+      "suiteHash": "c902ca215feaf3f4",
+      "testCases": [
+        {
+          "label": "Số 1234",
+          "input": "1234",
+          "expectedOutput": "10 4321"
+        },
+        {
+          "label": "Có chữ số 0 ở cuối",
+          "input": "1050",
+          "expectedOutput": "6 501"
+        },
+        {
+          "label": "Số có 1 chữ số",
+          "input": "9",
+          "expectedOutput": "9 9"
+        }
+      ]
+    },
+    "cpp-5-e2": {
+      "id": "cpp-5-e2",
+      "source": "curriculum",
+      "title": "Kiểm tra số nguyên tố trong O(√n)",
+      "timeLimitMs": 1500,
+      "suiteHash": "e83462cd77adf4af",
+      "testCases": [
+        {
+          "label": "Trường hợp biên n = 1",
+          "input": "1",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Số chính phương 49 = 7×7",
+          "input": "49",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Số nguyên tố lớn 10^9 + 7",
+          "input": "1000000007",
+          "expectedOutput": "YES"
+        }
+      ]
+    },
+    "cpp-5-e3": {
+      "id": "cpp-5-e3",
+      "source": "curriculum",
+      "title": "Ước chung lớn nhất (Euclid) & Bội chung nhỏ nhất",
+      "timeLimitMs": 1500,
+      "suiteHash": "4f26472e4cb97dec",
+      "testCases": [
+        {
+          "label": "12 và 18",
+          "input": "12 18",
+          "expectedOutput": "6 36"
+        },
+        {
+          "label": "Hai số nguyên tố cùng nhau",
+          "input": "17 13",
+          "expectedOutput": "1 221"
+        },
+        {
+          "label": "Số lớn (chống tràn 32-bit)",
+          "input": "1000000000 750000000",
+          "expectedOutput": "250000000 3000000000"
+        }
+      ]
+    },
+    "cpp-b1-05-proj": {
+      "id": "cpp-b1-05-proj",
+      "source": "curriculum",
+      "title": "Mini-Project Code: Bảng xếp hạng Sinh viên (Struct)",
+      "timeLimitMs": 1500,
+      "suiteHash": "5363a906b48e6ca4",
+      "testCases": [
+        {
+          "label": "Mẫu cơ bản 3 sinh viên",
+          "input": "3\nAn 80 90 70\nBinh 85 85 70\nChi 90 80 80",
+          "expectedOutput": "1 Chi 250\n2 An 240\n3 Binh 240"
+        },
+        {
+          "label": "1 sinh viên",
+          "input": "1\nHung 95 100 90",
+          "expectedOutput": "1 Hung 285"
+        },
+        {
+          "label": "Hòa cả tổng lẫn C++ -> xét tên A-Z",
+          "input": "3\nTuan 70 80 50\nLinh 60 80 60\nBao 75 80 45",
+          "expectedOutput": "1 Bao 200\n2 Linh 200\n3 Tuan 200"
+        },
+        {
+          "label": "Điểm 0 tuyệt đối",
+          "input": "2\nZero 0 0 0\nOne 0 1 0",
+          "expectedOutput": "1 One 1\n2 Zero 0"
+        },
+        {
+          "label": "Điểm tối đa 300",
+          "input": "2\nMinh 100 100 100\nHa 99 100 100",
+          "expectedOutput": "1 Minh 300\n2 Ha 299"
+        },
+        {
+          "label": "Sắp lại hoàn toàn ngược thứ tự nhập",
+          "input": "4\nD 50 50 50\nC 60 60 60\nB 70 70 70\nA 80 80 80",
+          "expectedOutput": "1 A 240\n2 B 210\n3 C 180\n4 D 150"
+        }
+      ]
+    },
+    "cpp-6-e1": {
+      "id": "cpp-6-e1",
+      "source": "curriculum",
+      "title": "Đếm số nguyên tố trong đoạn [L, R] bằng hàm isPrime",
+      "timeLimitMs": 1500,
+      "suiteHash": "5e842dae7d527aa0",
+      "testCases": [
+        {
+          "label": "Đoạn [1, 10]",
+          "input": "1 10",
+          "expectedOutput": "4"
+        },
+        {
+          "label": "Đoạn [10, 20]",
+          "input": "10 20",
+          "expectedOutput": "4"
+        },
+        {
+          "label": "Một số nguyên tố",
+          "input": "2 2",
+          "expectedOutput": "1"
+        }
+      ]
+    },
+    "cpp-6-e2": {
+      "id": "cpp-6-e2",
+      "source": "curriculum",
+      "title": "Rút gọn phân số bằng hàm truyền tham chiếu (&)",
+      "timeLimitMs": 1500,
+      "suiteHash": "f254a58aab5494e3",
+      "testCases": [
+        {
+          "label": "Phân số 6/8",
+          "input": "6 8",
+          "expectedOutput": "3/4"
+        },
+        {
+          "label": "Phân số lớn",
+          "input": "120 45",
+          "expectedOutput": "8/3"
+        },
+        {
+          "label": "Tử số bằng 0",
+          "input": "0 9",
+          "expectedOutput": "0/1"
+        }
+      ]
+    },
+    "cpp-6-e3": {
+      "id": "cpp-6-e3",
+      "source": "curriculum",
+      "title": "Lũy thừa nhị phân đệ quy modulo 10^9 + 7",
+      "timeLimitMs": 1500,
+      "suiteHash": "4550ebbac3f82c08",
+      "testCases": [
+        {
+          "label": "2^10",
+          "input": "2 10",
+          "expectedOutput": "1024"
+        },
+        {
+          "label": "2^30 mod (10^9+7)",
+          "input": "2 30",
+          "expectedOutput": "73741817"
+        },
+        {
+          "label": "Mũ 0",
+          "input": "999999999 0",
+          "expectedOutput": "1"
+        }
+      ]
+    },
+    "cpp-7-e1": {
+      "id": "cpp-7-e1",
+      "source": "curriculum",
+      "title": "Tính tổng, tìm giá trị lớn nhất và vị trí đầu tiên",
+      "timeLimitMs": 1500,
+      "suiteHash": "d25755f5e6b89bbd",
+      "testCases": [
+        {
+          "label": "Mảng cơ bản có trùng max",
+          "input": "5\n3 9 2 9 4",
+          "expectedOutput": "27\n9 1"
+        },
+        {
+          "label": "Toàn số âm",
+          "input": "4\n-10 -3 -7 -3",
+          "expectedOutput": "-23\n-3 1"
+        },
+        {
+          "label": "Số lớn chống tràn",
+          "input": "3\n1000000000 1000000000 1000000000",
+          "expectedOutput": "3000000000\n1000000000 0"
+        }
+      ]
+    },
+    "cpp-7-e2": {
+      "id": "cpp-7-e2",
+      "source": "curriculum",
+      "title": "Tìm phần tử xuất hiện nhiều nhất bằng mảng đánh dấu cnt[]",
+      "timeLimitMs": 1500,
+      "suiteHash": "cb5c78faafbd57f2",
+      "testCases": [
+        {
+          "label": "Một giá trị nổi trội",
+          "input": "6\n4 2 4 1 4 2",
+          "expectedOutput": "4 3"
+        },
+        {
+          "label": "Hòa tần suất lấy nhỏ nhất",
+          "input": "6\n8 3 8 3 5 1",
+          "expectedOutput": "3 2"
+        },
+        {
+          "label": "Có giá trị 0",
+          "input": "4\n0 0 1000 0",
+          "expectedOutput": "0 3"
+        }
+      ]
+    },
+    "cpp-7-e3": {
+      "id": "cpp-7-e3",
+      "source": "curriculum",
+      "title": "Truy vấn tổng đoạn [L, R] tốc độ O(1) với Prefix Sum 1D",
+      "timeLimitMs": 1500,
+      "suiteHash": "10fbc086b2a68633",
+      "testCases": [
+        {
+          "label": "Mảng dương cơ bản",
+          "input": "5 3\n1 2 3 4 5\n1 5\n2 4\n3 3",
+          "expectedOutput": "15\n9\n3"
+        },
+        {
+          "label": "Mảng có số âm",
+          "input": "4 2\n-5 10 -3 7\n1 2\n2 4",
+          "expectedOutput": "5\n14"
+        },
+        {
+          "label": "Tổng lớn 64-bit",
+          "input": "3 1\n1000000000 1000000000 1000000000\n1 3",
+          "expectedOutput": "3000000000"
+        }
+      ]
+    },
+    "cpp-8-e1": {
+      "id": "cpp-8-e1",
+      "source": "curriculum",
+      "title": "Tính tổng từng hàng của ma trận m × n",
+      "timeLimitMs": 1500,
+      "suiteHash": "9d781d4b24a50b5e",
+      "testCases": [
+        {
+          "label": "Ma trận 2x3",
+          "input": "2 3\n1 2 3\n4 5 6",
+          "expectedOutput": "6\n15"
+        },
+        {
+          "label": "Ma trận có số âm",
+          "input": "3 2\n-1 5\n-4 -6\n0 10",
+          "expectedOutput": "4\n-10\n10"
+        },
+        {
+          "label": "Ma trận 1x1",
+          "input": "1 1\n42",
+          "expectedOutput": "42"
+        }
+      ]
+    },
+    "cpp-8-e2": {
+      "id": "cpp-8-e2",
+      "source": "curriculum",
+      "title": "Tổng đường chéo chính, đường chéo phụ & tổng hợp không trùng",
+      "timeLimitMs": 1500,
+      "suiteHash": "51018baf42fc9a82",
+      "testCases": [
+        {
+          "label": "Ma trận 3x3 (n lẻ)",
+          "input": "3\n1 2 3\n4 5 6\n7 8 9",
+          "expectedOutput": "15 15 25"
+        },
+        {
+          "label": "Ma trận 2x2 (n chẵn)",
+          "input": "2\n10 20\n30 40",
+          "expectedOutput": "50 50 100"
+        },
+        {
+          "label": "Ma trận 1x1",
+          "input": "1\n7",
+          "expectedOutput": "7 7 7"
+        }
+      ]
+    },
+    "cpp-8-e3": {
+      "id": "cpp-8-e3",
+      "source": "curriculum",
+      "title": "Đếm số ô cực đại 4 hướng bằng mảng hướng dx[], dy[]",
+      "timeLimitMs": 1500,
+      "suiteHash": "9e9403220c96860f",
+      "testCases": [
+        {
+          "label": "Ma trận 3x3 mẫu",
+          "input": "3 3\n9 2 4\n3 8 1\n2 5 7",
+          "expectedOutput": "4"
+        },
+        {
+          "label": "Mọi phần tử bằng nhau",
+          "input": "2 2\n5 5\n5 5",
+          "expectedOutput": "0"
+        },
+        {
+          "label": "Ma trận 1x1 (không có ô kề)",
+          "input": "1 1\n-3",
+          "expectedOutput": "1"
+        }
+      ]
+    },
+    "cpp-9-e1": {
+      "id": "cpp-9-e1",
+      "source": "curriculum",
+      "title": "Đếm nguyên âm, phụ âm và chữ số trong một dòng văn bản",
+      "timeLimitMs": 1500,
+      "suiteHash": "800ea60e46dbc8f9",
+      "testCases": [
+        {
+          "label": "Văn bản hỗn hợp",
+          "input": "Hello C++ 2026!",
+          "expectedOutput": "2 4 4"
+        },
+        {
+          "label": "Chữ hoa và thường",
+          "input": "AEIOU bcdfg 09",
+          "expectedOutput": "5 5 2"
+        },
+        {
+          "label": "Chỉ có ký tự đặc biệt",
+          "input": "--- !!! @@@",
+          "expectedOutput": "0 0 0"
+        }
+      ]
+    },
+    "cpp-9-e2": {
+      "id": "cpp-9-e2",
+      "source": "curriculum",
+      "title": "Kiểm tra câu đối xứng (Palindrome) bỏ qua dấu cách & hoa thường",
+      "timeLimitMs": 1500,
+      "suiteHash": "dd670781f3e37c8f",
+      "testCases": [
+        {
+          "label": "Câu đối xứng kinh điển",
+          "input": "A man, a plan, a canal: Panama",
+          "expectedOutput": "YES"
+        },
+        {
+          "label": "Không đối xứng",
+          "input": "Lap trinh C++",
+          "expectedOutput": "NO"
+        },
+        {
+          "label": "Chuỗi số và chữ đối xứng",
+          "input": "123 a 321",
+          "expectedOutput": "YES"
+        }
+      ]
+    },
+    "cpp-9-e3": {
+      "id": "cpp-9-e3",
+      "source": "curriculum",
+      "title": "Chuẩn hóa họ tên & đếm từ với stringstream",
+      "timeLimitMs": 1500,
+      "suiteHash": "1038d911e7d44ce0",
+      "testCases": [
+        {
+          "label": "Nhiều khoảng trắng và hoa/thường lộn xộn",
+          "input": "   nGUYen   vAn    aN  ",
+          "expectedOutput": "3\nNguyen Van An"
+        },
+        {
+          "label": "Tên 4 từ",
+          "input": "tRAN   thi  MINH   thu",
+          "expectedOutput": "4\nTran Thi Minh Thu"
+        },
+        {
+          "label": "Một từ duy nhất",
+          "input": "   cOdEr   ",
+          "expectedOutput": "1\nCoder"
+        }
+      ]
+    },
+    "cpp-10-e1": {
+      "id": "cpp-10-e1",
+      "source": "curriculum",
+      "title": "Lọc phần tử phân biệt & sắp xếp tăng dần bằng std::set",
+      "timeLimitMs": 1500,
+      "suiteHash": "4538fb8fb317ef92",
+      "testCases": [
+        {
+          "label": "Dãy có trùng lặp và số âm",
+          "input": "6\n5 -2 5 10 -2 0",
+          "expectedOutput": "4\n-2 0 5 10"
+        },
+        {
+          "label": "Tất cả giống nhau",
+          "input": "4\n7 7 7 7",
+          "expectedOutput": "1\n7"
+        },
+        {
+          "label": "Giá trị biên lớn",
+          "input": "3\n1000000000 -1000000000 0",
+          "expectedOutput": "3\n-1000000000 0 1000000000"
+        }
+      ]
+    },
+    "cpp-10-e2": {
+      "id": "cpp-10-e2",
+      "source": "curriculum",
+      "title": "Thống kê tần suất từ theo thứ tự từ điển bằng std::map",
+      "timeLimitMs": 1500,
+      "suiteHash": "19ab25fcc9c6e56b",
+      "testCases": [
+        {
+          "label": "Danh sách trái cây",
+          "input": "5\napple banana apple cherry banana",
+          "expectedOutput": "apple 2\nbanana 2\ncherry 1"
+        },
+        {
+          "label": "Ngôn ngữ lập trình",
+          "input": "4\ncpp java cpp python",
+          "expectedOutput": "cpp 2\njava 1\npython 1"
+        },
+        {
+          "label": "Một từ duy nhất",
+          "input": "3\nhello hello hello",
+          "expectedOutput": "hello 3"
+        }
+      ]
+    },
+    "cpp-10-e3": {
+      "id": "cpp-10-e3",
+      "source": "curriculum",
+      "title": "Sắp xếp bảng xếp hạng nhiều tiêu chí bằng vector & std::sort",
+      "timeLimitMs": 1500,
+      "suiteHash": "ab9827135eb2ede6",
+      "testCases": [
+        {
+          "label": "Có thí sinh hòa điểm",
+          "input": "4\nMinh 90\nAn 95\nBinh 90\nChi 85",
+          "expectedOutput": "An 95\nBinh 90\nMinh 90\nChi 85"
+        },
+        {
+          "label": "Tất cả cùng điểm",
+          "input": "3\nZed 100\nAn 100\nKha 100",
+          "expectedOutput": "An 100\nKha 100\nZed 100"
+        },
+        {
+          "label": "Điểm âm và dương",
+          "input": "3\nLam -5\nHoa 0\nDuc 10",
+          "expectedOutput": "Duc 10\nHoa 0\nLam -5"
+        }
+      ]
+    },
+    "cpp-11-e1": {
+      "id": "cpp-11-e1",
+      "source": "curriculum",
+      "title": "Đếm cặp tổng bằng K (Two Sum tần suất $O(N)$)",
+      "timeLimitMs": 1500,
+      "suiteHash": "88ccbc59dc65ee60",
+      "testCases": [
+        {
+          "label": "Mẫu cơ bản",
+          "input": "5 6\n1 5 7 -1 5",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Tất cả phần tử giống nhau K = 2*x (C(4,2) = 6)",
+          "input": "4 10\n5 5 5 5",
+          "expectedOutput": "6"
+        },
+        {
+          "label": "Số âm và K = 0",
+          "input": "6 0\n-3 3 -3 0 0 3",
+          "expectedOutput": "5"
+        }
+      ]
+    },
+    "cpp-11-e2": {
+      "id": "cpp-11-e2",
+      "source": "curriculum",
+      "title": "Đoạn con dài nhất có tổng bằng K (Prefix Sum + Hash)",
+      "timeLimitMs": 1500,
+      "suiteHash": "da99954d469a3ba9",
+      "testCases": [
+        {
+          "label": "Có số âm bù trừ",
+          "input": "6 15\n10 5 2 7 1 9",
+          "expectedOutput": "4"
+        },
+        {
+          "label": "Đoạn có số âm + 0 ở giữa",
+          "input": "7 3\n1 -1 5 -2 3 0 0",
+          "expectedOutput": "4"
+        },
+        {
+          "label": "Không có đoạn thỏa",
+          "input": "3 10\n1 2 3",
+          "expectedOutput": "0"
+        }
+      ]
+    },
+    "cpp-11-e3": {
+      "id": "cpp-11-e3",
+      "source": "curriculum",
+      "title": "Đoạn liên tiếp dài nhất không trùng phần tử (Hash + Two Pointers)",
+      "timeLimitMs": 1500,
+      "suiteHash": "b4aca324ee2a1f72",
+      "testCases": [
+        {
+          "label": "Mẫu chuẩn",
+          "input": "8\n1 2 1 3 2 7 4 2",
+          "expectedOutput": "5"
+        },
+        {
+          "label": "Toàn bộ giống nhau",
+          "input": "5\n9 9 9 9 9",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Giá trị âm lớn 10^9",
+          "input": "6\n-1000000000 5 1000000000 5 -1000000000 7",
+          "expectedOutput": "4"
+        }
+      ]
+    },
+    "cpp-12-e1": {
+      "id": "cpp-12-e1",
+      "source": "curriculum",
+      "title": "Quay lui: Đếm số tập con có tổng đúng bằng S",
+      "timeLimitMs": 1500,
+      "suiteHash": "2d14629a0b052713",
+      "testCases": [
+        {
+          "label": "Mẫu cơ bản",
+          "input": "4 5\n1 2 3 2",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Tổng S = 0 (tập rỗng)",
+          "input": "3 0\n2 4 6",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Không chọn được tập nào",
+          "input": "3 7\n2 4 6",
+          "expectedOutput": "0"
+        }
+      ]
+    },
+    "cpp-12-e2": {
+      "id": "cpp-12-e2",
+      "source": "curriculum",
+      "title": "Đổi xu tối thiểu (Coin Change DP)",
+      "timeLimitMs": 1500,
+      "suiteHash": "d46bc14edd4c8512",
+      "testCases": [
+        {
+          "label": "Bẫy tham lam (1, 3, 4 đổi 6 = 3+3)",
+          "input": "3 6\n1 3 4",
+          "expectedOutput": "2"
+        },
+        {
+          "label": "Không đổi được",
+          "input": "2 7\n2 4",
+          "expectedOutput": "-1"
+        },
+        {
+          "label": "Đủ mệnh giá chuẩn",
+          "input": "3 11\n1 2 5",
+          "expectedOutput": "3"
+        }
+      ]
+    },
+    "cpp-12-e3": {
+      "id": "cpp-12-e3",
+      "source": "curriculum",
+      "title": "Dãy con tăng dài nhất (LIS) — Bottom-up DP",
+      "timeLimitMs": 1500,
+      "suiteHash": "e08cade0b3732dc2",
+      "testCases": [
+        {
+          "label": "Mẫu chuẩn",
+          "input": "6\n10 9 2 5 3 7",
+          "expectedOutput": "3"
+        },
+        {
+          "label": "Mảng giảm dần (không có cặp tăng)",
+          "input": "5\n9 7 5 3 1",
+          "expectedOutput": "1"
+        },
+        {
+          "label": "Bẫy phần tử bằng nhau (phải tăng nghiêm ngặt)",
+          "input": "5\n2 2 2 2 2",
+          "expectedOutput": "1"
+        }
+      ]
+    }
+  }
+}

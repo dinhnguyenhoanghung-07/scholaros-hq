@@ -2178,6 +2178,11 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
         code: runnerCode,
         stdin: withTests ? undefined : runnerStdin,
         testCases: withTests ? runnerTests : undefined,
+        problemId:
+          withTests && activeCodeExercise?.sourceKind === 'exercise'
+            ? activeCodeExercise.id
+            : undefined,
+        mode: withTests ? 'tests' : 'custom',
       })) as ExtendedCodeRunResponse;
       setRunnerResult(res);
 
@@ -2195,7 +2200,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
           const isSimulated = /ai|mock|simulat/i.test(
             `${res.engine || ''} ${res.engineLabel || ''}`
           );
-          if (!isSimulated) {
+          if (res.verified !== false && !isSimulated) {
             const usedHint =
               (revealedHintTiers[activeCodeExercise.id] || 0) > 0 ||
               Boolean(expandedHints[activeCodeExercise.id]);
