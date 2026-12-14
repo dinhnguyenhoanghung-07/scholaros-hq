@@ -249,6 +249,12 @@ export function sanitizeProgressV3State(
           : {},
       quest: parsed.quest && typeof parsed.quest === 'object' ? parsed.quest : fallback.quest,
       streak: parsed.streak && typeof parsed.streak === 'object' ? parsed.streak : fallback.streak,
+      studyEvidenceByDate:
+        parsed.studyEvidenceByDate &&
+        typeof parsed.studyEvidenceByDate === 'object' &&
+        !Array.isArray(parsed.studyEvidenceByDate)
+          ? parsed.studyEvidenceByDate
+          : fallback.studyEvidenceByDate || {},
       mistakeBank: validMistakes,
       toeicAnalytics: {
         dictationPassedIds: Array.isArray(parsed.toeicAnalytics?.dictationPassedIds)

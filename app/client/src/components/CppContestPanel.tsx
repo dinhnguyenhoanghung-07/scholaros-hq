@@ -166,11 +166,11 @@ export function evaluateContestFeedback(record: ContestHistoryRecord): string {
   if (ratio >= 0.95) {
     return 'Phong độ đỉnh cao! Bạn làm chủ gần trọn vẹn cả cấu trúc đề và xử lý tốt các test biên dưới áp lực thời gian.';
   }
-  if (ratio >= 0.7) {
+  if (ratio >= 0.8) {
     return 'Kết quả rất vững vàng! Hãy rà soát nhanh bài khó hoặc các test bị thiếu để tối ưu độ phức tạp và lên mức điểm tuyệt đối.';
   }
-  if (ratio >= 0.4) {
-    return 'Khởi đầu ổn định với điểm thành phần tốt. Bạn nên xem lời giải chuẩn của các bài chưa AC để nhận ra bẫy tràn số hoặc tối ưu thuật toán.';
+  if (ratio >= 0.6) {
+    return 'Đạt ngưỡng tự thử vững vàng. Bạn nên xem lời giải các câu chưa AC để lấp nốt bẫy tràn số và hướng tới mức đạt ≥ 80%.';
   }
   return 'Kỳ thi thử giúp lộ rõ vùng kiến thức cần củng cố. Hãy mở lời giải từng bài bên dưới, nắm ý tưởng cốt lõi rồi luyện lại ở chế độ tự do nhé!';
 }

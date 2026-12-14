@@ -193,6 +193,7 @@ export interface PomodoroState {
   totalPhaseSeconds: number;
   secondsLeft: number;
   elapsedSeconds: number;
+  activeStudySeconds?: number;
   isRunning: boolean;
   cycleCompleted: number;
   distractionCount: number;

@@ -731,6 +731,7 @@ export default function App() {
       totalPhaseSeconds: storedFocus * 60,
       secondsLeft: storedFocus * 60,
       elapsedSeconds: 0,
+      activeStudySeconds: 0,
       isRunning: false,
       cycleCompleted: 0,
       distractionCount: 0,
@@ -1142,12 +1143,32 @@ export default function App() {
     };
   }, []);
 
+  const lastUserActivityAtRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const touchActivity = () => {
+      lastUserActivityAtRef.current = Date.now();
+    };
+    window.addEventListener('pointerdown', touchActivity, { passive: true });
+    window.addEventListener('keydown', touchActivity, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', touchActivity);
+      window.removeEventListener('keydown', touchActivity);
+    };
+  }, []);
+
   const logSession = useCallback(
     (
       minutes: number,
       domain: DomainId,
       note: string,
-      type: 'pomodoro' | 'micro_review' | 'quiz' | 'manual'
+      type: 'pomodoro' | 'micro_review' | 'quiz' | 'manual',
+      clockMeta?: {
+        plannedSeconds?: number;
+        timerElapsedSeconds?: number;
+        activeStudySeconds?: number;
+      }
     ) => {
       if (minutes <= 0) return;
       const today = getTodayDateStr();
@@ -1162,6 +1183,15 @@ export default function App() {
             domain,
             note,
             type,
+            ...(clockMeta?.plannedSeconds !== undefined
+              ? { plannedSeconds: clockMeta.plannedSeconds }
+              : {}),
+            ...(clockMeta?.timerElapsedSeconds !== undefined
+              ? { timerElapsedSeconds: clockMeta.timerElapsedSeconds }
+              : {}),
+            ...(clockMeta?.activeStudySeconds !== undefined
+              ? { activeStudySeconds: clockMeta.activeStudySeconds }
+              : {}),
             createdAt: new Date().toISOString(),
           },
           ...prev.sessions,
@@ -1211,12 +1241,20 @@ export default function App() {
       const current = pomodoroRef.current;
       if (!current.isRunning) return;
 
+      const isActivelyStudying =
+        typeof document === 'undefined' ||
+        (document.visibilityState === 'visible' && Date.now() - lastUserActivityAtRef.current <= 120_000);
+
       if (current.phase === 'flow') {
         const nextElapsed = current.elapsedSeconds + 1;
         playSecondTick(nextElapsed % 2 === 0);
         setPomodoro((prev) =>
           prev.isRunning && prev.phase === 'flow'
-            ? { ...prev, elapsedSeconds: prev.elapsedSeconds + 1 }
+            ? {
+                ...prev,
+                elapsedSeconds: prev.elapsedSeconds + 1,
+                activeStudySeconds: (prev.activeStudySeconds || 0) + (isActivelyStudying ? 1 : 0),
+              }
             : prev
         );
         return;
@@ -1245,7 +1283,11 @@ export default function App() {
                 ? `Tập trung môn ${linkedSubject.name}`
                 : `Hoàn thành phiên Focus ${completedMins} phút`);
 
-          logSession(completedMins, current.domain, noteText, 'pomodoro');
+          logSession(completedMins, current.domain, noteText, 'pomodoro', {
+            plannedSeconds: current.totalPhaseSeconds,
+            timerElapsedSeconds: current.elapsedSeconds + 1,
+            activeStudySeconds: (current.activeStudySeconds || 0) + (isActivelyStudying ? 1 : 0),
+          });
 
           const nextCycle =
             current.cycleCompleted >= sessionsPerCycle ? 1 : current.cycleCompleted + 1;
@@ -1306,6 +1348,7 @@ export default function App() {
             totalPhaseSeconds: nextBreakMins * 60,
             secondsLeft: nextBreakMins * 60,
             elapsedSeconds: 0,
+            activeStudySeconds: 0,
             isRunning: false,
             cycleCompleted: nextCycle,
             distractionCount: 0,
@@ -1343,6 +1386,7 @@ export default function App() {
             totalPhaseSeconds: prev.focusMinutes * 60,
             secondsLeft: prev.focusMinutes * 60,
             elapsedSeconds: 0,
+            activeStudySeconds: 0,
             isRunning: false,
             cycleCompleted: nextCycleAfterBreak,
             pendingTransition: pending,
@@ -1362,6 +1406,10 @@ export default function App() {
               ...prev,
               secondsLeft: Math.max(0, prev.secondsLeft - 1),
               elapsedSeconds: prev.elapsedSeconds + 1,
+              activeStudySeconds:
+                prev.phase === 'focus'
+                  ? (prev.activeStudySeconds || 0) + (isActivelyStudying ? 1 : 0)
+                  : prev.activeStudySeconds || 0,
             }
           : prev
       );
@@ -1522,6 +1570,7 @@ export default function App() {
           totalPhaseSeconds: 25 * 60,
           secondsLeft: 25 * 60,
           elapsedSeconds: 0,
+          activeStudySeconds: 0,
           isRunning: false,
           distractionCount: 0,
           pendingTransition: null,
@@ -1539,6 +1588,7 @@ export default function App() {
           totalPhaseSeconds: 45 * 60,
           secondsLeft: 45 * 60,
           elapsedSeconds: 0,
+          activeStudySeconds: 0,
           isRunning: false,
           distractionCount: 0,
           pendingTransition: null,
@@ -1556,6 +1606,7 @@ export default function App() {
           totalPhaseSeconds: 50 * 60,
           secondsLeft: 50 * 60,
           elapsedSeconds: 0,
+          activeStudySeconds: 0,
           isRunning: false,
           distractionCount: 0,
           pendingTransition: null,
@@ -1570,6 +1621,7 @@ export default function App() {
         totalPhaseSeconds: safeMinutes * 60,
         secondsLeft: safeMinutes * 60,
         elapsedSeconds: 0,
+        activeStudySeconds: 0,
         isRunning: false,
         distractionCount: 0,
         pendingTransition: null,
@@ -1603,6 +1655,7 @@ export default function App() {
         totalPhaseSeconds: preset.focusMinutes * 60,
         secondsLeft: preset.focusMinutes * 60,
         elapsedSeconds: 0,
+        activeStudySeconds: 0,
         cycleCompleted: Math.min(prev.cycleCompleted, preset.sessionsPerCycle - 1),
         isRunning: false,
         distractionCount: 0,
@@ -1643,6 +1696,7 @@ export default function App() {
           totalPhaseSeconds: prev.focusMinutes * 60,
           secondsLeft: prev.focusMinutes * 60,
           elapsedSeconds: 0,
+          activeStudySeconds: 0,
           cycleCompleted: nextCycle,
           isRunning: true,
           pendingTransition: null,
@@ -1681,6 +1735,7 @@ export default function App() {
           totalPhaseSeconds: 60,
           secondsLeft: 0,
           elapsedSeconds: 0,
+          activeStudySeconds: 0,
           isRunning: false,
           distractionCount: 0,
           pendingTransition: null,
@@ -1698,6 +1753,7 @@ export default function App() {
         totalPhaseSeconds: mins * 60,
         secondsLeft: mins * 60,
         elapsedSeconds: 0,
+        activeStudySeconds: 0,
         isRunning: false,
         pendingTransition: null,
       };

@@ -18,7 +18,8 @@ import {
   QUEST_MODE_CONFIG,
   isRecoveryModeNeeded,
   loadProgressV3State,
-  recordStudyDayInStreak,
+  recordStudyEvidence,
+  removeStudyEvidence,
   saveProgressV3State,
 } from '../../utils/progressV3Storage';
 import { AskTrapButton } from './AskTrapButton';
@@ -109,18 +110,14 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
       ? Math.max(0, cur.quest.minutesDone - minutes)
       : cur.quest.minutesDone + minutes;
 
-    const nextStreak =
-      !exists && nextIds.length >= 1
-        ? recordStudyDayInStreak(cur.streak, todayKey)
-        : cur.streak;
-
     if (!exists) {
       playSuccessChime();
     } else {
       playSoftTap();
     }
 
-    const next: ProgressV3State = {
+    const evidenceId = `quest:${cur.quest.mode}:${taskId}`;
+    const baseNext: ProgressV3State = {
       ...cur,
       quest: {
         ...cur.quest,
@@ -128,8 +125,10 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
         completedTaskIds: nextIds,
         minutesDone: nextMinutes,
       },
-      streak: nextStreak,
     };
+    const next = exists
+      ? removeStudyEvidence(baseNext, evidenceId, todayKey)
+      : recordStudyEvidence(baseNext, evidenceId, todayKey);
     saveProgressV3State(next);
     setV3(next);
   };

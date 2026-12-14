@@ -4,6 +4,10 @@ import {
   saveProgressV3State,
 } from './progressV3Storage';
 import { addDaysToDateKey, diffDaysDateKey, getVietnamDateKey } from './vietnamDate';
+import {
+  HonestMasteryResult,
+  computeHonestLessonMastery,
+} from './masteryEngine';
 
 export const DEVELOPMENT_PROGRESS_STORAGE_KEY = 'scholaros_development_progress_v1';
 export const DEVELOPMENT_PROGRESS_UPDATED_EVENT = 'scholaros:development-progress-updated';
@@ -13,6 +17,7 @@ export type HolisticProgressLevel = 'not_started' | 'learned' | 'practiced' | 'a
 export interface DevelopmentChallengeState {
   startedDate: string;
   completedDayIds: string[];
+  completedDateByDayId?: Record<string, string>;
   evidence?: string;
   completedAt?: string;
 }
@@ -66,6 +71,13 @@ function validEntry(entry: DevelopmentLessonProgressEntry): boolean {
         !Array.isArray(challenge.completedDayIds) ||
         !challenge.completedDayIds.every(id => typeof id === 'string' && /^d[1-7]$/.test(id)) ||
         new Set(challenge.completedDayIds).size !== challenge.completedDayIds.length ||
+        (challenge.completedDateByDayId !== undefined &&
+          (!challenge.completedDateByDayId ||
+            typeof challenge.completedDateByDayId !== 'object' ||
+            Array.isArray(challenge.completedDateByDayId) ||
+            !Object.entries(challenge.completedDateByDayId).every(
+              ([dayKey, dateVal]) => /^d[1-7]$/.test(dayKey) && validDate(dateVal)
+            ))) ||
         (challenge.evidence !== undefined && typeof challenge.evidence !== 'string')) return false;
   }
   if (transferCheck !== undefined) {
@@ -174,6 +186,12 @@ export function toggleHolisticChallengeDay(
   const completedDayIds = exists
     ? prevCh.completedDayIds.filter((id) => id !== dayId)
     : [...prevCh.completedDayIds, dayId];
+  const nextDateMap: Record<string, string> = { ...(prevCh.completedDateByDayId || {}) };
+  if (exists) {
+    delete nextDateMap[dayId];
+  } else {
+    nextDateMap[dayId] = todayKey;
+  }
 
   const completedAt =
     completedDayIds.length >= 5
@@ -193,6 +211,7 @@ export function toggleHolisticChallengeDay(
         challenge: {
           ...prevCh,
           completedDayIds,
+          completedDateByDayId: nextDateMap,
           completedAt,
         },
         transferCheck: {
@@ -299,6 +318,50 @@ export function canTakeTransferCheck(
   todayKey: string = getVietnamDateKey()
 ): boolean {
   return !!entry?.challenge && hasPracticed(entry) && diffDaysDateKey(entry.challenge.startedDate, todayKey) >= 7;
+}
+
+export function countDistinctHolisticChallengeDays(
+  challenge?: DevelopmentChallengeState
+): number {
+  if (!challenge) return 0;
+  if (challenge.completedDateByDayId && Object.keys(challenge.completedDateByDayId).length > 0) {
+    const validSet = new Set<string>();
+    for (const dayId of challenge.completedDayIds) {
+      const dateStr = challenge.completedDateByDayId[dayId];
+      if (dateStr && validDate(dateStr)) {
+        validSet.add(dateStr);
+      }
+    }
+    return validSet.size;
+  }
+  return challenge.completedDayIds.length;
+}
+
+export function computeHolisticHonestMastery(
+  stepsDone: [boolean, boolean, boolean, boolean] | undefined,
+  entry: DevelopmentLessonProgressEntry | undefined,
+  todayKey: string = getVietnamDateKey()
+): HonestMasteryResult {
+  const check = entry?.transferCheck;
+  const distinctDays = countDistinctHolisticChallengeDays(entry?.challenge);
+  const transferPassed = Boolean(
+    check?.passedAt &&
+      check.totalCount > 0 &&
+      check.correctCount / check.totalCount >= 0.8 &&
+      Boolean(entry?.challenge && diffDaysDateKey(entry.challenge.startedDate, todayKey) >= 7) &&
+      Boolean(
+        entry?.challenge &&
+          diffDaysDateKey(entry.challenge.startedDate, getVietnamDateKey(new Date(check.passedAt))) >= 7
+      )
+  );
+  return computeHonestLessonMastery({
+    hasRead: Boolean(stepsDone?.[0] || entry?.quizTotal),
+    quizCorrectCount: entry?.quizBestScore ?? 0,
+    quizTotalCount: entry?.quizTotal ?? 0,
+    isHolistic: true,
+    holisticDistinctDays: distinctDays,
+    holisticTransferPassed: transferPassed,
+  });
 }
 
 export function computeHolisticLessonLevel(

@@ -22,6 +22,8 @@ export interface AIStatus {
   geminiCustomKeyConfigured?: boolean;
   geminiKeyCount?: number;
   reachable?: boolean;
+  mode?: 'backend_ready' | 'static_no_backend' | 'unreachable';
+  reason?: string;
   model: GeminiModelId;
   supportedModels?: GeminiModelId[];
   fallbackPool?: UsedAIModelId[];
@@ -130,45 +132,96 @@ function buildAIHeaders(includeJson = false): Record<string, string> {
 }
 
 export async function fetchAIStatus(): Promise<AIStatus> {
-  const attempt = async (): Promise<AIStatus> => {
+  const hasProxyBase = Boolean(readClientEnv('VITE_AI_PROXY_URL'));
+
+  const attempt = async (): Promise<{ status: AIStatus; retryable: boolean }> => {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 8000);
+    const timer =
+      typeof window !== 'undefined' ? window.setTimeout(() => controller.abort(), 8000) : null;
     try {
       const res = await fetch(resolveAiUrl('/api/ai/status'), {
         headers: buildAIHeaders(false),
         cache: 'no-store',
         signal: controller.signal,
       });
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('application/json')) {
+        return {
+          retryable: false,
+          status: {
+            configured: false,
+            reachable: false,
+            mode: 'static_no_backend',
+            reason: 'Static frontend không có backend AI proxy (/api/ai/status trả non-JSON).',
+            model: DEFAULT_GEMINI_MODEL,
+          },
+        };
+      }
       if (!res.ok) {
+        if ((res.status === 404 || res.status === 405) && !hasProxyBase) {
+          return {
+            retryable: false,
+            status: {
+              configured: false,
+              reachable: false,
+              mode: 'static_no_backend',
+              reason: `Static frontend không có backend AI proxy (HTTP ${res.status}).`,
+              model: DEFAULT_GEMINI_MODEL,
+            },
+          };
+        }
         throw new Error(`HTTP ${res.status}`);
       }
-      const data = (await res.json()) as AIStatus;
+      const data = (await res.json()) as Partial<AIStatus> | null;
+      if (!data || typeof data !== 'object' || typeof data.configured !== 'boolean') {
+        return {
+          retryable: false,
+          status: {
+            configured: false,
+            reachable: false,
+            mode: 'unreachable',
+            reason: 'Phản hồi /api/ai/status sai định dạng.',
+            model: DEFAULT_GEMINI_MODEL,
+          },
+        };
+      }
       return {
-        ...data,
-        model: normalizeGeminiModelId(data.model),
-        supportedModels: Array.isArray(data.supportedModels)
-          ? Array.from(new Set(data.supportedModels.map((m) => normalizeGeminiModelId(m))))
-          : undefined,
-        fallbackPool: Array.isArray(data.fallbackPool)
-          ? Array.from(new Set(data.fallbackPool.map((m) => normalizeGeminiModelId(m))))
-          : undefined,
-        reachable: true,
+        retryable: false,
+        status: {
+          ...data,
+          configured: data.configured,
+          model: normalizeGeminiModelId(data.model),
+          supportedModels: Array.isArray(data.supportedModels)
+            ? Array.from(new Set(data.supportedModels.map((m) => normalizeGeminiModelId(m))))
+            : undefined,
+          fallbackPool: Array.isArray(data.fallbackPool)
+            ? Array.from(new Set(data.fallbackPool.map((m) => normalizeGeminiModelId(m))))
+            : undefined,
+          reachable: true,
+          mode: 'backend_ready',
+        },
       };
     } finally {
-      window.clearTimeout(timer);
+      if (timer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(timer);
+      }
     }
   };
 
   try {
-    return await attempt();
+    const first = await attempt();
+    return first.status;
   } catch {
     try {
-      await new Promise((r) => window.setTimeout(r, 400));
-      return await attempt();
-    } catch {
+      await new Promise((r) => setTimeout(r, 400));
+      const second = await attempt();
+      return second.status;
+    } catch (err) {
       return {
         configured: false,
         reachable: false,
+        mode: 'unreachable',
+        reason: err instanceof Error ? err.message : 'Không kết nối được backend AI.',
         model: DEFAULT_GEMINI_MODEL,
       };
     }
@@ -714,6 +767,11 @@ export interface CodeCapabilities {
   cpp: boolean;
   python: boolean;
   javascript: boolean;
+  reachable?: boolean;
+  verifiedJson?: boolean;
+  status?: 'ready_native' | 'ready_cloud' | 'ai_sandbox_only' | 'offline';
+  engine?: string;
+  reason?: string;
   versions?: {
     cpp?: string;
     python?: string;
@@ -721,13 +779,108 @@ export interface CodeCapabilities {
   };
 }
 
+export function parseVerifiedCodeCapabilities(input: {
+  ok: boolean;
+  status: number;
+  contentType: string | null;
+  body: unknown;
+}): CodeCapabilities {
+  const ct = (input.contentType || '').toLowerCase();
+  if (!input.ok) {
+    return {
+      cpp: false,
+      python: false,
+      javascript: false,
+      reachable: false,
+      verifiedJson: false,
+      status: 'offline',
+      reason: `Judge endpoint trả HTTP ${input.status}.`,
+    };
+  }
+  if (!ct.includes('application/json')) {
+    return {
+      cpp: false,
+      python: false,
+      javascript: false,
+      reachable: false,
+      verifiedJson: false,
+      status: 'offline',
+      reason: 'Phản hồi không phải JSON (chặn HTML fallback giả).',
+    };
+  }
+  const obj = input.body as Partial<CodeCapabilities> | null;
+  if (
+    !obj ||
+    typeof obj !== 'object' ||
+    Array.isArray(obj) ||
+    typeof obj.cpp !== 'boolean' ||
+    typeof obj.python !== 'boolean' ||
+    typeof obj.javascript !== 'boolean'
+  ) {
+    return {
+      cpp: false,
+      python: false,
+      javascript: false,
+      reachable: false,
+      verifiedJson: false,
+      status: 'offline',
+      reason: 'Payload capabilities thiếu cờ boolean cpp/python/javascript.',
+    };
+  }
+
+  const engineStr = typeof obj.engine === 'string' ? obj.engine : undefined;
+  const computedStatus: CodeCapabilities['status'] = obj.cpp
+    ? engineStr && /cloud|wandbox/i.test(engineStr)
+      ? 'ready_cloud'
+      : 'ready_native'
+    : 'offline';
+
+  return {
+    cpp: obj.cpp,
+    python: obj.python,
+    javascript: obj.javascript,
+    reachable: true,
+    verifiedJson: true,
+    status: obj.status || computedStatus,
+    engine: engineStr,
+    versions: obj.versions,
+  };
+}
+
 export async function fetchCodeCapabilities(): Promise<CodeCapabilities> {
+  const controller = new AbortController();
+  const timer =
+    typeof window !== 'undefined' ? window.setTimeout(() => controller.abort(), 4000) : null;
   try {
-    const res = await fetch(resolveJudgeUrl('/api/code/capabilities'), { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return (await res.json()) as CodeCapabilities;
-  } catch {
-    return { cpp: false, python: false, javascript: false };
+    const res = await fetch(resolveJudgeUrl('/api/code/capabilities'), {
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    const contentType = res.headers.get('content-type');
+    let parsedBody: unknown = null;
+    if ((contentType || '').toLowerCase().includes('application/json')) {
+      parsedBody = await res.json().catch(() => null);
+    }
+    return parseVerifiedCodeCapabilities({
+      ok: res.ok,
+      status: res.status,
+      contentType,
+      body: parsedBody,
+    });
+  } catch (err) {
+    return {
+      cpp: false,
+      python: false,
+      javascript: false,
+      reachable: false,
+      verifiedJson: false,
+      status: 'offline',
+      reason: err instanceof Error ? err.message : 'Không kết nối được Judge.',
+    };
+  } finally {
+    if (timer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(timer);
+    }
   }
 }
 

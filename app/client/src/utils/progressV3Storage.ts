@@ -77,6 +77,7 @@ export interface ProgressV3State {
   mastery: Record<string, LessonMasteryRecord>;
   quest: DailyQuestState;
   streak: StreakStateV3;
+  studyEvidenceByDate?: Record<string, string[]>;
   mistakeBank: MistakeRecordV3[];
   toeicAnalytics: {
     dictationPassedIds: string[];
@@ -137,6 +138,7 @@ export function createDefaultProgressV3State(todayKey: string = getVietnamDateKe
       activeDateKeys: [],
       frozenDateKeys: [],
     },
+    studyEvidenceByDate: {},
     mistakeBank: [],
     toeicAnalytics: {
       dictationPassedIds: [],
@@ -280,6 +282,117 @@ export function recordStudyDayInStreak(
   };
 }
 
+export function recomputeStreakFromDateKeys(
+  activeDateKeys: string[],
+  prevStreak: StreakStateV3,
+  todayKey: string = getVietnamDateKey()
+): StreakStateV3 {
+  const uniqueSorted = Array.from(
+    new Set(activeDateKeys.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))
+  )
+    .sort()
+    .slice(-180);
+
+  if (uniqueSorted.length === 0) {
+    return {
+      ...prevStreak,
+      current: 0,
+      activeDateKeys: [],
+      frozenDateKeys: [],
+      freezeWeekKey: getVietnamWeekKey(todayKey),
+    };
+  }
+
+  const rolled = rolloverStreakState(
+    {
+      ...prevStreak,
+      activeDateKeys: uniqueSorted,
+    },
+    todayKey
+  );
+
+  const activeSet = new Set(rolled.activeDateKeys);
+  const frozenSet = new Set(rolled.frozenDateKeys);
+
+  let cursor = activeSet.has(todayKey) ? todayKey : addDaysToDateKey(todayKey, -1);
+  if (!activeSet.has(cursor) && !frozenSet.has(cursor)) {
+    return {
+      ...rolled,
+      current: 0,
+      activeDateKeys: uniqueSorted,
+    };
+  }
+
+  let current = 0;
+  for (let steps = 0; steps < 365; steps++) {
+    if (activeSet.has(cursor)) {
+      current += 1;
+    } else if (!frozenSet.has(cursor)) {
+      break;
+    }
+    cursor = addDaysToDateKey(cursor, -1);
+  }
+
+  return {
+    ...rolled,
+    current,
+    longest: Math.max(rolled.longest, current),
+    activeDateKeys: uniqueSorted,
+  };
+}
+
+export function recordStudyEvidence(
+  state: ProgressV3State,
+  eventId: string,
+  dateKey: string = getVietnamDateKey()
+): ProgressV3State {
+  const prevMap = state.studyEvidenceByDate || {};
+  const dayEvents = Array.isArray(prevMap[dateKey]) ? prevMap[dateKey] : [];
+  const nextDayEvents = dayEvents.includes(eventId) ? dayEvents : [...dayEvents, eventId];
+  const nextEvidence = {
+    ...prevMap,
+    [dateKey]: nextDayEvents,
+  };
+  return {
+    ...state,
+    studyEvidenceByDate: nextEvidence,
+    streak: recordStudyDayInStreak(state.streak, dateKey),
+  };
+}
+
+export function removeStudyEvidence(
+  state: ProgressV3State,
+  eventId: string,
+  dateKey: string = getVietnamDateKey()
+): ProgressV3State {
+  const prevMap = state.studyEvidenceByDate || {};
+  const dayEvents = Array.isArray(prevMap[dateKey]) ? prevMap[dateKey] : [];
+  const nextDayEvents = dayEvents.filter((id) => id !== eventId);
+
+  const nextEvidence: Record<string, string[]> = { ...prevMap };
+  if (nextDayEvents.length === 0) {
+    delete nextEvidence[dateKey];
+  } else {
+    nextEvidence[dateKey] = nextDayEvents;
+  }
+
+  const nextActiveKeys =
+    nextDayEvents.length === 0
+      ? state.streak.activeDateKeys.filter((d) => d !== dateKey)
+      : state.streak.activeDateKeys;
+
+  const nextStreak =
+    nextDayEvents.length === 0
+      ? recomputeStreakFromDateKeys(nextActiveKeys, state.streak, dateKey)
+      : state.streak;
+
+  return {
+    ...state,
+    studyEvidenceByDate: nextEvidence,
+    streak: nextStreak,
+  };
+}
+
 export function isRecoveryModeNeeded(
   streak: StreakStateV3,
   todayKey: string = getVietnamDateKey()
@@ -372,6 +485,16 @@ export function loadProgressV3State(): ProgressV3State {
           : {},
       quest,
       streak: rolledStreak,
+      studyEvidenceByDate:
+        parsed.studyEvidenceByDate &&
+        typeof parsed.studyEvidenceByDate === 'object' &&
+        !Array.isArray(parsed.studyEvidenceByDate)
+          ? Object.fromEntries(
+              Object.entries(parsed.studyEvidenceByDate).filter(
+                ([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(v)
+              )
+            )
+          : {},
       mistakeBank: validMistakes,
       toeicAnalytics: {
         dictationPassedIds: Array.isArray(parsed.toeicAnalytics?.dictationPassedIds)

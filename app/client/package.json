@@ -12,6 +12,7 @@
     "lint": "tsc --noEmit",
     "test:unit": "npx tsx --test src/utils/*.test.ts",
     "audit:ids": "npx tsx scripts/audit-ids.ts",
+    "audit:questions": "npx tsx scripts/audit-questions.ts",
     "audit:bundle": "node scripts/audit-bundle.mjs"
   },
   "dependencies": {

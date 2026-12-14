@@ -275,6 +275,9 @@ export interface StudySession {
   domain: DomainId;
   note: string;
   type: 'pomodoro' | 'micro_review' | 'quiz' | 'manual';
+  plannedSeconds?: number;
+  timerElapsedSeconds?: number;
+  activeStudySeconds?: number;
   createdAt: string;
 }
 

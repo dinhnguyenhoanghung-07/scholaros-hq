@@ -31,9 +31,11 @@ import {
 } from '../../utils/toeicAudioAndDictation';
 import {
   loadProgressV3State,
+  recordStudyEvidence,
   saveProgressV3State,
   upsertMistakeRecordV3,
 } from '../../utils/progressV3Storage';
+import { computeHonestToeicTestResult } from '../../utils/toeicScoring';
 import { playSoftTap, playSuccessChime } from '../../utils/audio';
 import { AskTrapButton, buildTrapPrompt } from '../learning/AskTrapButton';
 
@@ -194,6 +196,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   );
   const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
   const [reviewWrong, setReviewWrong] = useState(false);
+  const [submitWarning, setSubmitWarning] = useState<string | null>(null);
   const submittedRef = useRef(false);
   const unmountedRef = useRef(false);
 
@@ -341,7 +344,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   }, [miniTestSession, activeTest.id]);
 
   // Keep deadline stable while reading latest answers on timeout
-  const submitOnTimeout = useEffectEvent(() => handleSubmitMiniTest());
+  const submitOnTimeout = useEffectEvent(() => handleSubmitMiniTest(true));
   useEffect(() => {
     if (!miniTestSession || miniTestSession.submitted) {
       setRemainingSeconds(0);
@@ -437,6 +440,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   const handleStartMiniTest = () => {
     if (miniTestSession && !miniTestSession.submitted) return;
     setAudioError(null);
+    setSubmitWarning(null);
     playSoftTap();
     toeicAudioController.stop();
     submittedRef.current = false;
@@ -448,13 +452,25 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     });
   };
 
-  const handleSubmitMiniTest = () => {
+  const handleSubmitMiniTest = (fromTimeout = false) => {
     if (!miniTestSession || miniTestSession.submitted || submittedRef.current) return;
+
+    const scored = computeHonestToeicTestResult(activeTest.questions, miniTestSession.answers);
+    if (!scored.canSubmit) {
+      setSubmitWarning(
+        'Anh cần chọn đáp án ít nhất 1 câu trước khi nộp bài vào lịch sử thi.'
+      );
+      if (fromTimeout) {
+        toeicAudioController.stop();
+        setMiniTestSession(null);
+      }
+      return;
+    }
+
+    setSubmitWarning(null);
     submittedRef.current = true;
     toeicAudioController.stop();
 
-    const partBreakdown: Record<number, { correct: number; total: number }> = {};
-    let correctCount = 0;
     const curState = loadProgressV3State();
     // The deadline remains stable across reloads and tabs for this attempt.
     const resultId = `${activeTest.id}-attempt-${miniTestSession.endsAt}`;
@@ -468,26 +484,17 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     for (const q of activeTest.questions) {
       const picked = miniTestSession.answers[q.id];
       const isRight = picked === q.correctIndex;
-      if (isRight) correctCount += 1;
-      if (typeof picked === 'number') {
-        if (!partBreakdown[q.part]) {
-          partBreakdown[q.part] = { correct: 0, total: 0 };
-        }
-        partBreakdown[q.part].total += 1;
-        if (isRight) partBreakdown[q.part].correct += 1;
-
-        if (!isRight) {
-          nextBank = upsertMistakeRecordV3(nextBank, {
-            subject: 'toeic',
-            questionId: q.id,
-            skillId: q.skillId,
-            trapType: q.trapType,
-            prompt: q.prompt,
-            wrongAnswer: q.options[picked] || 'Chưa chọn',
-            correctAnswer: q.options[q.correctIndex],
-            explanation: q.explanation,
-          });
-        }
+      if (typeof picked === 'number' && !isRight) {
+        nextBank = upsertMistakeRecordV3(nextBank, {
+          subject: 'toeic',
+          questionId: q.id,
+          skillId: q.skillId,
+          trapType: q.trapType,
+          prompt: q.prompt,
+          wrongAnswer: q.options[picked] || 'Chưa chọn',
+          correctAnswer: q.options[q.correctIndex],
+          explanation: q.explanation,
+        });
       }
     }
 
@@ -497,7 +504,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     };
     setMiniTestSession(updatedSession);
 
-    const nextV3 = {
+    const withHistory = {
       ...curState,
       mistakeBank: nextBank,
       toeicAnalytics: {
@@ -510,14 +517,15 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
               0,
               activeTest.durationSeconds - secondsUntil(miniTestSession.endsAt)
             ),
-            correctCount,
-            totalCount: activeTest.questions.length,
-            partBreakdown,
+            correctCount: scored.correctCount,
+            totalCount: scored.totalCount,
+            partBreakdown: scored.partBreakdown,
           },
           ...curState.toeicAnalytics.miniTestHistory,
         ].slice(0, 20),
       },
     };
+    const nextV3 = recordStudyEvidence(withHistory, `toeic-test:${resultId}`);
     const saved = saveProgressV3State(nextV3);
     setProgressError(!saved);
     setV3Snapshot(nextV3);
@@ -1304,6 +1312,15 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
               </div>
             </div>
 
+            {submitWarning && (
+              <div
+                role="alert"
+                className="px-3 py-2 rounded-xl border border-amber-300/90 dark:border-amber-800/70 bg-amber-50/85 dark:bg-amber-950/35 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{submitWarning}</span>
+              </div>
+            )}
             {!latestMock && !miniTestSession && (
               <p className="text-sm">
                 Chọn đề phía trên và bấm Bắt đầu để mở Radar 7 Part thực tế nhé!
@@ -1340,9 +1357,11 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                           className={`text-sm font-mono font-semibold tabular-nums ${
                             pct === null
                               ? 'text-[#9B958C]'
-                              : pct >= 70
+                              : pct >= 80
                                 ? 'text-emerald-700 dark:text-emerald-300'
-                                : 'text-rose-700 dark:text-rose-300'
+                                : pct >= 60
+                                  ? 'text-amber-700 dark:text-amber-300'
+                                  : 'text-rose-700 dark:text-rose-300'
                           }`}
                         >
                           {pct === null ? '—' : `${pct}%`}
@@ -1438,13 +1457,14 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                               key={optIdx}
                               type="button"
                               disabled={miniTestSession.submitted}
-                              onClick={() =>
+                              onClick={() => {
+                                setSubmitWarning(null);
                                 setMiniTestSession((prev) =>
                                   prev && !prev.submitted && Date.now() < prev.endsAt
                                     ? { ...prev, answers: { ...prev.answers, [q.id]: optIdx } }
                                     : prev
-                                )
-                              }
+                                );
+                              }}
                               className={`px-2.5 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
                                 showStatus
                                   ? isRight
@@ -1493,10 +1513,15 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                 })}
 
                 {!miniTestSession.submitted && (
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {submitWarning && (
+                      <span className="text-xs text-amber-700 dark:text-amber-300 font-medium">
+                        {submitWarning}
+                      </span>
+                    )}
                     <button
                       type="button"
-                      onClick={handleSubmitMiniTest}
+                      onClick={() => handleSubmitMiniTest(false)}
                       className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 cursor-pointer"
                     >
                       Nộp bài &amp; Cập nhật Radar

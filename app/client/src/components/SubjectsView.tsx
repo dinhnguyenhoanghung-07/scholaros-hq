@@ -362,11 +362,11 @@ function getInlineEngineBadge(
   return {
     label:
       language === 'cpp'
-        ? 'Cloud GCC 17'
+        ? 'Judge chưa kết nối'
         : language === 'python'
-          ? 'Cloud Python 3'
-          : 'Node.js Native',
-    cls: 'border-stone-300/80 bg-stone-100/90 text-stone-700 dark:border-stone-700/70 dark:bg-stone-800/70 dark:text-stone-200',
+          ? 'Python chưa kết nối'
+          : 'Node.js chưa kết nối',
+    cls: 'border-amber-300/80 bg-amber-50/90 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300',
   };
 }
 
