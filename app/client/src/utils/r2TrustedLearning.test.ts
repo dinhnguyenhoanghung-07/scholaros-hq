@@ -25,6 +25,7 @@ import {
   recordStudyEvidence,
   removeStudyEvidence,
 } from './progressV3Storage';
+import { HOLISTIC_LESSONS } from '../data/holisticDevelopmentData';
 import { computeHonestToeicTestResult } from './toeicScoring';
 
 function withMockLocalStorage(fn: (store: Map<string, string>) => void): void {
@@ -317,4 +318,81 @@ test('W20: getOriginalOptionIndex, attempt-nonce shuffle grading, preserveOption
   assert.equal(detectHardcodedLetterLeak('(A) sai do thiếu động từ'), true);
   assert.equal(detectHardcodedLetterLeak('Suy ra -> (B)'), true);
   assert.equal(detectHardcodedLetterLeak('Chọn thì hiện tại đơn vì có yesterday.'), false);
+});
+
+test('W17: Holistic 240 questions pass strict bank integrity, lockstep explanations & anti-boilerplate checks', () => {
+  const allHolistic = HOLISTIC_LESSONS.flatMap((lesson) => [
+    ...lesson.quiz.map((q) =>
+      normalizeLegacyQuestion({
+        id: `${lesson.id}::quiz::${q.id}`,
+        source: 'holistic_quiz',
+        prompt: q.prompt,
+        options: q.options,
+        correctIndex: q.correctIndex,
+        optionExplanations: q.optionExplanations,
+      })
+    ),
+    ...lesson.transferCheck.map((t) =>
+      normalizeLegacyQuestion({
+        id: `${lesson.id}::transfer::${t.id}`,
+        source: 'holistic_transfer',
+        prompt: t.prompt,
+        options: t.options,
+        correctIndex: t.correctIndex,
+        explanation: t.explanation,
+      })
+    ),
+  ]);
+
+  assert.equal(allHolistic.length, 240);
+  const report = analyzeQuestionBankIntegrity(allHolistic, {
+    datasetName: 'holistic-all',
+  });
+  assert.equal(report.pass, true, `Expected holistic-all PASS, got: ${report.violations.join('; ')}`);
+  assert.equal(report.hardcodedLetterLeakIds.length, 0);
+  assert.equal(report.duplicatePromptGroups.length, 0);
+
+  const distractorFreq = new Map<string, number>();
+
+  for (const lesson of HOLISTIC_LESSONS) {
+    for (const qItem of lesson.quiz) {
+      assert.equal(qItem.options.length, 4, `${qItem.id} options.length`);
+      assert.equal(qItem.optionExplanations.length, 4, `${qItem.id} optionExplanations.length`);
+      assert.ok(
+        qItem.optionExplanations[qItem.correctIndex].includes('Chính xác'),
+        `${qItem.id} correct explanation must contain Chính xác`
+      );
+      const uniqueOpts = new Set(qItem.options.map((o) => o.trim().toLowerCase()));
+      assert.equal(uniqueOpts.size, 4, `${qItem.id} options must be distinct`);
+
+      qItem.options.forEach((opt, idx) => {
+        if (idx === qItem.correctIndex) return;
+        assert.equal(
+          qItem.optionExplanations[idx].trim().startsWith('Chính xác'),
+          false,
+          `${qItem.id} distractor explanation[${idx}] cannot start with Chính xác`
+        );
+        const key = opt.trim().toLowerCase();
+        distractorFreq.set(key, (distractorFreq.get(key) ?? 0) + 1);
+      });
+    }
+
+    for (const tItem of lesson.transferCheck) {
+      assert.equal(tItem.options.length, 4, `${tItem.id} transfer options.length`);
+      const uniqueOpts = new Set(tItem.options.map((o) => o.trim().toLowerCase()));
+      assert.equal(uniqueOpts.size, 4, `${tItem.id} transfer options must be distinct`);
+      tItem.options.forEach((opt, idx) => {
+        if (idx === tItem.correctIndex) return;
+        const key = opt.trim().toLowerCase();
+        distractorFreq.set(key, (distractorFreq.get(key) ?? 0) + 1);
+      });
+    }
+  }
+
+  for (const [text, count] of distractorFreq.entries()) {
+    assert.ok(
+      count < 4,
+      `Boilerplate distractor detected (${count}x >= 4): "${text}"`
+    );
+  }
 });
