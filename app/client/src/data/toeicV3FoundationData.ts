@@ -31,6 +31,7 @@ export interface ToeicMiniTestQuestion {
   part: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   audioGroupId?: string;
   audioText?: string;
+  audioOptionsEn?: [string, string, string, string];
   passage?: string;
   prompt: string;
   options: string[];
@@ -168,6 +169,12 @@ export const TOEIC_MINI_TEST_01: TOEIC_MINI_TEST_TYPE = {
       id: 'tm1-p1-1',
       part: 1,
       audioText: 'Several passengers are waiting in line at the ticket counter.',
+      audioOptionsEn: [
+        'Station workers are mopping the main lobby floor.',
+        'A passenger train is pulling away from the main platform.',
+        'Carry-on bags are being loaded onto a small van.',
+        'Several passengers are waiting in line at the ticket counter.',
+      ],
       prompt: '[Part 1 · Nghe mô tả] Câu mô tả vừa phát nói về điều gì?',
       options: [
         'Nhân viên ga tàu đang lau dọn khu vực sàn sảnh',
@@ -184,6 +191,12 @@ export const TOEIC_MINI_TEST_01: TOEIC_MINI_TEST_TYPE = {
       id: 'tm1-p1-2',
       part: 1,
       audioText: 'Some chairs have been arranged around a round table.',
+      audioOptionsEn: [
+        'People are carrying all the chairs out of the meeting room.',
+        'One wooden leg on the long conference table is broken.',
+        'Some chairs have been arranged around a round table.',
+        'All of the new chairs are being loaded onto a truck.',
+      ],
       prompt: '[Part 1 · Bị động vật] Nghĩa đúng của câu mô tả là gì?',
       options: [
         'Mọi người đang khiêng hết ghế ra khỏi phòng họp',

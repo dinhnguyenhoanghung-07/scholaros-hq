@@ -206,9 +206,13 @@ function createSseToNdjsonStream(
     controller.enqueue(encoder.encode(`${JSON.stringify(obj)}\n`));
   };
 
-  const flushSseLines = (controller: ReadableStreamDefaultController<Uint8Array>, finalFlush: boolean) => {
+  const flushSseLines = (
+    controller: ReadableStreamDefaultController<Uint8Array>,
+    finalFlush: boolean
+  ): number => {
     const lines = buffer.split(/\r?\n/);
     buffer = finalFlush ? '' : lines.pop() ?? '';
+    let emitted = 0;
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed.startsWith('data:')) continue;
@@ -224,11 +228,13 @@ function createSseToNdjsonStream(
             delta,
             text: delta,
           });
+          emitted += 1;
         }
       } catch {
         // Ignore malformed SSE keepalive frames
       }
     }
+    return emitted;
   };
 
   return new ReadableStream<Uint8Array>({
@@ -243,24 +249,30 @@ function createSseToNdjsonStream(
     async pull(controller) {
       if (closed) return;
       try {
-        const { value, done } = await reader.read();
-        if (done) {
-          flushSseLines(controller, true);
-          enqueueJsonLine(controller, {
-            type: 'done',
-            reply: accumulatedText.trim(),
-            text: accumulatedText.trim(),
-            resolvedModel: requestedModel,
-            usedModel: requestedModel,
-            sources: [],
-          });
-          closed = true;
-          controller.close();
-          return;
-        }
-        if (value) {
-          buffer += decoder.decode(value, { stream: true });
-          flushSseLines(controller, false);
+        while (!closed) {
+          const { value, done } = await reader.read();
+          if (done) {
+            buffer += decoder.decode();
+            flushSseLines(controller, true);
+            enqueueJsonLine(controller, {
+              type: 'done',
+              reply: accumulatedText.trim(),
+              text: accumulatedText.trim(),
+              resolvedModel: requestedModel,
+              usedModel: requestedModel,
+              sources: [],
+            });
+            closed = true;
+            controller.close();
+            return;
+          }
+          if (value) {
+            buffer += decoder.decode(value, { stream: true });
+            const emitted = flushSseLines(controller, false);
+            if (emitted > 0) {
+              return;
+            }
+          }
         }
       } catch (err) {
         closed = true;

@@ -99,7 +99,10 @@ import {
   normalizeLegacyQuestion,
   shuffleAssessmentQuestion,
 } from '../utils/assessmentCore';
-import { JUDGE_SUITE_HASHES } from '../data/judgeSuiteHashes.generated';
+import {
+  JUDGE_SUITE_HASHES,
+  JUDGE_SUITE_TEST_COUNTS,
+} from '../data/judgeSuiteHashes.generated';
 import { isStrictVerifiedCompilerAc } from '../utils/judgeVerification';
 import {
   askAITutor,
@@ -2196,6 +2199,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
             problemId: activeCodeExercise.id,
             result: res,
             expectedHashMap: JUDGE_SUITE_HASHES,
+            expectedCountMap: JUDGE_SUITE_TEST_COUNTS,
           })
         ) {
           markLessonExercisePassed(activeCodeExercise.lessonId, activeCodeExercise.id);

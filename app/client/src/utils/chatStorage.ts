@@ -86,25 +86,40 @@ export function loadChatThreads(): ChatThread[] {
   }
 }
 
-async function writeThreadsToIDB(threads: ChatThread[]): Promise<void> {
+async function writeThreadsToIDB(threads: ChatThread[]): Promise<{ ok: boolean; error?: string }> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return { ok: true };
+  }
   const db = await openChatHistoryIDB();
-  if (!db) return;
+  if (!db) {
+    return { ok: false, error: 'Không mở được IndexedDB lịch sử chat.' };
+  }
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(CHAT_THREADS_IDB_STORE, 'readwrite');
       const store = tx.objectStore(CHAT_THREADS_IDB_STORE);
       store.put(threads, CHAT_THREADS_IDB_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      resolve();
+      tx.oncomplete = () => resolve({ ok: true });
+      tx.onerror = () => resolve({ ok: false, error: tx.error?.message || 'Lỗi ghi IndexedDB lịch sử chat.' });
+      tx.onabort = () => resolve({ ok: false, error: tx.error?.message || 'Giao dịch ghi lịch sử chat bị hủy.' });
+    } catch (err) {
+      resolve({ ok: false, error: err instanceof Error ? err.message : 'Ngoại lệ ghi IndexedDB lịch sử chat.' });
     }
   });
 }
 
-export async function hydrateChatThreadsFromIDB(): Promise<ChatThread[] | null> {
+export async function hydrateChatThreadsFromIDBStrict(): Promise<{
+  ok: boolean;
+  threads: ChatThread[] | null;
+  error?: string;
+}> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return { ok: true, threads: null };
+  }
   const db = await openChatHistoryIDB();
-  if (!db) return null;
+  if (!db) {
+    return { ok: false, threads: null, error: 'Không mở được IndexedDB lịch sử chat.' };
+  }
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(CHAT_THREADS_IDB_STORE, 'readonly');
@@ -112,11 +127,43 @@ export async function hydrateChatThreadsFromIDB(): Promise<ChatThread[] | null> 
       const req = store.get(CHAT_THREADS_IDB_KEY);
       req.onsuccess = () => {
         const valid = normalizeLoadedThreads(req.result);
-        resolve(valid.length > 0 ? valid : null);
+        resolve({ ok: true, threads: valid.length > 0 ? valid : null });
       };
-      req.onerror = () => resolve(null);
+      req.onerror = () =>
+        resolve({ ok: false, threads: null, error: req.error?.message || 'Lỗi đọc IndexedDB lịch sử chat.' });
+      tx.onabort = () =>
+        resolve({ ok: false, threads: null, error: tx.error?.message || 'Giao dịch đọc lịch sử chat bị hủy.' });
+    } catch (err) {
+      resolve({ ok: false, threads: null, error: err instanceof Error ? err.message : 'Lỗi đọc lịch sử chat.' });
+    }
+  });
+}
+
+export async function hydrateChatThreadsFromIDB(): Promise<ChatThread[] | null> {
+  const res = await hydrateChatThreadsFromIDBStrict();
+  return res.ok ? res.threads : null;
+}
+
+export async function restoreChatThreadsIdbSnapshot(snapshot: ChatThread[] | null): Promise<boolean> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return true;
+  }
+  const db = await openChatHistoryIDB();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(CHAT_THREADS_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(CHAT_THREADS_IDB_STORE);
+      if (snapshot === null) {
+        store.delete(CHAT_THREADS_IDB_KEY);
+      } else {
+        store.put(snapshot, CHAT_THREADS_IDB_KEY);
+      }
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
     } catch {
-      resolve(null);
+      resolve(false);
     }
   });
 }
@@ -166,7 +213,10 @@ export function saveChatThreads(threads: ChatThread[]): void {
 
 export async function saveChatThreadsDurable(threads: ChatThread[]): Promise<void> {
   if (typeof window === 'undefined') return;
-  await writeThreadsToIDB(threads);
+  const idbRes = await writeThreadsToIDB(threads);
+  if (!idbRes.ok) {
+    throw new Error(idbRes.error || 'Không thể ghi lịch sử chat vào IndexedDB.');
+  }
   saveChatThreadsLocalStorageCompact(threads);
 }
 

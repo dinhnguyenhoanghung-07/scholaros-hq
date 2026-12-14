@@ -326,18 +326,18 @@ export function canTakeTransferCheck(
 export function countDistinctHolisticChallengeDays(
   challenge?: DevelopmentChallengeState
 ): number {
-  if (!challenge) return 0;
-  if (challenge.completedDateByDayId && Object.keys(challenge.completedDateByDayId).length > 0) {
-    const validSet = new Set<string>();
-    for (const dayId of challenge.completedDayIds) {
-      const dateStr = challenge.completedDateByDayId[dayId];
-      if (dateStr && validDate(dateStr)) {
-        validSet.add(dateStr);
-      }
+  if (!challenge?.completedDateByDayId) return 0;
+  const entries = Object.entries(challenge.completedDateByDayId);
+  if (entries.length === 0) return 0;
+
+  const validSet = new Set<string>();
+  for (const dayId of challenge.completedDayIds) {
+    const dateStr = challenge.completedDateByDayId[dayId];
+    if (dateStr && validDate(dateStr)) {
+      validSet.add(dateStr);
     }
-    return validSet.size;
   }
-  return challenge.completedDayIds.length;
+  return validSet.size;
 }
 
 export function computeHolisticHonestMastery(

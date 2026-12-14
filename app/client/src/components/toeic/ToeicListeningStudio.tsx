@@ -1481,6 +1481,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                           part: q.part,
                           prompt: q.prompt,
                           options: q.options,
+                          audioOptionsEn: q.audioOptionsEn,
                           script: q.audioText,
                         })
                       : q.audioText || '';

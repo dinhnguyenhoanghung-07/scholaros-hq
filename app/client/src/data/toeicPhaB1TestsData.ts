@@ -241,12 +241,24 @@ const MT1_QUESTIONS: ToeicMiniTestQuestion[] = [
   // P1 (2q)
   {
     id: 'mt1-p1-1', part: 1, audioText: 'Two engineers are examining blueprints spread out on a desk.',
+    audioOptionsEn: [
+      'Workers are repainting the window frames.',
+      'Two engineers are examining blueprints spread out on a desk.',
+      'Rolled-up blueprints are being put away inside a drawer.',
+      'Several people are waiting in line before a color printer.',
+    ],
     prompt: '[Part 1] Nghe và chọn mô tả đúng:',
     options: ['Thợ sơn lại toàn bộ cửa sổ.', 'Hai kỹ sư đang xem bản thiết kế trên bàn.', 'Các cuộn bản vẽ cũ đang được cất vào trong ngăn kéo.', 'Mọi người đang đứng xếp hàng trước chiếc máy in màu.'],
     correctIndex: 1, explanation: '`examining blueprints spread out on a desk`.', skillId: 'toeic.part1.action', trapType: 'verb-object',
   },
   {
     id: 'mt1-p1-2', part: 1, audioText: 'Empty coffee cups have been cleared from the meeting table.',
+    audioOptionsEn: [
+      'Hot coffee is being poured into cups.',
+      'A server is carrying a tray of cups into the room.',
+      'Empty coffee cups have been cleared from the meeting table.',
+      'The long conference table has been moved out to the hallway.',
+    ],
     prompt: '[Part 1] Nghe và chọn câu đúng (ảnh không người):',
     options: ['Cà phê nóng đang được rót đều.', 'Nhân viên phục vụ đang bưng khay cốc chén vào phòng.', 'Các tách cà phê rỗng đã được dọn khỏi bàn.', 'Chiếc bàn họp dài đã bị di chuyển hẳn ra ngoài hành lang.'],
     correctIndex: 2, explanation: '`have been cleared` mô tả trạng thái đã dọn sạch.', skillId: 'toeic.part1.state-passive', trapType: 'being-vs-state',
@@ -344,12 +356,24 @@ const MT2_QUESTIONS: ToeicMiniTestQuestion[] = [
   // P1 (2q)
   {
     id: 'mt2-p1-1', part: 1, audioText: 'A technician is inspecting cables inside an open electrical panel.',
+    audioOptionsEn: [
+      'A technician is locking the door to the server room.',
+      'Rolls of copper wire are being packed into cardboard boxes.',
+      'An office clerk is placing an urgent order by phone.',
+      'A technician is inspecting cables inside an open electrical panel.',
+    ],
     prompt: '[Part 1] Nghe và chọn mô tả chính xác nhất:',
     options: ['Kỹ thuật viên đang khóa chặt cửa phòng máy chủ.', 'Các cuộn dây đồng đang được đóng gói trong thùng giấy.', 'Nhân viên văn phòng đang gọi điện đặt hàng khẩn.', 'Kỹ thuật viên đang kiểm tra cáp trong tủ điện mở.'],
     correctIndex: 3, explanation: '`inspecting cables inside an open electrical panel`.', skillId: 'toeic.part1.action', trapType: 'verb-action',
   },
   {
     id: 'mt2-p1-2', part: 1, audioText: 'Boxes of printed brochures are stacked neatly beside a glass display case.',
+    audioOptionsEn: [
+      'A shopper is holding a printed brochure to read.',
+      'A large glass display case is being assembled outdoors.',
+      'A worker is mopping the bright tiled floor.',
+      'Boxes of printed brochures are stacked neatly beside a glass display case.',
+    ],
     prompt: '[Part 1] Nghe và chọn câu đúng trạng thái:',
     options: ['Khách hàng đang cầm tập tờ rơi mới để đọc.', 'Chiếc tủ kính lớn đang được thợ lắp ráp ngoài sân.', 'Một nhân viên đang lau sạch mặt sàn gạch sáng.', 'Thùng tờ rơi xếp gọn cạnh tủ kính trưng bày.'],
     correctIndex: 3, explanation: '`stacked neatly beside a glass display case`.', skillId: 'toeic.part1.position', trapType: 'passive-state',
@@ -447,18 +471,36 @@ const CP_B1_QUESTIONS: ToeicMiniTestQuestion[] = [
   // P1 (3q)
   {
     id: 'cp1-p1-1', part: 1, audioText: 'A woman is typing on a laptop while looking at some documents.',
+    audioOptionsEn: [
+      'A woman is fixing a jammed office printer.',
+      'She is walking out of the building lobby.',
+      'A woman is typing on a laptop while looking at some documents.',
+      'She is switching off a projector in a meeting room.',
+    ],
     prompt: '[Part 1 · 1/3] Chọn câu khớp nhất:',
     options: ['Cô ấy đang sửa máy in kẹt.', 'Cô ấy đang rời khỏi khu vực sảnh tòa nhà.', 'Cô ấy đang gõ laptop và xem vài tài liệu.', 'Cô ấy đang tắt nguồn máy chiếu phòng họp.'],
     correctIndex: 2, explanation: '`typing on a laptop while looking at some documents`.', skillId: 'toeic.part1.action', trapType: 'verb-tense',
   },
   {
     id: 'cp1-p1-2', part: 1, audioText: 'Several chairs are arranged neatly around an oval conference table.',
+    audioOptionsEn: [
+      'Workers are carrying tables outside.',
+      'Window frames are being repainted by workers.',
+      'Meeting handouts are scattered across the tiled floor.',
+      'Several chairs are arranged neatly around an oval conference table.',
+    ],
     prompt: '[Part 1 · 2/3] Chọn câu khớp trạng thái:',
     options: ['Nhân viên đang khiêng bàn.', 'Khung cửa sổ đang được đội thợ sơn sửa lại.', 'Tài liệu họp đang nằm rải rác trên sàn gạch.', 'Ghế xếp ngay ngắn quanh bàn họp bầu dục.'],
     correctIndex: 3, explanation: '`arranged neatly around an oval conference table`.', skillId: 'toeic.part1.state-passive', trapType: 'being-vs-state',
   },
   {
     id: 'cp1-p1-3', part: 1, audioText: 'A delivery worker is loading cardboard boxes onto a parked truck.',
+    audioOptionsEn: [
+      'A large truck is driving down the highway.',
+      'A delivery worker is loading cardboard boxes onto a parked truck.',
+      'Heavy crates are being unloaded onto the sidewalk.',
+      'The central warehouse is closed for electrical maintenance.',
+    ],
     prompt: '[Part 1 · 3/3] Chọn câu mô tả đúng:',
     options: ['Xe tải lớn chạy ngoài đường.', 'Người giao hàng đang chất thùng lên xe tải đỗ.', 'Các thùng hàng nặng đang bị dỡ xuống mặt vỉa hè.', 'Kho hàng trung tâm đang đóng cửa để bảo trì điện.'],
     correctIndex: 1, explanation: '`loading cardboard boxes onto a parked truck`.', skillId: 'toeic.part1.action', trapType: 'opposite-preposition',

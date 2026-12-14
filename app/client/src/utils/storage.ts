@@ -109,9 +109,18 @@ export function loadLocalSyncFallback(): ScholarData | null {
   }
 }
 
-export async function loadFromIndexedDB(): Promise<ScholarData | null> {
+export async function loadFromIndexedDBStrict(): Promise<{
+  ok: boolean;
+  data: ScholarData | null;
+  error?: string;
+}> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return { ok: true, data: null };
+  }
   const db = await openIDB();
-  if (!db) return null;
+  if (!db) {
+    return { ok: false, data: null, error: 'Không mở được IndexedDB hồ sơ chính (ScholarOSDB).' };
+  }
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(IDB_STORE, 'readonly');
@@ -120,13 +129,25 @@ export async function loadFromIndexedDB(): Promise<ScholarData | null> {
       req.onsuccess = () => {
         const raw = (req.result as ScholarData) || null;
         const { data } = migrateStoredScholarData(raw);
-        resolve(data);
+        resolve({ ok: true, data });
       };
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
+      req.onerror = () =>
+        resolve({ ok: false, data: null, error: req.error?.message || 'Lỗi đọc ScholarOSDB.' });
+      tx.onabort = () =>
+        resolve({ ok: false, data: null, error: tx.error?.message || 'Giao dịch đọc ScholarOSDB bị hủy.' });
+    } catch (err) {
+      resolve({
+        ok: false,
+        data: null,
+        error: err instanceof Error ? err.message : 'Ngoại lệ đọc ScholarOSDB.',
+      });
     }
   });
+}
+
+export async function loadFromIndexedDB(): Promise<ScholarData | null> {
+  const res = await loadFromIndexedDBStrict();
+  return res.ok ? res.data : null;
 }
 
 export interface StrictSaveResult {
@@ -197,8 +218,11 @@ export async function saveLocalData(data: ScholarData): Promise<boolean> {
 }
 
 export async function restoreLegacyIdbSnapshot(snapshot: ScholarData | null): Promise<boolean> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return true;
+  }
   const db = await openIDB();
-  if (!db) return true;
+  if (!db) return false;
   return new Promise<boolean>((resolve) => {
     try {
       const tx = db.transaction(IDB_STORE, 'readwrite');

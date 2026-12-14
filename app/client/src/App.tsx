@@ -114,7 +114,6 @@ import {
   saveTutorMemories,
 } from './utils/tutorMemoryStorage';
 import {
-  compactMessagesForChatThread,
   createNewChatThread,
   deriveFlashcardDraftFromPair,
   deriveNoteTitleFromReply,
@@ -986,7 +985,7 @@ export default function App() {
                   ...cur,
                   title: useIdbMeta ? t.title : cur.title,
                   updatedAt: useIdbMeta ? t.updatedAt : cur.updatedAt,
-                  messages: compactMessagesForChatThread(mergedMsgs),
+                  messages: mergedMsgs,
                 });
               }
             }
@@ -998,7 +997,7 @@ export default function App() {
               const mergedMsgs = mergeAndSortThreadMessages(cur.messages, oMsgs);
               byId.set(tid, {
                 ...cur,
-                messages: compactMessagesForChatThread(mergedMsgs),
+                messages: mergedMsgs,
               });
             }
           }
@@ -1040,9 +1039,7 @@ export default function App() {
         const idx = prev.findIndex((t) => t.id === tid);
         if (idx === -1) return prev;
         const target = prev[idx];
-        const merged = compactMessagesForChatThread(
-          mergeAndSortThreadMessages(target.messages, incomingMsgs)
-        );
+        const merged = mergeAndSortThreadMessages(target.messages, incomingMsgs);
         const firstUserPrompt = merged.find(
           (m) => m.role === 'user' && m.content.trim().length > 0
         )?.content;
@@ -4843,13 +4840,18 @@ export default function App() {
               completedCurriculumIds={completedCurriculumIds}
               onNavigate={handleNavigateTab}
               onOpenSubjectLesson={(subjectId, lessonId) => {
+                playSoftTap();
                 setSubjectLessonTarget({
                   subjectId,
                   lessonId,
                   subTab: 'lessons',
                   requestKey: Date.now(),
                 });
-                handleNavigateTab('subjects');
+                setActiveTab('subjects');
+                mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+                if (typeof window !== 'undefined') {
+                  window.scrollTo({ top: 0, behavior: 'auto' });
+                }
               }}
               onStartQuickFocus={() => {
                 resumeAudioContext();
@@ -5998,21 +6000,38 @@ export default function App() {
               setData(normalized);
               setSelectedNoteId(normalized.notes[0]?.id || null);
             }}
-            onProfileRestored={(restoredData) => {
+            onProfileRestored={(restoredData, restoredChatThreads) => {
               const normalized = normalizeScholarData(restoredData);
               setData(normalized);
               setSelectedNoteId(normalized.notes[0]?.id || null);
               setSubjects(loadSubjects());
               setCompletedCurriculumIds(loadCompletedCurriculumIds());
               setExams(loadExams());
-              const nextThreads = loadChatThreads();
-              setChatThreads(nextThreads);
-              const restoredActive = loadActiveThreadId();
-              setActiveThreadId(
-                restoredActive && nextThreads.some((t) => t.id === restoredActive)
-                  ? restoredActive
-                  : nextThreads[0]?.id || ''
-              );
+              const applyRestoredThreads = (nextThreads: ChatThread[]) => {
+                setChatThreads(nextThreads);
+                const restoredActive = loadActiveThreadId();
+                setActiveThreadId(
+                  restoredActive && nextThreads.some((t) => t.id === restoredActive)
+                    ? restoredActive
+                    : nextThreads[0]?.id || ''
+                );
+              };
+              if (Array.isArray(restoredChatThreads) && restoredChatThreads.length > 0) {
+                applyRestoredThreads(restoredChatThreads);
+              } else {
+                chatHydratedRef.current = false;
+                void hydrateChatThreadsFromIDB()
+                  .then((idbThreads) => {
+                    const nextThreads =
+                      idbThreads && idbThreads.length > 0 ? idbThreads : loadChatThreads();
+                    applyRestoredThreads(nextThreads);
+                  })
+                  .finally(() => {
+                    window.setTimeout(() => {
+                      chatHydratedRef.current = true;
+                    }, 0);
+                  });
+              }
               setTutorMemories(loadTutorMemories());
               setSubjectsResetKey((k) => k + 1);
               showToast(

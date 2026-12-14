@@ -782,17 +782,17 @@ export const TodayHub: React.FC<TodayHubProps> = ({
     : undefined;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6">
+    <div className="max-w-6xl mx-auto px-4 sm:px-8 py-2.5 sm:py-8 space-y-2.5 sm:space-y-6">
       {/* 1. Slim 1-Row Greeting + Tiện ích Dropdown */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 sm:pb-4 border-b border-[#E6E2DA] dark:border-[#2D2B28]">
+      <header className="flex flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 pb-2 sm:pb-4 border-b border-[#E6E2DA] dark:border-[#2D2B28]">
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
+          <p className="text-[11px] sm:text-xs text-stone-600 dark:text-stone-300 tabular-nums">
             {formatVietnameseDate()}
           </p>
-          <h1 className="mt-1 text-lg sm:text-xl font-editorial font-semibold tracking-tight text-[#1C1917] dark:text-[#F2EFE9] leading-snug line-clamp-2">
+          <h1 className="mt-0.5 sm:mt-1 text-base sm:text-xl font-editorial font-semibold tracking-tight text-[#1C1917] dark:text-[#F2EFE9] leading-snug line-clamp-1 sm:line-clamp-2">
             {getWarmGreeting(anh)}
           </h1>
-          <p className="mt-0.5 text-[13px] text-stone-600 dark:text-stone-300 line-clamp-1">
+          <p className="hidden sm:block mt-0.5 text-[13px] text-stone-600 dark:text-stone-300 line-clamp-1">
             {getWarmSubtitle(em)}
           </p>
         </div>
@@ -804,7 +804,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
               onClick={() => setToolsMenuOpen((v) => !v)}
               aria-expanded={toolsMenuOpen}
               aria-haspopup="menu"
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs sm:text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Tiện ích</span>
               <ChevronDown
@@ -879,18 +879,19 @@ export const TodayHub: React.FC<TodayHubProps> = ({
 
       {/* Compact 1-Line Dismissible Onboarding Strip */}
       {showOnboardingBanner && onOpenOnboarding && (
-        <div className="px-4 py-2.5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#F7F4EE] dark:bg-[#1E1C19] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <p className="text-[13px] text-stone-600 dark:text-stone-300 truncate">
+        <div className="px-3 py-1.5 sm:px-4 sm:py-2.5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#F7F4EE] dark:bg-[#1E1C19] flex flex-row items-center justify-between gap-2">
+          <p className="text-xs sm:text-[13px] text-stone-600 dark:text-stone-300 truncate">
             <strong className="font-medium text-[#1C1917] dark:text-[#F2EFE9]">
               Mới mở ScholarOS?
             </strong>{' '}
-            Chọn mục tiêu ngày và môn bắt đầu chỉ trong 10 giây.
+            <span className="hidden sm:inline">Chọn mục tiêu ngày và môn bắt đầu chỉ trong 10 giây.</span>
+            <span className="sm:hidden">Thiết lập mục tiêu 10 giây.</span>
           </p>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={onOpenOnboarding}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Thiết lập nhanh</span>
               <ArrowRight className="w-3 h-3" />
@@ -899,7 +900,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
               <button
                 type="button"
                 onClick={onDismissOnboardingBanner}
-                className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 sm:p-1.5 inline-flex items-center justify-center rounded-lg text-stone-600 dark:text-stone-300 hover:text-[#1C1917] dark:hover:text-[#F2EFE9] transition-colors cursor-pointer"
+                className="min-w-[32px] min-h-[32px] sm:min-w-0 sm:min-h-0 sm:p-1.5 inline-flex items-center justify-center rounded-lg text-stone-600 dark:text-stone-300 hover:text-[#1C1917] dark:hover:text-[#F2EFE9] transition-colors cursor-pointer"
                 aria-label="Ẩn gợi ý thiết lập"
                 title="Ẩn gợi ý này"
               >
@@ -913,7 +914,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
       {/* 2. Resume Hero Card (Y = 80–260px above the fold) */}
       <section
         aria-label="Tiếp tục học hôm nay"
-        className="rounded-2xl border border-[#E2DDD4] dark:border-[#2E2C28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-5 shadow-[0_2px_10px_rgba(28,25,23,0.03)]"
+        className="rounded-2xl border border-[#E2DDD4] dark:border-[#2E2C28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-3.5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-5 shadow-[0_2px_10px_rgba(28,25,23,0.03)]"
       >
         <div className="min-w-0 flex-1 space-y-1 sm:space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#6B655E] dark:text-[#9B958C]">

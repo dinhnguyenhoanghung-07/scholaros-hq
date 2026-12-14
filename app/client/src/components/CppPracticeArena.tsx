@@ -41,7 +41,10 @@ import {
 } from '../data/cppPracticeArenaData';
 import { CodeRunResponse, CodeVerdict, MistakeItem } from '../types';
 import { getScholarAuthHeaders, resolveAiUrl, runCodeRemote } from '../services/aiClient';
-import { JUDGE_SUITE_HASHES } from '../data/judgeSuiteHashes.generated';
+import {
+  JUDGE_SUITE_HASHES,
+  JUDGE_SUITE_TEST_COUNTS,
+} from '../data/judgeSuiteHashes.generated';
 import { isStrictVerifiedCompilerAc } from '../utils/judgeVerification';
 import { InlineMathText, MarkdownRenderer } from './MarkdownRenderer';
 import {
@@ -779,6 +782,7 @@ export const CppPracticeArena: React.FC<CppPracticeArenaProps> = ({
           problemId: isOfficialSuite ? activeProblem.id : undefined,
           result: res,
           expectedHashMap: isOfficialSuite ? JUDGE_SUITE_HASHES : undefined,
+          expectedCountMap: isOfficialSuite ? JUDGE_SUITE_TEST_COUNTS : undefined,
         });
         const isFullAc = isVerifiedCompilerAc;
         const inContestNow = Boolean(activeContestRef.current && arenaMode === 'contest');

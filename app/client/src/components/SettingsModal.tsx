@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import {
   AppSettings,
+  ChatThread,
   ConcreteGeminiModelId,
   FontSizeScale,
   GEMINI_MODELS,
@@ -101,7 +102,7 @@ interface SettingsModalProps {
   onRefreshAIStatus: () => Promise<void>;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onImportFullData: (nextData: ScholarData) => void;
-  onProfileRestored?: (restoredData: ScholarData) => void;
+  onProfileRestored?: (restoredData: ScholarData, restoredChatThreads?: ChatThread[]) => void;
   onCleanSlateReset: () => void;
   onOpenOnboarding: () => void;
   onLockNow?: () => void;
@@ -315,7 +316,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     try {
       const result = await restoreScholarOSBackup(pendingRestore.validation, data);
       if (onProfileRestored) {
-        onProfileRestored(result.restoredScholarData);
+        onProfileRestored(result.restoredScholarData, result.restoredChatThreads);
       } else {
         onImportFullData(result.restoredScholarData);
       }

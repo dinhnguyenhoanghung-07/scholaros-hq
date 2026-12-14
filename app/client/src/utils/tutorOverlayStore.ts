@@ -20,6 +20,7 @@ export interface TutorOverlayChangedDetail {
 let lastMonotonicMs = 0;
 let memoryCache: OverlayMap | null = null;
 let idbPromise: Promise<IDBDatabase | null> | null = null;
+let idbFactoryRef: IDBFactory | null = null;
 
 /**
  * Shared IndexedDB handle for durable `Hỏi Em` chat threads and media-rich message history.
@@ -28,7 +29,9 @@ export function openChatHistoryIDB(): Promise<IDBDatabase | null> {
   if (typeof window === 'undefined' || !('indexedDB' in window)) {
     return Promise.resolve(null);
   }
-  if (idbPromise) return idbPromise;
+  const currentFactory = window.indexedDB;
+  if (idbPromise && idbFactoryRef === currentFactory) return idbPromise;
+  idbFactoryRef = currentFactory;
 
   idbPromise = new Promise((resolve) => {
     try {
@@ -51,9 +54,18 @@ export function openChatHistoryIDB(): Promise<IDBDatabase | null> {
   return idbPromise;
 }
 
-async function readOverlayFromIDB(): Promise<OverlayMap | null> {
+export async function readOverlayFromIDBStrict(): Promise<{
+  ok: boolean;
+  data: OverlayMap | null;
+  error?: string;
+}> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return { ok: true, data: null };
+  }
   const db = await openChatHistoryIDB();
-  if (!db) return null;
+  if (!db) {
+    return { ok: false, data: null, error: 'Không mở được IndexedDB overlay.' };
+  }
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(OVERLAY_IDB_STORE, 'readonly');
@@ -61,27 +73,72 @@ async function readOverlayFromIDB(): Promise<OverlayMap | null> {
       const req = store.get(OVERLAY_IDB_KEY);
       req.onsuccess = () => {
         const val = req.result;
-        resolve(val && typeof val === 'object' && !Array.isArray(val) ? (val as OverlayMap) : null);
+        resolve({
+          ok: true,
+          data: val && typeof val === 'object' && !Array.isArray(val) ? (val as OverlayMap) : null,
+        });
       };
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
+      req.onerror = () =>
+        resolve({ ok: false, data: null, error: req.error?.message || 'Lỗi đọc IndexedDB overlay.' });
+      tx.onabort = () =>
+        resolve({ ok: false, data: null, error: tx.error?.message || 'Giao dịch đọc overlay bị hủy.' });
+    } catch (err) {
+      resolve({ ok: false, data: null, error: err instanceof Error ? err.message : 'Lỗi đọc overlay.' });
     }
   });
 }
 
-async function writeOverlayToIDB(next: OverlayMap): Promise<void> {
+async function readOverlayFromIDB(): Promise<OverlayMap | null> {
+  const res = await readOverlayFromIDBStrict();
+  return res.ok ? res.data : null;
+}
+
+async function writeOverlayToIDB(next: OverlayMap): Promise<{ ok: boolean; error?: string }> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return { ok: true };
+  }
   const db = await openChatHistoryIDB();
-  if (!db) return;
+  if (!db) {
+    return { ok: false, error: 'Không mở được IndexedDB overlay.' };
+  }
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(OVERLAY_IDB_STORE, 'readwrite');
       const store = tx.objectStore(OVERLAY_IDB_STORE);
       store.put(next, OVERLAY_IDB_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
+      tx.oncomplete = () => resolve({ ok: true });
+      tx.onerror = () => resolve({ ok: false, error: tx.error?.message || 'Lỗi ghi IndexedDB overlay.' });
+      tx.onabort = () => resolve({ ok: false, error: tx.error?.message || 'Giao dịch ghi overlay bị hủy.' });
+    } catch (err) {
+      resolve({ ok: false, error: err instanceof Error ? err.message : 'Ngoại lệ ghi IndexedDB overlay.' });
+    }
+  });
+}
+
+export async function restoreOverlayIdbSnapshot(snapshot: OverlayMap | null): Promise<boolean> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    memoryCache = snapshot || {};
+    return true;
+  }
+  const db = await openChatHistoryIDB();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(OVERLAY_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(OVERLAY_IDB_STORE);
+      if (snapshot === null) {
+        store.delete(OVERLAY_IDB_KEY);
+      } else {
+        store.put(snapshot, OVERLAY_IDB_KEY);
+      }
+      tx.oncomplete = () => {
+        memoryCache = snapshot || {};
+        resolve(true);
+      };
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
     } catch {
-      resolve();
+      resolve(false);
     }
   });
 }
@@ -280,10 +337,15 @@ export function replaceTutorOverlaySnapshot(nextMap: OverlayMap): OverlayMap {
 
 export async function replaceTutorOverlaySnapshotDurable(nextMap: OverlayMap): Promise<OverlayMap> {
   const safeMap = nextMap && typeof nextMap === 'object' && !Array.isArray(nextMap) ? nextMap : {};
-  memoryCache = safeMap;
   if (typeof window !== 'undefined') {
-    await writeOverlayToIDB(safeMap);
+    const idbRes = await writeOverlayToIDB(safeMap);
+    if (!idbRes.ok) {
+      throw new Error(idbRes.error || 'Không thể ghi dữ liệu overlay vào IndexedDB.');
+    }
+    memoryCache = safeMap;
     persistLocalStorageOnly(safeMap);
+  } else {
+    memoryCache = safeMap;
   }
   emitOverlayChanged({ persisted: false });
   return safeMap;

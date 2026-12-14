@@ -13,8 +13,9 @@ export function isStrictVerifiedCompilerAc(params: {
   problemId?: string;
   result: VerifiableCodeRunResponse | null | undefined;
   expectedHashMap?: Record<string, string>;
+  expectedCountMap?: Record<string, number>;
 }): boolean {
-  const { problemId, result, expectedHashMap } = params;
+  const { problemId, result, expectedHashMap, expectedCountMap } = params;
   if (!result || typeof result !== 'object') return false;
 
   const isSimulatedEngine = /ai|mock|simulat/i.test(
@@ -39,6 +40,14 @@ export function isStrictVerifiedCompilerAc(params: {
       typeof result.verifiedSuiteHash !== 'string' ||
       result.verifiedSuiteHash !== expectedHash
     ) {
+      return false;
+    }
+  }
+
+  if (expectedCountMap) {
+    if (!problemId) return false;
+    const expectedCount = expectedCountMap[problemId];
+    if (typeof expectedCount !== 'number' || totalTests !== expectedCount) {
       return false;
     }
   }

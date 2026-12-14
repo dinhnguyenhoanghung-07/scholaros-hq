@@ -90,6 +90,7 @@ export function buildIibcExamAudioScript(params: {
   part: number;
   prompt?: string;
   options?: readonly string[];
+  audioOptionsEn?: readonly string[];
   script?: string;
 }): string {
   const baseScript = (params.script || '').trim();
@@ -103,8 +104,13 @@ export function buildIibcExamAudioScript(params: {
     return baseScript;
   }
 
+  const narrationSource =
+    params.part === 1 && Array.isArray(params.audioOptionsEn) && params.audioOptionsEn.length >= 4
+      ? params.audioOptionsEn
+      : options;
+
   const letters = ['A', 'B', 'C', 'D'];
-  const optionsNarration = options
+  const optionsNarration = narrationSource
     .slice(0, params.part === 2 ? 3 : 4)
     .map((opt, idx) => `${letters[idx]}. ${opt.trim()}`)
     .filter(Boolean)
