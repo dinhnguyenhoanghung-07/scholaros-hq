@@ -6,7 +6,18 @@ import {
   saveLocalDataStrict,
 } from './storage';
 import { createSeedData } from '../data/seedData';
-import { commitGenerationSnapshot, setRestoreInProgress } from '../storage/bootstrap';
+import {
+  commitGenerationSnapshot,
+  getActiveDriver,
+  getGenerationState,
+  setRestoreInProgress,
+} from '../storage/bootstrap';
+import {
+  PENDING_RESTORE_JOURNAL_KEY,
+  captureLocalStorageSnapshotStrict,
+  rollbackLocalStorageSnapshotStrict,
+  type PendingRestoreJournal,
+} from '../storage/restoreJournal';
 import type { CoreDomainStoreName, QuarantineRecord } from '../storage/contracts';
 import { sha256Hex } from '../storage/drivers';
 import { sanitizeProgressV3State, sanitizeScholarData } from '../storage/sanitize';
@@ -18,15 +29,14 @@ import { GPA_UPDATED_EVENT } from './plannerToolsStorage';
 import {
   ACTIVE_THREAD_ID_KEY,
   CHAT_THREADS_KEY,
-  hydrateChatThreadsFromIDB,
   hydrateChatThreadsFromIDBStrict,
+  readRawChatThreadsFromIDBStrict,
   restoreChatThreadsIdbSnapshot,
   saveChatThreadsDurable,
 } from './chatStorage';
 import {
   OverlayMap,
   TUTOR_OVERLAY_STORAGE_KEY,
-  hydrateTutorOverlayFromIDB,
   readOverlayFromIDBStrict,
   replaceTutorOverlaySnapshotDurable,
   restoreOverlayIdbSnapshot,
@@ -131,6 +141,10 @@ export function computeBackupStorageChecksum(storageMap: Record<string, unknown>
   return sha256Sync(JSON.stringify(storageMap));
 }
 
+export function computeBackupMediaSha256(dataUrl: string): string {
+  return sha256Sync(dataUrl);
+}
+
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
   0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -215,27 +229,63 @@ export function resolveMediaRefUrl(
   return typeof resolved === 'string' && resolved.trim() ? resolved : null;
 }
 
-function collectMediaRefIds(value: unknown, refs = new Set<string>(), depth = 0): Set<string> {
-  if (depth > 25 || value === null || value === undefined) return refs;
+const DATA_URL_REGEX =
+  /^data:([a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*)(;[a-z0-9_.+-]+=[^;,]+)*(;base64)?,([\s\S]*)$/i;
+
+function isValidMediaDataUrl(dataUrl: string): boolean {
+  const trimmed = dataUrl.trim();
+  const match = DATA_URL_REGEX.exec(trimmed);
+  if (!match) return false;
+  const isBase64 = Boolean(match[3]);
+  const payload = match[4] ?? '';
+  if (!isBase64) {
+    return payload.trim().length > 0;
+  }
+  const clean = payload.replace(/\s+/g, '');
+  if (clean.length === 0 || clean.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) {
+    return false;
+  }
+  try {
+    if (typeof globalThis.atob === 'function') {
+      globalThis.atob(clean);
+      return true;
+    }
+    Buffer.from(clean, 'base64');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function scanMediaRefs(
+  value: unknown,
+  out: { validIds: Set<string>; hasEmptyRef: boolean } = { validIds: new Set<string>(), hasEmptyRef: false },
+  depth = 0
+): { validIds: Set<string>; hasEmptyRef: boolean } {
+  if (depth > 25 || value === null || value === undefined) return out;
   if (typeof value === 'string') {
     if (value.startsWith('media-ref://')) {
       const id = value.slice('media-ref://'.length).trim();
-      if (id) refs.add(id);
+      if (!id) {
+        out.hasEmptyRef = true;
+      } else {
+        out.validIds.add(id);
+      }
     }
-    return refs;
+    return out;
   }
   if (Array.isArray(value)) {
     for (const item of value) {
-      collectMediaRefIds(item, refs, depth + 1);
+      scanMediaRefs(item, out, depth + 1);
     }
-    return refs;
+    return out;
   }
   if (typeof value === 'object') {
     for (const v of Object.values(value as Record<string, unknown>)) {
-      collectMediaRefIds(v, refs, depth + 1);
+      scanMediaRefs(v, out, depth + 1);
     }
   }
-  return refs;
+  return out;
 }
 
 function rehydrateMediaRefs<T>(
@@ -556,15 +606,21 @@ export async function buildFullScholarOSBackupPayloadAsync(
   liveData?: ScholarData
 ): Promise<ScholarOSBackupFile> {
   const storageMap = collectLocalStorageBackupMap(liveData);
-  const [idbThreads, idbOverlay] = await Promise.all([
-    hydrateChatThreadsFromIDB(),
-    hydrateTutorOverlayFromIDB(),
+  const [chatSnap, overlaySnap] = await Promise.all([
+    hydrateChatThreadsFromIDBStrict(),
+    readOverlayFromIDBStrict(),
   ]);
-  if (idbThreads && idbThreads.length > 0) {
-    storageMap[CHAT_THREADS_KEY] = stripSensitiveKeys(idbThreads);
+  if (!chatSnap.ok || !overlaySnap.ok) {
+    const readErrors = [chatSnap.error, overlaySnap.error].filter(Boolean).join('; ');
+    throw new Error(
+      `Không thể đọc đầy đủ dữ liệu trò chuyện/media từ IndexedDB để tạo bản sao lưu đầy đủ (${readErrors || 'lỗi đọc'}).`
+    );
   }
-  if (idbOverlay && Object.keys(idbOverlay).length > 0) {
-    storageMap[TUTOR_OVERLAY_STORAGE_KEY] = stripSensitiveKeys(idbOverlay);
+  if (chatSnap.threads && chatSnap.threads.length > 0) {
+    storageMap[CHAT_THREADS_KEY] = stripSensitiveKeys(chatSnap.threads);
+  }
+  if (overlaySnap.data && Object.keys(overlaySnap.data).length > 0) {
+    storageMap[TUTOR_OVERLAY_STORAGE_KEY] = stripSensitiveKeys(overlaySnap.data);
   }
 
   const payload = assembleScholarOSBackupPayload(storageMap, 'full');
@@ -743,12 +799,12 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
           !entry ||
           typeof entry !== 'object' ||
           typeof entry.dataUrl !== 'string' ||
-          !entry.dataUrl.trim() ||
+          !isValidMediaDataUrl(entry.dataUrl) ||
           typeof entry.sha256 !== 'string'
         ) {
           return {
             valid: false,
-            error: `Tệp sao lưu có tệp đính kèm (${mediaId}) bị hỏng cấu trúc.`,
+            error: `Tệp sao lưu có tệp đính kèm (${mediaId}) bị hỏng định dạng Data URL hoặc cấu trúc.`,
           };
         }
         const computed = sha256Sync(entry.dataUrl);
@@ -761,15 +817,36 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
       }
     }
 
-    const referencedMediaIds = collectMediaRefIds(filteredStorage);
-    if (obj.backupMode === 'full' || rawMediaPayloads !== undefined) {
-      for (const mediaId of referencedMediaIds) {
-        if (!rawMediaPayloads?.[mediaId]?.dataUrl) {
-          return {
-            valid: false,
-            error: `Bản sao lưu đầy đủ bị thiếu dữ liệu tệp đính kèm (${mediaId}). Đã chặn khôi phục để tránh hỏng media.`,
-          };
-        }
+    const mediaRefScan = scanMediaRefs(filteredStorage);
+    if (mediaRefScan.hasEmptyRef) {
+      return {
+        valid: false,
+        error: 'Tệp sao lưu chứa tham chiếu media rỗng (media-ref://). Đã chặn khôi phục để bảo vệ dữ liệu.',
+      };
+    }
+
+    const manifestList: BackupMediaManifestEntry[] = Array.isArray(obj.mediaManifest)
+      ? (obj.mediaManifest as BackupMediaManifestEntry[])
+      : [];
+    const unresolvedMediaIds: string[] = [];
+    for (const mediaId of mediaRefScan.validIds) {
+      if (!rawMediaPayloads?.[mediaId]?.dataUrl) {
+        unresolvedMediaIds.push(mediaId);
+      }
+    }
+    if (unresolvedMediaIds.length > 0) {
+      const validQuickOmission =
+        obj.backupMode === 'quick' &&
+        typeof obj.omittedMediaCount === 'number' &&
+        obj.omittedMediaCount >= unresolvedMediaIds.length &&
+        unresolvedMediaIds.every((id) =>
+          manifestList.some((m) => m && m.mediaId === id && m.omitted === true)
+        );
+      if (!validQuickOmission) {
+        return {
+          valid: false,
+          error: `Tệp sao lưu bị thiếu dữ liệu media đính kèm (${unresolvedMediaIds[0]}). Đã chặn khôi phục để tránh hỏng media.`,
+        };
       }
     }
 
@@ -890,32 +967,6 @@ function mergeRestoredScholarData(
   };
 }
 
-function captureLocalStorageSnapshot(): Map<string, string | null> {
-  const snapshot = new Map<string, string | null>();
-  if (typeof window !== 'undefined') {
-    for (const key of BACKUP_STORAGE_KEYS) {
-      try {
-        snapshot.set(key, window.localStorage.getItem(key));
-      } catch {
-        snapshot.set(key, null);
-      }
-    }
-  }
-  return snapshot;
-}
-
-function rollbackLocalStorageSnapshot(snapshot: Map<string, string | null>): void {
-  if (typeof window === 'undefined') return;
-  for (const [key, prevVal] of snapshot.entries()) {
-    try {
-      if (prevVal === null) window.localStorage.removeItem(key);
-      else window.localStorage.setItem(key, prevVal);
-    } catch {
-      // Best-effort rollback
-    }
-  }
-}
-
 function mapStorageKeyToDomainStore(key: string): CoreDomainStoreName {
   if (key === LS_KEY) return 'profile';
   if (key.includes('exam') || key.includes('gpa')) return 'planner';
@@ -979,10 +1030,10 @@ export async function restoreScholarOSBackup(
         quarantineRecords.push(...sanitizedV3.quarantined);
       }
 
-      const preRestoreSnapshot = captureLocalStorageSnapshot();
+      const preRestoreSnapshot = captureLocalStorageSnapshotStrict(BACKUP_STORAGE_KEYS);
       const [legacySnap, chatSnap, overlaySnap] = await Promise.all([
         loadFromIndexedDBStrict(),
-        hydrateChatThreadsFromIDBStrict(),
+        readRawChatThreadsFromIDBStrict(),
         readOverlayFromIDBStrict(),
       ]);
       if (!legacySnap.ok || !chatSnap.ok || !overlaySnap.ok) {
@@ -994,13 +1045,30 @@ export async function restoreScholarOSBackup(
         );
       }
 
+      const driver = getActiveDriver();
+      const genState = getGenerationState();
+      const journal: PendingRestoreJournal = {
+        status: 'in_progress',
+        startedAt: new Date().toISOString(),
+        expectedGeneration: genState.activeGeneration,
+        expectedRevision: genState.activeRevision,
+        localStorageSnapshot: Array.from(preRestoreSnapshot.entries()),
+        legacyIdbSnapshot: legacySnap.data,
+        chatThreadsSnapshot: chatSnap.raw,
+        overlaySnapshot: overlaySnap.data,
+      };
+      await driver.put('journal', PENDING_RESTORE_JOURNAL_KEY, journal);
+
       const rollbackAll = async (): Promise<string[]> => {
         const rollbackFailures: string[] = [];
-        rollbackLocalStorageSnapshot(preRestoreSnapshot);
+        const lsFailed = rollbackLocalStorageSnapshotStrict(preRestoreSnapshot);
+        for (const failedKey of lsFailed) {
+          rollbackFailures.push(`localStorage:${failedKey}`);
+        }
         const [legacyOk, overlayOk, chatOk] = await Promise.all([
           restoreLegacyIdbSnapshot(legacySnap.data),
           restoreOverlayIdbSnapshot(overlaySnap.data),
-          restoreChatThreadsIdbSnapshot(chatSnap.threads),
+          restoreChatThreadsIdbSnapshot(chatSnap.raw),
         ]);
         if (!legacyOk) rollbackFailures.push('ScholarOSDB');
         if (!overlayOk) rollbackFailures.push('TutorOverlayIDB');
@@ -1010,12 +1078,13 @@ export async function restoreScholarOSBackup(
 
       const throwWithRollback = async (baseMessage: string): Promise<never> => {
         const rollbackFailures = await rollbackAll();
-        if (rollbackFailures.length > 0) {
-          throw new Error(
-            `${baseMessage} Cảnh báo: hoàn tác IndexedDB gặp lỗi ở [${rollbackFailures.join(', ')}].`
-          );
+        if (rollbackFailures.length === 0) {
+          await driver.delete('journal', PENDING_RESTORE_JOURNAL_KEY).catch(() => undefined);
+          throw new Error(`${baseMessage} Đã hoàn tác toàn bộ về trạng thái cũ.`);
         }
-        throw new Error(`${baseMessage} Đã hoàn tác toàn bộ về trạng thái cũ.`);
+        throw new Error(
+          `${baseMessage} Cảnh báo: hoàn tác gặp lỗi ở [${rollbackFailures.join(', ')}] (đã giữ nhật ký phục hồi để tự sửa khi tải lại).`
+        );
       };
 
       const coreRecords: Array<{ store: CoreDomainStoreName; key: string; value: unknown }> = [
@@ -1060,9 +1129,14 @@ export async function restoreScholarOSBackup(
         }
       }
 
+      const hasLocalStorage = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
       const hasIdb = typeof window !== 'undefined' && 'indexedDB' in window;
       const saveRes = await saveLocalDataStrict(nextScholarData);
-      if (!saveRes.ok || (hasIdb && !saveRes.savedIdb)) {
+      if (
+        !saveRes.ok ||
+        (hasLocalStorage && !saveRes.savedLocal) ||
+        (hasIdb && !saveRes.savedIdb)
+      ) {
         await throwWithRollback(
           saveRes.error ||
             'Không thể lưu đồng bộ hồ sơ chính vào localStorage/IndexedDB.'
@@ -1107,31 +1181,64 @@ export async function restoreScholarOSBackup(
           records: coreRecords,
           quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
         });
+        await driver.delete('journal', PENDING_RESTORE_JOURNAL_KEY).catch(() => undefined);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'lỗi giao dịch ScholarOSCore';
         await throwWithRollback(`Không thể hoàn tất giao dịch khôi phục nguyên tử: ${msg}.`);
       }
     } else if (validation.formatKind === 'legacy_scholar_data' && validation.legacyData) {
-      const preRestoreSnapshot = captureLocalStorageSnapshot();
+      const preRestoreSnapshot = captureLocalStorageSnapshotStrict(BACKUP_STORAGE_KEYS);
       const legacySnap = await loadFromIndexedDBStrict();
       if (!legacySnap.ok) {
         throw new Error(
           `Không thể sao chụp ScholarOSDB trước khi khôi phục tệp cũ (${legacySnap.error || 'lỗi đọc'}). Đã hủy khôi phục.`
         );
       }
+
+      const driver = getActiveDriver();
+      const genState = getGenerationState();
+      const journal: PendingRestoreJournal = {
+        status: 'in_progress',
+        startedAt: new Date().toISOString(),
+        expectedGeneration: genState.activeGeneration,
+        expectedRevision: genState.activeRevision,
+        localStorageSnapshot: Array.from(preRestoreSnapshot.entries()),
+        legacyIdbSnapshot: legacySnap.data,
+        chatThreadsSnapshot: undefined,
+        overlaySnapshot: undefined,
+      };
+      await driver.put('journal', PENDING_RESTORE_JOURNAL_KEY, journal);
+
+      const rollbackLegacyAll = async (): Promise<string[]> => {
+        const failures: string[] = [];
+        for (const k of rollbackLocalStorageSnapshotStrict(preRestoreSnapshot)) {
+          failures.push(`localStorage:${k}`);
+        }
+        const ok = await restoreLegacyIdbSnapshot(legacySnap.data);
+        if (!ok) failures.push('ScholarOSDB');
+        if (failures.length === 0) {
+          await driver.delete('journal', PENDING_RESTORE_JOURNAL_KEY).catch(() => undefined);
+        }
+        return failures;
+      };
+
       const seed = createSeedData();
       const merged = mergeRestoredScholarData(validation.legacyData, currentData);
       const sanitized = sanitizeScholarData(merged, seed);
       nextScholarData = sanitized.data;
       quarantineRecords.push(...sanitized.quarantined);
 
+      const hasLocalStorage = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
       const hasIdb = typeof window !== 'undefined' && 'indexedDB' in window;
       const saveRes = await saveLocalDataStrict(nextScholarData);
-      if (!saveRes.ok || (hasIdb && !saveRes.savedIdb)) {
-        rollbackLocalStorageSnapshot(preRestoreSnapshot);
-        const rollbackOk = await restoreLegacyIdbSnapshot(legacySnap.data);
+      if (
+        !saveRes.ok ||
+        (hasLocalStorage && !saveRes.savedLocal) ||
+        (hasIdb && !saveRes.savedIdb)
+      ) {
+        const rollbackFailures = await rollbackLegacyAll();
         throw new Error(
-          `${saveRes.error || 'Không thể lưu hồ sơ khi khôi phục tệp sao lưu cũ.'}${rollbackOk ? ' Đã hoàn tác về trạng thái cũ.' : ' Cảnh báo: hoàn tác ScholarOSDB gặp lỗi.'}`
+          `${saveRes.error || 'Không thể lưu hồ sơ khi khôi phục tệp sao lưu cũ.'}${rollbackFailures.length === 0 ? ' Đã hoàn tác về trạng thái cũ.' : ` Cảnh báo: hoàn tác gặp lỗi ở [${rollbackFailures.join(', ')}].`}`
         );
       }
       restoredKeys.push(LS_KEY);
@@ -1141,11 +1248,11 @@ export async function restoreScholarOSBackup(
           records: [{ store: 'profile', key: LS_KEY, value: nextScholarData }],
           quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
         });
+        await driver.delete('journal', PENDING_RESTORE_JOURNAL_KEY).catch(() => undefined);
       } catch (err) {
-        rollbackLocalStorageSnapshot(preRestoreSnapshot);
-        const rollbackOk = await restoreLegacyIdbSnapshot(legacySnap.data);
+        const rollbackFailures = await rollbackLegacyAll();
         throw new Error(
-          `${err instanceof Error ? `Không thể hoàn tất giao dịch khôi phục nguyên tử: ${err.message}` : 'Không thể hoàn tất giao dịch khôi phục nguyên tử.'}${rollbackOk ? ' Đã hoàn tác về trạng thái cũ.' : ' Cảnh báo: hoàn tác ScholarOSDB gặp lỗi.'}`
+          `${err instanceof Error ? `Không thể hoàn tất giao dịch khôi phục nguyên tử: ${err.message}` : 'Không thể hoàn tất giao dịch khôi phục nguyên tử.'}${rollbackFailures.length === 0 ? ' Đã hoàn tác về trạng thái cũ.' : ` Cảnh báo: hoàn tác gặp lỗi ở [${rollbackFailures.join(', ')}].`}`
         );
       }
     } else {

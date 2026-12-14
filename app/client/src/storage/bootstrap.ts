@@ -7,6 +7,7 @@ import {
   StorageDriver,
 } from './contracts';
 import { IndexedDbStorageDriver, MemoryStorageDriver } from './drivers';
+import { recoverPendingRestoreIfNeeded } from './restoreJournal';
 
 let activeDriver: StorageDriver | null = null;
 let bootState: BootState = typeof window === 'undefined' ? 'ready' : 'cold';
@@ -112,7 +113,27 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
     }
 
     const driver = getActiveDriver();
-    const existingMeta = await driver.get<GenerationMeta>('meta', 'generations');
+    let existingMeta = await driver.get<GenerationMeta>('meta', 'generations');
+    const preBootMeta: GenerationMeta = existingMeta || {
+      id: 'generations',
+      activeGeneration: 'G0',
+      revision: 0,
+      updatedAt: new Date().toISOString(),
+      schemaVersion: STORAGE_SCHEMA_VERSION,
+    };
+
+    const journalRecovery = await recoverPendingRestoreIfNeeded(driver, preBootMeta);
+    if (journalRecovery.error) {
+      lastBootError = journalRecovery.error;
+      bootState = 'recovery';
+      return {
+        status: 'recovery',
+        activeGeneration: preBootMeta.activeGeneration,
+        activeRevision: preBootMeta.revision,
+        error: journalRecovery.error,
+      };
+    }
+
     if (existingMeta) {
       activeGeneration = existingMeta.activeGeneration;
       activeRevision = existingMeta.revision;

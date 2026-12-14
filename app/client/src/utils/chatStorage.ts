@@ -39,11 +39,6 @@ function normalizeLoadedThreads(rawList: unknown): ChatThread[] {
       (t): t is ChatThread =>
         Boolean(t && typeof t.id === 'string' && typeof t.title === 'string' && Array.isArray(t.messages))
     )
-    .filter(
-      (t) =>
-        !/1\s*\+\s*1|bằng mấy/i.test(t.title) &&
-        !t.messages.some((m) => /1\s*\+\s*1.*bằng mấy/i.test(m.content || ''))
-    )
     .map((t) => ({
       ...t,
       messages: t.messages.map((m) => ({
@@ -108,17 +103,17 @@ async function writeThreadsToIDB(threads: ChatThread[]): Promise<{ ok: boolean; 
   });
 }
 
-export async function hydrateChatThreadsFromIDBStrict(): Promise<{
+export async function readRawChatThreadsFromIDBStrict(): Promise<{
   ok: boolean;
-  threads: ChatThread[] | null;
+  raw: unknown;
   error?: string;
 }> {
   if (typeof window === 'undefined' || !('indexedDB' in window)) {
-    return { ok: true, threads: null };
+    return { ok: true, raw: null };
   }
   const db = await openChatHistoryIDB();
   if (!db) {
-    return { ok: false, threads: null, error: 'Không mở được IndexedDB lịch sử chat.' };
+    return { ok: false, raw: null, error: 'Không mở được IndexedDB lịch sử chat.' };
   }
   return new Promise((resolve) => {
     try {
@@ -126,17 +121,29 @@ export async function hydrateChatThreadsFromIDBStrict(): Promise<{
       const store = tx.objectStore(CHAT_THREADS_IDB_STORE);
       const req = store.get(CHAT_THREADS_IDB_KEY);
       req.onsuccess = () => {
-        const valid = normalizeLoadedThreads(req.result);
-        resolve({ ok: true, threads: valid.length > 0 ? valid : null });
+        resolve({ ok: true, raw: req.result === undefined ? null : req.result });
       };
       req.onerror = () =>
-        resolve({ ok: false, threads: null, error: req.error?.message || 'Lỗi đọc IndexedDB lịch sử chat.' });
+        resolve({ ok: false, raw: null, error: req.error?.message || 'Lỗi đọc IndexedDB lịch sử chat.' });
       tx.onabort = () =>
-        resolve({ ok: false, threads: null, error: tx.error?.message || 'Giao dịch đọc lịch sử chat bị hủy.' });
+        resolve({ ok: false, raw: null, error: tx.error?.message || 'Giao dịch đọc lịch sử chat bị hủy.' });
     } catch (err) {
-      resolve({ ok: false, threads: null, error: err instanceof Error ? err.message : 'Lỗi đọc lịch sử chat.' });
+      resolve({ ok: false, raw: null, error: err instanceof Error ? err.message : 'Lỗi đọc lịch sử chat.' });
     }
   });
+}
+
+export async function hydrateChatThreadsFromIDBStrict(): Promise<{
+  ok: boolean;
+  threads: ChatThread[] | null;
+  error?: string;
+}> {
+  const rawRes = await readRawChatThreadsFromIDBStrict();
+  if (!rawRes.ok) {
+    return { ok: false, threads: null, error: rawRes.error };
+  }
+  const valid = normalizeLoadedThreads(rawRes.raw);
+  return { ok: true, threads: valid.length > 0 ? valid : null };
 }
 
 export async function hydrateChatThreadsFromIDB(): Promise<ChatThread[] | null> {
@@ -144,7 +151,7 @@ export async function hydrateChatThreadsFromIDB(): Promise<ChatThread[] | null> 
   return res.ok ? res.threads : null;
 }
 
-export async function restoreChatThreadsIdbSnapshot(snapshot: ChatThread[] | null): Promise<boolean> {
+export async function restoreChatThreadsIdbSnapshot(snapshot: unknown): Promise<boolean> {
   if (typeof window === 'undefined' || !('indexedDB' in window)) {
     return true;
   }
@@ -154,7 +161,7 @@ export async function restoreChatThreadsIdbSnapshot(snapshot: ChatThread[] | nul
     try {
       const tx = db.transaction(CHAT_THREADS_IDB_STORE, 'readwrite');
       const store = tx.objectStore(CHAT_THREADS_IDB_STORE);
-      if (snapshot === null) {
+      if (snapshot === null || snapshot === undefined) {
         store.delete(CHAT_THREADS_IDB_KEY);
       } else {
         store.put(snapshot, CHAT_THREADS_IDB_KEY);
