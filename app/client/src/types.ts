@@ -130,6 +130,7 @@ export interface FlashcardDeck {
   domain: DomainId;
   isLanguageDeck?: boolean;
   speechLang?: string;
+  studyDomain?: 'language' | 'code' | 'concept';
   subjectId?: string;
   createdAt: string;
 }
@@ -182,6 +183,7 @@ export interface MistakeItem {
   createdAt: string;
   resolved: boolean;
   aiAnalysis?: string;
+  linkedCardId?: string;
 }
 
 export type CodeLanguage = 'cpp' | 'python' | 'javascript';

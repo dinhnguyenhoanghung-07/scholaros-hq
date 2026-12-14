@@ -17,16 +17,28 @@ export interface MarkdownRendererProps {
   inlineCodeStyle?: 'auto' | 'prose';
 }
 
+function escapeHtmlText(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function renderKatexHtml(expr: string, displayMode: boolean): string {
   try {
-    return katex.renderToString(expr.trim(), {
+    const html = katex.renderToString(expr.trim(), {
       displayMode,
       throwOnError: false,
       strict: 'ignore',
       trust: false,
     });
+    if (!html || html.includes('katex-error')) {
+      return `<code>${escapeHtmlText(expr.trim())}</code>`;
+    }
+    return html;
   } catch {
-    return expr;
+    return `<code>${escapeHtmlText(expr.trim())}</code>`;
   }
 }
 

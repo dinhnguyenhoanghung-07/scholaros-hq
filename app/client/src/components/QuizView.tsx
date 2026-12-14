@@ -43,6 +43,11 @@ import { CURRICULUM_LESSONS, CurriculumTrackId } from '../data/curriculumData';
 import { createId, formatSecondsTimer, formatShortDateVi, readFileAsBase64 } from '../utils/helpers';
 import { getTodayDateStr } from '../utils/sm2';
 import { triggerCelebration } from '../utils/celebration';
+import {
+  clearQuizRuntimeDraft,
+  loadQuizRuntimeDraft,
+  saveQuizRuntimeDraft,
+} from '../utils/sessionPersistence';
 import { analyzeMistakeAI, generateQuizFromDeckAI, runAIInbox } from '../services/aiClient';
 import { MarkdownRenderer, InlineMathText } from './MarkdownRenderer';
 
@@ -2581,6 +2586,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const [flaggedQuestions, setFlaggedQuestions] = useState<Record<number, boolean>>({});
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [autoSubmittedByTimeout, setAutoSubmittedByTimeout] = useState(false);
+  const [restoredDraftNotice, setRestoredDraftNotice] = useState(false);
   const [mockSyncedResult, setMockSyncedResult] = useState<{
     mistakesSaved: number;
     cardsCreated: number;
@@ -2704,6 +2710,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
     setFlaggedQuestions({});
     setConfirmSubmitOpen(false);
     setAutoSubmittedByTimeout(false);
+    setRestoredDraftNotice(false);
     setMockSyncedResult(null);
     setCurrentQIdx(0);
     setAnswers({});
@@ -2867,6 +2874,63 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
     startQuiz(retestQuiz, { forceShuffle: false, isRetest: true, mistakeMap });
   };
+
+  useEffect(() => {
+    const draft = loadQuizRuntimeDraft();
+    if (!draft || !draft.quizSnapshot?.questions?.length) return;
+    submittedRef.current = false;
+    setActiveQuizSnapshot(draft.quizSnapshot);
+    setIsRetestQuiz(draft.isRetestQuiz);
+    setIsMockExam(draft.isMockExam);
+    setRetestMistakeMap(draft.retestMistakeMap);
+    setResolvedInRetestCount(0);
+    setFlaggedQuestions(draft.flaggedQuestions || {});
+    setConfirmSubmitOpen(false);
+    setAutoSubmittedByTimeout(false);
+    setMockSyncedResult(null);
+    setCurrentQIdx(
+      Math.max(0, Math.min(draft.quizSnapshot.questions.length - 1, draft.currentQIdx || 0))
+    );
+    setAnswers(draft.answers || {});
+    setCheckedQuestions(draft.checkedQuestions || {});
+    setSecondsLeft(Math.max(0, draft.secondsLeft));
+    setElapsedSeconds(Math.max(0, draft.elapsedSeconds));
+    setIsPaused(draft.isPaused);
+    setReviewFilterWrongOnly(false);
+    setRestoredDraftNotice(true);
+    setView('run');
+  }, []);
+
+  useEffect(() => {
+    if (view !== 'run' || !activeQuizSnapshot || submittedRef.current) return;
+    saveQuizRuntimeDraft({
+      quizSnapshot: activeQuizSnapshot,
+      isRetestQuiz,
+      isMockExam,
+      retestMistakeMap,
+      currentQIdx,
+      answers,
+      checkedQuestions,
+      flaggedQuestions,
+      secondsLeft,
+      elapsedSeconds,
+      isPaused,
+      savedAtMs: Date.now(),
+    });
+  }, [
+    view,
+    activeQuizSnapshot,
+    isRetestQuiz,
+    isMockExam,
+    retestMistakeMap,
+    currentQIdx,
+    answers,
+    checkedQuestions,
+    flaggedQuestions,
+    secondsLeft,
+    elapsedSeconds,
+    isPaused,
+  ]);
 
   useEffect(() => {
     if (autoStartQuizId) {
@@ -3038,6 +3102,8 @@ export const QuizView: React.FC<QuizViewProps> = ({
     if (isMockExam && missed.length > 0) {
       setReviewFilterWrongOnly(true);
     }
+    setRestoredDraftNotice(false);
+    clearQuizRuntimeDraft();
     setView('review');
   };
 
@@ -3385,6 +3451,8 @@ export const QuizView: React.FC<QuizViewProps> = ({
               onClick={() => {
                 setIsPaused(false);
                 setConfirmSubmitOpen(false);
+                setRestoredDraftNotice(false);
+                clearQuizRuntimeDraft();
                 setView('library');
               }}
               className="text-xs text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] cursor-pointer"
@@ -3393,6 +3461,20 @@ export const QuizView: React.FC<QuizViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Restored Draft Banner */}
+        {restoredDraftNotice && (
+          <div className="px-4 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-800/70 bg-emerald-50/75 dark:bg-emerald-950/35 text-xs text-emerald-950 dark:text-emerald-100 flex items-center justify-between gap-2">
+            <span>Đã khôi phục phiên làm bài đang dở kèm đáp án và thời gian còn lại sau khi tải lại trang.</span>
+            <button
+              type="button"
+              onClick={() => setRestoredDraftNotice(false)}
+              className="underline shrink-0 cursor-pointer"
+            >
+              Đã hiểu
+            </button>
+          </div>
+        )}
 
         {/* Amber Warning Banner when < 5 minutes in Mock Exam */}
         {isUnderFiveMinutes && (

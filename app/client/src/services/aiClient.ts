@@ -1,8 +1,5 @@
 import {
   AIFallbackReason,
-  CodeLanguage,
-  CodeRunResponse,
-  CodeTestCase,
   DEFAULT_GEMINI_MODEL,
   GeminiModelId,
   LanguageCoachFeedback,
@@ -14,6 +11,32 @@ import {
   WebSearchSource,
   normalizeGeminiModelId,
 } from '../types';
+import {
+  buildAIHeaders as buildTransportAIHeaders,
+  getScholarAuthHeaders,
+  parseGeminiApiKeys,
+  readClientEnv,
+  resolveAiUrl,
+  utf8ToBase64,
+} from './aiTransport';
+import {
+  CodeCapabilities,
+  fetchCodeCapabilities,
+  parseVerifiedCodeCapabilities,
+  resolveJudgeUrl,
+  runCodeRemote,
+} from './judgeTransport';
+
+export {
+  getScholarAuthHeaders,
+  parseGeminiApiKeys,
+  resolveAiUrl,
+  resolveJudgeUrl,
+  fetchCodeCapabilities,
+  parseVerifiedCodeCapabilities,
+  runCodeRemote,
+};
+export type { CodeCapabilities };
 
 export type FallbackReason = AIFallbackReason;
 
@@ -56,42 +79,8 @@ let activeGeminiModel: GeminiModelId = DEFAULT_GEMINI_MODEL;
 let activeGeminiApiKey = '';
 let fallbackListener: FallbackListener | null = null;
 
-function readClientEnv(key: string): string {
-  try {
-    const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    return (env?.[key] || '').trim().replace(/\/+$/, '');
-  } catch {
-    return '';
-  }
-}
-
-export function resolveAiUrl(path: string): string {
-  const base = readClientEnv('VITE_AI_PROXY_URL');
-  return base ? `${base}${path}` : path;
-}
-
-export function resolveJudgeUrl(path: string): string {
-  const base = readClientEnv('VITE_LOCAL_JUDGE_URL');
-  return base ? `${base}${path}` : path;
-}
-
-export function getScholarAuthHeaders(): Record<string, string> {
-  const token = readClientEnv('VITE_SCHOLAR_TOKEN');
-  return token ? { 'X-Scholar-Token': token } : {};
-}
-
-export function parseGeminiApiKeys(raw?: string): string[] {
-  if (!raw) return [];
-  const seen = new Set<string>();
-  const keys: string[] = [];
-  for (const part of raw.split(/[\r\n,;]+/)) {
-    const clean = part.trim();
-    if (clean && !seen.has(clean)) {
-      seen.add(clean);
-      keys.push(clean);
-    }
-  }
-  return keys;
+function buildAIHeaders(includeJson = false): Record<string, string> {
+  return buildTransportAIHeaders(includeJson, activeGeminiApiKey);
 }
 
 export function countCustomGeminiKeys(raw?: string): number {
@@ -112,23 +101,6 @@ export function setActiveGeminiApiKey(apiKey: string): void {
 
 export function setAIFallbackHandler(listener: FallbackListener | null): void {
   fallbackListener = listener;
-}
-
-function buildAIHeaders(includeJson = false): Record<string, string> {
-  const headers: Record<string, string> = {
-    ...getScholarAuthHeaders(),
-  };
-  if (includeJson) {
-    headers['Content-Type'] = 'application/json';
-  }
-  if (activeGeminiApiKey) {
-    headers['x-gemini-api-keys'] = activeGeminiApiKey;
-    const firstKey = activeGeminiApiKey.split(',')[0]?.trim();
-    if (firstKey) {
-      headers['x-gemini-api-key'] = firstKey;
-    }
-  }
-  return headers;
 }
 
 export async function fetchAIStatus(): Promise<AIStatus> {
@@ -226,17 +198,6 @@ export async function fetchAIStatus(): Promise<AIStatus> {
       };
     }
   }
-}
-
-function utf8ToBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    const slice = bytes.subarray(i, i + chunkSize);
-    binary += String.fromCharCode(...slice);
-  }
-  return btoa(binary);
 }
 
 async function postJson<T extends AIModelMeta, TBody extends { model?: GeminiModelId }>(
@@ -761,150 +722,6 @@ export async function generateVoiceRubricAI(
   } & PersonaNames
 ): Promise<VoiceRubricResponse & AIModelMeta> {
   return postJson('/api/ai/voice-rubric', payload);
-}
-
-export interface CodeCapabilities {
-  cpp: boolean;
-  python: boolean;
-  javascript: boolean;
-  reachable?: boolean;
-  verifiedJson?: boolean;
-  status?: 'ready_native' | 'ready_cloud' | 'ai_sandbox_only' | 'offline';
-  engine?: string;
-  reason?: string;
-  versions?: {
-    cpp?: string;
-    python?: string;
-    javascript?: string;
-  };
-}
-
-export function parseVerifiedCodeCapabilities(input: {
-  ok: boolean;
-  status: number;
-  contentType: string | null;
-  body: unknown;
-}): CodeCapabilities {
-  const ct = (input.contentType || '').toLowerCase();
-  if (!input.ok) {
-    return {
-      cpp: false,
-      python: false,
-      javascript: false,
-      reachable: false,
-      verifiedJson: false,
-      status: 'offline',
-      reason: `Judge endpoint trả HTTP ${input.status}.`,
-    };
-  }
-  if (!ct.includes('application/json')) {
-    return {
-      cpp: false,
-      python: false,
-      javascript: false,
-      reachable: false,
-      verifiedJson: false,
-      status: 'offline',
-      reason: 'Phản hồi không phải JSON (chặn HTML fallback giả).',
-    };
-  }
-  const obj = input.body as Partial<CodeCapabilities> | null;
-  if (
-    !obj ||
-    typeof obj !== 'object' ||
-    Array.isArray(obj) ||
-    typeof obj.cpp !== 'boolean' ||
-    typeof obj.python !== 'boolean' ||
-    typeof obj.javascript !== 'boolean'
-  ) {
-    return {
-      cpp: false,
-      python: false,
-      javascript: false,
-      reachable: false,
-      verifiedJson: false,
-      status: 'offline',
-      reason: 'Payload capabilities thiếu cờ boolean cpp/python/javascript.',
-    };
-  }
-
-  const engineStr = typeof obj.engine === 'string' ? obj.engine : undefined;
-  const computedStatus: CodeCapabilities['status'] = obj.cpp
-    ? engineStr && /cloud|wandbox/i.test(engineStr)
-      ? 'ready_cloud'
-      : 'ready_native'
-    : 'offline';
-
-  return {
-    cpp: obj.cpp,
-    python: obj.python,
-    javascript: obj.javascript,
-    reachable: true,
-    verifiedJson: true,
-    status: obj.status || computedStatus,
-    engine: engineStr,
-    versions: obj.versions,
-  };
-}
-
-export async function fetchCodeCapabilities(): Promise<CodeCapabilities> {
-  const controller = new AbortController();
-  const timer =
-    typeof window !== 'undefined' ? window.setTimeout(() => controller.abort(), 4000) : null;
-  try {
-    const res = await fetch(resolveJudgeUrl('/api/code/capabilities'), {
-      cache: 'no-store',
-      signal: controller.signal,
-    });
-    const contentType = res.headers.get('content-type');
-    let parsedBody: unknown = null;
-    if ((contentType || '').toLowerCase().includes('application/json')) {
-      parsedBody = await res.json().catch(() => null);
-    }
-    return parseVerifiedCodeCapabilities({
-      ok: res.ok,
-      status: res.status,
-      contentType,
-      body: parsedBody,
-    });
-  } catch (err) {
-    return {
-      cpp: false,
-      python: false,
-      javascript: false,
-      reachable: false,
-      verifiedJson: false,
-      status: 'offline',
-      reason: err instanceof Error ? err.message : 'Không kết nối được Judge.',
-    };
-  } finally {
-    if (timer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(timer);
-    }
-  }
-}
-
-export async function runCodeRemote(payload: {
-  language: CodeLanguage;
-  code: string;
-  stdin?: string;
-  testCases?: CodeTestCase[];
-}): Promise<CodeRunResponse> {
-  const rawJson = JSON.stringify(payload);
-  const encodedBody = JSON.stringify({
-    encoded: true,
-    payload: utf8ToBase64(rawJson),
-  });
-  const res = await fetch(resolveJudgeUrl('/api/code/run'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getScholarAuthHeaders() },
-    body: encodedBody,
-  });
-  const data = (await res.json().catch(() => ({}))) as { error?: string } & CodeRunResponse;
-  if (!res.ok) {
-    throw new Error(data.error || `Không chạy được mã nguồn (mã ${res.status}).`);
-  }
-  return data;
 }
 
 export async function runLanguageCoach(

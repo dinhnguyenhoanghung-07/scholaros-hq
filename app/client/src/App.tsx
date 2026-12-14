@@ -101,6 +101,12 @@ import {
 } from './utils/subjectsStorage';
 import { resetCompanionState } from './utils/companionStorage';
 import { loadPrivacyLockConfig } from './utils/privacyLock';
+import { formatHashRoute, parseHashRoute } from './utils/hashRouter';
+import {
+  clearPomodoroRuntimeDraft,
+  loadPomodoroRuntimeDraft,
+  savePomodoroRuntimeDraft,
+} from './utils/sessionPersistence';
 import {
   createTutorMemoryItem,
   loadTutorMemories,
@@ -498,7 +504,10 @@ export default function App() {
   const [completedCurriculumIds, setCompletedCurriculumIds] = useState<string[]>(() =>
     loadCompletedCurriculumIds()
   );
-  const [activeTab, setActiveTab] = useState<ActiveTab>('today');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    if (typeof window === 'undefined') return 'today';
+    return parseHashRoute(window.location.hash)?.tab || 'today';
+  });
   const [subjectsResetKey, setSubjectsResetKey] = useState(0);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(() => data.notes[0]?.id || null);
   const [autoStartQuizId, setAutoStartQuizId] = useState<string | null>(null);
@@ -549,7 +558,18 @@ export default function App() {
     null
   );
   const [subjectLessonTarget, setSubjectLessonTarget] = useState<SubjectLessonJumpTarget | null>(
-    null
+    () => {
+      if (typeof window === 'undefined') return null;
+      const parsed = parseHashRoute(window.location.hash);
+      if (parsed?.tab === 'subjects' && parsed.subjectId) {
+        return {
+          subjectId: parsed.subjectId,
+          lessonId: parsed.lessonId,
+          requestKey: 1,
+        };
+      }
+      return null;
+    }
   );
   const [studyPackModalOpen, setStudyPackModalOpen] = useState(false);
   const [studyPackInitialSubjectId, setStudyPackInitialSubjectId] = useState<string | null>(null);
@@ -725,29 +745,38 @@ export default function App() {
       }
     }
 
+    const restoredRuntime = loadPomodoroRuntimeDraft();
+    const hasActiveRuntime =
+      restoredRuntime &&
+      (restoredRuntime.elapsedSeconds > 0 ||
+        restoredRuntime.isRunning ||
+        Boolean(restoredRuntime.pendingTransition));
+
     return {
-      phase: 'focus',
-      focusMinutes: storedFocus,
-      totalPhaseSeconds: storedFocus * 60,
-      secondsLeft: storedFocus * 60,
-      elapsedSeconds: 0,
-      activeStudySeconds: 0,
-      isRunning: false,
-      cycleCompleted: 0,
-      distractionCount: 0,
-      domain: 'it',
-      sessionNote: '',
-      linkedTaskId: null,
-      linkedSubjectId: null,
+      phase: hasActiveRuntime ? restoredRuntime.phase : 'focus',
+      focusMinutes: hasActiveRuntime ? restoredRuntime.focusMinutes : storedFocus,
+      totalPhaseSeconds: hasActiveRuntime
+        ? restoredRuntime.totalPhaseSeconds
+        : storedFocus * 60,
+      secondsLeft: hasActiveRuntime ? restoredRuntime.secondsLeft : storedFocus * 60,
+      elapsedSeconds: hasActiveRuntime ? restoredRuntime.elapsedSeconds : 0,
+      activeStudySeconds: hasActiveRuntime ? restoredRuntime.activeStudySeconds : 0,
+      isRunning: hasActiveRuntime ? restoredRuntime.isRunning : false,
+      cycleCompleted: hasActiveRuntime ? restoredRuntime.cycleCompleted : 0,
+      distractionCount: hasActiveRuntime ? restoredRuntime.distractionCount : 0,
+      domain: hasActiveRuntime ? restoredRuntime.domain : 'it',
+      sessionNote: hasActiveRuntime ? restoredRuntime.sessionNote : '',
+      linkedTaskId: hasActiveRuntime ? restoredRuntime.linkedTaskId : null,
+      linkedSubjectId: hasActiveRuntime ? restoredRuntime.linkedSubjectId : null,
       lastCompleted: null,
       ambientSound: 'none',
       ambientVolume: 0.28,
-      autoCycleEnabled: storedAutoCycleEnabled,
-      autoCyclePresetId: storedPresetId,
-      shortBreakMinutes: storedShort,
-      longBreakMinutes: storedLong,
-      sessionsPerCycle: storedSessionsPerCycle,
-      pendingTransition: null,
+      autoCycleEnabled: hasActiveRuntime ? restoredRuntime.autoCycleEnabled : storedAutoCycleEnabled,
+      autoCyclePresetId: hasActiveRuntime ? restoredRuntime.autoCyclePresetId : storedPresetId,
+      shortBreakMinutes: hasActiveRuntime ? restoredRuntime.shortBreakMinutes : storedShort,
+      longBreakMinutes: hasActiveRuntime ? restoredRuntime.longBreakMinutes : storedLong,
+      sessionsPerCycle: hasActiveRuntime ? restoredRuntime.sessionsPerCycle : storedSessionsPerCycle,
+      pendingTransition: hasActiveRuntime ? restoredRuntime.pendingTransition : null,
     };
   });
   const [dockCollapsed, setDockCollapsed] = useState<boolean>(false);
@@ -778,6 +807,94 @@ export default function App() {
     pomodoro.longBreakMinutes,
     pomodoro.sessionsPerCycle,
   ]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!pomodoro.isRunning && pomodoro.elapsedSeconds === 0 && !pomodoro.pendingTransition) {
+      clearPomodoroRuntimeDraft();
+      return;
+    }
+    if (!canPersist()) return;
+    savePomodoroRuntimeDraft({
+      phase: pomodoro.phase,
+      focusMinutes: pomodoro.focusMinutes,
+      totalPhaseSeconds: pomodoro.totalPhaseSeconds,
+      secondsLeft: pomodoro.secondsLeft,
+      elapsedSeconds: pomodoro.elapsedSeconds,
+      activeStudySeconds: pomodoro.activeStudySeconds ?? 0,
+      isRunning: pomodoro.isRunning,
+      cycleCompleted: pomodoro.cycleCompleted,
+      distractionCount: pomodoro.distractionCount,
+      domain: pomodoro.domain,
+      sessionNote: pomodoro.sessionNote,
+      linkedTaskId: pomodoro.linkedTaskId,
+      linkedSubjectId: pomodoro.linkedSubjectId,
+      autoCycleEnabled: pomodoro.autoCycleEnabled,
+      autoCyclePresetId: pomodoro.autoCyclePresetId,
+      shortBreakMinutes: pomodoro.shortBreakMinutes,
+      longBreakMinutes: pomodoro.longBreakMinutes,
+      sessionsPerCycle: pomodoro.sessionsPerCycle,
+      pendingTransition: pomodoro.pendingTransition,
+      savedAtMs: Date.now(),
+    });
+  }, [
+    pomodoro.phase,
+    pomodoro.focusMinutes,
+    pomodoro.totalPhaseSeconds,
+    pomodoro.secondsLeft,
+    pomodoro.elapsedSeconds,
+    pomodoro.activeStudySeconds,
+    pomodoro.isRunning,
+    pomodoro.cycleCompleted,
+    pomodoro.distractionCount,
+    pomodoro.domain,
+    pomodoro.sessionNote,
+    pomodoro.linkedTaskId,
+    pomodoro.linkedSubjectId,
+    pomodoro.autoCycleEnabled,
+    pomodoro.autoCyclePresetId,
+    pomodoro.shortBreakMinutes,
+    pomodoro.longBreakMinutes,
+    pomodoro.sessionsPerCycle,
+    pomodoro.pendingTransition,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const currentParsed = parseHashRoute(window.location.hash);
+    if (currentParsed?.tab !== activeTab) {
+      const targetHash = formatHashRoute(
+        activeTab,
+        activeTab === 'subjects' && subjectLessonTarget?.subjectId
+          ? {
+              subjectId: subjectLessonTarget.subjectId,
+              lessonId: subjectLessonTarget.lessonId,
+            }
+          : undefined
+      );
+      if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash;
+      }
+    }
+  }, [activeTab, subjectLessonTarget?.subjectId, subjectLessonTarget?.lessonId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHashChange = () => {
+      const parsed = parseHashRoute(window.location.hash);
+      if (!parsed) return;
+      setActiveTab(parsed.tab);
+      if (parsed.tab === 'subjects' && parsed.subjectId) {
+        setSubjectLessonTarget({
+          subjectId: parsed.subjectId,
+          lessonId: parsed.lessonId,
+          requestKey: Date.now(),
+        });
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   // Global real-time Study Audio state for Mini Music Pill outside Focus tab
   const [studyAudio, setStudyAudio] = useState<StudyAudioState>(() => getStudyAudioState());
@@ -2101,9 +2218,13 @@ export default function App() {
     const today = getTodayDateStr();
     setData((prev) => {
       let capturedMistake: MistakeItem | null = null;
+      let resolvedSourceMistakeId: string | null = null;
       const updatedCards = prev.cards.map((c) => {
         if (c.id !== cardId) return c;
         const next = calculateSM2(c, rating, today);
+        if (c.sourceMistakeId && rating >= 3 && next.repetitions >= 2) {
+          resolvedSourceMistakeId = c.sourceMistakeId;
+        }
         // Auto-capture high-lapse flashcards into Mistake Bank ("Vá lỗ hổng")
         if (rating === 1 && next.lapses >= 2) {
           const deck = prev.decks.find((d) => d.id === c.deckId);
@@ -2119,6 +2240,7 @@ export default function App() {
             lapseCount: next.lapses,
             createdAt: today,
             resolved: false,
+            linkedCardId: c.id,
           };
         }
         return {
@@ -2133,19 +2255,26 @@ export default function App() {
       });
 
       let nextMistakes = prev.mistakes;
+      if (resolvedSourceMistakeId) {
+        nextMistakes = nextMistakes.map((m) =>
+          m.id === resolvedSourceMistakeId || m.linkedCardId === cardId
+            ? { ...m, resolved: true }
+            : m
+        );
+      }
       if (capturedMistake) {
         const cm = capturedMistake as MistakeItem;
-        const existingIdx = prev.mistakes.findIndex(
-          (m) => m.source === 'flashcard' && m.sourceId === cm.sourceId
+        const existingIdx = nextMistakes.findIndex(
+          (m) => m.source === 'flashcard' && (m.sourceId === cm.sourceId || m.linkedCardId === cm.sourceId)
         );
         if (existingIdx !== -1) {
-          nextMistakes = prev.mistakes.map((m, i) =>
+          nextMistakes = nextMistakes.map((m, i) =>
             i === existingIdx
-              ? { ...m, lapseCount: cm.lapseCount, resolved: false, createdAt: today }
+              ? { ...m, lapseCount: cm.lapseCount, resolved: false, createdAt: today, linkedCardId: cm.sourceId }
               : m
           );
         } else {
-          nextMistakes = [cm, ...prev.mistakes];
+          nextMistakes = [cm, ...nextMistakes];
         }
       }
 
@@ -2430,13 +2559,23 @@ export default function App() {
 
       if (createdCount > 0) {
         setData((prev) => {
-          const prevLinked = new Set(
-            prev.cards.map((c) => c.sourceMistakeId).filter(Boolean) as string[]
-          );
+          const prevLinkedByMistake = new Map<string, string>();
+          for (const c of prev.cards) {
+            if (c.sourceMistakeId) prevLinkedByMistake.set(c.sourceMistakeId, c.id);
+          }
           const toCreate = uniqueTargets
-            .filter((m) => !prevLinked.has(m.id))
-            .map((m) => buildMistakeFlashcard(m, MISTAKE_DECK_ID, today));
+            .filter((m) => !prevLinkedByMistake.has(m.id) && !(m.linkedCardId && prev.cards.some((c) => c.id === m.linkedCardId)))
+            .map((m) => {
+              const card = buildMistakeFlashcard(m, MISTAKE_DECK_ID, today);
+              prevLinkedByMistake.set(m.id, card.id);
+              return card;
+            });
           if (toCreate.length === 0) return prev;
+
+          const nextMistakes = prev.mistakes.map((m) => {
+            const cid = prevLinkedByMistake.get(m.id);
+            return cid && m.linkedCardId !== cid ? { ...m, linkedCardId: cid } : m;
+          });
 
           const hasMistakeDeck = prev.decks.some((d) => d.id === MISTAKE_DECK_ID);
           const nextDecks: FlashcardDeck[] = hasMistakeDeck
@@ -2458,6 +2597,7 @@ export default function App() {
           return {
             ...prev,
             updatedAt: new Date().toISOString(),
+            mistakes: nextMistakes,
             decks: nextDecks,
             cards: [...toCreate, ...prev.cards],
           };
@@ -2533,14 +2673,24 @@ export default function App() {
           }
         }
 
-        const linkedIds = new Set(
-          prev.cards.map((c) => c.sourceMistakeId).filter(Boolean) as string[]
-        );
+        const linkedMap = new Map<string, string>();
+        for (const c of prev.cards) {
+          if (c.sourceMistakeId) linkedMap.set(c.sourceMistakeId, c.id);
+        }
         const newCards: Flashcard[] = [];
         for (const canonical of canonicalItems) {
-          if (linkedIds.has(canonical.id)) continue;
-          linkedIds.add(canonical.id);
-          newCards.push(buildMistakeFlashcard(canonical, MISTAKE_DECK_ID, today));
+          if (linkedMap.has(canonical.id)) {
+            canonical.linkedCardId = linkedMap.get(canonical.id);
+            continue;
+          }
+          if (canonical.linkedCardId && prev.cards.some((c) => c.id === canonical.linkedCardId)) {
+            linkedMap.set(canonical.id, canonical.linkedCardId);
+            continue;
+          }
+          const createdCard = buildMistakeFlashcard(canonical, MISTAKE_DECK_ID, today);
+          linkedMap.set(canonical.id, createdCard.id);
+          canonical.linkedCardId = createdCard.id;
+          newCards.push(createdCard);
         }
 
         const hasMistakeDeck = prev.decks.some((d) => d.id === MISTAKE_DECK_ID);

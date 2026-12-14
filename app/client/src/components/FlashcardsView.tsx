@@ -33,6 +33,8 @@ import { calculateSM2, getTodayDateStr, isCardDue } from '../utils/sm2';
 import { createId, formatShortDateVi } from '../utils/helpers';
 import { speakText } from '../utils/audio';
 import { runLanguageCoach, sendRoleplayMessage } from '../services/aiClient';
+import { InlineRichText } from './RichText';
+import { getAllowedPracticeModes, resolveDeckStudyDomain } from '../utils/flashcardDomain';
 
 interface FlashcardsViewProps {
   decks: FlashcardDeck[];
@@ -290,6 +292,22 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
     }
     return decks.find((d) => d.id === selectedDeckId) || null;
   }, [decks, selectedDeckId, todayStr]);
+
+  const activeStudyDomain = useMemo(
+    () => (activeDeck ? resolveDeckStudyDomain(activeDeck) : 'concept'),
+    [activeDeck]
+  );
+  const allowedPracticeModes = useMemo(
+    () => getAllowedPracticeModes(activeStudyDomain),
+    [activeStudyDomain]
+  );
+  const showLanguageCoach = activeStudyDomain === 'language' && coachOpen;
+
+  useEffect(() => {
+    if (!allowedPracticeModes.includes(practiceMode)) {
+      setPracticeMode('sm2');
+    }
+  }, [activeDeck?.id, allowedPracticeModes, practiceMode]);
 
   useEffect(() => {
     if (activeDeck?.speechLang === 'en-GB') {
@@ -965,32 +983,40 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Active Practice Mode Switcher */}
-            <div className="inline-flex p-0.5 rounded-lg bg-[#F3F1EC] dark:bg-[#22201E]">
-              {(
-                [
-                  { id: 'sm2', label: 'Lật thẻ 3D', icon: RotateCw },
-                  { id: 'cloze', label: 'Điền khuyết', icon: PenTool },
-                  { id: 'dictation', label: 'Nghe & gõ lại', icon: Headphones },
-                ] as const
-              ).map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    setPracticeMode(id);
-                    resetDrillStates();
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs transition-colors whitespace-nowrap cursor-pointer ${
-                    practiceMode === id
-                      ? 'bg-[#FFFFFF] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] font-medium'
-                      : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
+            {allowedPracticeModes.length > 1 ? (
+              <div className="inline-flex p-0.5 rounded-lg bg-[#F3F1EC] dark:bg-[#22201E]">
+                {(
+                  [
+                    { id: 'sm2', label: 'Lật thẻ 3D', icon: RotateCw },
+                    { id: 'cloze', label: 'Điền khuyết', icon: PenTool },
+                    { id: 'dictation', label: 'Nghe & gõ lại', icon: Headphones },
+                  ] as const
+                )
+                  .filter((item) => allowedPracticeModes.includes(item.id))
+                  .map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setPracticeMode(id);
+                        resetDrillStates();
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs transition-colors whitespace-nowrap cursor-pointer ${
+                        practiceMode === id
+                          ? 'bg-[#FFFFFF] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] font-medium'
+                          : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+              </div>
+            ) : (
+              <span className="px-2.5 py-1 rounded-md bg-[#F3F1EC] dark:bg-[#22201E] text-xs font-medium text-[#57534E] dark:text-[#B5AFA6]">
+                Chế độ: Active Recall (SM-2)
+              </span>
+            )}
 
             {!sessionDone && (
               <span className="text-xs text-[#6B655E] dark:text-[#9B958C] tabular-nums px-1">
@@ -998,18 +1024,20 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               </span>
             )}
 
-            <button
-              type="button"
-              onClick={() => setCoachOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap cursor-pointer ${
-                coachOpen
-                  ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
-                  : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#1C1917] dark:text-[#F2EFE9]'
-              }`}
-            >
-              <Languages className="w-3.5 h-3.5" />
-              <span>Luyện đặt câu cùng {displayCompanion}</span>
-            </button>
+            {activeStudyDomain === 'language' && (
+              <button
+                type="button"
+                onClick={() => setCoachOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap cursor-pointer ${
+                  coachOpen
+                    ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                    : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#1C1917] dark:text-[#F2EFE9]'
+                }`}
+              >
+                <Languages className="w-3.5 h-3.5" />
+                <span>Luyện đặt câu cùng {displayCompanion}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1042,9 +1070,9 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             </div>
           </div>
         ) : (
-          <div className={`grid grid-cols-1 ${coachOpen ? 'lg:grid-cols-12' : ''} gap-6 items-start`}>
+          <div className={`grid grid-cols-1 ${showLanguageCoach ? 'lg:grid-cols-12' : ''} gap-6 items-start`}>
             {/* Primary Study Stage */}
-            <div className={coachOpen ? 'lg:col-span-7 space-y-5' : 'max-w-2xl mx-auto w-full space-y-5'}>
+            <div className={showLanguageCoach ? 'lg:col-span-7 space-y-5' : 'max-w-2xl mx-auto w-full space-y-5'}>
               {/* Progress Bar */}
               <div className="h-1 w-full rounded-full bg-[#EAE6DE] dark:bg-[#2A2825] overflow-hidden">
                 <div
@@ -1053,7 +1081,8 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 />
               </div>
 
-              {/* Pronunciation Practice Bar (IPA + TTS + Speech Recognition) */}
+              {/* Pronunciation Practice Bar (IPA + TTS + Speech Recognition — Language domain only) */}
+              {activeStudyDomain === 'language' && (
               <div className="p-3.5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#181715] space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -1159,6 +1188,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                   </div>
                 )}
               </div>
+              )}
 
               {studyFeedback && (
                 <div
@@ -1205,18 +1235,20 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                             <span className="font-mono tabular-nums">
                               EF {currentCard.easeFactor.toFixed(2)} · Lần {currentCard.repetitions}
                             </span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                speakText(currentCard.front, activeDeck.speechLang || 'en-US');
-                              }}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] text-[#1C1917] dark:text-[#F2EFE9] cursor-pointer"
-                              title="Đọc phát âm"
-                            >
-                              <Volume2 className="w-3.5 h-3.5" />
-                              <span>Nghe</span>
-                            </button>
+                            {activeStudyDomain === 'language' && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  speakText(currentCard.front, activeDeck.speechLang || 'en-US');
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] text-[#1C1917] dark:text-[#F2EFE9] cursor-pointer"
+                                title="Đọc phát âm"
+                              >
+                                <Volume2 className="w-3.5 h-3.5" />
+                                <span>Nghe</span>
+                              </button>
+                            )}
                           </div>
                         </div>
 
@@ -1230,7 +1262,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                               currentCard.front.length > 140 ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'
                             }`}
                           >
-                            {currentCard.front}
+                            <InlineRichText text={currentCard.front} />
                           </p>
                         </div>
 
@@ -1251,7 +1283,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                               </span>
                             )}
                           </div>
-                          {currentCard.example && (
+                          {activeStudyDomain === 'language' && currentCard.example && (
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1276,11 +1308,11 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                               currentCard.back.length > 160 ? 'text-sm sm:text-base' : 'text-lg sm:text-xl'
                             }`}
                           >
-                            {currentCard.back}
+                            <InlineRichText text={currentCard.back} />
                           </p>
                           {currentCard.example && (
                             <p className="text-sm italic text-[#6B655E] dark:text-[#9B958C] pt-3 border-t border-[#EFECE6] dark:border-[#262422]">
-                              “{stripClozeBraces(currentCard.example)}”
+                              “<InlineRichText text={stripClozeBraces(currentCard.example)} />”
                             </p>
                           )}
                         </div>
@@ -1409,6 +1441,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                             ? `Chuẩn rồi ${displayUser.toLowerCase()} ơi ✨`
                             : `Không sao đâu, ${displayCompanion.toLowerCase()} ghi nhận để lát mình ôn lại cho chắc nhé 💛`}
                         </p>
+                        {activeStudyDomain === 'language' && (
                         <button
                           type="button"
                           onClick={() => speakText(currentCloze.fullSentence, activeDeck.speechLang || 'en-US')}
@@ -1417,6 +1450,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                           <Volume2 className="w-3.5 h-3.5" />
                           <span>Nghe</span>
                         </button>
+                        )}
                       </div>
                       <p className="text-sm text-[#1C1917] dark:text-[#F2EFE9]">
                         Đáp án: <strong className="font-semibold">{currentCloze.answer}</strong>
@@ -1566,7 +1600,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             </div>
 
             {/* Built-in AI Language Coach Panel */}
-            {coachOpen && (
+            {showLanguageCoach && (
               <div className="lg:col-span-5 p-5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] space-y-4">
                 <div className="pb-3 border-b border-[#E6E2DA] dark:border-[#2D2B28]">
                   <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9] flex items-center gap-1.5">

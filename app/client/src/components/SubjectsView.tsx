@@ -109,6 +109,7 @@ import {
   runCodeRemote,
 } from '../services/aiClient';
 import { MarkdownRenderer, InlineMathText } from './MarkdownRenderer';
+import { InlineRichText } from './RichText';
 import { AlgorithmVisualizer } from './AlgorithmVisualizer';
 import { LessonDiagram } from './LessonDiagram';
 import {
@@ -6743,7 +6744,10 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                                       {optionLetters[displayIdx]}
                                                     </span>
                                                     <span className="flex-1 text-xs sm:text-[13.5px] leading-relaxed">
-                                                      {optItem.text}
+                                                      <InlineRichText
+                                                        text={optItem.text}
+                                                        inlineCodeStyle={lessonInlineCodeStyle}
+                                                      />
                                                     </span>
                                                     {isGraded && isRightOption && (
                                                       <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-1" />
@@ -6836,7 +6840,12 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                                         >
                                                           {optionLetters[displayIdx]}.
                                                         </span>
-                                                        <span className="flex-1">{exp}</span>
+                                                        <span className="flex-1">
+                                                          <InlineRichText
+                                                            text={exp}
+                                                            inlineCodeStyle={lessonInlineCodeStyle}
+                                                          />
+                                                        </span>
                                                       </li>
                                                     );
                                                   })}
@@ -6847,7 +6856,12 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                                     <span className="font-semibold text-amber-800 dark:text-amber-300">
                                                       Mẹo nhớ nhanh:{' '}
                                                     </span>
-                                                    <span>{mcq.takeaway}</span>
+                                                    <span>
+                                                      <InlineRichText
+                                                        text={mcq.takeaway}
+                                                        inlineCodeStyle={lessonInlineCodeStyle}
+                                                      />
+                                                    </span>
                                                   </div>
                                                 )}
                                               </div>

@@ -43,6 +43,7 @@ import { getVietnamDateKey, addDaysToDateKey } from '../../utils/vietnamDate';
 import { DomainId } from '../../types';
 import { playSoftTap, playSuccessChime } from '../../utils/audio';
 import { AskTrapButton, buildTrapPrompt } from '../learning/AskTrapButton';
+import { InlineRichText } from '../RichText';
 import {
   getOriginalOptionIndex,
   normalizeLegacyQuestion,
@@ -640,7 +641,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
               return (
                 <div key={qItem.id} className="p-3.5 rounded-xl border border-[#EFECE6] dark:border-[#262422] bg-[#FAF9F6]/60 dark:bg-[#141312] space-y-2.5">
                   <p className="text-xs sm:text-[13px] font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                    Câu {idx + 1}. {qItem.prompt}
+                    Câu {idx + 1}. <InlineRichText text={qItem.prompt} />
                   </p>
                   <div className="grid grid-cols-1 gap-1.5">
                     {shuffled.orderedOptions.map((optItem, displayIdx) => {
@@ -665,7 +666,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                                 : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19]'
                           }`}
                         >
-                          {String.fromCharCode(65 + displayIdx)}. {optItem.text}
+                          {String.fromCharCode(65 + displayIdx)}. <InlineRichText text={optItem.text} />
                         </button>
                       );
                     })}
@@ -674,9 +675,14 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                     <div className="pt-1 space-y-1.5 text-xs">
                       <p className="text-[#57534E] dark:text-[#C7C2BA]">
                         <strong>Giải thích:</strong>{' '}
-                        {typeof picked === 'number' && picked !== qItem.correctIndex
-                          ? `${qItem.optionExplanations[picked]} → Đáp án đúng: ${qItem.optionExplanations[qItem.correctIndex]}`
-                          : qItem.optionExplanations[qItem.correctIndex]}
+                        {typeof picked === 'number' && picked !== qItem.correctIndex ? (
+                          <>
+                            <InlineRichText text={qItem.optionExplanations[picked]} /> → Đáp án đúng:{' '}
+                            <InlineRichText text={qItem.optionExplanations[qItem.correctIndex]} />
+                          </>
+                        ) : (
+                          <InlineRichText text={qItem.optionExplanations[qItem.correctIndex]} />
+                        )}
                       </p>
                       <AskTrapButton
                         onAsk={() =>
@@ -841,7 +847,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                 return (
                   <div key={item.id} className="p-3 rounded-lg bg-[#FAF9F6] dark:bg-[#141312] border border-[#EFECE6] dark:border-[#262422] space-y-2">
                     <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                      Tình huống {idx + 1}. {item.prompt}
+                      Tình huống {idx + 1}. <InlineRichText text={item.prompt} />
                     </p>
                     <div className="space-y-1">
                       {shuffled.orderedOptions.map((optItem, displayIdx) => {
@@ -864,13 +870,15 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                                   : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19]'
                             }`}
                           >
-                            {String.fromCharCode(65 + displayIdx)}. {optItem.text}
+                            {String.fromCharCode(65 + displayIdx)}. <InlineRichText text={optItem.text} />
                           </button>
                         );
                       })}
                     </div>
                     {isTransferGraded && (
-                      <p className="text-[11px] text-[#57534E] dark:text-[#C7C2BA]">{item.explanation}</p>
+                      <p className="text-[11px] text-[#57534E] dark:text-[#C7C2BA]">
+                        <InlineRichText text={item.explanation} />
+                      </p>
                     )}
                   </div>
                 );
