@@ -43,6 +43,11 @@ import { getVietnamDateKey, addDaysToDateKey } from '../../utils/vietnamDate';
 import { DomainId } from '../../types';
 import { playSoftTap, playSuccessChime } from '../../utils/audio';
 import { AskTrapButton, buildTrapPrompt } from '../learning/AskTrapButton';
+import {
+  getOriginalOptionIndex,
+  normalizeLegacyQuestion,
+  shuffleAssessmentQuestion,
+} from '../../utils/assessmentCore';
 import { LessonMicroStepper } from '../learning/LessonMicroStepper';
 
 export interface HolisticCurriculumViewProps {
@@ -110,8 +115,10 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
   // Per-lesson interactive quiz, transfer check & SM-2 selection
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizGraded, setQuizGraded] = useState<Record<string, boolean>>({});
+  const [quizAttemptNonce, setQuizAttemptNonce] = useState<Record<string, number>>({});
   const [transferAnswers, setTransferAnswers] = useState<Record<string, number>>({});
   const [transferGraded, setTransferGraded] = useState<Record<string, boolean>>({});
+  const [transferAttemptNonce, setTransferAttemptNonce] = useState<Record<string, number>>({});
   const [evidenceDrafts, setEvidenceDrafts] = useState<Record<string, string>>({});
   const [selectedCardIndices, setSelectedCardIndices] = useState<number[]>([0, 1, 2]);
   const [sm2Notice, setSm2Notice] = useState<string | null>(null);
@@ -619,21 +626,33 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
           <div className="space-y-3">
             {activeLesson.quiz.map((qItem, idx) => {
               const picked = quizAnswers[qItem.id];
+              const shuffled = shuffleAssessmentQuestion(
+                normalizeLegacyQuestion({
+                  id: qItem.id,
+                  source: 'holistic_quiz',
+                  prompt: qItem.prompt,
+                  options: qItem.options,
+                  correctIndex: qItem.correctIndex,
+                  optionExplanations: qItem.optionExplanations,
+                }),
+                `holistic-quiz::${activeLesson.id}::${quizAttemptNonce[activeLesson.id] ?? 0}`
+              );
               return (
                 <div key={qItem.id} className="p-3.5 rounded-xl border border-[#EFECE6] dark:border-[#262422] bg-[#FAF9F6]/60 dark:bg-[#141312] space-y-2.5">
                   <p className="text-xs sm:text-[13px] font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
                     Câu {idx + 1}. {qItem.prompt}
                   </p>
                   <div className="grid grid-cols-1 gap-1.5">
-                    {qItem.options.map((opt, oIdx) => {
-                      const active = picked === oIdx;
-                      const isCorrectOpt = oIdx === qItem.correctIndex;
+                    {shuffled.orderedOptions.map((optItem, displayIdx) => {
+                      const origIdx = getOriginalOptionIndex(optItem.id);
+                      const active = picked === origIdx;
+                      const isCorrectOpt = origIdx === qItem.correctIndex;
                       return (
                         <button
-                          key={oIdx}
+                          key={optItem.id}
                           type="button"
                           disabled={isQuizGraded}
-                          onClick={() => setQuizAnswers((p) => ({ ...p, [qItem.id]: oIdx }))}
+                          onClick={() => setQuizAnswers((p) => ({ ...p, [qItem.id]: origIdx }))}
                           className={`px-3 py-2 rounded-lg border text-left text-xs cursor-pointer transition-colors ${
                             isQuizGraded
                               ? isCorrectOpt
@@ -646,7 +665,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                                 : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19]'
                           }`}
                         >
-                          {String.fromCharCode(65 + oIdx)}. {opt}
+                          {String.fromCharCode(65 + displayIdx)}. {optItem.text}
                         </button>
                       );
                     })}
@@ -703,6 +722,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                     for (const item of activeLesson.quiz) delete next[item.id];
                     setQuizAnswers(next);
                     setQuizGraded((p) => ({ ...p, [activeLesson.id]: false }));
+                    setQuizAttemptNonce((p) => ({ ...p, [activeLesson.id]: (p[activeLesson.id] ?? 0) + 1 }));
                   }}
                   className="px-3 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] text-xs font-semibold cursor-pointer"
                 >
@@ -807,33 +827,47 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
             <div className="space-y-3 pt-2">
               {activeLesson.transferCheck.map((item, idx) => {
                 const picked = transferAnswers[item.id];
+                const shuffled = shuffleAssessmentQuestion(
+                  normalizeLegacyQuestion({
+                    id: item.id,
+                    source: 'holistic_transfer',
+                    prompt: item.prompt,
+                    options: item.options,
+                    correctIndex: item.correctIndex,
+                    explanation: item.explanation,
+                  }),
+                  `holistic-transfer::${activeLesson.id}::${transferAttemptNonce[activeLesson.id] ?? 0}`
+                );
                 return (
                   <div key={item.id} className="p-3 rounded-lg bg-[#FAF9F6] dark:bg-[#141312] border border-[#EFECE6] dark:border-[#262422] space-y-2">
                     <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
                       Tình huống {idx + 1}. {item.prompt}
                     </p>
                     <div className="space-y-1">
-                      {item.options.map((opt, oIdx) => (
-                        <button
-                          key={oIdx}
-                          type="button"
-                          disabled={isTransferGraded}
-                          onClick={() => setTransferAnswers((p) => ({ ...p, [item.id]: oIdx }))}
-                          className={`w-full px-2.5 py-1.5 rounded-md border text-left text-xs cursor-pointer ${
-                            isTransferGraded
-                              ? oIdx === item.correctIndex
-                                ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30'
-                                : picked === oIdx
-                                  ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/25'
-                                  : 'border-[#E6E2DA] dark:border-[#2D2B28]'
-                              : picked === oIdx
-                                ? 'border-[#1C1917] bg-[#1C1917]/5 dark:border-[#F2EFE9]'
-                                : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19]'
-                          }`}
-                        >
-                          {String.fromCharCode(65 + oIdx)}. {opt}
-                        </button>
-                      ))}
+                      {shuffled.orderedOptions.map((optItem, displayIdx) => {
+                        const origIdx = getOriginalOptionIndex(optItem.id);
+                        return (
+                          <button
+                            key={optItem.id}
+                            type="button"
+                            disabled={isTransferGraded}
+                            onClick={() => setTransferAnswers((p) => ({ ...p, [item.id]: origIdx }))}
+                            className={`w-full px-2.5 py-1.5 rounded-md border text-left text-xs cursor-pointer ${
+                              isTransferGraded
+                                ? origIdx === item.correctIndex
+                                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30'
+                                  : picked === origIdx
+                                    ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/25'
+                                    : 'border-[#E6E2DA] dark:border-[#2D2B28]'
+                                : picked === origIdx
+                                  ? 'border-[#1C1917] bg-[#1C1917]/5 dark:border-[#F2EFE9]'
+                                  : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19]'
+                            }`}
+                          >
+                            {String.fromCharCode(65 + displayIdx)}. {optItem.text}
+                          </button>
+                        );
+                      })}
                     </div>
                     {isTransferGraded && (
                       <p className="text-[11px] text-[#57534E] dark:text-[#C7C2BA]">{item.explanation}</p>
@@ -875,6 +909,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                         for (const item of activeLesson.transferCheck) delete next[item.id];
                         setTransferAnswers(next);
                         setTransferGraded((p) => ({ ...p, [activeLesson.id]: false }));
+                        setTransferAttemptNonce((p) => ({ ...p, [activeLesson.id]: (p[activeLesson.id] ?? 0) + 1 }));
                       }}
                       className="underline cursor-pointer"
                     >

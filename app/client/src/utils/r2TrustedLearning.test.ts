@@ -8,6 +8,7 @@ import {
 import {
   analyzeQuestionBankIntegrity,
   detectHardcodedLetterLeak,
+  getOriginalOptionIndex,
   normalizeLegacyQuestion,
   shuffleAssessmentQuestion,
 } from './assessmentCore';
@@ -272,4 +273,48 @@ test('W22: Event-derived streak rolls back on uncheck and TOEIC Radar divides by
   assert.equal(partialScored.totalCount, 10);
   assert.equal(partialScored.partBreakdown[5].total, 10);
   assert.equal(partialScored.partBreakdown[5].correct, 1);
+});
+
+test('W20: getOriginalOptionIndex, attempt-nonce shuffle grading, preserveOptionOrder & letter-leak detector', () => {
+  assert.equal(getOriginalOptionIndex('opt_2'), 2);
+  assert.equal(getOriginalOptionIndex('bad'), 0);
+
+  const p2Audio = normalizeLegacyQuestion({
+    id: 'tb1-p2-sample',
+    source: 'toeic_listening',
+    prompt: 'Nghe câu hỏi và chọn lời đáp phù hợp nhất.',
+    options: ['By five o clock', 'In the conference room', 'Yes, she did'],
+    correctIndex: 1,
+    part: 2,
+    preserveOptionOrder: true,
+  });
+  const lockedShuffle = shuffleAssessmentQuestion(p2Audio, 'attempt-99');
+  assert.deepEqual(lockedShuffle.optionIdOrder, ['opt_0', 'opt_1', 'opt_2']);
+  assert.equal(lockedShuffle.correctShuffledIndex, 1);
+  assert.equal(getOriginalOptionIndex(lockedShuffle.orderedOptions[1].id), 1);
+
+  const mcq = normalizeLegacyQuestion({
+    id: 'w20-mcq-1',
+    source: 'toeic_mcq',
+    prompt: 'Select the accurate option.',
+    options: ['Alpha opt', 'Beta opt', 'Gamma opt', 'Delta opt'],
+    correctIndex: 2,
+    optionExplanations: ['Exp A', 'Exp B', 'Exp C right', 'Exp D'],
+  });
+  const s0 = shuffleAssessmentQuestion(mcq, 'subject-mcq::lesson::0');
+  const s1 = shuffleAssessmentQuestion(mcq, 'subject-mcq::lesson::1');
+  assert.equal(s0.orderedOptions.length, 4);
+  assert.equal(
+    getOriginalOptionIndex(s0.orderedOptions[s0.correctShuffledIndex].id),
+    2
+  );
+  assert.equal(
+    getOriginalOptionIndex(s1.orderedOptions[s1.correctShuffledIndex].id),
+    2
+  );
+  assert.equal(s0.orderedOptions[s0.correctShuffledIndex].explanation, 'Exp C right');
+
+  assert.equal(detectHardcodedLetterLeak('(A) sai do thiếu động từ'), true);
+  assert.equal(detectHardcodedLetterLeak('Suy ra -> (B)'), true);
+  assert.equal(detectHardcodedLetterLeak('Chọn thì hiện tại đơn vì có yesterday.'), false);
 });

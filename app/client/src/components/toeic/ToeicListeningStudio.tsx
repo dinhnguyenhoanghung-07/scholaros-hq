@@ -38,6 +38,11 @@ import {
 import { computeHonestToeicTestResult } from '../../utils/toeicScoring';
 import { playSoftTap, playSuccessChime } from '../../utils/audio';
 import { AskTrapButton, buildTrapPrompt } from '../learning/AskTrapButton';
+import {
+  getOriginalOptionIndex,
+  normalizeLegacyQuestion,
+  shuffleAssessmentQuestion,
+} from '../../utils/assessmentCore';
 
 export type StudioTab = 'learn' | 'dictation' | 'reading' | 'exam';
 
@@ -766,6 +771,19 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                       correctAnswer: qItem.options[qItem.correctIndex],
                       explanation: qItem.explanation,
                     });
+                    const shuffledListen = shuffleAssessmentQuestion(
+                      normalizeLegacyQuestion({
+                        id: qItem.id,
+                        source: 'toeic_listening',
+                        prompt: qItem.prompt,
+                        options: qItem.options,
+                        correctIndex: qItem.correctIndex,
+                        explanation: qItem.explanation,
+                        part: curSet.part,
+                        preserveOptionOrder: curSet.part === 1 || curSet.part === 2,
+                      }),
+                      `toeic-listen::${curSet.id}`
+                    );
                     return (
                       <div
                         key={qItem.id}
@@ -777,15 +795,16 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                           </p>
                         )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {qItem.options.map((opt, idx) => {
-                            const picked = pickedVal === idx;
-                            const isRight = idx === qItem.correctIndex;
+                          {shuffledListen.orderedOptions.map((optItem, displayIdx) => {
+                            const origIdx = getOriginalOptionIndex(optItem.id);
+                            const picked = pickedVal === origIdx;
+                            const isRight = origIdx === qItem.correctIndex;
                             return (
                               <button
-                                key={idx}
+                                key={optItem.id}
                                 type="button"
                                 onClick={() => {
-                                  setLearnPickedByQ((prev) => ({ ...prev, [qItem.id]: idx }));
+                                  setLearnPickedByQ((prev) => ({ ...prev, [qItem.id]: origIdx }));
                                   if (isRight) {
                                     playSuccessChime();
                                   } else {
@@ -793,7 +812,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                                     const cur = loadProgressV3State();
                                     const nextBank = upsertMistakeRecordV3(cur.mistakeBank, {
                                       subject: 'toeic',
-                                      ...qContext(idx),
+                                      ...qContext(origIdx),
                                     });
                                     const next = { ...cur, mistakeBank: nextBank };
                                     setProgressError(!saveProgressV3State(next));
@@ -810,7 +829,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                                     : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] hover:border-emerald-400'
                                 }`}
                               >
-                                {String.fromCharCode(65 + idx)}. {opt}
+                                {String.fromCharCode(65 + displayIdx)}. {optItem.text}
                               </button>
                             );
                           })}
@@ -1169,16 +1188,28 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {curReading.options.map((opt, oIdx) => {
+                    {shuffleAssessmentQuestion(
+                      normalizeLegacyQuestion({
+                        id: curReading.id,
+                        source: 'toeic_reading',
+                        prompt: curReading.prompt,
+                        options: curReading.options,
+                        correctIndex: curReading.correctIndex,
+                        explanation: curReading.explanation,
+                        part: curReading.part,
+                      }),
+                      `toeic-reading::${curReading.id}`
+                    ).orderedOptions.map((optItem, displayIdx) => {
+                      const origIdx = getOriginalOptionIndex(optItem.id);
                       const picked = readingPicked[curReading.id];
                       const hasAns = typeof picked === 'number';
-                      const isRight = oIdx === curReading.correctIndex;
+                      const isRight = origIdx === curReading.correctIndex;
                       return (
                         <button
-                          key={oIdx}
+                          key={optItem.id}
                           type="button"
                           onClick={() => {
-                            setReadingPicked((prev) => ({ ...prev, [curReading.id]: oIdx }));
+                            setReadingPicked((prev) => ({ ...prev, [curReading.id]: origIdx }));
                             if (isRight) {
                               playSuccessChime();
                             } else {
@@ -1190,7 +1221,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                                 skillId: curReading.skillId,
                                 trapType: curReading.trapType,
                                 prompt: curReading.prompt,
-                                wrongAnswer: opt,
+                                wrongAnswer: optItem.text,
                                 correctAnswer: curReading.options[curReading.correctIndex],
                                 explanation: curReading.explanation,
                               });
@@ -1203,13 +1234,13 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                             hasAns
                               ? isRight
                                 ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100 font-semibold'
-                                : picked === oIdx
+                                : picked === origIdx
                                   ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200'
                                   : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] opacity-70'
                               : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] hover:border-emerald-400'
                           }`}
                         >
-                          {String.fromCharCode(65 + oIdx)}. {opt}
+                          {String.fromCharCode(65 + displayIdx)}. {optItem.text}
                         </button>
                       );
                     })}
@@ -1448,20 +1479,34 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                       <p className="font-medium text-[#1C1917] dark:text-[#F2EFE9]">{q.prompt}</p>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        {q.options.map((opt, optIdx) => {
-                          const selected = picked === optIdx;
-                          const isRight = optIdx === q.correctIndex;
+                        {shuffleAssessmentQuestion(
+                          normalizeLegacyQuestion({
+                            id: q.id,
+                            source: 'toeic_test',
+                            prompt: q.prompt,
+                            options: q.options,
+                            correctIndex: q.correctIndex,
+                            explanation: q.explanation,
+                            part: q.part,
+                            testId: activeTest.id,
+                            preserveOptionOrder: q.part === 1 || q.part === 2,
+                          }),
+                          `toeic-exam::${activeTest.id}::${miniTestSession.endsAt}`
+                        ).orderedOptions.map((optItem, displayIdx) => {
+                          const origIdx = getOriginalOptionIndex(optItem.id);
+                          const selected = picked === origIdx;
+                          const isRight = origIdx === q.correctIndex;
                           const showStatus = miniTestSession.submitted;
                           return (
                             <button
-                              key={optIdx}
+                              key={optItem.id}
                               type="button"
                               disabled={miniTestSession.submitted}
                               onClick={() => {
                                 setSubmitWarning(null);
                                 setMiniTestSession((prev) =>
                                   prev && !prev.submitted && Date.now() < prev.endsAt
-                                    ? { ...prev, answers: { ...prev.answers, [q.id]: optIdx } }
+                                    ? { ...prev, answers: { ...prev.answers, [q.id]: origIdx } }
                                     : prev
                                 );
                               }}
@@ -1477,7 +1522,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
                                     : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9]'
                               }`}
                             >
-                              {String.fromCharCode(65 + optIdx)}. {opt}
+                              {String.fromCharCode(65 + displayIdx)}. {optItem.text}
                             </button>
                           );
                         })}

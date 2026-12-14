@@ -121,10 +121,16 @@ export function shuffleAssessmentQuestion(
   };
 }
 
+export function getOriginalOptionIndex(optionId: string): number {
+  const parsed = Number(optionId.slice(4));
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : 0;
+}
+
 const HARDCODED_LETTER_PATTERNS: RegExp[] = [
   /(?:[Đđ]áp\s*án(?:\s*(?:đúng|chuẩn))?|[Cc]họn(?:\s*đáp\s*án)?|[Pp]hương\s*án(?:\s*đúng)?|[Cc]âu\s*đúng|[Ll]ựa\s*chọn(?:\s*đúng)?|[Oo]ption|[Cc]orrect\s*answer(?:\s*is)?)\s*(?:là|:)?\s*\(?[A-D]\)?(?=[\s.,;:!?)]|$)/,
-  /^\s*\(?[A-D]\)\s*(?:đúng|sai|là\s+đáp\s*án|is\s+correct)\b/m,
-  /(?:->|=>|→)\s*(?:[Cc]họn\s*)?\(?[A-D]\)(?=[\s.,;:!?)]|$)/,
+  /^\s*\(?[A-D]\)\s*(?:đúng|sai|là\s+đáp\s*án|is\s+correct)\b/im,
+  /^\s*\([A-D]\)\s+\S/m,
+  /(?:->|=>|→)\s*(?:[Cc]họn\s*)?`?\(?[A-D]\)?(?=[\s`.,;:!?)]|$)/,
 ];
 
 export function detectHardcodedLetterLeak(text: string): boolean {

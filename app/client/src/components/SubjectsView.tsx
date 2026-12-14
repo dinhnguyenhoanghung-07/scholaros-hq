@@ -95,6 +95,11 @@ import { createId, formatShortDateVi } from '../utils/helpers';
 import { addDaysToDateStr, getTodayDateStr, isCardDue } from '../utils/sm2';
 import { getDaysUntilDate as getDaysRemaining } from '../utils/plannerToolsStorage';
 import {
+  getOriginalOptionIndex,
+  normalizeLegacyQuestion,
+  shuffleAssessmentQuestion,
+} from '../utils/assessmentCore';
+import {
   askAITutor,
   CodeCapabilities,
   fetchCodeCapabilities,
@@ -1246,6 +1251,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   const [quickReview, setQuickReview] = useState<Record<string, string[]>>({});
   const [mcqSelections, setMcqSelections] = useState<Record<string, number>>({});
   const [mcqGradedLessons, setMcqGradedLessons] = useState<Record<string, boolean>>({});
+  const [mcqAttemptNonceByLesson, setMcqAttemptNonceByLesson] = useState<Record<string, number>>({});
   const [mcqMistakesSavedMap, setMcqMistakesSavedMap] = useState<
     Record<string, { mistakesSaved: number; cardsCreated: number }>
   >({});
@@ -1631,9 +1637,9 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
         } else {
           const selectedText =
             typeof selected === 'number'
-              ? `${optionLetters[selected]}. ${mcq.options[selected]}`
+              ? mcq.options[selected]
               : '(Chưa chọn)';
-          const correctText = `${optionLetters[mcq.correctIndex]}. ${mcq.options[mcq.correctIndex]}`;
+          const correctText = mcq.options[mcq.correctIndex];
           nextBank = upsertMistakeRecordV3(nextBank, {
             subject: subjTag,
             subjectId: activeSubject?.id,
@@ -1714,10 +1720,9 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       if (!mcq) continue;
       const selected = mcqSelections[ex.id];
       if (selected === mcq.correctIndex) continue;
-      const optionLetters = ['A', 'B', 'C', 'D'] as const;
       const selectedText =
-        typeof selected === 'number' ? `${optionLetters[selected]}. ${mcq.options[selected]}` : '(Bỏ trống)';
-      const correctText = `${optionLetters[mcq.correctIndex]}. ${mcq.options[mcq.correctIndex]}`;
+        typeof selected === 'number' ? mcq.options[selected] : '(Bỏ trống)';
+      const correctText = mcq.options[mcq.correctIndex];
       const explainParts = [
         mcq.optionExplanations[mcq.correctIndex],
         mcq.takeaway ? `Mẹo nhớ: ${mcq.takeaway}` : '',
@@ -1771,6 +1776,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       return next;
     });
     setMcqGradedLessons((prev) => ({ ...prev, [lesson.id]: false }));
+    setMcqAttemptNonceByLesson((prev) => ({ ...prev, [lesson.id]: (prev[lesson.id] ?? 0) + 1 }));
   };
 
   const scrollToElementId = (elementId: string) => {
@@ -6591,6 +6597,17 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                         const isCorrect =
                                           isGraded && selectedIdx === mcq.correctIndex;
                                         const showHint = Boolean(expandedHints[ex.id]);
+                                        const shuffled = shuffleAssessmentQuestion(
+                                          normalizeLegacyQuestion({
+                                            id: ex.id,
+                                            source: activeSubject?.id?.includes('cpp') ? 'cpp_mcq' : 'toeic_mcq',
+                                            prompt: ex.prompt,
+                                            options: mcq.options,
+                                            correctIndex: mcq.correctIndex,
+                                            optionExplanations: mcq.optionExplanations,
+                                          }),
+                                          `subject-mcq::${activeLesson.id}::${mcqAttemptNonceByLesson[activeLesson.id] ?? 0}`
+                                        );
 
                                         return (
                                           <div
@@ -6640,7 +6657,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                                   ) : (
                                                     <>
                                                       <XCircle className="w-4 h-4" />
-                                                      <span>Đáp án đúng: {optionLetters[mcq.correctIndex]}</span>
+                                                      <span>Đáp án đúng: {optionLetters[shuffled.correctShuffledIndex]}</span>
                                                     </>
                                                   )}
                                                 </span>
@@ -6670,9 +6687,10 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                               aria-label={`Các đáp án cho câu ${qIdx + 1}`}
                                               className="grid grid-cols-1 gap-2"
                                             >
-                                              {mcq.options.map((opt, optIdx) => {
-                                                const isSelected = selectedIdx === optIdx;
-                                                const isRightOption = optIdx === mcq.correctIndex;
+                                              {shuffled.orderedOptions.map((optItem, displayIdx) => {
+                                                const origIdx = getOriginalOptionIndex(optItem.id);
+                                                const isSelected = selectedIdx === origIdx;
+                                                const isRightOption = origIdx === mcq.correctIndex;
 
                                                 let optionCls =
                                                   'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#292524] dark:text-[#E5E0D8] hover:border-[#A8A29E] dark:hover:border-[#57534E]';
@@ -6703,7 +6721,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
 
                                                 return (
                                                   <button
-                                                    key={optIdx}
+                                                    key={optItem.id}
                                                     type="button"
                                                     role="radio"
                                                     aria-checked={isSelected}
@@ -6712,7 +6730,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                                       handleSelectMcqOption(
                                                         activeLesson.id,
                                                         ex.id,
-                                                        optIdx
+                                                        origIdx
                                                       )
                                                     }
                                                     className={`min-h-[44px] w-full px-3.5 py-2.5 rounded-xl border text-left transition-colors flex items-start gap-3 ${optionCls} ${
@@ -6722,10 +6740,10 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                                     <span
                                                       className={`w-6 h-6 rounded-lg border font-sans text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5 ${letterCls}`}
                                                     >
-                                                      {optionLetters[optIdx]}
+                                                      {optionLetters[displayIdx]}
                                                     </span>
                                                     <span className="flex-1 text-xs sm:text-[13.5px] leading-relaxed">
-                                                      {opt}
+                                                      {optItem.text}
                                                     </span>
                                                     {isGraded && isRightOption && (
                                                       <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-1" />
@@ -6787,13 +6805,18 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                                 </div>
 
                                                 <ul className="space-y-2">
-                                                  {mcq.optionExplanations.map((exp, expIdx) => {
-                                                    const isRightExp = expIdx === mcq.correctIndex;
+                                                  {shuffled.orderedOptions.map((optItem, displayIdx) => {
+                                                    const origIdx = getOriginalOptionIndex(optItem.id);
+                                                    const exp =
+                                                      optItem.explanation ??
+                                                      mcq.optionExplanations[origIdx] ??
+                                                      '';
+                                                    const isRightExp = origIdx === mcq.correctIndex;
                                                     const wasPickedWrong =
-                                                      selectedIdx === expIdx && !isRightExp;
+                                                      selectedIdx === origIdx && !isRightExp;
                                                     return (
                                                       <li
-                                                        key={expIdx}
+                                                        key={optItem.id}
                                                         className={`flex items-start gap-2.5 p-2.5 rounded-lg text-xs leading-relaxed ${
                                                           isRightExp
                                                             ? 'bg-emerald-50/75 dark:bg-emerald-950/30 text-emerald-950 dark:text-emerald-100'
@@ -6811,7 +6834,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                                                 : 'text-stone-500 dark:text-stone-400'
                                                           }`}
                                                         >
-                                                          {optionLetters[expIdx]}.
+                                                          {optionLetters[displayIdx]}.
                                                         </span>
                                                         <span className="flex-1">{exp}</span>
                                                       </li>

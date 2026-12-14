@@ -115,16 +115,16 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           'Since joining the marketing division in 2022, Ms. Linh ______ three award-winning digital campaigns.',
         hint: 'Chú ý giới từ "Since + mốc thời gian trong quá khứ" ở đầu câu.',
         solutionMarkdown:
-          'Có dấu hiệu `Since + mốc quá khứ (2022)` chỉ hành động kéo dài từ quá khứ đến hiện tại nên chọn thì Hiện tại hoàn thành `(C) has led`.',
+          'Có dấu hiệu `Since + mốc quá khứ (2022)` chỉ hành động kéo dài từ quá khứ đến hiện tại nên chọn thì Hiện tại hoàn thành `has led`.',
         mcqExercise: {
           partLabel: 'Part 5 · Chia thì động từ',
           options: ['leads', 'led', 'has led', 'will lead'],
           correctIndex: 2,
           optionExplanations: [
-            '(A) leads — Sai: Hiện tại đơn chỉ thói quen/sự thật chung, không đi với "Since + mốc quá khứ".',
-            '(B) led — Sai: Quá khứ đơn chỉ hành động đã chấm dứt hoàn toàn trong quá khứ, không dùng với "Since".',
-            '(C) has led — ĐÚNG: "Since + 2022" là dấu hiệu kinh điển của Hiện tại hoàn thành (has/have + V3).',
-            '(D) will lead — Sai: Tương lai đơn không phù hợp với mốc bắt đầu từ năm 2022.',
+            'leads — Sai: Hiện tại đơn chỉ thói quen/sự thật chung, không đi với "Since + mốc quá khứ".',
+            'led — Sai: Quá khứ đơn chỉ hành động đã chấm dứt hoàn toàn trong quá khứ, không dùng với "Since".',
+            'has led — ĐÚNG: "Since + 2022" là dấu hiệu kinh điển của Hiện tại hoàn thành (has/have + V3).',
+            'will lead — Sai: Tương lai đơn không phù hợp với mốc bắt đầu từ năm 2022.',
           ],
           takeaway: 'Cứ thấy "Since + mốc thời gian" hoặc "Over the past + khoảng thời gian" -> ưu tiên Hiện tại hoàn thành.',
         },
@@ -137,16 +137,16 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           'The number of remote employees using the company portal ______ increased sharply this quarter.',
         hint: 'Phân biệt "The number of" (số lượng của...) với "A number of" (nhiều...).',
         solutionMarkdown:
-          'Cấu trúc `The number of + N số nhiều` luôn chia động từ SỐ ÍT, kết hợp với `increased` (V3) -> `(B) has`.',
+          'Cấu trúc `The number of + N số nhiều` luôn chia động từ SỐ ÍT, kết hợp với `increased` (V3) -> `has`.',
         mcqExercise: {
           partLabel: 'Part 5 · Hòa hợp S–V',
           options: ['have', 'has', 'are', 'were'],
           correctIndex: 1,
           optionExplanations: [
-            '(A) have — Sai (bẫy số nhiều): Nhiều bạn nhìn "employees" (số nhiều) nên chọn have, nhưng chủ ngữ thật là "The number" (số ít).',
-            '(B) has — ĐÚNG: "The number of + N(s)" luôn chia động từ số ít; "has increased" là Hiện tại hoàn thành chủ động.',
-            '(C) are — Sai: Vừa sai số nhiều, vừa tạo câu bị động vô nghĩa ("số lượng bị tăng").',
-            '(D) were — Sai: Tương tự, sai cả số nhiều lẫn thể bị động.',
+            'have — Sai (bẫy số nhiều): Nhiều bạn nhìn "employees" (số nhiều) nên chọn have, nhưng chủ ngữ thật là "The number" (số ít).',
+            'has — ĐÚNG: "The number of + N(s)" luôn chia động từ số ít; "has increased" là Hiện tại hoàn thành chủ động.',
+            'are — Sai: Vừa sai số nhiều, vừa tạo câu bị động vô nghĩa ("số lượng bị tăng").',
+            'were — Sai: Tương tự, sai cả số nhiều lẫn thể bị động.',
           ],
           takeaway: 'The number of + N(s) -> V số ít | A number of + N(s) -> V số nhiều.',
         },
@@ -159,16 +159,16 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           'As soon as the updated budget report ______ ready, Mr. Park will email a copy to all branch managers.',
         hint: 'Mệnh đề sau "As soon as" (ngay khi) tuyệt đối không chia thì tương lai dù nghĩa ở tương lai.',
         solutionMarkdown:
-          'Trong mệnh đề thời gian `As soon as ...`, ta dùng Hiện tại đơn thay cho Tương lai đơn. Chủ ngữ `the updated budget report` số ít -> `(A) is`.',
+          'Trong mệnh đề thời gian `As soon as...`, ta dùng Hiện tại đơn thay cho Tương lai đơn. Chủ ngữ `the updated budget report` số ít -> `is`.',
         mcqExercise: {
           partLabel: 'Part 5 · Mệnh đề thời gian',
           options: ['is', 'will be', 'was', 'has been being'],
           correctIndex: 0,
           optionExplanations: [
-            '(A) is — ĐÚNG: Mệnh đề thời gian "As soon as" dùng Hiện tại đơn để diễn tả ý tương lai khi mệnh đề chính dùng "will email".',
-            '(B) will be — Sai (bẫy dịch word-by-word): Không bao giờ dùng "will" sau when, once, before, after, as soon as.',
-            '(C) was — Sai: Lệch thì quá khứ với mệnh đề chính "will email" ở tương lai.',
-            '(D) has been being — Sai: Không tồn tại cách chia thừa thãi này trong tiếng Anh chuẩn.',
+            'is — ĐÚNG: Mệnh đề thời gian "As soon as" dùng Hiện tại đơn để diễn tả ý tương lai khi mệnh đề chính dùng "will email".',
+            'will be — Sai (bẫy dịch word-by-word): Không bao giờ dùng "will" sau when, once, before, after, as soon as.',
+            'was — Sai: Lệch thì quá khứ với mệnh đề chính "will email" ở tương lai.',
+            'has been being — Sai: Không tồn tại cách chia thừa thãi này trong tiếng Anh chuẩn.',
           ],
           takeaway: 'Mệnh đề thời gian (when, once, as soon as, before, until) + Hiện tại đơn, mệnh đề chính + will V0.',
         },
@@ -181,16 +181,16 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           'By the time the keynote speaker arrived at the auditorium, most attendees ______ their seats.',
         hint: 'Hành động "đã ổn định chỗ ngồi" xảy ra TRƯỚC thời điểm diễn giả tới trong quá khứ (`arrived`).',
         solutionMarkdown:
-          'Cấu trúc chuẩn: `By the time + S + V2 (arrived), S + had + V3/ed (had taken)` -> `(D) had already taken`.',
+          'Cấu trúc chuẩn: `By the time + S + V2 (arrived), S + had + V3/ed (had taken)` -> `had already taken`.',
         mcqExercise: {
           partLabel: 'Part 5 · Quá khứ hoàn thành',
           options: ['take', 'will have taken', 'are taking', 'had already taken'],
           correctIndex: 3,
           optionExplanations: [
-            '(A) take — Sai: Hiện tại đơn lệch thì với "arrived" (quá khứ).',
-            '(B) will have taken — Sai: Tương lai hoàn thành chỉ dùng khi "By the time + Hiện tại đơn".',
-            '(C) are taking — Sai: Hiện tại tiếp diễn không khớp bối cảnh quá khứ.',
-            '(D) had already taken — ĐÚNG: "By the time + V2" đi cặp chuẩn với Quá khứ hoàn thành (had + V3).',
+            'take — Sai: Hiện tại đơn lệch thì với "arrived" (quá khứ).',
+            'will have taken — Sai: Tương lai hoàn thành chỉ dùng khi "By the time + Hiện tại đơn".',
+            'are taking — Sai: Hiện tại tiếp diễn không khớp bối cảnh quá khứ.',
+            'had already taken — ĐÚNG: "By the time + V2" đi cặp chuẩn với Quá khứ hoàn thành (had + V3).',
           ],
           takeaway: 'By the time + V2 -> had + V3 | By the time + V(HTĐ) -> will have + V3.',
         },
@@ -310,16 +310,16 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           'The logistics team proposed a ______ cost-effective route for delivering fragile medical supplies.',
         hint: 'Nhìn trước chỗ trống có mạo từ "a", sau chỗ trống có tính từ ghép "cost-effective".',
         solutionMarkdown:
-          'Cấu trúc `a + Adv + Adj (cost-effective) + N (route)` -> cần trạng từ `(C) remarkably`.',
+          'Cấu trúc `a + Adv + Adj (cost-effective) + N (route)` -> cần trạng từ `remarkably`.',
         mcqExercise: {
           partLabel: 'Part 5 · Từ loại (5 giây)',
           options: ['remark', 'remarkable', 'remarkably', 'remarked'],
           correctIndex: 2,
           optionExplanations: [
-            '(A) remark — Sai: Danh từ / Động từ, không bổ nghĩa được cho tính từ "cost-effective".',
-            '(B) remarkable — Sai: Tính từ không đứng để bổ nghĩa mức độ cho tính từ khác.',
-            '(C) remarkably — ĐÚNG: Trạng từ bổ nghĩa trực tiếp cho tính từ "cost-effective" (tiết kiệm chi phí một cách đáng kể).',
-            '(D) remarked — Sai: Động từ quá khứ / phân từ không phù hợp cấu trúc.',
+            'remark — Sai: Danh từ / Động từ, không bổ nghĩa được cho tính từ "cost-effective".',
+            'remarkable — Sai: Tính từ không đứng để bổ nghĩa mức độ cho tính từ khác.',
+            'remarkably — ĐÚNG: Trạng từ bổ nghĩa trực tiếp cho tính từ "cost-effective" (tiết kiệm chi phí một cách đáng kể).',
+            'remarked — Sai: Động từ quá khứ / phân từ không phù hợp cấu trúc.',
           ],
           takeaway: 'Cấu trúc mạo từ + ____ + Tính từ + Danh từ => 99% điền Trạng từ (-ly).',
         },
@@ -332,16 +332,16 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           'Final ______ from the regional director is required before any overtime hours can be paid.',
         hint: 'Sau tính từ "Final" và trước giới từ "from" cần một Danh từ làm chủ ngữ chính.',
         solutionMarkdown:
-          'Cần danh từ làm chủ ngữ đứng sau tính từ `Final`: `approval` (sự phê duyệt — danh từ đuôi `-al`) -> `(B) approval`.',
+          'Cần danh từ làm chủ ngữ đứng sau tính từ `Final`: `approval` (sự phê duyệt — danh từ đuôi `-al`) -> `approval`.',
         mcqExercise: {
           partLabel: 'Part 5 · Ngoại lệ hậu tố',
           options: ['approve', 'approval', 'approved', 'approvingly'],
           correctIndex: 1,
           optionExplanations: [
-            '(A) approve — Sai: Động từ nguyên mẫu không làm chủ ngữ sau tính từ "Final".',
-            '(B) approval — ĐÚNG: Danh từ (đuôi -al ngoại lệ) có nghĩa "sự phê duyệt cuối cùng".',
-            '(C) approved — Sai: Tính từ/V-ed, câu sẽ thiếu danh từ chính làm chủ ngữ.',
-            '(D) approvingly — Sai: Trạng từ không thể làm chủ ngữ.',
+            'approve — Sai: Động từ nguyên mẫu không làm chủ ngữ sau tính từ "Final".',
+            'approval — ĐÚNG: Danh từ (đuôi -al ngoại lệ) có nghĩa "sự phê duyệt cuối cùng".',
+            'approved — Sai: Tính từ/V-ed, câu sẽ thiếu danh từ chính làm chủ ngữ.',
+            'approvingly — Sai: Trạng từ không thể làm chủ ngữ.',
           ],
           takeaway: 'Ghi nhớ nhóm danh từ đuôi -al hay thi nhất: approval, proposal, renewal, arrival, removal.',
         },
@@ -354,16 +354,16 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           'Most participants found the hands-on workshop ______ for improving their presentation skills.',
         hint: 'Gặp động từ `find + O (the hands-on workshop) + ____`, hãy nhớ công thức bổ ngữ tân ngữ.',
         solutionMarkdown:
-          'Cấu trúc `find + O + Adj` (nhận thấy cái gì như thế nào) -> chọn tính từ `(A) beneficial`.',
+          'Cấu trúc `find + O + Adj` (nhận thấy cái gì như thế nào) -> chọn tính từ `beneficial`.',
         mcqExercise: {
           partLabel: 'Part 5 · Bổ ngữ tân ngữ',
           options: ['beneficial', 'beneficially', 'benefit', 'beneficiary'],
           correctIndex: 0,
           optionExplanations: [
-            '(A) beneficial — ĐÚNG: Sau "find + O" cần Tính từ ("nhận thấy buổi workshop rất hữu ích").',
-            '(B) beneficially — Sai (bẫy): Thí sinh dễ chọn trạng từ vì thấy động từ "found".',
-            '(C) benefit — Sai: Danh từ / Động từ không khớp cấu trúc "find + O + Adj".',
-            '(D) beneficiary — Sai: Danh từ chỉ người thụ hưởng.',
+            'beneficial — ĐÚNG: Sau "find + O" cần Tính từ ("nhận thấy buổi workshop rất hữu ích").',
+            'beneficially — Sai (bẫy): Thí sinh dễ chọn trạng từ vì thấy động từ "found".',
+            'benefit — Sai: Danh từ / Động từ không khớp cấu trúc "find + O + Adj".',
+            'beneficiary — Sai: Danh từ chỉ người thụ hưởng.',
           ],
           takeaway: 'Bộ 4 vàng: make / keep / find / consider + O + Adj.',
         },
@@ -376,16 +376,16 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           'A customer service ______ will contact you within 24 hours to confirm your warranty claim.',
         hint: 'Chủ ngữ của hành động "will contact you" phải là người hay sự vật?',
         solutionMarkdown:
-          'Cần danh từ chỉ người đứng sau cụm danh từ `customer service`: `representative` (nhân viên đại diện) -> `(D) representative`.',
+          'Cần danh từ chỉ người đứng sau cụm danh từ `customer service`: `representative` (nhân viên đại diện) -> `representative`.',
         mcqExercise: {
           partLabel: 'Part 5 · Danh từ người vs vật',
           options: ['represent', 'representation', 'represented', 'representative'],
           correctIndex: 3,
           optionExplanations: [
-            '(A) represent — Sai: Động từ nguyên mẫu.',
-            '(B) representation — Sai: Danh từ chỉ sự đại diện (trừu tượng), không thể "gọi điện liên hệ bạn".',
-            '(C) represented — Sai: Động từ quá khứ / phân từ.',
-            '(D) representative — ĐÚNG: Danh từ chỉ người (đuôi -ive ngoại lệ), "customer service representative" = nhân viên CSKH.',
+            'represent — Sai: Động từ nguyên mẫu.',
+            'representation — Sai: Danh từ chỉ sự đại diện (trừu tượng), không thể "gọi điện liên hệ bạn".',
+            'represented — Sai: Động từ quá khứ / phân từ.',
+            'representative — ĐÚNG: Danh từ chỉ người (đuôi -ive ngoại lệ), "customer service representative" = nhân viên CSKH.',
           ],
           takeaway: 'Gặp 2 đáp án đều là Danh từ -> kiểm tra ngay xem động từ phía sau cần NGƯỜI hay VẬT.',
         },
@@ -499,7 +499,7 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           'Quan sát mô tả bức ảnh: "Một quầy cà phê gọn gàng không có nhân viên hay khách hàng; các chiếc cốc sứ được xếp ngay ngắn trên kệ gỗ." Câu mô tả nào đúng chuẩn TOEIC Part 1?',
         hint: 'Ảnh không có người -> loại ngay câu có `being + V3` hoặc chủ ngữ chỉ người.',
         solutionMarkdown:
-          'Tranh không có người nên loại các câu dùng `being` hoặc nhắc tới `barista/customers`. Đáp án `(B) Ceramic mugs have been neatly arranged on wooden shelves.` mô tả đúng trạng thái tĩnh.',
+          'Tranh không có người nên loại các câu dùng `being` hoặc nhắc tới `barista/customers`. Đáp án `Ceramic mugs have been neatly arranged on wooden shelves.` mô tả đúng trạng thái tĩnh.',
         mcqExercise: {
           partLabel: 'Part 1 · Chiến thuật tranh vật',
           options: [
@@ -510,10 +510,10 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           ],
           correctIndex: 1,
           optionExplanations: [
-            '(A) Sai: Chứa "are being washed" (đang được rửa) -> bắt buộc phải thấy người thực hiện trong ảnh.',
-            '(B) ĐÚNG: "have been neatly arranged" mô tả kết quả/trạng thái hoàn chỉnh, chuẩn tuyệt đối cho tranh không người.',
-            '(C) Sai: Có người ("A barista") trong khi ảnh trống.',
-            '(D) Sai: Có người ("Customers") trong khi ảnh không có khách.',
+            'Sai: Chứa "are being washed" (đang được rửa) -> bắt buộc phải thấy người thực hiện trong ảnh.',
+            'ĐÚNG: "have been neatly arranged" mô tả kết quả/trạng thái hoàn chỉnh, chuẩn tuyệt đối cho tranh không người.',
+            'Sai: Có người ("A barista") trong khi ảnh trống.',
+            'Sai: Có người ("Customers") trong khi ảnh không có khách.',
           ],
           takeaway: 'Tranh không người: gạch tức thì "is/are being + V3", chọn "is/are + V3" hoặc "have/has been + V3".',
         },
@@ -526,7 +526,7 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           'Nghe câu hỏi: "Who is going to pick up the visiting clients from the airport tomorrow?" — Chọn câu trả lời chuẩn TOEIC nhất:',
         hint: 'Câu hỏi bắt đầu bằng "Who", cảnh giác bẫy lặp từ "pick", "airport" hoặc trả lời Yes/No.',
         solutionMarkdown:
-          'Câu hỏi `Who` nhưng đáp án không nhất thiết là tên người trực tiếp mà có thể là phòng ban / câu trả lời gián tiếp `(C) The reception desk is arranging a shuttle for them.`',
+          'Câu hỏi `Who` nhưng đáp án không nhất thiết là tên người trực tiếp mà có thể là phòng ban / câu trả lời gián tiếp `The reception desk is arranging a shuttle for them.`',
         mcqExercise: {
           partLabel: 'Part 2 · Câu hỏi Who',
           options: [
@@ -537,10 +537,10 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           ],
           correctIndex: 2,
           optionExplanations: [
-            '(A) Sai: Bắt đầu bằng "Yes" cho câu hỏi Wh- (Who).',
-            '(B) Sai: Bẫy lặp từ "pick up" (đón) -> "picked" (chọn).',
-            '(C) ĐÚNG: Chỉ ra bộ phận phụ trách ("The reception desk") giải quyết việc đón khách.',
-            '(D) Sai: Trả lời cho câu hỏi "Where", không phải "Who".',
+            'Sai: Bắt đầu bằng "Yes" cho câu hỏi Wh- (Who).',
+            'Sai: Bẫy lặp từ "pick up" (đón) -> "picked" (chọn).',
+            'ĐÚNG: Chỉ ra bộ phận phụ trách ("The reception desk") giải quyết việc đón khách.',
+            'Sai: Trả lời cho câu hỏi "Where", không phải "Who".',
           ],
           takeaway: 'Câu hỏi "Who" có thể trả lời bằng Tên người, Chức danh, Phòng ban, hoặc "I don\'t know yet".',
         },
@@ -553,7 +553,7 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           'Nghe câu hỏi: "Should we print the training manual in color or in black and white?" — Đáp án nào đúng chuẩn phòng thi?',
         hint: 'Gạch ngay đáp án có Yes/No hoặc bẫy đồng âm; tìm câu chọn phương án hoặc đề xuất hợp lý.',
         solutionMarkdown:
-          'Câu hỏi `A or B` -> `(D) Black and white will save on printing costs.` chọn trực tiếp một phương án kèm lý do tự nhiên.',
+          'Câu hỏi `A or B` -> `Black and white will save on printing costs.` chọn trực tiếp một phương án kèm lý do tự nhiên.',
         mcqExercise: {
           partLabel: 'Part 2 · Câu hỏi lựa chọn',
           options: [
@@ -564,10 +564,10 @@ Mọi câu tiếng Anh chuẩn đề thi đều xoay quanh **Chủ ngữ (S)** v
           ],
           correctIndex: 3,
           optionExplanations: [
-            '(A) Sai: Bắt đầu bằng "Yes" + bẫy lặp từ "manual".',
-            '(B) Sai: Bẫy đồng âm "training" (đào tạo) -> "train" (tàu hỏa).',
-            '(C) Sai: Bắt đầu bằng "No" + bẫy từ gốc "training" -> "trainer".',
-            '(D) ĐÚNG: Chọn phương án thứ hai ("Black and white") và giải thích ngắn gọn.',
+            'Sai: Bắt đầu bằng "Yes" + bẫy lặp từ "manual".',
+            'Sai: Bẫy đồng âm "training" (đào tạo) -> "train" (tàu hỏa).',
+            'Sai: Bắt đầu bằng "No" + bẫy từ gốc "training" -> "trainer".',
+            'ĐÚNG: Chọn phương án thứ hai ("Black and white") và giải thích ngắn gọn.',
           ],
           takeaway: 'Gặp câu hỏi "A or B" -> gạch ngay mọi câu trả lời mở đầu bằng Yes/No.',
         },
@@ -686,16 +686,16 @@ Khi câu **ĐÃ CÓ ĐỘNG TỪ CHÍNH**, động từ nằm trong chỗ trốn
           'The safety guidelines ______ in the employee handbook must be followed by all warehouse staff.',
         hint: 'Câu đã có động từ chính là "must be followed". Phía sau chỗ trống là giới từ "in".',
         solutionMarkdown:
-          'Câu đã có động từ chính `must be followed`, nên chỗ trống là rút gọn mệnh đề quan hệ mang nghĩa bị động (các hướng dẫn ĐƯỢC nêu ra) -> `(C) outlined`.',
+          'Câu đã có động từ chính `must be followed`, nên chỗ trống là rút gọn mệnh đề quan hệ mang nghĩa bị động (các hướng dẫn ĐƯỢC nêu ra) -> `outlined`.',
         mcqExercise: {
           partLabel: 'Part 5 · Rút gọn mệnh đề',
           options: ['outline', 'outlining', 'outlined', 'are outlined'],
           correctIndex: 2,
           optionExplanations: [
-            '(A) outline — Sai: Động từ chia thì, khiến câu có 2 động từ chính không nối bằng liên từ.',
-            '(B) outlining — Sai: Rút gọn chủ động, vô nghĩa vì "hướng dẫn" không tự phác thảo.',
-            '(C) outlined — ĐÚNG: Rút gọn bị động (= which are outlined in the handbook).',
-            '(D) are outlined — Sai: Thừa động từ chia thì vì câu đã có "must be followed".',
+            'outline — Sai: Động từ chia thì, khiến câu có 2 động từ chính không nối bằng liên từ.',
+            'outlining — Sai: Rút gọn chủ động, vô nghĩa vì "hướng dẫn" không tự phác thảo.',
+            'outlined — ĐÚNG: Rút gọn bị động (= which are outlined in the handbook).',
+            'are outlined — Sai: Thừa động từ chia thì vì câu đã có "must be followed".',
           ],
           takeaway: 'Câu đã có V chính -> gạch hết đáp án chia thì, xét V-ing (chủ động) vs V3/ed (bị động).',
         },
@@ -708,16 +708,16 @@ Khi câu **ĐÃ CÓ ĐỘNG TỪ CHÍNH**, động từ nằm trong chỗ trốn
           'The renovated downtown library, ______ attracts over 5,000 visitors weekly, will host a free tech fair this Saturday.',
         hint: 'Có dấu phẩy ngay trước chỗ trống — đại từ nào bị CẤM tuyệt đối?',
         solutionMarkdown:
-          'Mệnh đề quan hệ không xác định (có dấu phẩy) thay cho danh từ chỉ vật `library` -> CẤM `that`, chọn `(B) which`.',
+          'Mệnh đề quan hệ không xác định (có dấu phẩy) thay cho danh từ chỉ vật `library` -> CẤM `that`, chọn `which`.',
         mcqExercise: {
           partLabel: 'Part 5 · Đại từ quan hệ',
           options: ['that', 'which', 'where', 'what'],
           correctIndex: 1,
           optionExplanations: [
-            '(A) that — Sai: Tuyệt đối không dùng "that" sau dấu phẩy.',
-            '(B) which — ĐÚNG: Thay thế cho danh từ chỉ vật "library" làm chủ ngữ của động từ "attracts".',
-            '(C) where — Sai (bẫy địa điểm): Phía sau là động từ "attracts" (thiếu chủ ngữ), không dùng được "where".',
-            '(D) what — Sai: "what" không dùng làm đại từ quan hệ đứng sau danh từ.',
+            'that — Sai: Tuyệt đối không dùng "that" sau dấu phẩy.',
+            'which — ĐÚNG: Thay thế cho danh từ chỉ vật "library" làm chủ ngữ của động từ "attracts".',
+            'where — Sai (bẫy địa điểm): Phía sau là động từ "attracts" (thiếu chủ ngữ), không dùng được "where".',
+            'what — Sai: "what" không dùng làm đại từ quan hệ đứng sau danh từ.',
           ],
           takeaway: 'Sau dấu phẩy: chỉ dùng who / whom / whose / which / where / when — CẤM "that"!',
         },
@@ -730,16 +730,16 @@ Khi câu **ĐÃ CÓ ĐỘNG TỪ CHÍNH**, động từ nằm trong chỗ trốn
           'Customers ______ orders exceed $150 automatically qualify for complimentary express shipping.',
         hint: 'Ngay sau chỗ trống là danh từ "orders" (không có mạo từ) mang nghĩa "đơn hàng của khách hàng".',
         solutionMarkdown:
-          'Danh từ `orders` thuộc sở hữu của `Customers` -> dùng đại từ quan hệ sở hữu `(D) whose`.',
+          'Danh từ `orders` thuộc sở hữu của `Customers` -> dùng đại từ quan hệ sở hữu `whose`.',
         mcqExercise: {
           partLabel: 'Part 5 · Sở hữu whose',
           options: ['who', 'whom', 'which', 'whose'],
           correctIndex: 3,
           optionExplanations: [
-            '(A) who — Sai: Sau "who" phải là động từ, không ghép trực tiếp "who orders exceed".',
-            '(B) whom — Sai: Không diễn đạt quan hệ sở hữu giữa "Customers" và "orders".',
-            '(C) which — Sai: Không dùng cho người ("Customers").',
-            '(D) whose — ĐÚNG: "Customers whose orders exceed $150" = Khách hàng có đơn hàng vượt $150.',
+            'who — Sai: Sau "who" phải là động từ, không ghép trực tiếp "who orders exceed".',
+            'whom — Sai: Không diễn đạt quan hệ sở hữu giữa "Customers" và "orders".',
+            'which — Sai: Không dùng cho người ("Customers").',
+            'whose — ĐÚNG: "Customers whose orders exceed $150" = Khách hàng có đơn hàng vượt $150.',
           ],
           takeaway: 'N1 + whose + N2 (không mạo từ) + V = N1 có N2...',
         },
@@ -752,16 +752,16 @@ Khi câu **ĐÃ CÓ ĐỘNG TỪ CHÍNH**, động từ nằm trong chỗ trốn
           'Due to unexpected supply shortages, a slight delay in shipping ______ earlier this week.',
         hint: 'Động từ "occur" (xảy ra) là nội động từ — có bao giờ chia bị động không?',
         solutionMarkdown:
-          '`occur` là nội động từ không bao giờ chia bị động (`was occurred` luôn sai). Có dấu hiệu `earlier this week` (quá khứ) -> `(A) occurred`.',
+          '`occur` là nội động từ không bao giờ chia bị động (`was occurred` luôn sai). Có dấu hiệu `earlier this week` (quá khứ) -> `occurred`.',
         mcqExercise: {
           partLabel: 'Part 5 · Bẫy nội động từ',
           options: ['occurred', 'was occurred', 'is occurring', 'has been occurred'],
           correctIndex: 0,
           optionExplanations: [
-            '(A) occurred — ĐÚNG: Nội động từ chia Quá khứ đơn chủ động phù hợp với "earlier this week".',
-            '(B) was occurred — Sai (bẫy): "occur" là nội động từ, không bao giờ có dạng bị động.',
-            '(C) is occurring — Sai: Lệch thì với "earlier this week".',
-            '(D) has been occurred — Sai: Lỗi chia bị động với nội động từ.',
+            'occurred — ĐÚNG: Nội động từ chia Quá khứ đơn chủ động phù hợp với "earlier this week".',
+            'was occurred — Sai (bẫy): "occur" là nội động từ, không bao giờ có dạng bị động.',
+            'is occurring — Sai: Lệch thì với "earlier this week".',
+            'has been occurred — Sai: Lỗi chia bị động với nội động từ.',
           ],
           takeaway: 'Không bao giờ chia bị động cho: occur, happen, take place, arrive, rise, expire, remain.',
         },
@@ -876,16 +876,16 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           '______ a technical glitch in the billing server, several invoices were sent out one day late.',
         hint: 'Phía sau chỗ trống là cụm danh từ "a technical glitch..." (không có động từ).',
         solutionMarkdown:
-          'Sau chỗ trống là cụm danh từ -> cần giới từ chỉ nguyên nhân `(B) Due to`.',
+          'Sau chỗ trống là cụm danh từ -> cần giới từ chỉ nguyên nhân `Due to`.',
         mcqExercise: {
           partLabel: 'Part 5 · Liên từ vs Giới từ',
           options: ['Because', 'Due to', 'Since', 'Therefore'],
           correctIndex: 1,
           optionExplanations: [
-            '(A) Because — Sai: Là liên từ, đòi hỏi mệnh đề đầy đủ S + V phía sau.',
-            '(B) Due to — ĐÚNG: Giới từ (= Because of) đứng trước cụm danh từ "a technical glitch".',
-            '(C) Since — Sai: Liên từ chỉ nguyên nhân cũng cần S + V.',
-            '(D) Therefore — Sai: Trạng từ nối chỉ kết quả, thường đứng đầu câu sau dấu chấm/chấm phẩy và có dấu phẩy theo sau.',
+            'Because — Sai: Là liên từ, đòi hỏi mệnh đề đầy đủ S + V phía sau.',
+            'Due to — ĐÚNG: Giới từ (= Because of) đứng trước cụm danh từ "a technical glitch".',
+            'Since — Sai: Liên từ chỉ nguyên nhân cũng cần S + V.',
+            'Therefore — Sai: Trạng từ nối chỉ kết quả, thường đứng đầu câu sau dấu chấm/chấm phẩy và có dấu phẩy theo sau.',
           ],
           takeaway: 'Cụm danh từ (không có V) -> chọn Giới từ: Due to / Because of / Despite / During.',
         },
@@ -898,16 +898,16 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           'All mobile phones should be switched to silent mode ______ the annual shareholders meeting.',
         hint: 'Phía sau là cụm danh từ chỉ sự kiện "the annual shareholders meeting".',
         solutionMarkdown:
-          'Trước cụm danh từ chỉ sự kiện/khoảng thời gian có tên gọi cụ thể dùng giới từ `(C) during`.',
+          'Trước cụm danh từ chỉ sự kiện/khoảng thời gian có tên gọi cụ thể dùng giới từ `during`.',
         mcqExercise: {
           partLabel: 'Part 5 · Giới từ thời gian',
           options: ['while', 'when', 'during', 'meanwhile'],
           correctIndex: 2,
           optionExplanations: [
-            '(A) while — Sai: Liên từ cần mệnh đề S + V hoặc V-ing (không đi trực tiếp với cụm danh từ).',
-            '(B) when — Sai: Liên từ cần S + V.',
-            '(C) during — ĐÚNG: Giới từ đứng trước cụm danh từ sự kiện ("during the meeting").',
-            '(D) meanwhile — Sai: Trạng từ nối đứng độc lập với dấu phẩy ("Meanwhile, ...").',
+            'while — Sai: Liên từ cần mệnh đề S + V hoặc V-ing (không đi trực tiếp với cụm danh từ).',
+            'when — Sai: Liên từ cần S + V.',
+            'during — ĐÚNG: Giới từ đứng trước cụm danh từ sự kiện ("during the meeting").',
+            'meanwhile — Sai: Trạng từ nối đứng độc lập với dấu phẩy ("Meanwhile, ...").',
           ],
           takeaway: 'While + S+V / V-ing | During + Danh từ sự kiện | Meanwhile, S + V.',
         },
@@ -919,7 +919,7 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
         prompt: 'Chọn đáp án phù hợp nhất để điền vào chỗ trống [1] trong thông báo dưới đây:',
         hint: 'Đọc câu trước ("will be closed for repaving") để xác định quan hệ logic với việc đổi bãi đỗ xe.',
         solutionMarkdown:
-          'Câu trước nêu nguyên nhân (bãi đỗ xe phía Bắc đóng cửa để trải nhựa), câu sau nêu kết quả/hướng dẫn (nhân viên được yêu cầu đỗ ở khu phía Nam) -> `(A) Therefore`.',
+          'Câu trước nêu nguyên nhân (bãi đỗ xe phía Bắc đóng cửa để trải nhựa), câu sau nêu kết quả/hướng dẫn (nhân viên được yêu cầu đỗ ở khu phía Nam) -> `Therefore`.',
         mcqExercise: {
           partLabel: 'Part 6 · Điền trạng từ nối',
           passage:
@@ -927,10 +927,10 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           options: ['Therefore', 'However', 'Otherwise', 'Nevertheless'],
           correctIndex: 0,
           optionExplanations: [
-            '(A) Therefore — ĐÚNG: Chỉ hệ quả trực tiếp ("Vì vậy, nhân viên được yêu cầu dùng bãi Nam").',
-            '(B) However — Sai: Chỉ sự tương phản, không khớp mạch nhân–quả.',
-            '(C) Otherwise — Sai: Mang nghĩa "nếu không thì", không có câu điều kiện/yêu cầu trước đó.',
-            '(D) Nevertheless — Sai: Mang nghĩa "tuy nhiên", cùng nhóm tương phản với However.',
+            'Therefore — ĐÚNG: Chỉ hệ quả trực tiếp ("Vì vậy, nhân viên được yêu cầu dùng bãi Nam").',
+            'However — Sai: Chỉ sự tương phản, không khớp mạch nhân–quả.',
+            'Otherwise — Sai: Mang nghĩa "nếu không thì", không có câu điều kiện/yêu cầu trước đó.',
+            'Nevertheless — Sai: Mang nghĩa "tuy nhiên", cùng nhóm tương phản với However.',
           ],
           takeaway: 'Part 6 có dấu phẩy ngay sau chỗ trống đầu câu -> chọn Trạng từ liên kết và đối chiếu mạch nghĩa 2 câu liền kề.',
         },
@@ -942,7 +942,7 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
         prompt: 'Chọn câu phù hợp nhất điền vào vị trí [2] để hoàn chỉnh email gửi khách hàng:',
         hint: 'Chú ý cụm "this voucher" ở câu đứng ngay SAU chỗ trống [2]!',
         solutionMarkdown:
-          'Câu sau nhắc trực tiếp `this voucher` (phiếu giảm giá này) -> câu ở vị trí [2] bắt buộc phải giới thiệu về phiếu giảm giá đó -> `(C) To thank you for your patience, we have enclosed a $20 discount voucher.`',
+          'Câu sau nhắc trực tiếp `this voucher` (phiếu giảm giá này) -> câu ở vị trí [2] bắt buộc phải giới thiệu về phiếu giảm giá đó -> `To thank you for your patience, we have enclosed a $20 discount voucher.`',
         mcqExercise: {
           partLabel: 'Part 6 · Sentence Insertion',
           passage:
@@ -955,10 +955,10 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           ],
           correctIndex: 2,
           optionExplanations: [
-            '(A) Sai: Nói chuyện chuyển kho năm ngoái, đứt mạch và không giải thích "this voucher" ở câu sau.',
-            '(B) Sai: Nói về đổi trả hàng hỏng, không liên quan đến "this voucher".',
-            '(C) ĐÚNG: Giới thiệu "a $20 discount voucher", khớp khít với "this voucher" ngay câu phía sau.',
-            '(D) Sai: Thông tin quảng cáo sản phẩm mới lạc đề.',
+            'Sai: Nói chuyện chuyển kho năm ngoái, đứt mạch và không giải thích "this voucher" ở câu sau.',
+            'Sai: Nói về đổi trả hàng hỏng, không liên quan đến "this voucher".',
+            'ĐÚNG: Giới thiệu "a $20 discount voucher", khớp khít với "this voucher" ngay câu phía sau.',
+            'Sai: Thông tin quảng cáo sản phẩm mới lạc đề.',
           ],
           takeaway: 'Gặp câu điền câu Part 6: soi ngay các từ chỉ định ("this, these, such, it") ở câu ĐỨNG SAU chỗ trống!',
         },
@@ -1072,7 +1072,7 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
         prompt: 'Đọc thông báo ngắn dưới đây và cho biết mục đích chính của thông báo là gì:',
         hint: 'Đọc câu đầu tiên và đối chiếu cặp đồng nghĩa: "refurbishing" = ? ; "temporarily relocated" = ?',
         solutionMarkdown:
-          'Thông báo cho biết chi nhánh trung tâm đóng cửa tạm thời để nâng cấp (`refurbishing`) và chuyển dịch vụ tạm sang địa điểm khác (`temporarily moved`) -> `(B) To inform customers of a temporary branch closure and relocation.`',
+          'Thông báo cho biết chi nhánh trung tâm đóng cửa tạm thời để nâng cấp (`refurbishing`) và chuyển dịch vụ tạm sang địa điểm khác (`temporarily moved`) -> `To inform customers of a temporary branch closure and relocation.`',
         mcqExercise: {
           partLabel: 'Part 7 · Đoạn đơn (Mục đích)',
           passage:
@@ -1085,10 +1085,10 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           ],
           correctIndex: 1,
           optionExplanations: [
-            '(A) Sai (bẫy đổi mức độ): Bài nói "From June 3 to June 14" (tạm thời), không phải đóng vĩnh viễn ("permanent").',
-            '(B) ĐÚNG: Paraphrase trọn vẹn ý đóng cửa tạm để nâng cấp và chuyển địa điểm giao dịch tạm thời.',
-            '(C) Sai: Không đề cập thẻ tín dụng; chỉ nhắc "at no extra fee" cho dịch vụ ngân hàng trực tuyến.',
-            '(D) Sai: Không phải thông báo tuyển dụng.',
+            'Sai (bẫy đổi mức độ): Bài nói "From June 3 to June 14" (tạm thời), không phải đóng vĩnh viễn ("permanent").',
+            'ĐÚNG: Paraphrase trọn vẹn ý đóng cửa tạm để nâng cấp và chuyển địa điểm giao dịch tạm thời.',
+            'Sai: Không đề cập thẻ tín dụng; chỉ nhắc "at no extra fee" cho dịch vụ ngân hàng trực tuyến.',
+            'Sai: Không phải thông báo tuyển dụng.',
           ],
           takeaway: 'Cảnh giác tuyệt đối với bẫy thay đổi mức độ: "temporarily" bị tráo thành "permanently", "some" bị tráo thành "all".',
         },
@@ -1100,7 +1100,7 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
         prompt: 'Trong thông báo của GreenLeaf Bank ở câu 1, từ "refurbish" gần nghĩa nhất với từ nào?',
         hint: 'Gắn vào ngữ cảnh: đóng cửa chi nhánh để "refurbish the customer lounge and install new kiosks".',
         solutionMarkdown:
-          '`refurbish` trong bối cảnh phòng chờ / tòa nhà đồng nghĩa với `renovate / upgrade` (cải tạo, làm mới) -> `(C) renovate`.',
+          '`refurbish` trong bối cảnh phòng chờ / tòa nhà đồng nghĩa với `renovate / upgrade` (cải tạo, làm mới) -> `renovate`.',
         mcqExercise: {
           partLabel: 'Part 7 · Từ vựng ngữ cảnh',
           passage:
@@ -1108,10 +1108,10 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           options: ['purchase', 'demolish', 'renovate', 'inspect'],
           correctIndex: 2,
           optionExplanations: [
-            '(A) purchase — Sai: Mua mới, không khớp ngữ cảnh nâng cấp phòng chờ sẵn có.',
-            '(B) demolish — Sai: Phá dỡ hoàn toàn, mâu thuẫn với việc mở lại sau 11 ngày.',
-            '(C) renovate — ĐÚNG: Cải tạo, tân trang lại không gian (cặp paraphrase kinh điển của TOEIC).',
-            '(D) inspect — Sai: Kiểm tra/thanh tra, không bao hàm việc tân trang lắp thiết bị mới.',
+            'purchase — Sai: Mua mới, không khớp ngữ cảnh nâng cấp phòng chờ sẵn có.',
+            'demolish — Sai: Phá dỡ hoàn toàn, mâu thuẫn với việc mở lại sau 11 ngày.',
+            'renovate — ĐÚNG: Cải tạo, tân trang lại không gian (cặp paraphrase kinh điển của TOEIC).',
+            'inspect — Sai: Kiểm tra/thanh tra, không bao hàm việc tân trang lắp thiết bị mới.',
           ],
           takeaway: 'Bộ 3 đồng nghĩa nâng cấp cơ sở vật chất cực hay thi: refurbish = renovate = remodel.',
         },
@@ -1124,7 +1124,7 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           'Đọc đoạn tin nhắn nhóm sau. Ý của Minh là gì khi nhắn "I can take care of the slides tonight"?',
         hint: 'Đọc tin nhắn ngay trước đó của Linh về việc thiếu thời gian chuẩn bị bài thuyết trình.',
         solutionMarkdown:
-          'Linh nói kẹt sửa báo cáo ngân sách không kịp hoàn thiện slide; Minh trả lời `I can take care of the slides tonight` = đề nghị làm thay phần slide -> `(A) He is offering to complete the presentation file for Linh.`',
+          'Linh nói kẹt sửa báo cáo ngân sách không kịp hoàn thiện slide; Minh trả lời `I can take care of the slides tonight` = đề nghị làm thay phần slide -> `He is offering to complete the presentation file for Linh.`',
         mcqExercise: {
           partLabel: 'Part 7 · Hàm ý tin nhắn',
           passage:
@@ -1137,10 +1137,10 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           ],
           correctIndex: 0,
           optionExplanations: [
-            '(A) ĐÚNG: "take care of the slides" = đảm nhận hoàn thiện file thuyết trình giúp Linh.',
-            '(B) Sai: Không đề cập dời lịch họp.',
-            '(C) Sai: Ngược vai — Minh đang hỗ trợ phần slide, không thúc ép phần ngân sách.',
-            '(D) Sai: Không nhắc đến máy chiếu.',
+            'ĐÚNG: "take care of the slides" = đảm nhận hoàn thiện file thuyết trình giúp Linh.',
+            'Sai: Không đề cập dời lịch họp.',
+            'Sai: Ngược vai — Minh đang hỗ trợ phần slide, không thúc ép phần ngân sách.',
+            'Sai: Không nhắc đến máy chiếu.',
           ],
           takeaway: 'Cụm "take care of / handle / look into" trong tin nhắn Part 7 thường diễn đạt việc nhận làm hộ hoặc giải quyết sự cố.',
         },
@@ -1242,7 +1242,7 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           'Đọc đoạn hội thoại sau và cho biết khách hàng sẽ nhận lại số tiền bằng hình thức nào:',
         hint: 'Chú ý cụm chuyển hướng "Actually, ..." ở lời thoại thứ hai của người mua hàng.',
         solutionMarkdown:
-          'Ban đầu khách nhắc đến `original credit card`, nhưng ngay sau đó đổi ý (`Actually, ... instead`) sang nhận phiếu mua hàng (`store credit`) -> `(C) As store credit`.',
+          'Ban đầu khách nhắc đến `original credit card`, nhưng ngay sau đó đổi ý (`Actually,... instead`) sang nhận phiếu mua hàng (`store credit`) -> `As store credit`.',
         mcqExercise: {
           partLabel: 'Part 3 · Bẫy đổi ý',
           passage:
@@ -1255,10 +1255,10 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           ],
           correctIndex: 2,
           optionExplanations: [
-            '(A) Sai: Không đề cập tiền mặt.',
-            '(B) Sai (bẫy): Đây là phương án ban đầu nhưng khách đã đổi ý sau từ "actually".',
-            '(C) ĐÚNG: Khách chọn "store credit instead" để mua áo khoác cỡ lớn hơn ngay hôm nay.',
-            '(D) Sai: Không nhắc đến séc gửi thư.',
+            'Sai: Không đề cập tiền mặt.',
+            'Sai (bẫy): Đây là phương án ban đầu nhưng khách đã đổi ý sau từ "actually".',
+            'ĐÚNG: Khách chọn "store credit instead" để mua áo khoác cỡ lớn hơn ngay hôm nay.',
+            'Sai: Không nhắc đến séc gửi thư.',
           ],
           takeaway: 'Luôn cảnh giác với "actually / wait / instead" — câu trả lời thật nằm phía sau chúng.',
         },
@@ -1271,7 +1271,7 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           'Người đàn ông muốn hàm ý điều gì khi nói: "The printer on the third floor is jammed again"?',
         hint: 'Đọc lời đề nghị của người phụ nữ ngay trước câu nói đó.',
         solutionMarkdown:
-          'Người phụ nữ nhờ in 40 bộ tài liệu trước 10 giờ; người đàn ông đáp máy in tầng 3 lại kẹt -> hàm ý giải thích lý do anh ấy chưa thể in ngay / có thể bị trễ -> `(B) He explains why there may be a delay in printing the handouts.`',
+          'Người phụ nữ nhờ in 40 bộ tài liệu trước 10 giờ; người đàn ông đáp máy in tầng 3 lại kẹt -> hàm ý giải thích lý do anh ấy chưa thể in ngay / có thể bị trễ -> `He explains why there may be a delay in printing the handouts.`',
         mcqExercise: {
           partLabel: 'Part 3 · Câu hỏi Hàm ý',
           passage:
@@ -1284,10 +1284,10 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           ],
           correctIndex: 1,
           optionExplanations: [
-            '(A) Sai: Anh không nhờ người phụ nữ đi sửa máy mà tự sang tầng 2 kiểm tra.',
-            '(B) ĐÚNG: Nêu trở ngại trực tiếp giải thích vì sao việc in có thể chậm/gặp khó khăn.',
-            '(C) Sai: Không phàn nàn về số lượng 40 bản.',
-            '(D) Sai: "I\'ll see if..." là chưa làm (tương lai), không phải đã xong.',
+            'Sai: Anh không nhờ người phụ nữ đi sửa máy mà tự sang tầng 2 kiểm tra.',
+            'ĐÚNG: Nêu trở ngại trực tiếp giải thích vì sao việc in có thể chậm/gặp khó khăn.',
+            'Sai: Không phàn nàn về số lượng 40 bản.',
+            'Sai: "I\'ll see if..." là chưa làm (tương lai), không phải đã xong.',
           ],
           takeaway: 'Với câu hỏi Hàm ý, luôn nối câu trích dẫn với lời nói ngay trước để xác định mục đích giao tiếp.',
         },
@@ -1300,7 +1300,7 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           'Xem bảng lịch hội thảo và đoạn thông báo của người điều phối. Người nghe muốn tham dự buổi hướng dẫn về "Database Security" cần đi tới phòng nào?',
         hint: 'Chú ý thông báo thay đổi phòng cho phiên lúc 2:00 P.M.!',
         solutionMarkdown:
-          'Bảng gốc ghi `Database Security` diễn ra lúc `2:00 P.M.` tại `Room B`. Thông báo đổi phiên 2:00 P.M. sang `Main Hall` -> `(D) Main Hall`.',
+          'Bảng gốc ghi `Database Security` diễn ra lúc `2:00 P.M.` tại `Room B`. Thông báo đổi phiên 2:00 P.M. sang `Main Hall` -> `Main Hall`.',
         mcqExercise: {
           partLabel: 'Part 4 · Biểu đồ + Đổi thông tin',
           passage:
@@ -1308,10 +1308,10 @@ Mỗi đoạn Part 6 (Email, Memo, Thông báo, Bài báo ngắn) gồm 4 câu: 
           options: ['Room A', 'Room B', 'Room C', 'Main Hall'],
           correctIndex: 3,
           optionExplanations: [
-            '(A) Room A — Sai: Là phòng của phiên 10:00 A.M.',
-            '(B) Room B — Sai (bẫy cực mạnh): Là phòng cũ trong bảng trước khi được thông báo chuyển đi.',
-            '(C) Room C — Sai: Là phòng của phiên 4:00 P.M.',
-            '(D) Main Hall — ĐÚNG: Kết hợp bảng (2:00 P.M. = Database Security) + thông báo (chuyển phiên 2 giờ sang Main Hall).',
+            'Room A — Sai: Là phòng của phiên 10:00 A.M.',
+            'Room B — Sai (bẫy cực mạnh): Là phòng cũ trong bảng trước khi được thông báo chuyển đi.',
+            'Room C — Sai: Là phòng của phiên 4:00 P.M.',
+            'Main Hall — ĐÚNG: Kết hợp bảng (2:00 P.M. = Database Security) + thông báo (chuyển phiên 2 giờ sang Main Hall).',
           ],
           takeaway: 'Câu hỏi Biểu đồ điểm cao hay lồng thêm bẫy đổi thông tin — gióng đúng dòng rồi cập nhật theo lời băng!',
         },
@@ -1416,7 +1416,7 @@ Trong mỗi bộ Đoạn kép / Đoạn ba luôn có **1–2 câu hỏi buộc p
         prompt: 'Kết hợp 2 văn bản dưới đây để xác định phí giao hàng mà bà Hana phải trả:',
         hint: 'Tính tổng giá trị đơn hàng ở Văn bản 2 rồi đối chiếu với khung mức giá ở Văn bản 1 (chú ý ngày đặt hàng).',
         solutionMarkdown:
-          'Đơn hàng gồm 2 ghế ($45 x 2 = $90) + 1 đèn bàn ($35) = **$125**. Theo Văn bản 1, đơn từ $100 trở lên được miễn phí vận chuyển tiêu chuẩn (`Free`), nhưng bà Hana chọn `Next-Day Delivery` có phụ phí cố định `$18` -> `(C) $18`.',
+          'Đơn hàng gồm 2 ghế ($45 x 2 = $90) + 1 đèn bàn ($35) = **$125**. Theo Văn bản 1, đơn từ $100 trở lên được miễn phí vận chuyển tiêu chuẩn (`Free`), nhưng bà Hana chọn `Next-Day Delivery` có phụ phí cố định `$18` -> `$18`.',
         mcqExercise: {
           partLabel: 'Part 7 · Double Passage (Nối thông tin)',
           passage:
@@ -1424,10 +1424,10 @@ Trong mỗi bộ Đoạn kép / Đoạn ba luôn có **1–2 câu hỏi buộc p
           options: ['$0', '$10', '$18', '$28'],
           correctIndex: 2,
           optionExplanations: [
-            '(A) $0 — Sai (bẫy): Tổng đơn $125 > $100 nhưng dòng chú thích ghi rõ Next-Day Delivery KHÔNG áp dụng miễn phí ship ("exempt from free-shipping promotions").',
-            '(B) $10 — Sai: Là mức phí Standard cho đơn dưới $100.',
-            '(C) $18 — ĐÚNG: Khách chọn Next-Day Delivery với mức phí cố định $18.',
-            '(D) $28 — Sai: Cộng dồn vô lý cả 2 mức phí.',
+            '$0 — Sai (bẫy): Tổng đơn $125 > $100 nhưng dòng chú thích ghi rõ Next-Day Delivery KHÔNG áp dụng miễn phí ship ("exempt from free-shipping promotions").',
+            '$10 — Sai: Là mức phí Standard cho đơn dưới $100.',
+            '$18 — ĐÚNG: Khách chọn Next-Day Delivery với mức phí cố định $18.',
+            '$28 — Sai: Cộng dồn vô lý cả 2 mức phí.',
           ],
           takeaway: 'Luôn đọc nội dung trong ngoặc đơn và chú thích miễn trừ ("exempt from...", "excluding...") khi nối bảng giá!',
         },
@@ -1440,7 +1440,7 @@ Trong mỗi bộ Đoạn kép / Đoạn ba luôn có **1–2 câu hỏi buộc p
           'Đọc thông báo chương trình thành viên sau. Quyền lợi nào KHÔNG được nhắc tới cho thành viên hạng Gold?',
         hint: 'Gạch lần lượt 3 quyền lợi CÓ xuất hiện (dưới dạng paraphrase) trong đoạn văn.',
         solutionMarkdown:
-          'Bài nhắc tới: phòng chờ ưu tiên (`priority lounge`), giảm 15% ăn uống (`15% off dining`), nhận phòng sớm (`early check-in`). Không có quyền lợi `free airport limousine` (chỉ nói miễn phí đậu xe `complimentary parking`) -> `(D) Free airport limousine transfer`.',
+          'Bài nhắc tới: phòng chờ ưu tiên (`priority lounge`), giảm 15% ăn uống (`15% off dining`), nhận phòng sớm (`early check-in`). Không có quyền lợi `free airport limousine` (chỉ nói miễn phí đậu xe `complimentary parking`) -> `Free airport limousine transfer`.',
         mcqExercise: {
           partLabel: 'Part 7 · Câu hỏi NOT',
           passage:
@@ -1453,10 +1453,10 @@ Trong mỗi bộ Đoạn kép / Đoạn ba luôn có **1–2 câu hỏi buộc p
           ],
           correctIndex: 3,
           optionExplanations: [
-            '(A) Có trong bài: "complimentary overnight parking" = no-cost overnight vehicle parking.',
-            '(B) Có trong bài: "15 percent discount at all hotel restaurants" = reduced prices on hotel meals.',
-            '(C) Có trong bài: "access to our rooftop priority lounge".',
-            '(D) ĐÚNG (KHÔNG có trong bài): Hoàn toàn không đề cập dịch vụ xe limousine đưa đón sân bay.',
+            'Có trong bài: "complimentary overnight parking" = no-cost overnight vehicle parking.',
+            'Có trong bài: "15 percent discount at all hotel restaurants" = reduced prices on hotel meals.',
+            'Có trong bài: "access to our rooftop priority lounge".',
+            'ĐÚNG (KHÔNG có trong bài): Hoàn toàn không đề cập dịch vụ xe limousine đưa đón sân bay.',
           ],
           takeaway: 'Câu hỏi NOT = cuộc thi nhận diện 3 cặp Paraphrase đúng để loại trừ thật nhanh.',
         },
@@ -1469,7 +1469,7 @@ Trong mỗi bộ Đoạn kép / Đoạn ba luôn có **1–2 câu hỏi buộc p
           'Dựa vào quy định bảo hành và email của ông Kiên, nhận định nào sau đây là ĐÚNG?',
         hint: 'So sánh ngày mua hàng (March 5), thời hạn đổi mới 30 ngày, và ngày gửi email (April 18).',
         solutionMarkdown:
-          'Mua ngày March 5 -> quá 30 ngày đổi mới (hạn April 4), nhưng vẫn nằm trong thời hạn bảo hành sửa chữa miễn phí 1 năm -> `(B) His laptop qualifies for free repair rather than an immediate replacement.`',
+          'Mua ngày March 5 -> quá 30 ngày đổi mới (hạn April 4), nhưng vẫn nằm trong thời hạn bảo hành sửa chữa miễn phí 1 năm -> `His laptop qualifies for free repair rather than an immediate replacement.`',
         mcqExercise: {
           partLabel: 'Part 7 · Nối mốc thời gian',
           passage:
@@ -1482,10 +1482,10 @@ Trong mỗi bộ Đoạn kép / Đoạn ba luôn có **1–2 câu hỏi buộc p
           ],
           correctIndex: 1,
           optionExplanations: [
-            '(A) Sai: Từ March 5 đến April 18 là 44 ngày (> 30 ngày) nên không còn diện hoàn tiền/đổi mới ngay.',
-            '(B) ĐÚNG: Ngày thứ 44 rơi vào khung "day 31 to 1 year" -> được sửa chữa miễn phí ("complimentary repair").',
-            '(C) Sai: Chưa hết hạn 1 năm.',
-            '(D) Sai: Mới mua được khoảng 6 tuần.',
+            'Sai: Từ March 5 đến April 18 là 44 ngày (> 30 ngày) nên không còn diện hoàn tiền/đổi mới ngay.',
+            'ĐÚNG: Ngày thứ 44 rơi vào khung "day 31 to 1 year" -> được sửa chữa miễn phí ("complimentary repair").',
+            'Sai: Chưa hết hạn 1 năm.',
+            'Sai: Mới mua được khoảng 6 tuần.',
           ],
           takeaway: 'Ngày gửi email (Date) ở header không bao giờ là chi tiết trang trí — luôn kiểm tra phép trừ thời gian!',
         },
@@ -1594,16 +1594,16 @@ Trong mỗi bộ Đoạn kép / Đoạn ba luôn có **1–2 câu hỏi buộc p
           'Employees who travel for client meetings will be ______ for reasonable hotel and meal costs upon submitting receipts.',
         hint: 'Động từ công sở nào mang nghĩa "hoàn trả lại chi phí công tác" (đi với giới từ `for`)?',
         solutionMarkdown:
-          'Collocation chuẩn tài chính–nhân sự: `reimburse someone for expenses` (hoàn trả chi phí cho ai) -> `(C) reimbursed`.',
+          'Collocation chuẩn tài chính–nhân sự: `reimburse someone for expenses` (hoàn trả chi phí cho ai) -> `reimbursed`.',
         mcqExercise: {
           partLabel: 'Part 5 · Collocation Tài chính',
           options: ['allocated', 'expedited', 'reimbursed', 'terminated'],
           correctIndex: 2,
           optionExplanations: [
-            '(A) allocated — Sai: "allocate funds" = phân bổ tiền (không dùng "employees will be allocated").',
-            '(B) expedited — Sai: "expedite a shipment" = đẩy nhanh tiến độ giao hàng.',
-            '(C) reimbursed — ĐÚNG: "be reimbursed for hotel and meal costs" = được hoàn chi phí khách sạn và ăn uống.',
-            '(D) terminated — Sai: Chấm dứt hợp đồng/công việc.',
+            'allocated — Sai: "allocate funds" = phân bổ tiền (không dùng "employees will be allocated").',
+            'expedited — Sai: "expedite a shipment" = đẩy nhanh tiến độ giao hàng.',
+            'reimbursed — ĐÚNG: "be reimbursed for hotel and meal costs" = được hoàn chi phí khách sạn và ăn uống.',
+            'terminated — Sai: Chấm dứt hợp đồng/công việc.',
           ],
           takeaway: 'Cứ thấy "travel expenses + receipts" -> nghĩ ngay tới collocation `reimburse ... for`.',
         },
@@ -1616,16 +1616,16 @@ Trong mỗi bộ Đoạn kép / Đoạn ba luôn có **1–2 câu hỏi buộc p
           'GreenGrid Energy is deeply committed to ______ carbon emissions across its manufacturing facilities.',
         hint: 'Trong cụm `be committed to`, từ `to` là giới từ nên theo sau là `V-ing` hay `V0`?',
         solutionMarkdown:
-          'Cấu trúc chuẩn `be committed to + V-ing / N` -> `(B) reducing`.',
+          'Cấu trúc chuẩn `be committed to + V-ing / N` -> `reducing`.',
         mcqExercise: {
           partLabel: 'Part 5 · Cấu trúc "to + V-ing"',
           options: ['reduce', 'reducing', 'reduced', 'reduction'],
           correctIndex: 1,
           optionExplanations: [
-            '(A) reduce — Sai (bẫy rất mạnh): Nhiều bạn thấy "to" liền chọn V0, nhưng "to" trong "committed to" là giới từ.',
-            '(B) reducing — ĐÚNG: V-ing nhận tân ngữ trực tiếp "carbon emissions" phía sau.',
-            '(C) reduced — Sai: Không phù hợp cấu trúc.',
-            '(D) reduction — Sai: Nếu dùng danh từ "reduction" phải có giới từ "in" phía sau ("reduction in emissions").',
+            'reduce — Sai (bẫy rất mạnh): Nhiều bạn thấy "to" liền chọn V0, nhưng "to" trong "committed to" là giới từ.',
+            'reducing — ĐÚNG: V-ing nhận tân ngữ trực tiếp "carbon emissions" phía sau.',
+            'reduced — Sai: Không phù hợp cấu trúc.',
+            'reduction — Sai: Nếu dùng danh từ "reduction" phải có giới từ "in" phía sau ("reduction in emissions").',
           ],
           takeaway: 'Nhóm "to + V-ing" kinh điển: committed to, dedicated to, look forward to, object to, contribute to.',
         },
@@ -1638,16 +1638,16 @@ Trong mỗi bộ Đoạn kép / Đoạn ba luôn có **1–2 câu hỏi buộc p
           'Please ______ the IT help desk immediately if you notice any suspicious login activity on your account.',
         hint: 'Tân ngữ đứng ngay sau chỗ trống là "the IT help desk" (người/bộ phận nhận tin).',
         solutionMarkdown:
-          'Động từ nhận trực tiếp đối tượng người/bộ phận (`someone`) là `notify` -> `(A) notify`.',
+          'Động từ nhận trực tiếp đối tượng người/bộ phận (`someone`) là `notify` -> `notify`.',
         mcqExercise: {
           partLabel: 'Part 5 · Từ gần nghĩa',
           options: ['notify', 'announce', 'explain', 'mention'],
           correctIndex: 0,
           optionExplanations: [
-            '(A) notify — ĐÚNG: Cấu trúc `notify + Người/Bộ phận (+ of/if...)`.',
-            '(B) announce — Sai: Phải là `announce + Sự việc + to Người` (không dùng "announce the IT help desk").',
-            '(C) explain — Sai: Phải là `explain + Sự việc + to Người`.',
-            '(D) mention — Sai: Phải là `mention + Sự việc + to Người`.',
+            'notify — ĐÚNG: Cấu trúc `notify + Người/Bộ phận (+ of/if...)`.',
+            'announce — Sai: Phải là `announce + Sự việc + to Người` (không dùng "announce the IT help desk").',
+            'explain — Sai: Phải là `explain + Sự việc + to Người`.',
+            'mention — Sai: Phải là `mention + Sự việc + to Người`.',
           ],
           takeaway: 'notify / inform / remind + NGƯỜI | announce / explain / report + SỰ VIỆC (+ to NGƯỜI).',
         },
@@ -1660,16 +1660,16 @@ Trong mỗi bộ Đoạn kép / Đoạn ba luôn có **1–2 câu hỏi buộc p
           'All registered conference attendees will receive a ______ digital copy of the keynote presentation slides.',
         hint: 'Khách đã đăng ký sẽ nhận bản mềm slide miễn phí — chọn từ đúng chính tả!',
         solutionMarkdown:
-          '`complimentary` (có chữ **i**) = miễn phí; `complementary` (có chữ **e**) = bổ trợ cho nhau -> `(B) complimentary`.',
+          '`complimentary` (có chữ **i**) = miễn phí; `complementary` (có chữ **e**) = bổ trợ cho nhau -> `complimentary`.',
         mcqExercise: {
           partLabel: 'Part 5 · Bẫy từ gần mặt chữ',
           options: ['complementary', 'complimentary', 'confidential', 'considerate'],
           correctIndex: 1,
           optionExplanations: [
-            '(A) complementary — Sai: Mang nghĩa bổ sung/bổ trợ lẫn nhau (ví dụ: complementary skills).',
-            '(B) complimentary — ĐÚNG: Mang nghĩa miễn phí (= free of charge). Mẹo nhớ: chữ "i" trong "free gift".',
-            '(C) confidential — Sai: Bảo mật, tối mật.',
-            '(D) considerate — Sai: Chu đáo, biết nghĩ cho người khác.',
+            'complementary — Sai: Mang nghĩa bổ sung/bổ trợ lẫn nhau (ví dụ: complementary skills).',
+            'complimentary — ĐÚNG: Mang nghĩa miễn phí (= free of charge). Mẹo nhớ: chữ "i" trong "free gift".',
+            'confidential — Sai: Bảo mật, tối mật.',
+            'considerate — Sai: Chu đáo, biết nghĩ cho người khác.',
           ],
           takeaway: 'complImentary = miễn phí (nhớ chữ I trong gIft) | complEmentary = bổ sung (nhớ chữ E trong complEte).',
         },
@@ -1782,16 +1782,16 @@ Khi 2 mệnh đề có **CÙNG CHỦ NGỮ**, rút gọn mệnh đề đầu:
           '______ the regional manager approve the revised timeline, construction will begin next Monday.',
         hint: 'Chủ ngữ "the regional manager" là số ít nhưng động từ "approve" KHÔNG chia -s!',
         solutionMarkdown:
-          'Động từ `approve` ở dạng nguyên mẫu không `-s` đi với chủ ngữ số ít `the regional manager` -> đây là đảo ngữ câu điều kiện loại 1: `(B) Should`.',
+          'Động từ `approve` ở dạng nguyên mẫu không `-s` đi với chủ ngữ số ít `the regional manager` -> đây là đảo ngữ câu điều kiện loại 1: `Should`.',
         mcqExercise: {
           partLabel: 'Part 5 · Đảo ngữ 800+',
           options: ['If', 'Should', 'Had', 'Unless'],
           correctIndex: 1,
           optionExplanations: [
-            '(A) If — Sai (bẫy kinh điển): Nếu dùng "If", động từ sau chủ ngữ số ít "the regional manager" phải chia "approves".',
-            '(B) Should — ĐÚNG: Đảo ngữ loại 1 `Should + S + V0` (= If the regional manager should approve).',
-            '(C) Had — Sai: Đảo ngữ loại 3 đòi hỏi phân từ "approved" (V3) và mệnh đề chính "would have begun".',
-            '(D) Unless — Sai cả nghĩa lẫn chia động từ (phải là "approves").',
+            'If — Sai (bẫy kinh điển): Nếu dùng "If", động từ sau chủ ngữ số ít "the regional manager" phải chia "approves".',
+            'Should — ĐÚNG: Đảo ngữ loại 1 `Should + S + V0` (= If the regional manager should approve).',
+            'Had — Sai: Đảo ngữ loại 3 đòi hỏi phân từ "approved" (V3) và mệnh đề chính "would have begun".',
+            'Unless — Sai cả nghĩa lẫn chia động từ (phải là "approves").',
           ],
           takeaway: 'Thấy S số ít + V nguyên mẫu ở đầu câu điều kiện => 100% chọn "Should"!',
         },
@@ -1804,16 +1804,16 @@ Khi 2 mệnh đề có **CÙNG CHỦ NGỮ**, rút gọn mệnh đề đầu:
           'The legal team recommended that the revised privacy notice ______ posted on the homepage immediately.',
         hint: 'Gặp động từ `recommended that` — nhớ quy tắc ẩn `(should) + V0`.',
         solutionMarkdown:
-          'Thức giả định bị động sau `recommended that`: `S + (should) + be + V3` -> `(C) be`.',
+          'Thức giả định bị động sau `recommended that`: `S + (should) + be + V3` -> `be`.',
         mcqExercise: {
           partLabel: 'Part 5 · Thức giả định',
           options: ['is', 'was', 'be', 'will be'],
           correctIndex: 2,
           optionExplanations: [
-            '(A) is — Sai: Không chia thì hiện tại đơn trong cấu trúc thức giả định chuẩn TOEIC.',
-            '(B) was — Sai: Không lùi thì theo "recommended".',
-            '(C) be — ĐÚNG: Nguyên mẫu "be" (ẩn "should be posted").',
-            '(D) will be — Sai: Không dùng "will" trong mệnh đề giả định sau "recommend that".',
+            'is — Sai: Không chia thì hiện tại đơn trong cấu trúc thức giả định chuẩn TOEIC.',
+            'was — Sai: Không lùi thì theo "recommended".',
+            'be — ĐÚNG: Nguyên mẫu "be" (ẩn "should be posted").',
+            'will be — Sai: Không dùng "will" trong mệnh đề giả định sau "recommend that".',
           ],
           takeaway: 'recommend / suggest / insist / request / imperative + that + S + V0 / be V3.',
         },
@@ -1826,16 +1826,16 @@ Khi 2 mệnh đề có **CÙNG CHỦ NGỮ**, rút gọn mệnh đề đầu:
           '______ the supplier notified us of the port strike earlier, we would have arranged air freight.',
         hint: 'Nhìn động từ "notified" (V3) và mệnh đề chính "would have arranged" (Điều kiện loại 3).',
         solutionMarkdown:
-          'Đảo ngữ câu điều kiện loại 3 bỏ `If`: `Had + S + V3, S + would have + V3` -> `(D) Had`.',
+          'Đảo ngữ câu điều kiện loại 3 bỏ `If`: `Had + S + V3, S + would have + V3` -> `Had`.',
         mcqExercise: {
           partLabel: 'Part 5 · Đảo ngữ loại 3',
           options: ['Should', 'Were', 'Did', 'Had'],
           correctIndex: 3,
           optionExplanations: [
-            '(A) Should — Sai: Đi với V0 (loại 1), không đi với V3 + "would have arranged".',
-            '(B) Were — Sai: Dùng cho đảo ngữ loại 2 (`Were S to V`).',
-            '(C) Did — Sai: Không dùng "Did" để đảo ngữ câu điều kiện.',
-            '(D) Had — ĐÚNG: `Had the supplier notified us` = `If the supplier had notified us`.',
+            'Should — Sai: Đi với V0 (loại 1), không đi với V3 + "would have arranged".',
+            'Were — Sai: Dùng cho đảo ngữ loại 2 (`Were S to V`).',
+            'Did — Sai: Không dùng "Did" để đảo ngữ câu điều kiện.',
+            'Had — ĐÚNG: `Had the supplier notified us` = `If the supplier had notified us`.',
           ],
           takeaway: 'Thấy "would have + V3" ở mệnh đề chính và đầu câu thiếu trợ động từ -> chọn ngay "Had".',
         },
@@ -1848,16 +1848,16 @@ Khi 2 mệnh đề có **CÙNG CHỦ NGỮ**, rút gọn mệnh đề đầu:
           '______ with the latest noise-cancellation chips, the new headphones offer up to 36 hours of battery life.',
         hint: 'Soi chủ ngữ sau dấu phẩy: "the new headphones" (tai nghe) TỰ trang bị hay ĐƯỢC trang bị chip?',
         solutionMarkdown:
-          'Chủ ngữ `the new headphones` chịu tác động bị động ("được trang bị chip") + có giới từ `with` theo sau -> dùng quá khứ phân từ `(A) Equipped`.',
+          'Chủ ngữ `the new headphones` chịu tác động bị động ("được trang bị chip") + có giới từ `with` theo sau -> dùng quá khứ phân từ `Equipped`.',
         mcqExercise: {
           partLabel: 'Part 5 · Mệnh đề phân từ',
           options: ['Equipped', 'Equipping', 'To equip', 'Having equipped'],
           correctIndex: 0,
           optionExplanations: [
-            '(A) Equipped — ĐÚNG: Rút gọn bị động (= Because they are equipped with...).',
-            '(B) Equipping — Sai: Mang nghĩa chủ động (tai nghe tự đi trang bị cho cái khác -> vô nghĩa).',
-            '(C) To equip — Sai: Mang nghĩa mục đích ("để trang bị"), không khớp với "with the latest chips".',
-            '(D) Having equipped — Sai: Phân từ hoàn thành chủ động.',
+            'Equipped — ĐÚNG: Rút gọn bị động (= Because they are equipped with...).',
+            'Equipping — Sai: Mang nghĩa chủ động (tai nghe tự đi trang bị cho cái khác -> vô nghĩa).',
+            'To equip — Sai: Mang nghĩa mục đích ("để trang bị"), không khớp với "with the latest chips".',
+            'Having equipped — Sai: Phân từ hoàn thành chủ động.',
           ],
           takeaway: 'Chỗ trống đầu câu trước dấu phẩy: luôn kiểm tra S sau dấu phẩy để chọn V-ing (chủ động) vs V3/ed (bị động).',
         },
@@ -1963,7 +1963,7 @@ Khi 2 mệnh đề có **CÙNG CHỦ NGỮ**, rút gọn mệnh đề đầu:
           'Câu cần chèn: "However, residents living within two blocks of the station will still be able to access their driveways." — Nên đặt câu này vào vị trí [1], [2], [3] hay [4]?',
         hint: 'Có từ tương phản "However" + "still be able to access their driveways" -> phải đứng ngay SAU câu nói về việc chặn đường / cấm xe!',
         solutionMarkdown:
-          'Câu ngay trước `[2]` thông báo cấm toàn bộ phương tiện lưu thông trên đường Oak Street từ 7 A.M. đến 5 P.M. -> câu tương phản cho phép cư dân địa phương vẫn vào lối xe nhà mình đặt khớp khít ở `[2]` -> `(B) [2]`.',
+          'Câu ngay trước `[2]` thông báo cấm toàn bộ phương tiện lưu thông trên đường Oak Street từ 7 A.M. đến 5 P.M. -> câu tương phản cho phép cư dân địa phương vẫn vào lối xe nhà mình đặt khớp khít ở `[2]` -> `[2]`.',
         mcqExercise: {
           partLabel: 'Part 7 · Chèn câu [1]-[4]',
           passage:
@@ -1971,10 +1971,10 @@ Khi 2 mệnh đề có **CÙNG CHỦ NGỮ**, rút gọn mệnh đề đầu:
           options: ['Vị trí [1]', 'Vị trí [2]', 'Vị trí [3]', 'Vị trí [4]'],
           correctIndex: 1,
           optionExplanations: [
-            '(A) [1] — Sai: Câu trước mới thông báo trải nhựa, chưa nói chuyện đóng đường cấm xe để tạo tương phản "However".',
-            '(B) [2] — ĐÚNG: Tương phản trực tiếp với câu đóng đường cấm xe trước đó và nối mượt sang "guide local vehicles" ở câu ngay sau!',
-            '(C) [3] — Sai: Đứng sau câu hướng dẫn "local vehicles" thì bị ngược trình tự logic.',
-            '(D) [4] — Sai: Câu trước đã chuyển sang lịch xe buýt ngày Chủ nhật.',
+            '[1] — Sai: Câu trước mới thông báo trải nhựa, chưa nói chuyện đóng đường cấm xe để tạo tương phản "However".',
+            '[2] — ĐÚNG: Tương phản trực tiếp với câu đóng đường cấm xe trước đó và nối mượt sang "guide local vehicles" ở câu ngay sau!',
+            '[3] — Sai: Đứng sau câu hướng dẫn "local vehicles" thì bị ngược trình tự logic.',
+            '[4] — Sai: Câu trước đã chuyển sang lịch xe buýt ngày Chủ nhật.',
           ],
           takeaway: 'Cứ thấy "However / Instead / For this reason" trong câu chèn -> soi khớp đồng thời câu trước (nguyên nhân/tương phản) và câu sau (hệ quả).',
         },
@@ -1987,7 +1987,7 @@ Khi 2 mệnh đề có **CÙNG CHỦ NGỮ**, rút gọn mệnh đề đầu:
           'Đọc đoạn thông báo nhân sự sau. Câu nào suy luận CHÍNH XÁC nhất (tránh bẫy từ tuyệt đối)?',
         hint: 'Chú ý sự khác biệt giữa quy định cũ ("Previously") và quy định mới ("Beginning October 1").',
         solutionMarkdown:
-          'Trước đây nhân viên phải nộp hóa đơn giấy, nhưng từ 1/10 chỉ cần tải ảnh chụp lên ứng dụng nội bộ cho mọi khoản dưới $200 -> `(C) Receipts under $200 can be submitted digitally starting in October.`',
+          'Trước đây nhân viên phải nộp hóa đơn giấy, nhưng từ 1/10 chỉ cần tải ảnh chụp lên ứng dụng nội bộ cho mọi khoản dưới $200 -> `Receipts under $200 can be submitted digitally starting in October.`',
         mcqExercise: {
           partLabel: 'Part 7 · Bẫy quy định cũ vs mới',
           passage:
@@ -2000,10 +2000,10 @@ Khi 2 mệnh đề có **CÙNG CHỦ NGỮ**, rút gọn mệnh đề đầu:
           ],
           correctIndex: 2,
           optionExplanations: [
-            '(A) Sai (bẫy "any"): Khoản từ $200 trở lên vẫn BẮT BUỘC nộp bản giấy gốc.',
-            '(B) Sai: Không hề nhắc mốc hạn September 1.',
-            '(C) ĐÚNG: Paraphrase chính xác "upload a clear photo via the ExpenseApp" = "submitted digitally" cho khoản dưới $200 từ tháng 10.',
-            '(D) Sai: Không hủy chính sách hoàn tiền ăn công tác.',
+            'Sai (bẫy "any"): Khoản từ $200 trở lên vẫn BẮT BUỘC nộp bản giấy gốc.',
+            'Sai: Không hề nhắc mốc hạn September 1.',
+            'ĐÚNG: Paraphrase chính xác "upload a clear photo via the ExpenseApp" = "submitted digitally" cho khoản dưới $200 từ tháng 10.',
+            'Sai: Không hủy chính sách hoàn tiền ăn công tác.',
           ],
           takeaway: 'Gạch ngay đáp án có "any / all / no longer" nếu bài vẫn giữ ngoại lệ đi kèm!',
         },
@@ -2016,7 +2016,7 @@ Khi 2 mệnh đề có **CÙNG CHỦ NGỮ**, rút gọn mệnh đề đầu:
           'Trong bài thi Reading 75 phút (100 câu), nếu bạn đang ở phút thứ 11 của Reading mà vẫn còn 8 câu Part 5 chưa làm xong, chiến thuật tối ưu nhất để bảo vệ mục tiêu 800+ là gì?',
         hint: 'Nhớ ngân sách chuẩn: Part 5 tối đa 10–12 phút để giữ trọn 53–55 phút cho 54 câu Part 7.',
         solutionMarkdown:
-          'Tăng tốc xử lý nốt 8 câu Part 5 bằng quy tắc từ loại/ngữ pháp (không dừng quá 20–25 giây mỗi câu) để chốt Part 5 trong 2–3 phút nữa, bảo toàn tối thiểu 50+ phút cho Part 7 -> `(B)`.',
+          'Tăng tốc xử lý nốt 8 câu Part 5 bằng quy tắc từ loại/ngữ pháp (không dừng quá 20–25 giây mỗi câu) để chốt Part 5 trong 2–3 phút nữa, bảo toàn tối thiểu 50+ phút cho Part 7.',
         mcqExercise: {
           partLabel: 'Chiến thuật 120 phút',
           options: [
@@ -2027,10 +2027,10 @@ Khi 2 mệnh đề có **CÙNG CHỦ NGỮ**, rút gọn mệnh đề đầu:
           ],
           correctIndex: 1,
           optionExplanations: [
-            '(A) Sai: Đốt 23 phút cho Part 5 sẽ làm vỡ hoàn toàn quỹ thời gian Part 7 (mất 10–15 câu cuối).',
-            '(B) ĐÚNG: Kỷ luật thời gian là yếu tố sống còn cho mốc 800+; Part 5 luôn chỉ nên chiếm 10–13 phút.',
-            '(C) Sai: Tuyệt đối không bỏ trống câu nào vì TOEIC không trừ điểm khi sai.',
-            '(D) Sai: Dễ gây lệch dòng tô phiếu và gián đoạn nhịp đọc.',
+            'Sai: Đốt 23 phút cho Part 5 sẽ làm vỡ hoàn toàn quỹ thời gian Part 7 (mất 10–15 câu cuối).',
+            'ĐÚNG: Kỷ luật thời gian là yếu tố sống còn cho mốc 800+; Part 5 luôn chỉ nên chiếm 10–13 phút.',
+            'Sai: Tuyệt đối không bỏ trống câu nào vì TOEIC không trừ điểm khi sai.',
+            'Sai: Dễ gây lệch dòng tô phiếu và gián đoạn nhịp đọc.',
           ],
           takeaway: 'Giữ chặt mốc đồng hồ: Phút 55 xong Part 5 · Phút 65 xong Part 6 · Còn trọn 55 phút chinh phục Part 7.',
         },
@@ -2134,7 +2134,7 @@ Mỗi tuần chỉ cần giải **2 Full Test bấm giờ đúng 120 phút** (ng
           'Rarely ______ such unanimous positive feedback from both enterprise clients and independent reviewers.',
         hint: 'Từ phủ định/hạn chế "Rarely" đứng đầu câu -> bắt buộc đảo ngữ Trợ ĐT + S + V!',
         solutionMarkdown:
-          'Đảo ngữ với `Rarely` ở đầu câu: `Rarely + have/has + S + V3`. Chủ ngữ `a product launch` là số ít -> `(B) has a product launch received`.',
+          'Đảo ngữ với `Rarely` ở đầu câu: `Rarely + have/has + S + V3`. Chủ ngữ `a product launch` là số ít -> `has a product launch received`.',
         mcqExercise: {
           partLabel: 'Mini-Test · Part 5 (800+)',
           options: [
@@ -2145,10 +2145,10 @@ Mỗi tuần chỉ cần giải **2 Full Test bấm giờ đúng 120 phút** (ng
           ],
           correctIndex: 1,
           optionExplanations: [
-            '(A) Sai: Chưa đảo trợ động từ "has" lên trước chủ ngữ.',
-            '(B) ĐÚNG: Đảo ngữ chuẩn `Rarely + has + S (số ít) + V3 (received)`.',
-            '(C) Sai: Sai hòa hợp chủ ngữ ("a product launch" số ít phải dùng "has").',
-            '(D) Sai ngữ pháp: Sau "did" phải là V0 ("receive"), không dùng "received".',
+            'Sai: Chưa đảo trợ động từ "has" lên trước chủ ngữ.',
+            'ĐÚNG: Đảo ngữ chuẩn `Rarely + has + S (số ít) + V3 (received)`.',
+            'Sai: Sai hòa hợp chủ ngữ ("a product launch" số ít phải dùng "has").',
+            'Sai ngữ pháp: Sau "did" phải là V0 ("receive"), không dùng "received".',
           ],
           takeaway: 'Never / Rarely / Seldom / Not only ở đầu câu -> kiểm tra ngay cả Đảo ngữ lẫn Hòa hợp S–V!',
         },
@@ -2161,16 +2161,16 @@ Mỗi tuần chỉ cần giải **2 Full Test bấm giờ đúng 120 phút** (ng
           'To ensure a smooth transition, the outgoing manager will work ______ with her successor throughout the final two weeks.',
         hint: 'Cần từ loại nào bổ nghĩa cho động từ "work" và ghép tự nhiên với "with"?',
         solutionMarkdown:
-          'Collocation chuẩn công sở: `work closely with someone` (phối hợp chặt chẽ với ai) -> `(C) closely`.',
+          'Collocation chuẩn công sở: `work closely with someone` (phối hợp chặt chẽ với ai) -> `closely`.',
         mcqExercise: {
           partLabel: 'Mini-Test · Part 5 Collocation',
           options: ['close', 'closed', 'closely', 'closeness'],
           correctIndex: 2,
           optionExplanations: [
-            '(A) close — Sai: Khi chỉ khoảng cách vật lý mới dùng trạng từ "close"; nghĩa "chặt chẽ" bắt buộc là "closely".',
-            '(B) closed — Sai: Tính từ/V-ed ("đóng cửa").',
-            '(C) closely — ĐÚNG: Collocation chuẩn `work closely with` = phối hợp chặt chẽ.',
-            '(D) closeness — Sai: Danh từ.',
+            'close — Sai: Khi chỉ khoảng cách vật lý mới dùng trạng từ "close"; nghĩa "chặt chẽ" bắt buộc là "closely".',
+            'closed — Sai: Tính từ/V-ed ("đóng cửa").',
+            'closely — ĐÚNG: Collocation chuẩn `work closely with` = phối hợp chặt chẽ.',
+            'closeness — Sai: Danh từ.',
           ],
           takeaway: 'Phân biệt nhanh: close (gần về khoảng cách) vs closely (chặt chẽ, kỹ lưỡng: work closely, monitor closely).',
         },
@@ -2182,7 +2182,7 @@ Mỗi tuần chỉ cần giải **2 Full Test bấm giờ đúng 120 phút** (ng
         prompt: 'Chọn câu điền vào [1] phù hợp nhất với giọng văn và mạch logic của email:',
         hint: 'Chú ý cụm "these adjustments" ở câu ngay sau [1]!',
         solutionMarkdown:
-          'Câu sau nói `these adjustments` (những điều chỉnh này) -> câu tại `[1]` phải nhắc đến các điều chỉnh cụ thể về thiết kế/lịch trình -> `(A) Specifically, we have shortened the checkout form and added two local payment gateways.`',
+          'Câu sau nói `these adjustments` (những điều chỉnh này) -> câu tại `[1]` phải nhắc đến các điều chỉnh cụ thể về thiết kế/lịch trình -> `Specifically, we have shortened the checkout form and added two local payment gateways.`',
         mcqExercise: {
           partLabel: 'Mini-Test · Part 6',
           passage:
@@ -2195,10 +2195,10 @@ Mỗi tuần chỉ cần giải **2 Full Test bấm giờ đúng 120 phút** (ng
           ],
           correctIndex: 0,
           optionExplanations: [
-            '(A) ĐÚNG: Liệt kê rõ 2 cải tiến cụ thể, khớp hoàn hảo với "several key improvements" (câu trước) và "these adjustments" (câu sau).',
-            '(B) Sai: Lạc đề sang lịch nghỉ lễ.',
-            '(C) Sai: Lạc đề sang báo cáo công tác.',
-            '(D) Sai: Mâu thuẫn trực tiếp với câu đầu (beta test đã diễn ra tháng trước).',
+            'ĐÚNG: Liệt kê rõ 2 cải tiến cụ thể, khớp hoàn hảo với "several key improvements" (câu trước) và "these adjustments" (câu sau).',
+            'Sai: Lạc đề sang lịch nghỉ lễ.',
+            'Sai: Lạc đề sang báo cáo công tác.',
+            'Sai: Mâu thuẫn trực tiếp với câu đầu (beta test đã diễn ra tháng trước).',
           ],
           takeaway: 'Chìa khóa Part 6: Móc 2 đầu câu trước & câu sau bằng danh từ thay thế ("these adjustments").',
         },
@@ -2211,7 +2211,7 @@ Mỗi tuần chỉ cần giải **2 Full Test bấm giờ đúng 120 phút** (ng
           'Kết hợp Lịch họp và Email cập nhật bên dưới: Ai là người sẽ trình bày báo cáo vào lúc 10:30 A.M.?',
         hint: 'Đối chiếu phiên 10:30 A.M. trên lịch gốc với thông báo đổi người trình bày ở Email.',
         solutionMarkdown:
-          'Lịch gốc ghi phiên `10:30 A.M. — Q4 Marketing Forecast` do `Ms. Trang` trình bày. Email thông báo `Ms. Trang` bị hoãn chuyến bay nên đồng nghiệp cấp phó `Mr. Nam` sẽ thay mặt trình bày -> `(D) Mr. Nam`.',
+          'Lịch gốc ghi phiên `10:30 A.M. — Q4 Marketing Forecast` do `Ms. Trang` trình bày. Email thông báo `Ms. Trang` bị hoãn chuyến bay nên đồng nghiệp cấp phó `Mr. Nam` sẽ thay mặt trình bày -> `Mr. Nam`.',
         mcqExercise: {
           partLabel: 'Mini-Test · Part 7 Double Passage',
           passage:
@@ -2219,10 +2219,10 @@ Mỗi tuần chỉ cần giải **2 Full Test bấm giờ đúng 120 phút** (ng
           options: ['Mr. Huy', 'Ms. Trang', 'Ms. Linh', 'Mr. Nam'],
           correctIndex: 3,
           optionExplanations: [
-            '(A) Mr. Huy — Sai: Trình bày phiên 09:00 A.M.',
-            '(B) Ms. Trang — Sai (bẫy): Là người dự kiến ban đầu nhưng bị trễ chuyến bay.',
-            '(C) Ms. Linh — Sai: Trình bày phiên buổi chiều 01:30 P.M.',
-            '(D) Mr. Nam — ĐÚNG: "step in and deliver the forecast on her behalf" = thay mặt Ms. Trang trình bày phiên 10:30 A.M.',
+            'Mr. Huy — Sai: Trình bày phiên 09:00 A.M.',
+            'Ms. Trang — Sai (bẫy): Là người dự kiến ban đầu nhưng bị trễ chuyến bay.',
+            'Ms. Linh — Sai: Trình bày phiên buổi chiều 01:30 P.M.',
+            'Mr. Nam — ĐÚNG: "step in and deliver the forecast on her behalf" = thay mặt Ms. Trang trình bày phiên 10:30 A.M.',
           ],
           takeaway: 'Cụm "step in for / fill in for / on someone\'s behalf" là tín hiệu thay đổi nhân sự cực hay gặp ở Part 7!',
         },
