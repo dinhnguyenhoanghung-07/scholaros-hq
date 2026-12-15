@@ -88,7 +88,7 @@ import { usePWAInstall } from '../utils/pwaInstall';
 import {
   BackupValidationResult,
   exportFullScholarOSBackupAsync,
-  exportScholarOSBackup,
+  exportScholarOSBackupAsync,
   getLastBackupAt,
   restoreScholarOSBackup,
   validateBackupFileAsync,
@@ -257,7 +257,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       const result =
         mode === 'full'
           ? await exportFullScholarOSBackupAsync(data)
-          : exportScholarOSBackup(data, { mode: 'quick' });
+          : await exportScholarOSBackupAsync(data, { mode: 'quick' });
       setLastBackupAt(result.exportedAt);
       if (mode === 'quick' && result.omittedMediaCount > 0) {
         setSyncMessage({

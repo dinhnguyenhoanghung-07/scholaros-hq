@@ -1264,7 +1264,7 @@ export async function buildFullScholarOSBackupPayloadAsync(
     typeof globalThis.crypto?.subtle !== 'undefined'
       ? await sha256Hex(JSON.stringify(payload.storage))
       : sha256Sync(JSON.stringify(payload.storage));
-  const selfValidation = validateBackupFile(JSON.stringify(payload));
+  const selfValidation = await validateBackupFileAsync(JSON.stringify(payload));
   if (!selfValidation.valid) {
     throw new Error(
       `Bản sao lưu đầy đủ không đạt kiểm tra toàn vẹn tự thân (${selfValidation.error || 'không hợp lệ'}).`
@@ -1340,6 +1340,37 @@ export async function exportFullScholarOSBackupAsync(
     exportedAt: payload.exportedAt,
     mode: 'full',
     omittedMediaCount: 0,
+    summary: payload.summary,
+  };
+}
+
+/**
+ * Asynchronous export enforcing full browser `Image.decode()` + sync integrity checks before downloading
+ * either quick or full backup files (export/import parity).
+ */
+export async function exportScholarOSBackupAsync(
+  liveData?: ScholarData,
+  options?: { mode?: BackupMode }
+): Promise<ExportBackupResult> {
+  const mode: BackupMode = options?.mode === 'full' ? 'full' : 'quick';
+  if (mode === 'full') {
+    return exportFullScholarOSBackupAsync(liveData);
+  }
+  const payload = buildScholarOSBackupPayload(liveData, { mode: 'quick' });
+  const selfValidation = await validateBackupFileAsync(JSON.stringify(payload));
+  if (!selfValidation.valid) {
+    throw new Error(
+      `Bản sao lưu nhanh không đạt kiểm tra toàn vẹn tự thân (${selfValidation.error || 'không hợp lệ'}).`
+    );
+  }
+  const datePart = new Date().toISOString().slice(0, 10);
+  const fileName = `scholaros-backup-${datePart}.scholaros.json`;
+  triggerBackupDownload(payload, fileName);
+  return {
+    fileName,
+    exportedAt: payload.exportedAt,
+    mode: 'quick',
+    omittedMediaCount: payload.omittedMediaCount ?? 0,
     summary: payload.summary,
   };
 }
@@ -1473,20 +1504,27 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
           };
         }
         const manifestEntry = manifestById.get(mediaId);
-        if (isV3 && !manifestEntry) {
-          return {
-            valid: false,
-            error: `Thiếu mục mediaManifest cho tệp đính kèm (${mediaId}).`,
-          };
-        }
-        if (manifestEntry) {
+        if (isV3) {
+          if (
+            !manifestEntry ||
+            manifestEntry.omitted !== false ||
+            typeof manifestEntry.mimeType !== 'string' ||
+            manifestEntry.mimeType.trim().toLowerCase() !== parsedMedia.mimeType ||
+            typeof manifestEntry.sizeBytes !== 'number' ||
+            manifestEntry.sizeBytes !== entry.sizeBytes ||
+            typeof manifestEntry.sha256 !== 'string' ||
+            manifestEntry.sha256 !== entry.sha256
+          ) {
+            return {
+              valid: false,
+              error: `Thông tin mediaManifest (${mediaId}) thiếu hoặc không nhất quán với dữ liệu media đính kèm.`,
+            };
+          }
+        } else if (manifestEntry) {
           if (
             manifestEntry.omitted === true ||
             (typeof manifestEntry.mimeType === 'string' &&
               manifestEntry.mimeType.trim().toLowerCase() !== parsedMedia.mimeType) ||
-            (isV3 &&
-              (typeof manifestEntry.sizeBytes !== 'number' ||
-                manifestEntry.sizeBytes !== entry.sizeBytes)) ||
             (typeof manifestEntry.sha256 === 'string' &&
               manifestEntry.sha256 !== entry.sha256)
           ) {
@@ -1592,6 +1630,13 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
     Array.isArray(legacy.cards)
   ) {
     const cleanLegacy = stripSensitiveKeys(legacy);
+    const legacyMediaScan = scanInlineMedia(cleanLegacy);
+    if (!legacyMediaScan.valid) {
+      return {
+        valid: false,
+        error: legacyMediaScan.error,
+      };
+    }
     const summary = computeSummaryFromStorage({ [LS_KEY]: cleanLegacy });
     return {
       valid: true,
@@ -1910,7 +1955,6 @@ export async function restoreScholarOSBackup(
         };
 
         const throwWithRollback = async (baseMessage: string): Promise<never> => {
-          stopFullLease();
           const rollbackFailures = await rollbackAll();
           if (rollbackFailures.length === 0) {
             const deleteErr = await deletePendingRestoreJournalStrict(driver);
@@ -2081,7 +2125,6 @@ export async function restoreScholarOSBackup(
         const stopLegacyLease = startRestoreLeaseHeartbeat(driver, journal, ownerTabId);
 
         const rollbackLegacyAll = async (): Promise<string[]> => {
-          stopLegacyLease();
           const failures: string[] = [];
           for (const k of rollbackLocalStorageSnapshotStrict(preRestoreSnapshot)) {
             failures.push(`localStorage:${k}`);

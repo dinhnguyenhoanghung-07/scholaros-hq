@@ -176,10 +176,10 @@ test('R11 P1-R10-02 & P1-R10-03: Missing IndexedDB fails closed on restore & ren
   const validBackup = validateBackupFile(JSON.stringify(buildScholarOSBackupPayload(sampleProfile)));
   assert.equal(validBackup.valid, true);
 
-  // P1-R10-02: Window without indexedDB API & without injected test driver -> cannot persist or restore
+  // P1-R10-02 & P1-R11-02: Window without indexedDB API & without injected test driver -> enters recovery & blocks persist/restore
   await withMockEnv({}, async () => {
     const boot = await initializeStorageBoot();
-    assert.equal(boot.status, 'degraded');
+    assert.equal(boot.status, 'recovery');
     assert.equal(canPersist(), false);
     await assert.rejects(
       () => restoreScholarOSBackup(validBackup, sampleProfile),

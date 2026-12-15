@@ -1,5 +1,7 @@
 import { ChatSubjectFilter, ChatThread, normalizeGeminiModelId } from '../types';
 import { createId } from './helpers';
+import { canPersist, isCurrentGenerationAuthoritative } from '../storage/bootstrap';
+import { withOrdinaryPersistLock } from '../storage/restoreJournal';
 import {
   CHAT_THREADS_IDB_STORE,
   clearAllTutorOverlay,
@@ -212,10 +214,14 @@ function saveChatThreadsLocalStorageCompact(threads: ChatThread[]): void {
 }
 
 export function saveChatThreads(threads: ChatThread[]): void {
-  if (typeof window === 'undefined') return;
-  // Always persist complete threads durably to IndexedDB
-  void writeThreadsToIDB(threads);
+  if (typeof window === 'undefined' || !canPersist()) return;
   saveChatThreadsLocalStorageCompact(threads);
+  // Always persist complete threads durably to IndexedDB only under shared persist exclusion
+  void withOrdinaryPersistLock(async () => {
+    if (!canPersist()) return;
+    if (!(await isCurrentGenerationAuthoritative())) return;
+    await writeThreadsToIDB(threads);
+  });
 }
 
 export async function saveChatThreadsDurable(threads: ChatThread[]): Promise<void> {

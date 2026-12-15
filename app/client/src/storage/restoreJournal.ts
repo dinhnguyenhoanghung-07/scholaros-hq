@@ -120,6 +120,34 @@ export function startRestoreLeaseHeartbeat(
 }
 
 /**
+ * Acquires the non-blocking shared restore lock for ordinary persistence writes so background
+ * autosaves cannot overwrite localStorage or IndexedDB while another tab is staging a restore.
+ */
+export async function withOrdinaryPersistLock<T>(fn: () => Promise<T>): Promise<T | null> {
+  if (hasActiveExternalRestoreLease(getCurrentTabId())) {
+    return null;
+  }
+
+  const lockManager =
+    typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function'
+      ? navigator.locks
+      : null;
+
+  if (!lockManager) {
+    return fn();
+  }
+
+  return lockManager.request(
+    RESTORE_RECOVERY_LOCK_NAME,
+    { mode: 'shared', ifAvailable: true },
+    async (lock) => {
+      if (!lock) return null;
+      return fn();
+    }
+  );
+}
+
+/**
  * Serializes restore execution across concurrent browser tabs using Web Locks.
  */
 export async function withRestoreExclusiveLock<T>(fn: () => Promise<T>): Promise<T> {

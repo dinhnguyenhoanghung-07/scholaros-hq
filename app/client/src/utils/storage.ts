@@ -1,5 +1,6 @@
 import { CloudSyncConfig, ScholarData, normalizeGeminiModelId } from '../types';
 import { canPersist, isCurrentGenerationAuthoritative } from '../storage/bootstrap';
+import { withOrdinaryPersistLock } from '../storage/restoreJournal';
 
 export const LS_KEY = 'scholaros_state_v1';
 const IDB_NAME = 'ScholarOSDB';
@@ -215,9 +216,13 @@ export async function saveLocalDataStrict(data: ScholarData): Promise<StrictSave
 
 export async function saveLocalData(data: ScholarData): Promise<boolean> {
   if (!canPersist()) return false;
-  if (!(await isCurrentGenerationAuthoritative())) return false;
-  const res = await saveLocalDataStrict(data);
-  return res.ok;
+  const result = await withOrdinaryPersistLock(async () => {
+    if (!canPersist()) return false;
+    if (!(await isCurrentGenerationAuthoritative())) return false;
+    const res = await saveLocalDataStrict(data);
+    return res.ok;
+  });
+  return result === true;
 }
 
 export async function restoreLegacyIdbSnapshot(snapshot: ScholarData | null): Promise<boolean> {

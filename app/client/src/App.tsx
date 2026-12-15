@@ -119,7 +119,7 @@ import {
   deriveFlashcardDraftFromPair,
   deriveNoteTitleFromReply,
   deriveThreadTitleFromPrompt,
-  hydrateChatThreadsFromIDB,
+  hydrateChatThreadsFromIDBStrict,
   loadActiveThreadId,
   loadChatThreads,
   resetChatThreadsStorage,
@@ -130,9 +130,9 @@ import {
   TUTOR_OVERLAY_EVENT,
   TutorOverlayChangedDetail,
   deleteTutorOverlayThread,
-  hydrateTutorOverlayFromIDB,
   mergeAndSortThreadMessages,
   nextMonotonicIso,
+  readOverlayFromIDBStrict,
   updateTutorOverlayThread,
 } from './utils/tutorOverlayStore';
 import { addDaysToDateStr, calculateSM2, getTodayDateStr, isCardDue } from './utils/sm2';
@@ -966,9 +966,19 @@ export default function App() {
   // Hydrate full Hỏi Em chat threads & media-rich overlay history durably from IndexedDB on boot
   useEffect(() => {
     let mounted = true;
-    void Promise.all([hydrateChatThreadsFromIDB(), hydrateTutorOverlayFromIDB()]).then(
-      ([idbThreads, overlayMap]) => {
+    void Promise.all([hydrateChatThreadsFromIDBStrict(), readOverlayFromIDBStrict()]).then(
+      ([chatSnap, overlaySnap]) => {
         if (!mounted) return;
+        if (!chatSnap.ok || !overlaySnap.ok) {
+          markRecoveryRequired(
+            chatSnap.error ||
+              overlaySnap.error ||
+              'Không thể đọc đầy đủ lịch sử trò chuyện từ IndexedDB. Vui lòng tải lại trang.'
+          );
+          return;
+        }
+        const idbThreads = chatSnap.threads;
+        const overlayMap = overlaySnap.data || {};
         chatHydratedRef.current = true;
         let recoveredThreads: ChatThread[] = [];
         setChatThreads((prev) => {
@@ -1098,11 +1108,18 @@ export default function App() {
       const targetRev = detail?.revision;
       void (async () => {
         try {
-          const idbSnap = await loadFromIndexedDBStrict();
+          const [idbSnap, chatSnap, overlaySnap] = await Promise.all([
+            loadFromIndexedDBStrict(),
+            hydrateChatThreadsFromIDBStrict(),
+            readOverlayFromIDBStrict(),
+          ]);
           if (!active) return;
-          if (!idbSnap.ok) {
+          if (!idbSnap.ok || !chatSnap.ok || !overlaySnap.ok) {
+            chatHydratedRef.current = false;
             markRecoveryRequired(
               idbSnap.error ||
+                chatSnap.error ||
+                overlaySnap.error ||
                 'Không thể đồng bộ thế hệ dữ liệu mới từ tab khác. Vui lòng tải lại trang.'
             );
             return;
@@ -1119,10 +1136,18 @@ export default function App() {
           setTutorMemories(loadTutorMemories());
 
           chatHydratedRef.current = false;
-          const idbThreads = await hydrateChatThreadsFromIDB();
-          if (!active) return;
-          const nextThreads =
+          const idbThreads = chatSnap.threads;
+          const baseThreads =
             idbThreads && idbThreads.length > 0 ? idbThreads : loadChatThreads();
+          const overlayMap = overlaySnap.data || {};
+          const nextThreads = baseThreads.map((t) => {
+            const oMsgs = overlayMap[t.id];
+            if (!Array.isArray(oMsgs) || oMsgs.length === 0) return t;
+            return {
+              ...t,
+              messages: mergeAndSortThreadMessages(t.messages, oMsgs),
+            };
+          });
           setChatThreads(nextThreads);
           const restoredActive = loadActiveThreadId();
           setActiveThreadId(
@@ -1130,12 +1155,15 @@ export default function App() {
               ? restoredActive
               : nextThreads[0]?.id || ''
           );
-          chatHydratedRef.current = true;
           setSubjectsResetKey((k) => k + 1);
 
-          if (targetGen && typeof targetRev === 'number') {
-            markGenerationHydrated(targetGen, targetRev);
-          }
+          window.setTimeout(() => {
+            if (!active) return;
+            chatHydratedRef.current = true;
+            if (targetGen && typeof targetRev === 'number') {
+              markGenerationHydrated(targetGen, targetRev);
+            }
+          }, 0);
           showToast(
             `${displayCompanion} đã tự động đồng bộ hồ sơ mới nhất từ tab vừa khôi phục ✨`
           );
@@ -3503,8 +3531,8 @@ export default function App() {
 
   const handleDownloadBackup = useCallback(async () => {
     try {
-      const { exportScholarOSBackup } = await import('./utils/backupStorage');
-      const result = exportScholarOSBackup(data);
+      const { exportScholarOSBackupAsync } = await import('./utils/backupStorage');
+      const result = await exportScholarOSBackupAsync(data, { mode: 'quick' });
       showToast(`Đã tải tệp sao lưu ${result.fileName} (đã ẩn API key & mã PIN)`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể xuất tệp sao lưu lúc này.');
@@ -6097,16 +6125,27 @@ export default function App() {
                 applyRestoredThreads(restoredChatThreads);
               } else {
                 chatHydratedRef.current = false;
-                void hydrateChatThreadsFromIDB()
-                  .then((idbThreads) => {
+                void hydrateChatThreadsFromIDBStrict()
+                  .then((chatSnap) => {
+                    if (!chatSnap.ok) {
+                      markRecoveryRequired(
+                        chatSnap.error ||
+                          'Không thể đọc lịch sử trò chuyện sau khi khôi phục. Vui lòng tải lại trang.'
+                      );
+                      return;
+                    }
+                    const idbThreads = chatSnap.threads;
                     const nextThreads =
                       idbThreads && idbThreads.length > 0 ? idbThreads : loadChatThreads();
                     applyRestoredThreads(nextThreads);
-                  })
-                  .finally(() => {
                     window.setTimeout(() => {
                       chatHydratedRef.current = true;
                     }, 0);
+                  })
+                  .catch(() => {
+                    markRecoveryRequired(
+                      'Không thể đọc lịch sử trò chuyện sau khi khôi phục. Vui lòng tải lại trang.'
+                    );
                   });
               }
               setTutorMemories(loadTutorMemories());

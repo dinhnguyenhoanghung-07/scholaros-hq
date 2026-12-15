@@ -8,8 +8,12 @@ import {
 } from './contracts';
 import { IndexedDbStorageDriver, MemoryStorageDriver } from './drivers';
 import {
+  PENDING_RESTORE_JOURNAL_KEY,
+  getCurrentTabId,
+  hasActiveExternalRestoreLease,
   recoverPendingRestoreIfNeeded,
   withBootRecoveryExclusiveLock,
+  type PendingRestoreJournal,
 } from './restoreJournal';
 
 export const ACTIVE_GENERATION_LS_KEY = 'scholaros_active_generation_v1';
@@ -130,75 +134,125 @@ export function markGenerationHydrated(gen: string, rev: number): void {
   }
 }
 
+function writeActiveGenerationMarker(meta: {
+  activeGeneration: string;
+  revision: number;
+  updatedAt?: string;
+}): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(
+      ACTIVE_GENERATION_LS_KEY,
+      JSON.stringify({
+        activeGeneration: meta.activeGeneration,
+        revision: meta.revision,
+        updatedAt: meta.updatedAt || new Date().toISOString(),
+      })
+    );
+  } catch {
+    // Ignore storage write restriction
+  }
+}
+
 function applyExternalGenerationNotice(nextGen: string, nextRev: number): void {
   if (!nextGen || typeof nextRev !== 'number') return;
+  const currentFloor = Math.max(activeRevision, hydratedRevision);
+  if (nextRev <= currentFloor) return;
+
   const changedFromHydrated =
     hydratedGeneration !== 'G0' &&
     (nextGen !== hydratedGeneration || nextRev !== hydratedRevision);
-  if (changedFromHydrated || nextGen !== activeGeneration || nextRev !== activeRevision) {
-    activeGeneration = nextGen;
-    activeRevision = nextRev;
-    if (changedFromHydrated) {
-      staleGenerationFenced = true;
-    }
-    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-      try {
-        window.dispatchEvent(
-          new CustomEvent('scholaros:core-generation-changed', {
-            detail: {
-              type: 'GENERATION_CHANGED',
-              activeGeneration: nextGen,
-              revision: nextRev,
-            },
-          })
-        );
-      } catch {
-        // Ignore event dispatch restrictions
-      }
+  activeGeneration = nextGen;
+  activeRevision = nextRev;
+  if (changedFromHydrated) {
+    staleGenerationFenced = true;
+  }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(
+        new CustomEvent('scholaros:core-generation-changed', {
+          detail: {
+            type: 'GENERATION_CHANGED',
+            activeGeneration: nextGen,
+            revision: nextRev,
+          },
+        })
+      );
+    } catch {
+      // Ignore event dispatch restrictions
     }
   }
 }
 
 export async function isCurrentGenerationAuthoritative(): Promise<boolean> {
-  if (staleGenerationFenced) return false;
-  if (typeof window !== 'undefined' && (bootState === 'recovery' || bootState === 'cold' || bootState === 'booting')) {
+  if (
+    staleGenerationFenced ||
+    restoreInProgress ||
+    migrationInProgress ||
+    hasActiveExternalRestoreLease(getCurrentTabId())
+  ) {
     return false;
   }
+  if (
+    typeof window !== 'undefined' &&
+    (bootState === 'recovery' || bootState === 'cold' || bootState === 'booting')
+  ) {
+    return false;
+  }
+
+  let liveMeta: GenerationMeta | null = null;
+  try {
+    const driver = getActiveDriver();
+    const [pendingJournal, fetchedMeta] = await Promise.all([
+      driver.get<PendingRestoreJournal>('journal', PENDING_RESTORE_JOURNAL_KEY),
+      hydratedGeneration !== 'G0' ? driver.get<GenerationMeta>('meta', 'generations') : Promise.resolve(null),
+    ]);
+    if (pendingJournal && pendingJournal.status === 'in_progress') {
+      return false;
+    }
+    liveMeta = fetchedMeta;
+  } catch {
+    return false;
+  }
+
+  if (
+    liveMeta &&
+    hydratedGeneration !== 'G0' &&
+    (liveMeta.revision > hydratedRevision ||
+      (liveMeta.revision === hydratedRevision && liveMeta.activeGeneration !== hydratedGeneration))
+  ) {
+    applyExternalGenerationNotice(liveMeta.activeGeneration, liveMeta.revision);
+    return false;
+  }
+
   if (typeof window !== 'undefined' && window.localStorage) {
     try {
       const raw = window.localStorage.getItem(ACTIVE_GENERATION_LS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as { activeGeneration?: string; revision?: number };
-        if (
-          typeof parsed.activeGeneration === 'string' &&
-          typeof parsed.revision === 'number' &&
-          hydratedGeneration !== 'G0' &&
-          (parsed.activeGeneration !== hydratedGeneration || parsed.revision !== hydratedRevision)
-        ) {
-          applyExternalGenerationNotice(parsed.activeGeneration, parsed.revision);
-          return false;
+        if (typeof parsed.activeGeneration === 'string' && typeof parsed.revision === 'number') {
+          if (liveMeta && parsed.revision < liveMeta.revision) {
+            // Reconcile stale LS generation marker upward to authoritative IndexedDB metadata
+            writeActiveGenerationMarker(liveMeta);
+          } else {
+            const authoritativeFloor = Math.max(
+              hydratedRevision,
+              activeRevision,
+              liveMeta?.revision ?? 0
+            );
+            if (hydratedGeneration !== 'G0' && parsed.revision > authoritativeFloor) {
+              applyExternalGenerationNotice(parsed.activeGeneration, parsed.revision);
+              return false;
+            }
+          }
         }
       }
     } catch {
-      // Ignore unparseable marker and continue to authoritative IDB metadata check
+      // Ignore unparseable LS marker when IndexedDB metadata is authoritative
     }
   }
-  if (hydratedGeneration !== 'G0') {
-    try {
-      const liveMeta = await getActiveDriver().get<GenerationMeta>('meta', 'generations');
-      if (
-        liveMeta &&
-        (liveMeta.activeGeneration !== hydratedGeneration ||
-          liveMeta.revision !== hydratedRevision)
-      ) {
-        applyExternalGenerationNotice(liveMeta.activeGeneration, liveMeta.revision);
-        return false;
-      }
-    } catch {
-      return false;
-    }
-  }
-  return !staleGenerationFenced;
+
+  return !staleGenerationFenced && !hasActiveExternalRestoreLease(getCurrentTabId());
 }
 
 export function markRecoveryRequired(reason: string): void {
@@ -210,7 +264,14 @@ export function markRecoveryRequired(reason: string): void {
 
 export function canPersist(): boolean {
   if (typeof window === 'undefined') return true;
-  if (restoreInProgress || migrationInProgress || staleGenerationFenced) return false;
+  if (
+    restoreInProgress ||
+    migrationInProgress ||
+    staleGenerationFenced ||
+    hasActiveExternalRestoreLease(getCurrentTabId())
+  ) {
+    return false;
+  }
   if (bootState === 'ready') return true;
   if (bootState === 'degraded') {
     return usingInjectedTestDriver;
@@ -236,20 +297,7 @@ export function notifyGenerationChanged(meta: GenerationMeta): void {
   hydratedGeneration = meta.activeGeneration;
   hydratedRevision = meta.revision;
   staleGenerationFenced = false;
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.setItem(
-        ACTIVE_GENERATION_LS_KEY,
-        JSON.stringify({
-          activeGeneration: meta.activeGeneration,
-          revision: meta.revision,
-          updatedAt: meta.updatedAt,
-        })
-      );
-    } catch {
-      // Ignore storage write restriction
-    }
-  }
+  writeActiveGenerationMarker(meta);
   try {
     if (broadcast) {
       broadcast.postMessage({
@@ -269,6 +317,24 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
   }
   if (bootInFlight) {
     return bootInFlight;
+  }
+  if (
+    typeof window !== 'undefined' &&
+    !usingInjectedTestDriver &&
+    (!('indexedDB' in window) || !window.indexedDB)
+  ) {
+    lastBootError =
+      'Trình duyệt hiện không hỗ trợ hoặc đã tắt IndexedDB nên ScholarOS không thể lưu dữ liệu học tập bền vững.';
+    bootState = 'recovery';
+    staleGenerationFenced = true;
+    const missingIdbRes: BootInitResult = {
+      status: 'recovery',
+      activeGeneration,
+      activeRevision,
+      error: lastBootError,
+    };
+    emitBootStateChange();
+    return missingIdbRes;
   }
   bootState = 'booting';
   lastBootError = null;
@@ -347,7 +413,9 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
           return result;
         }
 
+        let authoritativeMeta: GenerationMeta;
         if (existingMeta) {
+          authoritativeMeta = existingMeta;
           activeGeneration = existingMeta.activeGeneration;
           activeRevision = existingMeta.revision;
         } else {
@@ -359,10 +427,12 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
             schemaVersion: STORAGE_SCHEMA_VERSION,
           };
           await driver.put('meta', 'generations', initMeta);
+          authoritativeMeta = initMeta;
           activeGeneration = initMeta.activeGeneration;
           activeRevision = initMeta.revision;
         }
 
+        writeActiveGenerationMarker(authoritativeMeta);
         hydratedGeneration = activeGeneration;
         hydratedRevision = activeRevision;
         staleGenerationFenced = false;
