@@ -97,6 +97,7 @@ export class MemoryStorageDriver implements StorageDriver {
   async switchGenerationAtomic(params: {
     expectedActiveGeneration?: string;
     expectedRevision?: number;
+    expectedJournalOwnerTabId?: string;
     nextGeneration: string;
     records: Array<{ store: CoreDomainStoreName; key: string; value: unknown }>;
     quarantineRecords?: QuarantineRecord[];
@@ -124,6 +125,20 @@ export class MemoryStorageDriver implements StorageDriver {
       throw new Error(
         `Stale revision fence: expected ${params.expectedRevision}, current ${currentMeta.revision}`
       );
+    }
+    if (params.expectedJournalOwnerTabId !== undefined) {
+      const pending = this.bucket('journal').get('pending_restore') as
+        | { status?: string; ownerTabId?: string }
+        | undefined;
+      if (
+        !pending ||
+        pending.status !== 'in_progress' ||
+        pending.ownerTabId !== params.expectedJournalOwnerTabId
+      ) {
+        throw new Error(
+          `Stale restore journal ownership fence: expected ${params.expectedJournalOwnerTabId}`
+        );
+      }
     }
 
     if (this.failNextAtomicSwitch) {
@@ -261,12 +276,16 @@ export class IndexedDbStorageDriver implements StorageDriver {
   async switchGenerationAtomic(params: {
     expectedActiveGeneration?: string;
     expectedRevision?: number;
+    expectedJournalOwnerTabId?: string;
     nextGeneration: string;
     records: Array<{ store: CoreDomainStoreName; key: string; value: unknown }>;
     quarantineRecords?: QuarantineRecord[];
   }): Promise<GenerationMeta> {
     const db = await this.open();
     const storeSet = new Set<CoreStoreName>(['meta', 'quarantine']);
+    if (params.expectedJournalOwnerTabId !== undefined) {
+      storeSet.add('journal');
+    }
     for (const r of params.records) storeSet.add(r.store);
 
     return new Promise<GenerationMeta>((resolve, reject) => {
@@ -309,26 +328,50 @@ export class IndexedDbStorageDriver implements StorageDriver {
           return;
         }
 
-        for (const rec of params.records) {
-          tx.objectStore(rec.store).put(rec.value, `${params.nextGeneration}::${rec.key}`);
-        }
-        if (params.quarantineRecords) {
-          const qStore = tx.objectStore('quarantine');
-          for (const q of params.quarantineRecords) {
-            qStore.put(q, q.id);
+        const commitRecordsAndMeta = () => {
+          for (const rec of params.records) {
+            tx.objectStore(rec.store).put(rec.value, `${params.nextGeneration}::${rec.key}`);
           }
+          if (params.quarantineRecords) {
+            const qStore = tx.objectStore('quarantine');
+            for (const q of params.quarantineRecords) {
+              qStore.put(q, q.id);
+            }
+          }
+
+          const nextMeta: GenerationMeta = {
+            id: 'generations',
+            activeGeneration: params.nextGeneration,
+            previousGeneration: currentMeta.activeGeneration,
+            revision: currentMeta.revision + 1,
+            updatedAt: new Date().toISOString(),
+            schemaVersion: STORAGE_SCHEMA_VERSION,
+          };
+          resolvedMeta = nextMeta;
+          metaStore.put(nextMeta, 'generations');
+        };
+
+        if (params.expectedJournalOwnerTabId !== undefined) {
+          const jReq = tx.objectStore('journal').get('pending_restore');
+          jReq.onerror = () => {
+            tx.abort();
+          };
+          jReq.onsuccess = () => {
+            const pending = jReq.result as { status?: string; ownerTabId?: string } | undefined;
+            if (
+              !pending ||
+              pending.status !== 'in_progress' ||
+              pending.ownerTabId !== params.expectedJournalOwnerTabId
+            ) {
+              tx.abort();
+              return;
+            }
+            commitRecordsAndMeta();
+          };
+          return;
         }
 
-        const nextMeta: GenerationMeta = {
-          id: 'generations',
-          activeGeneration: params.nextGeneration,
-          previousGeneration: currentMeta.activeGeneration,
-          revision: currentMeta.revision + 1,
-          updatedAt: new Date().toISOString(),
-          schemaVersion: STORAGE_SCHEMA_VERSION,
-        };
-        resolvedMeta = nextMeta;
-        metaStore.put(nextMeta, 'generations');
+        commitRecordsAndMeta();
       };
     });
   }

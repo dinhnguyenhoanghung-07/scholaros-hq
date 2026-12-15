@@ -79,6 +79,7 @@ export interface StorageDriver {
   switchGenerationAtomic(params: {
     expectedActiveGeneration?: string;
     expectedRevision?: number;
+    expectedJournalOwnerTabId?: string;
     nextGeneration: string;
     records: Array<{ store: CoreDomainStoreName; key: string; value: unknown }>;
     quarantineRecords?: QuarantineRecord[];

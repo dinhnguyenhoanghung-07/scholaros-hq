@@ -71,7 +71,7 @@ import {
   getGeminiModelShortLabel,
   normalizeGeminiModelId,
 } from './types';
-import { canPersist } from './storage/bootstrap';
+import { canPersist, markGenerationHydrated, markRecoveryRequired } from './storage/bootstrap';
 import {
   hasAnyMeaningfulScholarData,
   sanitizeScholarData,
@@ -81,6 +81,7 @@ import { createSeedData } from './data/seedData';
 import {
   buildCleanLearningSnapshot,
   loadFromIndexedDB,
+  loadFromIndexedDBStrict,
   loadLocalSyncFallback,
   pushToSupabase,
   saveLocalData,
@@ -1069,6 +1070,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!canPersist()) return;
     saveTutorMemories(tutorMemories);
   }, [tutorMemories]);
 
@@ -1084,6 +1086,81 @@ export default function App() {
     },
     []
   );
+
+  // Fence & rehydrate immediately when another browser tab commits a new storage generation
+  useEffect(() => {
+    let active = true;
+    const handleGenerationChanged = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ activeGeneration?: string; revision?: number }>
+      ).detail;
+      const targetGen = detail?.activeGeneration;
+      const targetRev = detail?.revision;
+      void (async () => {
+        try {
+          const idbSnap = await loadFromIndexedDBStrict();
+          if (!active) return;
+          if (!idbSnap.ok) {
+            markRecoveryRequired(
+              idbSnap.error ||
+                'Không thể đồng bộ thế hệ dữ liệu mới từ tab khác. Vui lòng tải lại trang.'
+            );
+            return;
+          }
+          const freshProfile = idbSnap.data || loadLocalSyncFallback();
+          if (freshProfile) {
+            const normalized = normalizeScholarData(freshProfile);
+            setData(normalized);
+            setSelectedNoteId(normalized.notes[0]?.id || null);
+          }
+          setSubjects(loadSubjects());
+          setCompletedCurriculumIds(loadCompletedCurriculumIds());
+          setExams(loadExams());
+          setTutorMemories(loadTutorMemories());
+
+          chatHydratedRef.current = false;
+          const idbThreads = await hydrateChatThreadsFromIDB();
+          if (!active) return;
+          const nextThreads =
+            idbThreads && idbThreads.length > 0 ? idbThreads : loadChatThreads();
+          setChatThreads(nextThreads);
+          const restoredActive = loadActiveThreadId();
+          setActiveThreadId(
+            restoredActive && nextThreads.some((t) => t.id === restoredActive)
+              ? restoredActive
+              : nextThreads[0]?.id || ''
+          );
+          chatHydratedRef.current = true;
+          setSubjectsResetKey((k) => k + 1);
+
+          if (targetGen && typeof targetRev === 'number') {
+            markGenerationHydrated(targetGen, targetRev);
+          }
+          showToast(
+            `${displayCompanion} đã tự động đồng bộ hồ sơ mới nhất từ tab vừa khôi phục ✨`
+          );
+        } catch {
+          if (active) {
+            markRecoveryRequired(
+              'Không thể đồng bộ thế hệ dữ liệu mới từ tab khác. Vui lòng tải lại trang.'
+            );
+          }
+        }
+      })();
+    };
+
+    window.addEventListener(
+      'scholaros:core-generation-changed',
+      handleGenerationChanged as EventListener
+    );
+    return () => {
+      active = false;
+      window.removeEventListener(
+        'scholaros:core-generation-changed',
+        handleGenerationChanged as EventListener
+      );
+    };
+  }, [displayCompanion, showToast]);
 
   const refreshAIStatus = useCallback(async () => {
     const status = await fetchAIStatus();

@@ -2,6 +2,8 @@ import type { GenerationMeta, StorageDriver } from './contracts';
 
 export const PENDING_RESTORE_JOURNAL_KEY = 'pending_restore';
 export const RESTORE_RECOVERY_LOCK_NAME = 'scholaros_restore_recovery_exclusive_lock';
+export const RESTORE_LEASE_LS_KEY = 'scholaros_restore_lease_v1';
+export const RESTORE_LEASE_TTL_MS = 6000;
 
 export type JournalStoreSnapshot =
   | { captured: false }
@@ -41,6 +43,82 @@ export function getCurrentTabId(): string {
   return currentTabId;
 }
 
+export function hasActiveExternalRestoreLease(currentTabId: string): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    const raw = window.localStorage.getItem(RESTORE_LEASE_LS_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { ownerTabId?: string; expiresAt?: number };
+    return (
+      typeof parsed.ownerTabId === 'string' &&
+      parsed.ownerTabId !== currentTabId &&
+      typeof parsed.expiresAt === 'number' &&
+      Date.now() < parsed.expiresAt
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Keeps both the localStorage lease marker and the durable journal heartbeat fresh while a
+ * restore is staged, preventing another tab from timing out a legitimate slow restore when
+ * navigator.locks is unavailable.
+ */
+export function startRestoreLeaseHeartbeat(
+  driver: StorageDriver,
+  journal: PendingRestoreJournal,
+  ownerTabId: string
+): () => void {
+  let stopped = false;
+
+  const writeLeaseMarker = () => {
+    if (stopped || typeof window === 'undefined' || !window.localStorage) return;
+    try {
+      window.localStorage.setItem(
+        RESTORE_LEASE_LS_KEY,
+        JSON.stringify({
+          ownerTabId,
+          updatedAt: Date.now(),
+          expiresAt: Date.now() + RESTORE_LEASE_TTL_MS,
+        })
+      );
+    } catch {
+      // Ignore LS quota restrictions on lease hint
+    }
+  };
+
+  writeLeaseMarker();
+  const timer = setInterval(() => {
+    if (stopped) return;
+    writeLeaseMarker();
+    const updated: PendingRestoreJournal = {
+      ...journal,
+      heartbeatAt: Date.now(),
+    };
+    void driver.put('journal', PENDING_RESTORE_JOURNAL_KEY, updated).catch(() => undefined);
+  }, 800);
+
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    clearInterval(timer);
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const raw = window.localStorage.getItem(RESTORE_LEASE_LS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { ownerTabId?: string };
+          if (parsed.ownerTabId === ownerTabId) {
+            window.localStorage.removeItem(RESTORE_LEASE_LS_KEY);
+          }
+        }
+      } catch {
+        // Ignore LS lease cleanup failure
+      }
+    }
+  };
+}
+
 /**
  * Serializes restore execution across concurrent browser tabs using Web Locks.
  */
@@ -51,6 +129,11 @@ export async function withRestoreExclusiveLock<T>(fn: () => Promise<T>): Promise
       : null;
 
   if (!lockManager) {
+    if (hasActiveExternalRestoreLease(getCurrentTabId())) {
+      throw new Error(
+        'Một tab ScholarOS khác đang thực hiện khôi phục hoặc phục hồi dữ liệu. Vui lòng đợi tab kia hoàn tất rồi thử lại.'
+      );
+    }
     return fn();
   }
 
@@ -306,12 +389,14 @@ export async function recoverPendingRestoreIfNeeded(
     return { recovered: false };
   }
 
+  const tabId = getCurrentTabId();
   if (
     !options?.hasWebLock &&
-    pending.ownerTabId &&
-    pending.ownerTabId !== getCurrentTabId() &&
-    typeof pending.heartbeatAt === 'number' &&
-    Date.now() - pending.heartbeatAt < 3000
+    (hasActiveExternalRestoreLease(tabId) ||
+      (pending.ownerTabId &&
+        pending.ownerTabId !== tabId &&
+        typeof pending.heartbeatAt === 'number' &&
+        Date.now() - pending.heartbeatAt < RESTORE_LEASE_TTL_MS))
   ) {
     return {
       recovered: false,

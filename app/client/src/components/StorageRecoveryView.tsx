@@ -126,7 +126,7 @@ export const StorageRecoveryView: React.FC<StorageRecoveryViewProps> = ({
       const text = await file.text();
       const backupMod = await import('../utils/backupStorage');
       const { createSeedData } = await import('../data/seedData');
-      const validation = backupMod.validateBackupFile(text);
+      const validation = await backupMod.validateBackupFileAsync(text);
       if (!validation.valid) {
         setStatusMessage(validation.error || 'Tệp sao lưu không hợp lệ.');
         return;

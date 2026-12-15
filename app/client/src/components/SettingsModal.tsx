@@ -91,7 +91,7 @@ import {
   exportScholarOSBackup,
   getLastBackupAt,
   restoreScholarOSBackup,
-  validateBackupFile,
+  validateBackupFileAsync,
 } from '../utils/backupStorage';
 import { getBootState } from '../storage/bootstrap';
 
@@ -294,7 +294,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setPendingRestore(null);
     try {
       const text = await file.text();
-      const validation = validateBackupFile(text);
+      const validation = await validateBackupFileAsync(text);
       if (!validation.valid) {
         setSyncMessage({
           type: 'err',

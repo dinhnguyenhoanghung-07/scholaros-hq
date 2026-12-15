@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { initializeStorageBoot, type BootInitResult } from '../storage/bootstrap';
+import {
+  initializeStorageBoot,
+  subscribeBootState,
+  type BootInitResult,
+} from '../storage/bootstrap';
 import { StorageRecoveryView } from './StorageRecoveryView';
 
 export const StorageBoot: React.FC = () => {
@@ -9,6 +13,10 @@ export const StorageBoot: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    const unsubscribe = subscribeBootState((nextState) => {
+      if (!active) return;
+      setBootResult(nextState);
+    });
     (async () => {
       try {
         const res = await initializeStorageBoot();
@@ -25,6 +33,7 @@ export const StorageBoot: React.FC = () => {
     })();
     return () => {
       active = false;
+      unsubscribe();
     };
   }, []);
 

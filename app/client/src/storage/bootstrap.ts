@@ -12,19 +12,65 @@ import {
   withBootRecoveryExclusiveLock,
 } from './restoreJournal';
 
+export const ACTIVE_GENERATION_LS_KEY = 'scholaros_active_generation_v1';
+export const BOOT_STATE_CHANGED_EVENT = 'scholaros:boot-state-changed';
+
 let activeDriver: StorageDriver | null = null;
 let bootState: BootState = typeof window === 'undefined' ? 'ready' : 'cold';
 let activeGeneration = 'G0';
 let activeRevision = 0;
+let hydratedGeneration = 'G0';
+let hydratedRevision = 0;
+let staleGenerationFenced = false;
 let restoreInProgress = false;
 let migrationInProgress = false;
 let broadcast: BroadcastChannel | null = null;
+let crossTabListenersBound = false;
 let lastBootError: string | null = null;
 let usingInjectedTestDriver = false;
 let bootInFlight: Promise<BootInitResult> | null = null;
 
+export interface BootInitResult {
+  status: BootState;
+  activeGeneration: string;
+  activeRevision: number;
+  error?: string;
+}
+
+const bootStateListeners = new Set<(state: BootInitResult) => void>();
+
+function emitBootStateChange(): void {
+  const snapshot: BootInitResult = {
+    status: bootState,
+    activeGeneration,
+    activeRevision,
+    ...(lastBootError ? { error: lastBootError } : {}),
+  };
+  for (const listener of bootStateListeners) {
+    try {
+      listener(snapshot);
+    } catch {
+      // Isolate listener exceptions
+    }
+  }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(new CustomEvent(BOOT_STATE_CHANGED_EVENT, { detail: snapshot }));
+    } catch {
+      // Ignore event dispatch restrictions
+    }
+  }
+}
+
+export function subscribeBootState(listener: (state: BootInitResult) => void): () => void {
+  bootStateListeners.add(listener);
+  return () => {
+    bootStateListeners.delete(listener);
+  };
+}
+
 function createDriver(): StorageDriver {
-  if (typeof window !== 'undefined' && 'indexedDB' in window) {
+  if (typeof window !== 'undefined' && 'indexedDB' in window && window.indexedDB) {
     return new IndexedDbStorageDriver();
   }
   return new MemoryStorageDriver();
@@ -54,22 +100,120 @@ export function getGenerationState(): { activeGeneration: string; activeRevision
   return { activeGeneration, activeRevision };
 }
 
+export function getHydratedGenerationState(): {
+  hydratedGeneration: string;
+  hydratedRevision: number;
+} {
+  return { hydratedGeneration, hydratedRevision };
+}
+
+export function isStaleGenerationFenced(): boolean {
+  return staleGenerationFenced;
+}
+
 export function syncGenerationState(meta: GenerationMeta): void {
   activeGeneration = meta.activeGeneration;
   activeRevision = meta.revision;
+  if (
+    hydratedGeneration !== 'G0' &&
+    (meta.activeGeneration !== hydratedGeneration || meta.revision !== hydratedRevision)
+  ) {
+    staleGenerationFenced = true;
+  }
+}
+
+export function markGenerationHydrated(gen: string, rev: number): void {
+  if (gen === activeGeneration && rev === activeRevision) {
+    hydratedGeneration = gen;
+    hydratedRevision = rev;
+    staleGenerationFenced = false;
+  }
+}
+
+function applyExternalGenerationNotice(nextGen: string, nextRev: number): void {
+  if (!nextGen || typeof nextRev !== 'number') return;
+  const changedFromHydrated =
+    hydratedGeneration !== 'G0' &&
+    (nextGen !== hydratedGeneration || nextRev !== hydratedRevision);
+  if (changedFromHydrated || nextGen !== activeGeneration || nextRev !== activeRevision) {
+    activeGeneration = nextGen;
+    activeRevision = nextRev;
+    if (changedFromHydrated) {
+      staleGenerationFenced = true;
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(
+          new CustomEvent('scholaros:core-generation-changed', {
+            detail: {
+              type: 'GENERATION_CHANGED',
+              activeGeneration: nextGen,
+              revision: nextRev,
+            },
+          })
+        );
+      } catch {
+        // Ignore event dispatch restrictions
+      }
+    }
+  }
+}
+
+export async function isCurrentGenerationAuthoritative(): Promise<boolean> {
+  if (staleGenerationFenced) return false;
+  if (typeof window !== 'undefined' && (bootState === 'recovery' || bootState === 'cold' || bootState === 'booting')) {
+    return false;
+  }
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const raw = window.localStorage.getItem(ACTIVE_GENERATION_LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { activeGeneration?: string; revision?: number };
+        if (
+          typeof parsed.activeGeneration === 'string' &&
+          typeof parsed.revision === 'number' &&
+          hydratedGeneration !== 'G0' &&
+          (parsed.activeGeneration !== hydratedGeneration || parsed.revision !== hydratedRevision)
+        ) {
+          applyExternalGenerationNotice(parsed.activeGeneration, parsed.revision);
+          return false;
+        }
+      }
+    } catch {
+      // Ignore unparseable marker and continue to authoritative IDB metadata check
+    }
+  }
+  if (hydratedGeneration !== 'G0') {
+    try {
+      const liveMeta = await getActiveDriver().get<GenerationMeta>('meta', 'generations');
+      if (
+        liveMeta &&
+        (liveMeta.activeGeneration !== hydratedGeneration ||
+          liveMeta.revision !== hydratedRevision)
+      ) {
+        applyExternalGenerationNotice(liveMeta.activeGeneration, liveMeta.revision);
+        return false;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return !staleGenerationFenced;
 }
 
 export function markRecoveryRequired(reason: string): void {
   bootState = 'recovery';
   lastBootError = reason;
+  staleGenerationFenced = true;
+  emitBootStateChange();
 }
 
 export function canPersist(): boolean {
   if (typeof window === 'undefined') return true;
-  if (restoreInProgress || migrationInProgress) return false;
+  if (restoreInProgress || migrationInProgress || staleGenerationFenced) return false;
   if (bootState === 'ready') return true;
   if (bootState === 'degraded') {
-    return usingInjectedTestDriver || !('indexedDB' in window);
+    return usingInjectedTestDriver;
   }
   return false;
 }
@@ -89,6 +233,23 @@ export function getLastBootError(): string | null {
 export function notifyGenerationChanged(meta: GenerationMeta): void {
   activeGeneration = meta.activeGeneration;
   activeRevision = meta.revision;
+  hydratedGeneration = meta.activeGeneration;
+  hydratedRevision = meta.revision;
+  staleGenerationFenced = false;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(
+        ACTIVE_GENERATION_LS_KEY,
+        JSON.stringify({
+          activeGeneration: meta.activeGeneration,
+          revision: meta.revision,
+          updatedAt: meta.updatedAt,
+        })
+      );
+    } catch {
+      // Ignore storage write restriction
+    }
+  }
   try {
     if (broadcast) {
       broadcast.postMessage({
@@ -102,15 +263,8 @@ export function notifyGenerationChanged(meta: GenerationMeta): void {
   }
 }
 
-export interface BootInitResult {
-  status: BootState;
-  activeGeneration: string;
-  activeRevision: number;
-  error?: string;
-}
-
 export async function initializeStorageBoot(): Promise<BootInitResult> {
-  if (bootState === 'ready') {
+  if (bootState === 'ready' && hydratedGeneration !== 'G0') {
     return { status: 'ready', activeGeneration, activeRevision };
   }
   if (bootInFlight) {
@@ -130,14 +284,39 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
           if (
             msg?.type === 'GENERATION_CHANGED' &&
             typeof msg.activeGeneration === 'string' &&
-            typeof msg.revision === 'number' &&
-            msg.activeGeneration !== activeGeneration
+            typeof msg.revision === 'number'
           ) {
-            activeGeneration = msg.activeGeneration;
-            activeRevision = msg.revision;
-            window.dispatchEvent(new CustomEvent('scholaros:core-generation-changed', { detail: msg }));
+            applyExternalGenerationNotice(msg.activeGeneration, msg.revision);
           }
         };
+      }
+
+      if (
+        typeof window !== 'undefined' &&
+        typeof window.addEventListener === 'function' &&
+        !crossTabListenersBound
+      ) {
+        crossTabListenersBound = true;
+        window.addEventListener('storage', (event) => {
+          if (event.key !== ACTIVE_GENERATION_LS_KEY || !event.newValue) return;
+          try {
+            const parsed = JSON.parse(event.newValue) as {
+              activeGeneration?: string;
+              revision?: number;
+            };
+            if (
+              typeof parsed.activeGeneration === 'string' &&
+              typeof parsed.revision === 'number'
+            ) {
+              applyExternalGenerationNotice(parsed.activeGeneration, parsed.revision);
+            }
+          } catch {
+            // Ignore malformed storage payload
+          }
+        });
+        window.addEventListener('focus', () => {
+          void isCurrentGenerationAuthoritative();
+        });
       }
 
       return await withBootRecoveryExclusiveLock(async (hasWebLock) => {
@@ -157,12 +336,15 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
         if (journalRecovery.error) {
           lastBootError = journalRecovery.error;
           bootState = 'recovery';
-          return {
+          staleGenerationFenced = true;
+          const result: BootInitResult = {
             status: 'recovery',
             activeGeneration: preBootMeta.activeGeneration,
             activeRevision: preBootMeta.revision,
             error: journalRecovery.error,
           };
+          emitBootStateChange();
+          return result;
         }
 
         if (existingMeta) {
@@ -181,6 +363,9 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
           activeRevision = initMeta.revision;
         }
 
+        hydratedGeneration = activeGeneration;
+        hydratedRevision = activeRevision;
+        staleGenerationFenced = false;
         bootState = driver.kind === 'indexeddb' ? 'ready' : 'degraded';
         return { status: bootState, activeGeneration, activeRevision };
       });
@@ -188,7 +373,15 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
       lastBootError = err instanceof Error ? err.message : 'Lỗi khởi tạo bộ nhớ ScholarOSCore.';
       // Fail closed into recovery mode whenever journal status, cross-tab lock, or durable driver fails
       bootState = 'recovery';
-      return { status: 'recovery', activeGeneration, activeRevision, error: lastBootError };
+      staleGenerationFenced = true;
+      const result: BootInitResult = {
+        status: 'recovery',
+        activeGeneration,
+        activeRevision,
+        error: lastBootError,
+      };
+      emitBootStateChange();
+      return result;
     } finally {
       bootInFlight = null;
     }
@@ -199,6 +392,7 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
 
 export async function commitGenerationSnapshot(params: {
   nextGeneration?: string;
+  expectedJournalOwnerTabId?: string;
   records: Array<{ store: CoreDomainStoreName; key: string; value: unknown }>;
   quarantineRecords?: QuarantineRecord[];
 }): Promise<GenerationMeta> {
@@ -208,6 +402,7 @@ export async function commitGenerationSnapshot(params: {
   const meta = await driver.switchGenerationAtomic({
     expectedActiveGeneration: activeGeneration === 'G0' ? undefined : activeGeneration,
     expectedRevision: activeRevision === 0 ? undefined : activeRevision,
+    expectedJournalOwnerTabId: params.expectedJournalOwnerTabId,
     nextGeneration: nextGen,
     records: params.records,
     quarantineRecords: params.quarantineRecords,
@@ -220,10 +415,15 @@ export function resetBootStateForTests(): void {
   bootState = typeof window === 'undefined' ? 'ready' : 'cold';
   activeGeneration = 'G0';
   activeRevision = 0;
+  hydratedGeneration = 'G0';
+  hydratedRevision = 0;
+  staleGenerationFenced = false;
   restoreInProgress = false;
   migrationInProgress = false;
   lastBootError = null;
   activeDriver = null;
   usingInjectedTestDriver = false;
   bootInFlight = null;
+  crossTabListenersBound = false;
+  bootStateListeners.clear();
 }

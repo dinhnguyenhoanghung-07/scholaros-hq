@@ -22,6 +22,7 @@ import {
   deletePendingRestoreJournalStrict,
   getCurrentTabId,
   rollbackLocalStorageSnapshotStrict,
+  startRestoreLeaseHeartbeat,
   withRestoreExclusiveLock,
   type PendingRestoreJournal,
 } from '../storage/restoreJournal';
@@ -305,6 +306,34 @@ function readUint32BE(bytes: Uint8Array, offset: number): number {
   );
 }
 
+const PNG_CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function computePngCrc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    c = PNG_CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+const VALID_PNG_COLOR_BIT_DEPTHS: Record<number, readonly number[]> = {
+  0: [1, 2, 4, 8, 16],
+  2: [8, 16],
+  3: [1, 2, 4, 8],
+  4: [8, 16],
+  6: [8, 16],
+};
+
 function validatePngBinary(bytes: Uint8Array): boolean {
   if (bytes.length < 33) return false;
   const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -313,6 +342,8 @@ function validatePngBinary(bytes: Uint8Array): boolean {
   }
   let offset = 8;
   let sawIhdr = false;
+  let colorType = -1;
+  let sawPlte = false;
   let sawIdat = false;
   let sawIend = false;
   while (offset + 12 <= bytes.length) {
@@ -320,12 +351,36 @@ function validatePngBinary(bytes: Uint8Array): boolean {
     const chunkType = readAscii(bytes, offset + 4, 4);
     const nextOffset = offset + 12 + chunkLen;
     if (nextOffset > bytes.length) return false;
+
+    const expectedCrc = readUint32BE(bytes, offset + 8 + chunkLen);
+    const actualCrc = computePngCrc32(bytes.subarray(offset + 4, offset + 8 + chunkLen));
+    if (actualCrc !== expectedCrc) return false;
+
     if (!sawIhdr) {
       if (chunkType !== 'IHDR' || chunkLen !== 13) return false;
       const width = readUint32BE(bytes, offset + 8);
       const height = readUint32BE(bytes, offset + 12);
-      if (width === 0 || height === 0) return false;
+      const bitDepth = bytes[offset + 16];
+      colorType = bytes[offset + 17];
+      const compression = bytes[offset + 18];
+      const filter = bytes[offset + 19];
+      const interlace = bytes[offset + 20];
+      const allowedDepths = VALID_PNG_COLOR_BIT_DEPTHS[colorType];
+      if (
+        width === 0 ||
+        height === 0 ||
+        !allowedDepths ||
+        !allowedDepths.includes(bitDepth) ||
+        compression !== 0 ||
+        filter !== 0 ||
+        (interlace !== 0 && interlace !== 1)
+      ) {
+        return false;
+      }
       sawIhdr = true;
+    } else if (chunkType === 'PLTE') {
+      if (chunkLen === 0 || chunkLen % 3 !== 0) return false;
+      sawPlte = true;
     } else if (chunkType === 'IDAT') {
       sawIdat = true;
     } else if (chunkType === 'IEND') {
@@ -335,7 +390,156 @@ function validatePngBinary(bytes: Uint8Array): boolean {
     }
     offset = nextOffset;
   }
+  if (colorType === 3 && !sawPlte) return false;
   return sawIhdr && sawIdat && sawIend;
+}
+
+function validateJpegBinary(bytes: Uint8Array): boolean {
+  if (bytes.length < 16) return false;
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return false;
+
+  let end = bytes.length;
+  while (end > 4 && bytes[end - 1] === 0x00) end -= 1;
+  if (end < 16 || bytes[end - 2] !== 0xff || bytes[end - 1] !== 0xd9) return false;
+
+  let pos = 2;
+  let sawSof = false;
+  let sawSos = false;
+  while (pos + 1 < end) {
+    if (bytes[pos] !== 0xff) {
+      pos += 1;
+      continue;
+    }
+    while (pos < end && bytes[pos] === 0xff) pos += 1;
+    if (pos >= end) break;
+    const marker = bytes[pos++];
+    if (marker === 0x00) continue;
+    if (marker === 0xd9) {
+      return sawSof && sawSos;
+    }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+      continue;
+    }
+    if (pos + 2 > end) return false;
+    const segLen = (bytes[pos] << 8) | bytes[pos + 1];
+    if (segLen < 2 || pos + segLen > end) return false;
+
+    const isSof =
+      (marker >= 0xc0 && marker <= 0xc3) ||
+      (marker >= 0xc5 && marker <= 0xc7) ||
+      (marker >= 0xc9 && marker <= 0xcb) ||
+      (marker >= 0xcd && marker <= 0xcf);
+    if (isSof) {
+      if (segLen < 8) return false;
+      const h = (bytes[pos + 3] << 8) | bytes[pos + 4];
+      const w = (bytes[pos + 5] << 8) | bytes[pos + 6];
+      if (h === 0 || w === 0) return false;
+      sawSof = true;
+    } else if (marker === 0xda) {
+      sawSos = true;
+      return sawSof && sawSos;
+    }
+    pos += segLen;
+  }
+  return false;
+}
+
+const VOID_SVG_ELEMENTS = new Set([
+  'path',
+  'rect',
+  'circle',
+  'ellipse',
+  'line',
+  'polyline',
+  'polygon',
+  'stop',
+  'use',
+  'image',
+  'animate',
+  'animatetransform',
+  'set',
+  'feoffset',
+  'fegaussianblur',
+  'feblend',
+  'fecolormatrix',
+  'fefuncr',
+  'fefuncg',
+  'fefuncb',
+  'fefunca',
+  'fecomposite',
+  'femerge',
+  'femergenode',
+]);
+
+function validateSvgXmlContent(text: string): boolean {
+  if (!/<svg(?:\s|>)/i.test(text) || !/<\/svg\s*>/i.test(text)) return false;
+  if (/<script\b|javascript:/i.test(text)) return false;
+
+  if (typeof DOMParser === 'function') {
+    try {
+      const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+      if (doc.querySelector('parsererror')) return false;
+      if (doc.documentElement?.localName?.toLowerCase() !== 'svg') return false;
+    } catch {
+      return false;
+    }
+  }
+
+  // Strip XML declarations, comments, and DOCTYPE sections before structural tag-balance scan
+  const cleaned = text
+    .replace(/<\?[\s\S]*?\?>/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '')
+    .replace(/<!DOCTYPE[\s\S]*?>/gi, '');
+
+  const stack: string[] = [];
+  let rootName: string | null = null;
+  let i = 0;
+  while (i < cleaned.length) {
+    const openIdx = cleaned.indexOf('<', i);
+    if (openIdx === -1) break;
+    let closeIdx = openIdx + 1;
+    let quote: string | null = null;
+    while (closeIdx < cleaned.length) {
+      const ch = cleaned[closeIdx];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '>') {
+        break;
+      }
+      closeIdx += 1;
+    }
+    if (closeIdx >= cleaned.length || quote !== null) return false;
+
+    const rawTag = cleaned.slice(openIdx + 1, closeIdx).trim();
+    i = closeIdx + 1;
+    if (!rawTag) return false;
+
+    if (rawTag.startsWith('/')) {
+      const tagName = rawTag.slice(1).trim().toLowerCase();
+      if (!tagName || stack.length === 0) return false;
+      const top = stack.pop();
+      if (top !== tagName) return false;
+    } else {
+      const selfClosing = rawTag.endsWith('/');
+      const nameMatch = /^([a-zA-Z_][\w:.-]*)/.exec(rawTag);
+      if (!nameMatch) return false;
+      const tagName = nameMatch[1].toLowerCase();
+      if (!rootName) {
+        rootName = tagName;
+        if (rootName !== 'svg') return false;
+      }
+      if (!selfClosing && !VOID_SVG_ELEMENTS.has(tagName)) {
+        stack.push(tagName);
+      } else if (!selfClosing && VOID_SVG_ELEMENTS.has(tagName)) {
+        // Explicit check below handles explicit closing tags for non-self-closed void elements
+        stack.push(tagName);
+      }
+    }
+  }
+  return rootName === 'svg' && stack.length === 0;
 }
 
 function validateImageAudioBytes(mimeType: string, bytes: Uint8Array): boolean {
@@ -343,11 +547,7 @@ function validateImageAudioBytes(mimeType: string, bytes: Uint8Array): boolean {
     return validatePngBinary(bytes);
   }
   if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') {
-    if (bytes.length < 4) return false;
-    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return false;
-    let end = bytes.length;
-    while (end > 4 && bytes[end - 1] === 0x00) end -= 1;
-    return end >= 4 && bytes[end - 2] === 0xff && bytes[end - 1] === 0xd9;
+    return validateJpegBinary(bytes);
   }
   if (mimeType === 'image/gif') {
     if (bytes.length < 14) return false;
@@ -411,10 +611,8 @@ export function parseAndValidateMediaDataUrl(dataUrl: string): {
       }
       const bytes = decodeBase64ToBytes(clean);
       if (!bytes || bytes.length === 0) return { ok: false, error: 'Giải mã SVG Base64 thất bại.' };
-      text = new TextDecoder().decode(bytes);
-      const hasSvg = /<svg[\s>]/i.test(text) && /<\/svg>/i.test(text);
-      const hasDanger = /<script\b|javascript:/i.test(text);
-      return hasSvg && !hasDanger
+      const text = new TextDecoder().decode(bytes);
+      return validateSvgXmlContent(text)
         ? { ok: true, mimeType, decodedBytes: bytes.length }
         : { ok: false, error: 'Nội dung SVG không hợp lệ.' };
     }
@@ -423,9 +621,7 @@ export function parseAndValidateMediaDataUrl(dataUrl: string): {
     } catch {
       text = payload;
     }
-    const hasSvg = /<svg[\s>]/i.test(text) && /<\/svg>/i.test(text);
-    const hasDanger = /<script\b|javascript:/i.test(text);
-    return hasSvg && !hasDanger
+    return validateSvgXmlContent(text)
       ? { ok: true, mimeType, decodedBytes: payload.length }
       : { ok: false, error: 'Nội dung SVG không hợp lệ.' };
   }
@@ -450,6 +646,20 @@ export function parseAndValidateMediaDataUrl(dataUrl: string): {
 
   return { ok: true, mimeType, decodedBytes: bytes.length };
 }
+
+const STRICT_DATA_URI_PREFIX =
+  /^\s*data:[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*(?:;[a-z0-9_.+-]+=[^;,]+)*(?:;base64)?,/i;
+
+const MEDIA_CONTAINER_KEYS = new Set([
+  'attachmentPreviewUrl',
+  'illustrationUrl',
+  'videoUrl',
+  'imageUrl',
+  'imageDataUrl',
+  'dataUrl',
+  'pastedImages',
+  'attachments',
+]);
 
 function scanMediaRefs(
   value: unknown,
@@ -482,37 +692,126 @@ function scanMediaRefs(
   return out;
 }
 
-function scanInlineDataUrls(
+function scanInlineMedia(
   value: unknown,
+  parentKey?: string,
   depth = 0
-): { valid: boolean; error?: string } {
-  if (depth > 25 || value === null || value === undefined) return { valid: true };
+): { valid: boolean; error?: string; imageUrls: string[] } {
+  const emptyRes = { valid: true, imageUrls: [] as string[] };
+  if (depth > 25 || value === null || value === undefined) return emptyRes;
+
   if (typeof value === 'string') {
-    if (/^\s*data:/i.test(value)) {
-      const parsed = parseAndValidateMediaDataUrl(value);
+    const trimmed = value.trim();
+    if (!trimmed) return emptyRes;
+
+    const isExplicitDataUri = STRICT_DATA_URI_PREFIX.test(trimmed);
+    const inMediaField = Boolean(parentKey && MEDIA_CONTAINER_KEYS.has(parentKey));
+    const looksLikeProtocolUrl =
+      /^(https?:\/\/|media-ref:\/\/|blob:|\/)/i.test(trimmed);
+
+    if (isExplicitDataUri || (inMediaField && !looksLikeProtocolUrl)) {
+      const parsed = parseAndValidateMediaDataUrl(trimmed);
       if (!parsed.ok) {
         return {
           valid: false,
           error: `Tệp sao lưu chứa dữ liệu media nhúng không hợp lệ (${parsed.error || 'lỗi định dạng'}).`,
+          imageUrls: [],
         };
       }
+      return {
+        valid: true,
+        imageUrls: parsed.mimeType?.startsWith('image/') ? [trimmed] : [],
+      };
     }
-    return { valid: true };
+    return emptyRes;
   }
+
   if (Array.isArray(value)) {
+    const collected: string[] = [];
     for (const item of value) {
-      const res = scanInlineDataUrls(item, depth + 1);
+      const res = scanInlineMedia(item, parentKey, depth + 1);
       if (!res.valid) return res;
+      collected.push(...res.imageUrls);
     }
-    return { valid: true };
+    return { valid: true, imageUrls: collected };
   }
+
   if (typeof value === 'object') {
-    for (const v of Object.values(value as Record<string, unknown>)) {
-      const res = scanInlineDataUrls(v, depth + 1);
+    const obj = value as Record<string, unknown>;
+    const collected: string[] = [];
+
+    if (typeof obj.mimeType === 'string' && typeof obj.data === 'string') {
+      const mime = obj.mimeType.trim().toLowerCase();
+      if (mime.startsWith('image/') || mime.startsWith('audio/')) {
+        const constructedUrl = `data:${mime};base64,${obj.data.trim()}`;
+        const parsed = parseAndValidateMediaDataUrl(constructedUrl);
+        if (!parsed.ok) {
+          return {
+            valid: false,
+            error: `Tệp đính kèm media nhúng không hợp lệ (${parsed.error || 'lỗi dữ liệu'}).`,
+            imageUrls: [],
+          };
+        }
+        if (mime.startsWith('image/')) {
+          collected.push(constructedUrl);
+        }
+      }
+    }
+
+    for (const [k, v] of Object.entries(obj)) {
+      const res = scanInlineMedia(v, k, depth + 1);
       if (!res.valid) return res;
+      collected.push(...res.imageUrls);
+    }
+    return { valid: true, imageUrls: collected };
+  }
+
+  return emptyRes;
+}
+
+export async function verifyBrowserMediaDecodable(
+  urls: readonly string[]
+): Promise<{ ok: boolean; error?: string }> {
+  if (typeof window === 'undefined' || typeof Image !== 'function') {
+    return { ok: true };
+  }
+  const uniqueImages = Array.from(
+    new Set(urls.filter((u) => typeof u === 'string' && /^\s*data:image\//i.test(u)))
+  );
+  for (const url of uniqueImages) {
+    const ok = await new Promise<boolean>((resolve) => {
+      try {
+        const img = new Image();
+        let settled = false;
+        const done = (val: boolean) => {
+          if (settled) return;
+          settled = true;
+          resolve(val);
+        };
+        img.onload = () => {
+          if (typeof img.decode === 'function') {
+            img
+              .decode()
+              .then(() => done(img.naturalWidth > 0 && img.naturalHeight > 0))
+              .catch(() => done(false));
+          } else {
+            done(img.naturalWidth > 0 && img.naturalHeight > 0);
+          }
+        };
+        img.onerror = () => done(false);
+        img.src = url;
+      } catch {
+        resolve(false);
+      }
+    });
+    if (!ok) {
+      return {
+        ok: false,
+        error: 'Ảnh đính kèm trong bản sao lưu bị hỏng cấu trúc và không thể giải mã bằng trình duyệt.',
+      };
     }
   }
-  return { valid: true };
+  return { ok: true };
 }
 
 function collectLocalMediaBySha256(
@@ -523,7 +822,7 @@ function collectLocalMediaBySha256(
   if (depth > 25) return out;
   for (const val of sources) {
     if (typeof val === 'string') {
-      if (/^\s*data:/i.test(val) && parseAndValidateMediaDataUrl(val).ok) {
+      if (STRICT_DATA_URI_PREFIX.test(val) && parseAndValidateMediaDataUrl(val).ok) {
         out.set(sha256Sync(val), val);
       }
     } else if (Array.isArray(val)) {
@@ -1006,6 +1305,12 @@ export function exportScholarOSBackup(
 ): ExportBackupResult {
   const mode: BackupMode = options?.mode === 'full' ? 'full' : 'quick';
   const payload = buildScholarOSBackupPayload(liveData, { mode });
+  const selfValidation = validateBackupFile(JSON.stringify(payload));
+  if (!selfValidation.valid) {
+    throw new Error(
+      `Bản sao lưu nhanh không đạt kiểm tra toàn vẹn tự thân (${selfValidation.error || 'không hợp lệ'}).`
+    );
+  }
   const datePart = new Date().toISOString().slice(0, 10);
   const fileName =
     mode === 'full'
@@ -1132,6 +1437,9 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
       }
     }
 
+    const isV3 = obj.schemaVersion === 3;
+    const sizeTolerance = isV3 ? 0 : 2;
+
     if (rawMediaPayloads) {
       for (const [mediaId, entry] of Object.entries(rawMediaPayloads)) {
         const parsedMedia =
@@ -1150,7 +1458,7 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
           typeof entry.sizeBytes !== 'number' ||
           !Number.isFinite(entry.sizeBytes) ||
           entry.sizeBytes <= 0 ||
-          Math.abs(entry.sizeBytes - (parsedMedia.decodedBytes ?? 0)) > 2
+          Math.abs(entry.sizeBytes - (parsedMedia.decodedBytes ?? 0)) > sizeTolerance
         ) {
           return {
             valid: false,
@@ -1165,11 +1473,20 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
           };
         }
         const manifestEntry = manifestById.get(mediaId);
+        if (isV3 && !manifestEntry) {
+          return {
+            valid: false,
+            error: `Thiếu mục mediaManifest cho tệp đính kèm (${mediaId}).`,
+          };
+        }
         if (manifestEntry) {
           if (
             manifestEntry.omitted === true ||
             (typeof manifestEntry.mimeType === 'string' &&
               manifestEntry.mimeType.trim().toLowerCase() !== parsedMedia.mimeType) ||
+            (isV3 &&
+              (typeof manifestEntry.sizeBytes !== 'number' ||
+                manifestEntry.sizeBytes !== entry.sizeBytes)) ||
             (typeof manifestEntry.sha256 === 'string' &&
               manifestEntry.sha256 !== entry.sha256)
           ) {
@@ -1182,7 +1499,7 @@ export function validateBackupFile(rawText: string): BackupValidationResult {
       }
     }
 
-    const inlineMediaScan = scanInlineDataUrls(filteredStorage);
+    const inlineMediaScan = scanInlineMedia(filteredStorage);
     if (!inlineMediaScan.valid) {
       return {
         valid: false,
@@ -1348,6 +1665,44 @@ function mapStorageKeyToDomainStore(key: string): CoreDomainStoreName {
   return 'learning';
 }
 
+export function collectValidationImageUrls(validation: BackupValidationResult): string[] {
+  const urls: string[] = [];
+  if (validation.parsedBackup?.mediaPayloads) {
+    for (const entry of Object.values(validation.parsedBackup.mediaPayloads)) {
+      if (entry && typeof entry.dataUrl === 'string' && /^\s*data:image\//i.test(entry.dataUrl)) {
+        urls.push(entry.dataUrl);
+      }
+    }
+  }
+  if (validation.parsedBackup?.storage) {
+    const inlineRes = scanInlineMedia(validation.parsedBackup.storage);
+    if (inlineRes.valid) {
+      urls.push(...inlineRes.imageUrls);
+    }
+  }
+  if (validation.legacyData) {
+    const legacyRes = scanInlineMedia(validation.legacyData);
+    if (legacyRes.valid) {
+      urls.push(...legacyRes.imageUrls);
+    }
+  }
+  return Array.from(new Set(urls));
+}
+
+export async function validateBackupFileAsync(rawText: string): Promise<BackupValidationResult> {
+  const syncRes = validateBackupFile(rawText);
+  if (!syncRes.valid) return syncRes;
+
+  const decodeRes = await verifyBrowserMediaDecodable(collectValidationImageUrls(syncRes));
+  if (!decodeRes.ok) {
+    return {
+      valid: false,
+      error: decodeRes.error,
+    };
+  }
+  return syncRes;
+}
+
 /**
  * Safely restores a validated ScholarOS backup into localStorage + IndexedDB + ScholarOSCore while strictly
  * preserving the locally configured Gemini API Key, Privacy PIN, and Supabase credentials.
@@ -1362,14 +1717,23 @@ export async function restoreScholarOSBackup(
 
   return withRestoreExclusiveLock(async () => {
     const driver = getActiveDriver();
+    const browserMissingIdb =
+      typeof window !== 'undefined' &&
+      (!('indexedDB' in window) || !window.indexedDB);
     if (
       typeof window !== 'undefined' &&
-      'indexedDB' in window &&
       !isInjectedTestDriver() &&
-      (driver.kind !== 'indexeddb' || getBootState() === 'degraded')
+      (browserMissingIdb || driver.kind !== 'indexeddb' || getBootState() === 'degraded')
     ) {
       throw new Error(
-        'Kho lưu trữ ScholarOSCore đang ở chế độ suy giảm không bền vững. Vui lòng tải lại trang trước khi khôi phục.'
+        'Trình duyệt hiện không có bộ nhớ bền vững IndexedDB (ScholarOSCore). Đã chặn khôi phục để tránh mất dữ liệu khi tải lại trang.'
+      );
+    }
+
+    const decodeCheck = await verifyBrowserMediaDecodable(collectValidationImageUrls(validation));
+    if (!decodeCheck.ok) {
+      throw new Error(
+        decodeCheck.error || 'Ảnh đính kèm trong bản sao lưu bị hỏng, không thể khôi phục.'
       );
     }
 
@@ -1526,6 +1890,7 @@ export async function restoreScholarOSBackup(
           ...(willMutateOverlay ? { overlaySnapshot: overlaySnap.data ?? null } : {}),
         };
         await driver.put('journal', PENDING_RESTORE_JOURNAL_KEY, journal);
+        const stopFullLease = startRestoreLeaseHeartbeat(driver, journal, ownerTabId);
 
         const rollbackAll = async (): Promise<string[]> => {
           const rollbackFailures: string[] = [];
@@ -1545,6 +1910,7 @@ export async function restoreScholarOSBackup(
         };
 
         const throwWithRollback = async (baseMessage: string): Promise<never> => {
+          stopFullLease();
           const rollbackFailures = await rollbackAll();
           if (rollbackFailures.length === 0) {
             const deleteErr = await deletePendingRestoreJournalStrict(driver);
@@ -1559,122 +1925,127 @@ export async function restoreScholarOSBackup(
           throw new Error(warnMsg);
         };
 
-        const coreRecords: Array<{ store: CoreDomainStoreName; key: string; value: unknown }> = [
-          { store: 'profile', key: LS_KEY, value: nextScholarData },
-        ];
-        for (const [key, val] of Object.entries(storageMap)) {
-          if (key === LS_KEY || !ALLOWED_RESTORE_KEY_SET.has(key)) continue;
-          coreRecords.push({
-            store: mapStorageKeyToDomainStore(key),
-            key,
-            value: stripSensitiveKeys(val),
-          });
-        }
-
-        if (typeof window !== 'undefined') {
-          const writeFailures: string[] = [];
+        try {
+          const coreRecords: Array<{ store: CoreDomainStoreName; key: string; value: unknown }> = [
+            { store: 'profile', key: LS_KEY, value: nextScholarData },
+          ];
           for (const [key, val] of Object.entries(storageMap)) {
-            if (!ALLOWED_RESTORE_KEY_SET.has(key)) continue;
-            if (key === LS_KEY || key === CHAT_THREADS_KEY || key === TUTOR_OVERLAY_STORAGE_KEY) {
-              continue;
-            }
-            try {
-              const serialized =
-                key === ACTIVE_THREAD_ID_KEY && typeof val === 'string'
-                  ? val
-                  : JSON.stringify(stripSensitiveKeys(val));
-              window.localStorage.setItem(key, serialized);
-              if (window.localStorage.getItem(key) !== serialized) {
+            if (key === LS_KEY || !ALLOWED_RESTORE_KEY_SET.has(key)) continue;
+            coreRecords.push({
+              store: mapStorageKeyToDomainStore(key),
+              key,
+              value: stripSensitiveKeys(val),
+            });
+          }
+
+          if (typeof window !== 'undefined') {
+            const writeFailures: string[] = [];
+            for (const [key, val] of Object.entries(storageMap)) {
+              if (!ALLOWED_RESTORE_KEY_SET.has(key)) continue;
+              if (key === LS_KEY || key === CHAT_THREADS_KEY || key === TUTOR_OVERLAY_STORAGE_KEY) {
+                continue;
+              }
+              try {
+                const serialized =
+                  key === ACTIVE_THREAD_ID_KEY && typeof val === 'string'
+                    ? val
+                    : JSON.stringify(stripSensitiveKeys(val));
+                window.localStorage.setItem(key, serialized);
+                if (window.localStorage.getItem(key) !== serialized) {
+                  writeFailures.push(key);
+                } else {
+                  restoredKeys.push(key);
+                }
+              } catch {
                 writeFailures.push(key);
-              } else {
-                restoredKeys.push(key);
+              }
+            }
+
+            if (writeFailures.length > 0) {
+              await throwWithRollback(
+                `Không thể ghi đầy đủ dữ liệu khôi phục (${writeFailures.length} khóa bị lỗi/đầy bộ nhớ).`
+              );
+            }
+          }
+
+          const hasLocalStorage =
+            typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+          const hasIdb = typeof window !== 'undefined' && 'indexedDB' in window;
+          const saveRes = await saveLocalDataStrict(nextScholarData);
+          if (
+            !saveRes.ok ||
+            (hasLocalStorage && !saveRes.savedLocal) ||
+            (hasIdb && !saveRes.savedIdb)
+          ) {
+            await throwWithRollback(
+              saveRes.error ||
+                'Không thể lưu đồng bộ hồ sơ chính vào localStorage/IndexedDB.'
+            );
+          }
+
+          if (saveRes.savedLocal && typeof window !== 'undefined') {
+            try {
+              const readBackRaw = window.localStorage.getItem(LS_KEY);
+              const readBackParsed = readBackRaw
+                ? (JSON.parse(readBackRaw) as Partial<ScholarData>)
+                : null;
+              if (!readBackParsed || readBackParsed.updatedAt !== nextScholarData.updatedAt) {
+                throw new Error('localStorage read-back mismatch');
               }
             } catch {
-              writeFailures.push(key);
+              await throwWithRollback('Xác thực đọc lại hồ sơ chính sau khôi phục thất bại.');
             }
           }
+          restoredKeys.push(LS_KEY);
 
-          if (writeFailures.length > 0) {
-            await throwWithRollback(
-              `Không thể ghi đầy đủ dữ liệu khôi phục (${writeFailures.length} khóa bị lỗi/đầy bộ nhớ).`
-            );
-          }
-        }
-
-        const hasLocalStorage =
-          typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
-        const hasIdb = typeof window !== 'undefined' && 'indexedDB' in window;
-        const saveRes = await saveLocalDataStrict(nextScholarData);
-        if (
-          !saveRes.ok ||
-          (hasLocalStorage && !saveRes.savedLocal) ||
-          (hasIdb && !saveRes.savedIdb)
-        ) {
-          await throwWithRollback(
-            saveRes.error ||
-              'Không thể lưu đồng bộ hồ sơ chính vào localStorage/IndexedDB.'
-          );
-        }
-
-        if (saveRes.savedLocal && typeof window !== 'undefined') {
           try {
-            const readBackRaw = window.localStorage.getItem(LS_KEY);
-            const readBackParsed = readBackRaw
-              ? (JSON.parse(readBackRaw) as Partial<ScholarData>)
-              : null;
-            if (!readBackParsed || readBackParsed.updatedAt !== nextScholarData.updatedAt) {
-              throw new Error('localStorage read-back mismatch');
+            if (willMutateOverlay) {
+              await replaceTutorOverlaySnapshotDurable(
+                stripSensitiveKeys(storageMap[TUTOR_OVERLAY_STORAGE_KEY]) as OverlayMap
+              );
+              restoredKeys.push(TUTOR_OVERLAY_STORAGE_KEY);
             }
-          } catch {
-            await throwWithRollback('Xác thực đọc lại hồ sơ chính sau khôi phục thất bại.');
+            if (willMutateChat) {
+              const cleanThreads = stripSensitiveKeys(
+                storageMap[CHAT_THREADS_KEY]
+              ) as ChatThread[];
+              await saveChatThreadsDurable(cleanThreads);
+              restoredChatThreads = cleanThreads;
+              restoredKeys.push(CHAT_THREADS_KEY);
+            }
+          } catch (err) {
+            const msg =
+              err instanceof Error ? err.message : 'Lỗi ghi lịch sử chat/media vào IndexedDB.';
+            await throwWithRollback(`Không thể ghi dữ liệu trò chuyện vào IndexedDB (${msg}).`);
           }
-        }
-        restoredKeys.push(LS_KEY);
 
-        try {
-          if (willMutateOverlay) {
-            await replaceTutorOverlaySnapshotDurable(
-              stripSensitiveKeys(storageMap[TUTOR_OVERLAY_STORAGE_KEY]) as OverlayMap
+          const verifyOwnedJournal = await driver
+            .get<PendingRestoreJournal>('journal', PENDING_RESTORE_JOURNAL_KEY)
+            .catch(() => null);
+          if (!verifyOwnedJournal || verifyOwnedJournal.ownerTabId !== ownerTabId) {
+            await throwWithRollback('Phát hiện xung đột khôi phục từ tab khác.');
+          }
+
+          try {
+            await commitGenerationSnapshot({
+              expectedJournalOwnerTabId: ownerTabId,
+              records: coreRecords,
+              quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
+            });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'lỗi giao dịch ScholarOSCore';
+            await throwWithRollback(`Không thể hoàn tất giao dịch khôi phục nguyên tử: ${msg}.`);
+          }
+
+          const postCommitCleanupErr = await deletePendingRestoreJournalStrict(driver);
+          if (postCommitCleanupErr) {
+            markRecoveryRequired(postCommitCleanupErr);
+            throw new Error(
+              `Đã khôi phục dữ liệu nhưng ${postCommitCleanupErr} Vui lòng tải lại trang.`
             );
-            restoredKeys.push(TUTOR_OVERLAY_STORAGE_KEY);
           }
-          if (willMutateChat) {
-            const cleanThreads = stripSensitiveKeys(
-              storageMap[CHAT_THREADS_KEY]
-            ) as ChatThread[];
-            await saveChatThreadsDurable(cleanThreads);
-            restoredChatThreads = cleanThreads;
-            restoredKeys.push(CHAT_THREADS_KEY);
-          }
-        } catch (err) {
-          const msg =
-            err instanceof Error ? err.message : 'Lỗi ghi lịch sử chat/media vào IndexedDB.';
-          await throwWithRollback(`Không thể ghi dữ liệu trò chuyện vào IndexedDB (${msg}).`);
-        }
-
-        const verifyOwnedJournal = await driver
-          .get<PendingRestoreJournal>('journal', PENDING_RESTORE_JOURNAL_KEY)
-          .catch(() => null);
-        if (!verifyOwnedJournal || verifyOwnedJournal.ownerTabId !== ownerTabId) {
-          await throwWithRollback('Phát hiện xung đột khôi phục từ tab khác.');
-        }
-
-        try {
-          await commitGenerationSnapshot({
-            records: coreRecords,
-            quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
-          });
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : 'lỗi giao dịch ScholarOSCore';
-          await throwWithRollback(`Không thể hoàn tất giao dịch khôi phục nguyên tử: ${msg}.`);
-        }
-
-        const postCommitCleanupErr = await deletePendingRestoreJournalStrict(driver);
-        if (postCommitCleanupErr) {
-          markRecoveryRequired(postCommitCleanupErr);
-          throw new Error(
-            `Đã khôi phục dữ liệu nhưng ${postCommitCleanupErr} Vui lòng tải lại trang.`
-          );
+        } finally {
+          stopFullLease();
         }
       } else if (validation.formatKind === 'legacy_scholar_data' && validation.legacyData) {
         const preRestoreSnapshot = captureLocalStorageSnapshotStrict([LS_KEY]);
@@ -1707,8 +2078,10 @@ export async function restoreScholarOSBackup(
           legacyIdbSnapshot: legacySnap.data ?? null,
         };
         await driver.put('journal', PENDING_RESTORE_JOURNAL_KEY, journal);
+        const stopLegacyLease = startRestoreLeaseHeartbeat(driver, journal, ownerTabId);
 
         const rollbackLegacyAll = async (): Promise<string[]> => {
+          stopLegacyLease();
           const failures: string[] = [];
           for (const k of rollbackLocalStorageSnapshotStrict(preRestoreSnapshot)) {
             failures.push(`localStorage:${k}`);
@@ -1729,56 +2102,61 @@ export async function restoreScholarOSBackup(
           return failures;
         };
 
-        const seed = createSeedData();
-        const merged = mergeRestoredScholarData(validation.legacyData, currentData);
-        const sanitized = sanitizeScholarData(merged, seed);
-        nextScholarData = sanitized.data;
-        quarantineRecords.push(...sanitized.quarantined);
-
-        const hasLocalStorage =
-          typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
-        const hasIdb = typeof window !== 'undefined' && 'indexedDB' in window;
-        const saveRes = await saveLocalDataStrict(nextScholarData);
-        if (
-          !saveRes.ok ||
-          (hasLocalStorage && !saveRes.savedLocal) ||
-          (hasIdb && !saveRes.savedIdb)
-        ) {
-          const rollbackFailures = await rollbackLegacyAll();
-          throw new Error(
-            `${saveRes.error || 'Không thể lưu hồ sơ khi khôi phục tệp sao lưu cũ.'}${rollbackFailures.length === 0 ? ' Đã hoàn tác về trạng thái cũ.' : ` Cảnh báo: hoàn tác gặp lỗi ở [${rollbackFailures.join(', ')}].`}`
-          );
-        }
-        restoredKeys.push(LS_KEY);
-
-        const verifyOwnedJournal = await driver
-          .get<PendingRestoreJournal>('journal', PENDING_RESTORE_JOURNAL_KEY)
-          .catch(() => null);
-        if (!verifyOwnedJournal || verifyOwnedJournal.ownerTabId !== ownerTabId) {
-          const rollbackFailures = await rollbackLegacyAll();
-          throw new Error(
-            `Phát hiện xung đột khôi phục từ tab khác.${rollbackFailures.length === 0 ? ' Đã hoàn tác về trạng thái cũ.' : ` Cảnh báo: hoàn tác gặp lỗi ở [${rollbackFailures.join(', ')}].`}`
-          );
-        }
-
         try {
-          await commitGenerationSnapshot({
-            records: [{ store: 'profile', key: LS_KEY, value: nextScholarData }],
-            quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
-          });
-        } catch (err) {
-          const rollbackFailures = await rollbackLegacyAll();
-          throw new Error(
-            `${err instanceof Error ? `Không thể hoàn tất giao dịch khôi phục nguyên tử: ${err.message}` : 'Không thể hoàn tất giao dịch khôi phục nguyên tử.'}${rollbackFailures.length === 0 ? ' Đã hoàn tác về trạng thái cũ.' : ` Cảnh báo: hoàn tác gặp lỗi ở [${rollbackFailures.join(', ')}].`}`
-          );
-        }
+          const seed = createSeedData();
+          const merged = mergeRestoredScholarData(validation.legacyData, currentData);
+          const sanitized = sanitizeScholarData(merged, seed);
+          nextScholarData = sanitized.data;
+          quarantineRecords.push(...sanitized.quarantined);
 
-        const postCommitCleanupErr = await deletePendingRestoreJournalStrict(driver);
-        if (postCommitCleanupErr) {
-          markRecoveryRequired(postCommitCleanupErr);
-          throw new Error(
-            `Đã khôi phục dữ liệu cũ nhưng ${postCommitCleanupErr} Vui lòng tải lại trang.`
-          );
+          const hasLocalStorage =
+            typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+          const hasIdb = typeof window !== 'undefined' && 'indexedDB' in window;
+          const saveRes = await saveLocalDataStrict(nextScholarData);
+          if (
+            !saveRes.ok ||
+            (hasLocalStorage && !saveRes.savedLocal) ||
+            (hasIdb && !saveRes.savedIdb)
+          ) {
+            const rollbackFailures = await rollbackLegacyAll();
+            throw new Error(
+              `${saveRes.error || 'Không thể lưu hồ sơ khi khôi phục tệp sao lưu cũ.'}${rollbackFailures.length === 0 ? ' Đã hoàn tác về trạng thái cũ.' : ` Cảnh báo: hoàn tác gặp lỗi ở [${rollbackFailures.join(', ')}].`}`
+            );
+          }
+          restoredKeys.push(LS_KEY);
+
+          const verifyOwnedJournal = await driver
+            .get<PendingRestoreJournal>('journal', PENDING_RESTORE_JOURNAL_KEY)
+            .catch(() => null);
+          if (!verifyOwnedJournal || verifyOwnedJournal.ownerTabId !== ownerTabId) {
+            const rollbackFailures = await rollbackLegacyAll();
+            throw new Error(
+              `Phát hiện xung đột khôi phục từ tab khác.${rollbackFailures.length === 0 ? ' Đã hoàn tác về trạng thái cũ.' : ` Cảnh báo: hoàn tác gặp lỗi ở [${rollbackFailures.join(', ')}].`}`
+            );
+          }
+
+          try {
+            await commitGenerationSnapshot({
+              expectedJournalOwnerTabId: ownerTabId,
+              records: [{ store: 'profile', key: LS_KEY, value: nextScholarData }],
+              quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
+            });
+          } catch (err) {
+            const rollbackFailures = await rollbackLegacyAll();
+            throw new Error(
+              `${err instanceof Error ? `Không thể hoàn tất giao dịch khôi phục nguyên tử: ${err.message}` : 'Không thể hoàn tất giao dịch khôi phục nguyên tử.'}${rollbackFailures.length === 0 ? ' Đã hoàn tác về trạng thái cũ.' : ` Cảnh báo: hoàn tác gặp lỗi ở [${rollbackFailures.join(', ')}].`}`
+            );
+          }
+
+          const postCommitCleanupErr = await deletePendingRestoreJournalStrict(driver);
+          if (postCommitCleanupErr) {
+            markRecoveryRequired(postCommitCleanupErr);
+            throw new Error(
+              `Đã khôi phục dữ liệu cũ nhưng ${postCommitCleanupErr} Vui lòng tải lại trang.`
+            );
+          }
+        } finally {
+          stopLegacyLease();
         }
       } else {
         throw new Error('Không tìm thấy dữ liệu hợp lệ để khôi phục.');
