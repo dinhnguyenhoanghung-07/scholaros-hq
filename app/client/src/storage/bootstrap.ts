@@ -9,6 +9,7 @@ import {
 import { IndexedDbStorageDriver, MemoryStorageDriver } from './drivers';
 import {
   PENDING_RESTORE_JOURNAL_KEY,
+  RESTORE_LEASE_LS_KEY,
   getCurrentTabId,
   hasActiveExternalRestoreLease,
   recoverPendingRestoreIfNeeded,
@@ -18,6 +19,7 @@ import {
 
 export const ACTIVE_GENERATION_LS_KEY = 'scholaros_active_generation_v1';
 export const BOOT_STATE_CHANGED_EVENT = 'scholaros:boot-state-changed';
+export const EXTERNAL_RESTORE_STATE_EVENT = 'scholaros:external-restore-state';
 
 let activeDriver: StorageDriver | null = null;
 let bootState: BootState = typeof window === 'undefined' ? 'ready' : 'cold';
@@ -27,6 +29,7 @@ let hydratedGeneration = 'G0';
 let hydratedRevision = 0;
 let staleGenerationFenced = false;
 let restoreInProgress = false;
+let externalRestoreActive = false;
 let migrationInProgress = false;
 let broadcast: BroadcastChannel | null = null;
 let crossTabListenersBound = false;
@@ -287,6 +290,38 @@ export function isRestoreInProgress(): boolean {
   return restoreInProgress;
 }
 
+function setExternalRestoreActive(active: boolean): void {
+  if (externalRestoreActive === active) return;
+  externalRestoreActive = active;
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(
+        new CustomEvent(EXTERNAL_RESTORE_STATE_EVENT, { detail: { active } })
+      );
+    } catch {
+      // Ignore event dispatch restrictions
+    }
+  }
+}
+
+export function isExternalRestoreActive(): boolean {
+  return externalRestoreActive || hasActiveExternalRestoreLease(getCurrentTabId());
+}
+
+export function broadcastRestoreLeaseState(active: boolean): void {
+  try {
+    if (broadcast) {
+      broadcast.postMessage({
+        type: 'RESTORE_STATE',
+        active,
+        ownerTabId: getCurrentTabId(),
+      });
+    }
+  } catch {
+    // Ignore BroadcastChannel unavailability
+  }
+}
+
 export function getLastBootError(): string | null {
   return lastBootError;
 }
@@ -345,7 +380,13 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
         broadcast = new BroadcastChannel('scholaros_core_sync');
         broadcast.onmessage = (event) => {
           const msg = event.data as
-            | { type?: string; activeGeneration?: string; revision?: number }
+            | {
+                type?: string;
+                activeGeneration?: string;
+                revision?: number;
+                active?: boolean;
+                ownerTabId?: string;
+              }
             | undefined;
           if (
             msg?.type === 'GENERATION_CHANGED' &&
@@ -353,6 +394,12 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
             typeof msg.revision === 'number'
           ) {
             applyExternalGenerationNotice(msg.activeGeneration, msg.revision);
+          } else if (
+            msg?.type === 'RESTORE_STATE' &&
+            typeof msg.active === 'boolean' &&
+            msg.ownerTabId !== getCurrentTabId()
+          ) {
+            setExternalRestoreActive(msg.active);
           }
         };
       }
@@ -364,6 +411,10 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
       ) {
         crossTabListenersBound = true;
         window.addEventListener('storage', (event) => {
+          if (event.key === RESTORE_LEASE_LS_KEY) {
+            setExternalRestoreActive(hasActiveExternalRestoreLease(getCurrentTabId()));
+            return;
+          }
           if (event.key !== ACTIVE_GENERATION_LS_KEY || !event.newValue) return;
           try {
             const parsed = JSON.parse(event.newValue) as {
@@ -489,6 +540,7 @@ export function resetBootStateForTests(): void {
   hydratedRevision = 0;
   staleGenerationFenced = false;
   restoreInProgress = false;
+  externalRestoreActive = false;
   migrationInProgress = false;
   lastBootError = null;
   activeDriver = null;

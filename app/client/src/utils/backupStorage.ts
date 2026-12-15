@@ -7,6 +7,7 @@ import {
 } from './storage';
 import { createSeedData } from '../data/seedData';
 import {
+  broadcastRestoreLeaseState,
   commitGenerationSnapshot,
   getActiveDriver,
   getBootState,
@@ -1825,6 +1826,7 @@ export async function restoreScholarOSBackup(
     let restoredChatThreads: ChatThread[] | undefined;
 
     setRestoreInProgress(true);
+    broadcastRestoreLeaseState(true);
     try {
       if (validation.formatKind === 'full_profile' && validation.parsedBackup) {
         const mediaPayloads = validation.parsedBackup.mediaPayloads;
@@ -2224,6 +2226,7 @@ export async function restoreScholarOSBackup(
         summary: validation.summary || computeSummaryFromStorage({ [LS_KEY]: nextScholarData }),
       };
     } finally {
+      broadcastRestoreLeaseState(false);
       setRestoreInProgress(false);
     }
   });

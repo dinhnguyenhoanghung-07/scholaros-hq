@@ -71,7 +71,15 @@ import {
   getGeminiModelShortLabel,
   normalizeGeminiModelId,
 } from './types';
-import { canPersist, markGenerationHydrated, markRecoveryRequired } from './storage/bootstrap';
+import {
+  EXTERNAL_RESTORE_STATE_EVENT,
+  canPersist,
+  isCurrentGenerationAuthoritative,
+  isExternalRestoreActive,
+  isStaleGenerationFenced,
+  markGenerationHydrated,
+  markRecoveryRequired,
+} from './storage/bootstrap';
 import {
   hasAnyMeaningfulScholarData,
   sanitizeScholarData,
@@ -130,9 +138,9 @@ import {
   TUTOR_OVERLAY_EVENT,
   TutorOverlayChangedDetail,
   deleteTutorOverlayThread,
+  hydrateTutorOverlayFromIDBStrict,
   mergeAndSortThreadMessages,
   nextMonotonicIso,
-  readOverlayFromIDBStrict,
   updateTutorOverlayThread,
 } from './utils/tutorOverlayStore';
 import { addDaysToDateStr, calculateSM2, getTodayDateStr, isCardDue } from './utils/sm2';
@@ -939,8 +947,13 @@ export default function App() {
     return subscribeCelebrationSound(setCelebrationSoundOn);
   }, []);
 
+  const [externalRestoreBlocking, setExternalRestoreBlocking] = useState<boolean>(() =>
+    isExternalRestoreActive()
+  );
+
   const hydratedRef = useRef(false);
   const chatHydratedRef = useRef(false);
+  const dirtyPendingDataRef = useRef<ScholarData | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
@@ -966,7 +979,7 @@ export default function App() {
   // Hydrate full Hỏi Em chat threads & media-rich overlay history durably from IndexedDB on boot
   useEffect(() => {
     let mounted = true;
-    void Promise.all([hydrateChatThreadsFromIDBStrict(), readOverlayFromIDBStrict()]).then(
+    void Promise.all([hydrateChatThreadsFromIDBStrict(), hydrateTutorOverlayFromIDBStrict()]).then(
       ([chatSnap, overlaySnap]) => {
         if (!mounted) return;
         if (!chatSnap.ok || !overlaySnap.ok) {
@@ -1111,7 +1124,7 @@ export default function App() {
           const [idbSnap, chatSnap, overlaySnap] = await Promise.all([
             loadFromIndexedDBStrict(),
             hydrateChatThreadsFromIDBStrict(),
-            readOverlayFromIDBStrict(),
+            hydrateTutorOverlayFromIDBStrict({ replace: true }),
           ]);
           if (!active) return;
           if (!idbSnap.ok || !chatSnap.ok || !overlaySnap.ok) {
@@ -1124,6 +1137,8 @@ export default function App() {
             );
             return;
           }
+          dirtyPendingDataRef.current = null;
+          setExternalRestoreBlocking(false);
           const freshProfile = idbSnap.data || loadLocalSyncFallback();
           if (freshProfile) {
             const normalized = normalizeScholarData(freshProfile);
@@ -1301,15 +1316,88 @@ export default function App() {
     saveCompletedCurriculumIds(completedCurriculumIds);
   }, [completedCurriculumIds]);
 
-  // Persist to IndexedDB + localStorage on changes
+  // Persist to IndexedDB + localStorage on changes (preserving pending dirty edits if another tab temporarily locks restore)
   useEffect(() => {
-    if (!hydratedRef.current || !canPersist()) return;
+    if (!hydratedRef.current) return;
+    if (!canPersist()) {
+      if (!isStaleGenerationFenced()) {
+        dirtyPendingDataRef.current = data;
+      }
+      return;
+    }
     const timeout = window.setTimeout(() => {
-      if (!canPersist()) return;
-      void saveLocalData(data);
+      if (!canPersist()) {
+        if (!isStaleGenerationFenced()) {
+          dirtyPendingDataRef.current = data;
+        }
+        return;
+      }
+      void saveLocalData(data).then((saved) => {
+        if (saved) {
+          if (dirtyPendingDataRef.current === data) {
+            dirtyPendingDataRef.current = null;
+          }
+        } else if (!isStaleGenerationFenced()) {
+          dirtyPendingDataRef.current = data;
+        }
+      });
     }, 150);
     return () => window.clearTimeout(timeout);
   }, [data]);
+
+  // Lock edits visibly while another tab runs restore and flush buffered edits if that restore rolls back
+  useEffect(() => {
+    let active = true;
+    const handleExternalRestoreState = (event: Event) => {
+      const detail = (event as CustomEvent<{ active?: boolean }>).detail;
+      const blocking = typeof detail?.active === 'boolean' ? detail.active : isExternalRestoreActive();
+      setExternalRestoreBlocking(blocking);
+      if (!blocking && dirtyPendingDataRef.current && canPersist()) {
+        const pendingData = dirtyPendingDataRef.current;
+        void isCurrentGenerationAuthoritative().then((authoritative) => {
+          if (!active || !authoritative || !canPersist()) return;
+          void saveLocalData(pendingData).then((saved) => {
+            if (saved && dirtyPendingDataRef.current === pendingData) {
+              dirtyPendingDataRef.current = null;
+            }
+          });
+        });
+      }
+    };
+
+    window.addEventListener(
+      EXTERNAL_RESTORE_STATE_EVENT,
+      handleExternalRestoreState as EventListener
+    );
+
+    const pollTimer = externalRestoreBlocking
+      ? window.setInterval(() => {
+          if (!isExternalRestoreActive()) {
+            setExternalRestoreBlocking(false);
+            if (dirtyPendingDataRef.current && canPersist()) {
+              const pendingData = dirtyPendingDataRef.current;
+              void isCurrentGenerationAuthoritative().then((authoritative) => {
+                if (!active || !authoritative || !canPersist()) return;
+                void saveLocalData(pendingData).then((saved) => {
+                  if (saved && dirtyPendingDataRef.current === pendingData) {
+                    dirtyPendingDataRef.current = null;
+                  }
+                });
+              });
+            }
+          }
+        }, 500)
+      : null;
+
+    return () => {
+      active = false;
+      window.removeEventListener(
+        EXTERNAL_RESTORE_STATE_EVENT,
+        handleExternalRestoreState as EventListener
+      );
+      if (pollTimer !== null) window.clearInterval(pollTimer);
+    };
+  }, [externalRestoreBlocking]);
 
   // Debounced Supabase Auto-Sync (triggers only when autoSync is enabled & credentials exist)
   const lastAutoSyncedUpdatedAtRef = useRef<string>(data.updatedAt);
@@ -6270,6 +6358,24 @@ export default function App() {
 
       {/* Global Subtle Celebration Canvas + Warm Toast from Companion */}
       <CelebrationOverlay companionName={displayCompanion} />
+
+      {externalRestoreBlocking && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          data-testid="external-restore-lock-overlay"
+          className="fixed inset-0 z-[220] bg-[#141312]/55 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="max-w-md w-full rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 shadow-xl space-y-2 text-center">
+            <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+              Một tab ScholarOS khác đang khôi phục hồ sơ
+            </p>
+            <p className="text-xs text-[#6B655E] dark:text-[#9B958C] leading-relaxed">
+              Tạm khóa chỉnh sửa trong giây lát để bảo toàn dữ liệu và đồng bộ phiên bản mới nhất…
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

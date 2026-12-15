@@ -1,4 +1,6 @@
 import { ChatThreadMessage } from '../types';
+import { canPersist, isCurrentGenerationAuthoritative } from '../storage/bootstrap';
+import { withOrdinaryPersistLock } from '../storage/restoreJournal';
 
 export const TUTOR_OVERLAY_STORAGE_KEY = 'scholaros_tutor_stream_overlay_v1';
 export const TUTOR_OVERLAY_EVENT = 'scholaros:tutor-overlay-changed';
@@ -174,6 +176,10 @@ function getCache(): OverlayMap {
   return memoryCache;
 }
 
+export function resetTutorOverlayCacheForTests(): void {
+  memoryCache = null;
+}
+
 function compactMessageForLocalStorage(m: ChatThreadMessage): ChatThreadMessage {
   const cleanAttachmentPreview =
     typeof m.attachmentPreviewUrl === 'string' && m.attachmentPreviewUrl.length <= 4096
@@ -251,10 +257,14 @@ function persistLocalStorageOnly(next: OverlayMap): void {
 }
 
 function persistCache(next: OverlayMap): void {
-  if (typeof window === 'undefined') return;
-  // Always persist complete history (including images/videos/music & pasted screenshots) to IndexedDB
-  void writeOverlayToIDB(next);
+  if (typeof window === 'undefined' || !canPersist()) return;
   persistLocalStorageOnly(next);
+  // Persist complete history (images/videos/music & pasted screenshots) only under restore exclusion
+  void withOrdinaryPersistLock(async () => {
+    if (!canPersist()) return;
+    if (!(await isCurrentGenerationAuthoritative())) return;
+    await writeOverlayToIDB(next);
+  });
 }
 
 function emitOverlayChanged(detail?: TutorOverlayChangedDetail): void {
@@ -270,14 +280,33 @@ export function getTutorOverlaySnapshot(): OverlayMap {
   return getCache();
 }
 
-/**
- * Hydrates the full `Hỏi Em` message history from IndexedDB and merges non-destructively
- * with any messages currently in memory / localStorage.
- */
-export async function hydrateTutorOverlayFromIDB(): Promise<OverlayMap> {
-  const idbMap = await readOverlayFromIDB();
+export async function hydrateTutorOverlayFromIDBStrict(options?: {
+  replace?: boolean;
+}): Promise<{ ok: boolean; data: OverlayMap | null; error?: string }> {
+  const res = await readOverlayFromIDBStrict();
+  if (!res.ok) {
+    return { ok: false, data: null, error: res.error };
+  }
+
+  const idbMap = res.data;
+  if (options?.replace) {
+    let nextCache: OverlayMap = {};
+    if (idbMap) {
+      try {
+        nextCache = structuredClone(idbMap);
+      } catch {
+        nextCache = { ...idbMap };
+      }
+    }
+    memoryCache = nextCache;
+    emitOverlayChanged({ persisted: false });
+    return { ok: true, data: nextCache };
+  }
+
   const current = getCache();
-  if (!idbMap) return current;
+  if (!idbMap) {
+    return { ok: true, data: current };
+  }
 
   const merged: OverlayMap = { ...current };
   let changed = false;
@@ -285,7 +314,6 @@ export async function hydrateTutorOverlayFromIDB(): Promise<OverlayMap> {
   for (const [tid, idbMsgs] of Object.entries(idbMap)) {
     if (!Array.isArray(idbMsgs) || idbMsgs.length === 0) continue;
     const existing = merged[tid] || [];
-    // Prefer richer IndexedDB messages when merging with compacted localStorage entries
     const nextMsgs = mergeAndSortThreadMessages(existing, idbMsgs);
     if (
       nextMsgs.length !== existing.length ||
@@ -296,11 +324,20 @@ export async function hydrateTutorOverlayFromIDB(): Promise<OverlayMap> {
     }
   }
 
+  memoryCache = merged;
   if (changed) {
-    memoryCache = merged;
     emitOverlayChanged({ persisted: false });
   }
-  return merged;
+  return { ok: true, data: merged };
+}
+
+/**
+ * Hydrates the full `Hỏi Em` message history from IndexedDB and merges non-destructively
+ * with any messages currently in memory / localStorage.
+ */
+export async function hydrateTutorOverlayFromIDB(): Promise<OverlayMap> {
+  const res = await hydrateTutorOverlayFromIDBStrict();
+  return res.ok && res.data ? res.data : getCache();
 }
 
 /**
@@ -315,19 +352,21 @@ export function updateTutorOverlayThread(
   const prevMap = getCache();
   const prevList = prevMap[threadId] || [];
   const nextList = updater(prevList);
+  const allowPersist = shouldPersist && canPersist();
   const nextMap: OverlayMap = {
     ...prevMap,
     [threadId]: nextList,
   };
   memoryCache = nextMap;
-  if (shouldPersist) {
+  if (allowPersist) {
     persistCache(nextMap);
   }
-  emitOverlayChanged({ threadId, messages: nextList, persisted: shouldPersist });
+  emitOverlayChanged({ threadId, messages: nextList, persisted: allowPersist });
   return nextMap;
 }
 
 export function replaceTutorOverlaySnapshot(nextMap: OverlayMap): OverlayMap {
+  if (!canPersist()) return getCache();
   const safeMap = nextMap && typeof nextMap === 'object' && !Array.isArray(nextMap) ? nextMap : {};
   memoryCache = safeMap;
   persistCache(safeMap);
@@ -352,6 +391,7 @@ export async function replaceTutorOverlaySnapshotDurable(nextMap: OverlayMap): P
 }
 
 export function deleteTutorOverlayThread(threadId: string): OverlayMap {
+  if (!canPersist()) return getCache();
   const prevMap = getCache();
   if (!(threadId in prevMap)) return prevMap;
   const nextMap: OverlayMap = { ...prevMap };
@@ -363,6 +403,7 @@ export function deleteTutorOverlayThread(threadId: string): OverlayMap {
 }
 
 export function clearAllTutorOverlay(): void {
+  if (!canPersist()) return;
   memoryCache = {};
   if (typeof window !== 'undefined') {
     try {
@@ -371,7 +412,11 @@ export function clearAllTutorOverlay(): void {
       // ignore
     }
   }
-  void writeOverlayToIDB({});
+  void withOrdinaryPersistLock(async () => {
+    if (!canPersist()) return;
+    if (!(await isCurrentGenerationAuthoritative())) return;
+    await writeOverlayToIDB({});
+  });
   emitOverlayChanged({ persisted: false });
 }
 
@@ -380,10 +425,54 @@ function getMessageSortMs(msg: ChatThreadMessage): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function mergeMessagePreservingRicherMedia(
+  prev: ChatThreadMessage,
+  next: ChatThreadMessage
+): ChatThreadMessage {
+  const merged: ChatThreadMessage = { ...prev, ...next };
+
+  for (const field of ['attachmentPreviewUrl', 'illustrationUrl', 'videoUrl'] as const) {
+    const prevVal = prev[field];
+    const nextVal = next[field];
+    if (
+      typeof prevVal === 'string' &&
+      prevVal.length > 0 &&
+      (typeof nextVal !== 'string' || nextVal.length === 0 || prevVal.length > nextVal.length)
+    ) {
+      merged[field] = prevVal;
+    }
+  }
+
+  if (
+    Array.isArray(prev.pastedImages) &&
+    prev.pastedImages.length > 0 &&
+    (!Array.isArray(next.pastedImages) || next.pastedImages.length === 0)
+  ) {
+    merged.pastedImages = prev.pastedImages;
+  }
+  if (prev.illustrationData && !next.illustrationData) {
+    merged.illustrationData = prev.illustrationData;
+  }
+  if (prev.videoData && !next.videoData) {
+    merged.videoData = prev.videoData;
+  }
+  if (prev.musicData && !next.musicData) {
+    merged.musicData = prev.musicData;
+  }
+  if (prev.math3dData && !next.math3dData) {
+    merged.math3dData = prev.math3dData;
+  }
+  if (prev.mediaKind && !next.mediaKind) {
+    merged.mediaKind = prev.mediaKind;
+  }
+
+  return merged;
+}
+
 /**
  * Merges base thread messages with live overlay messages (text + AI images/videos/music),
- * deduplicates by `id` (preferring latest state), and stably sorts chronologically
- * by `createdAt` ascending so earlier artifacts ALWAYS appear above later messages.
+ * deduplicates by `id` (preserving richer media fields across compacted copies), and stably
+ * sorts chronologically by `createdAt` ascending so earlier artifacts ALWAYS appear above later messages.
  */
 export function mergeAndSortThreadMessages(
   base: ChatThreadMessage[],
@@ -400,7 +489,10 @@ export function mergeAndSortThreadMessages(
   for (const m of extra) {
     const existing = byId.get(m.id);
     if (existing) {
-      byId.set(m.id, { msg: m, order: existing.order });
+      byId.set(m.id, {
+        msg: mergeMessagePreservingRicherMedia(existing.msg, m),
+        order: existing.order,
+      });
     } else {
       byId.set(m.id, { msg: m, order: order++ });
     }
