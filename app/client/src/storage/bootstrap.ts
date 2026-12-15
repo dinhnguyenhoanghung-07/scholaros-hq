@@ -10,6 +10,7 @@ import { IndexedDbStorageDriver, MemoryStorageDriver } from './drivers';
 import {
   PENDING_RESTORE_JOURNAL_KEY,
   RESTORE_LEASE_LS_KEY,
+  RESTORE_LEASE_TTL_MS,
   getCurrentTabId,
   hasActiveExternalRestoreLease,
   recoverPendingRestoreIfNeeded,
@@ -30,6 +31,7 @@ let hydratedRevision = 0;
 let staleGenerationFenced = false;
 let restoreInProgress = false;
 let externalRestoreActive = false;
+let externalRestoreSignaledAt = 0;
 let migrationInProgress = false;
 let broadcast: BroadcastChannel | null = null;
 let crossTabListenersBound = false;
@@ -291,6 +293,7 @@ export function isRestoreInProgress(): boolean {
 }
 
 function setExternalRestoreActive(active: boolean): void {
+  externalRestoreSignaledAt = active ? Date.now() : 0;
   if (externalRestoreActive === active) return;
   externalRestoreActive = active;
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
@@ -304,8 +307,35 @@ function setExternalRestoreActive(active: boolean): void {
   }
 }
 
+export function setExternalRestoreActiveForTests(active: boolean): void {
+  setExternalRestoreActive(active);
+}
+
 export function isExternalRestoreActive(): boolean {
-  return externalRestoreActive || hasActiveExternalRestoreLease(getCurrentTabId());
+  if (hasActiveExternalRestoreLease(getCurrentTabId())) {
+    return true;
+  }
+  if (!externalRestoreActive) {
+    return false;
+  }
+  return Date.now() - externalRestoreSignaledAt < RESTORE_LEASE_TTL_MS;
+}
+
+export async function reconcileExternalRestoreState(): Promise<boolean> {
+  const leaseActive = hasActiveExternalRestoreLease(getCurrentTabId());
+  let walActive = false;
+  try {
+    const pending = await getActiveDriver().get<PendingRestoreJournal>(
+      'journal',
+      PENDING_RESTORE_JOURNAL_KEY
+    );
+    walActive = Boolean(pending && pending.status === 'in_progress');
+  } catch {
+    walActive = true;
+  }
+  const stillActive = leaseActive || walActive;
+  setExternalRestoreActive(stillActive);
+  return stillActive;
 }
 
 export function broadcastRestoreLeaseState(active: boolean): void {
@@ -463,6 +493,9 @@ export async function initializeStorageBoot(): Promise<BootInitResult> {
           emitBootStateChange();
           return result;
         }
+        if (journalRecovery.recovered) {
+          broadcastRestoreLeaseState(false);
+        }
 
         let authoritativeMeta: GenerationMeta;
         if (existingMeta) {
@@ -541,6 +574,7 @@ export function resetBootStateForTests(): void {
   staleGenerationFenced = false;
   restoreInProgress = false;
   externalRestoreActive = false;
+  externalRestoreSignaledAt = 0;
   migrationInProgress = false;
   lastBootError = null;
   activeDriver = null;

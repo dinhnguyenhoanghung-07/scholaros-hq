@@ -79,6 +79,7 @@ import {
   isStaleGenerationFenced,
   markGenerationHydrated,
   markRecoveryRequired,
+  reconcileExternalRestoreState,
 } from './storage/bootstrap';
 import {
   hasAnyMeaningfulScholarData,
@@ -950,10 +951,20 @@ export default function App() {
   const [externalRestoreBlocking, setExternalRestoreBlocking] = useState<boolean>(() =>
     isExternalRestoreActive()
   );
+  const [hasPendingDirtyData, setHasPendingDirtyData] = useState(false);
 
+  const isMountedRef = useRef(true);
+  const appShellRef = useRef<HTMLDivElement | null>(null);
   const hydratedRef = useRef(false);
   const chatHydratedRef = useRef(false);
   const dirtyPendingDataRef = useRef<ScholarData | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
   const toastTimerRef = useRef<number | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
@@ -1138,6 +1149,7 @@ export default function App() {
             return;
           }
           dirtyPendingDataRef.current = null;
+          setHasPendingDirtyData(false);
           setExternalRestoreBlocking(false);
           const freshProfile = idbSnap.data || loadLocalSyncFallback();
           if (freshProfile) {
@@ -1316,12 +1328,36 @@ export default function App() {
     saveCompletedCurriculumIds(completedCurriculumIds);
   }, [completedCurriculumIds]);
 
+  const flushPendingDirtyData = useCallback(async () => {
+    if (!isMountedRef.current || isStaleGenerationFenced()) return;
+    const pendingData = dirtyPendingDataRef.current;
+    if (!pendingData) {
+      setHasPendingDirtyData(false);
+      return;
+    }
+    const stillBlocked = await reconcileExternalRestoreState();
+    if (!isMountedRef.current || stillBlocked || isStaleGenerationFenced()) {
+      return;
+    }
+    setExternalRestoreBlocking(false);
+    const authoritative = await isCurrentGenerationAuthoritative();
+    if (!isMountedRef.current || !authoritative || !canPersist()) {
+      return;
+    }
+    const saved = await saveLocalData(pendingData);
+    if (isMountedRef.current && saved && dirtyPendingDataRef.current === pendingData) {
+      dirtyPendingDataRef.current = null;
+      setHasPendingDirtyData(false);
+    }
+  }, []);
+
   // Persist to IndexedDB + localStorage on changes (preserving pending dirty edits if another tab temporarily locks restore)
   useEffect(() => {
     if (!hydratedRef.current) return;
     if (!canPersist()) {
       if (!isStaleGenerationFenced()) {
         dirtyPendingDataRef.current = data;
+        setHasPendingDirtyData(true);
       }
       return;
     }
@@ -1329,39 +1365,35 @@ export default function App() {
       if (!canPersist()) {
         if (!isStaleGenerationFenced()) {
           dirtyPendingDataRef.current = data;
+          setHasPendingDirtyData(true);
         }
         return;
       }
       void saveLocalData(data).then((saved) => {
+        if (!isMountedRef.current) return;
         if (saved) {
           if (dirtyPendingDataRef.current === data) {
             dirtyPendingDataRef.current = null;
+            setHasPendingDirtyData(false);
           }
         } else if (!isStaleGenerationFenced()) {
           dirtyPendingDataRef.current = data;
+          setHasPendingDirtyData(true);
         }
       });
     }, 150);
     return () => window.clearTimeout(timeout);
   }, [data]);
 
-  // Lock edits visibly while another tab runs restore and flush buffered edits if that restore rolls back
+  // Effect A: Stable external-restore listener (never tears down when externalRestoreBlocking flips)
   useEffect(() => {
-    let active = true;
     const handleExternalRestoreState = (event: Event) => {
       const detail = (event as CustomEvent<{ active?: boolean }>).detail;
-      const blocking = typeof detail?.active === 'boolean' ? detail.active : isExternalRestoreActive();
+      const blocking =
+        typeof detail?.active === 'boolean' ? detail.active : isExternalRestoreActive();
       setExternalRestoreBlocking(blocking);
-      if (!blocking && dirtyPendingDataRef.current && canPersist()) {
-        const pendingData = dirtyPendingDataRef.current;
-        void isCurrentGenerationAuthoritative().then((authoritative) => {
-          if (!active || !authoritative || !canPersist()) return;
-          void saveLocalData(pendingData).then((saved) => {
-            if (saved && dirtyPendingDataRef.current === pendingData) {
-              dirtyPendingDataRef.current = null;
-            }
-          });
-        });
+      if (!blocking) {
+        void flushPendingDirtyData();
       }
     };
 
@@ -1369,34 +1401,46 @@ export default function App() {
       EXTERNAL_RESTORE_STATE_EVENT,
       handleExternalRestoreState as EventListener
     );
-
-    const pollTimer = externalRestoreBlocking
-      ? window.setInterval(() => {
-          if (!isExternalRestoreActive()) {
-            setExternalRestoreBlocking(false);
-            if (dirtyPendingDataRef.current && canPersist()) {
-              const pendingData = dirtyPendingDataRef.current;
-              void isCurrentGenerationAuthoritative().then((authoritative) => {
-                if (!active || !authoritative || !canPersist()) return;
-                void saveLocalData(pendingData).then((saved) => {
-                  if (saved && dirtyPendingDataRef.current === pendingData) {
-                    dirtyPendingDataRef.current = null;
-                  }
-                });
-              });
-            }
-          }
-        }, 500)
-      : null;
-
     return () => {
-      active = false;
       window.removeEventListener(
         EXTERNAL_RESTORE_STATE_EVENT,
         handleExternalRestoreState as EventListener
       );
-      if (pollTimer !== null) window.clearInterval(pollTimer);
     };
+  }, [flushPendingDirtyData]);
+
+  // Effect B: Poll lease/WAL state until waiting overlay unlocks & buffered edits flush cleanly
+  useEffect(() => {
+    if (!externalRestoreBlocking && !hasPendingDirtyData) return;
+    const pollTimer = window.setInterval(() => {
+      void reconcileExternalRestoreState().then((stillBlocked) => {
+        if (!isMountedRef.current) return;
+        setExternalRestoreBlocking(stillBlocked);
+        if (!stillBlocked && dirtyPendingDataRef.current) {
+          void flushPendingDirtyData();
+        }
+      });
+    }, 250);
+    return () => window.clearInterval(pollTimer);
+  }, [externalRestoreBlocking, hasPendingDirtyData, flushPendingDirtyData]);
+
+  // Effect C: Make underlying app inert and blur focused inputs whenever blocking overlay is active
+  useEffect(() => {
+    const shell = appShellRef.current as (HTMLDivElement & { inert?: boolean }) | null;
+    if (shell) {
+      shell.inert = externalRestoreBlocking;
+      if (externalRestoreBlocking) {
+        shell.setAttribute('inert', '');
+      } else {
+        shell.removeAttribute('inert');
+      }
+    }
+    if (externalRestoreBlocking && typeof document !== 'undefined') {
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (activeEl && typeof activeEl.blur === 'function') {
+        activeEl.blur();
+      }
+    }
   }, [externalRestoreBlocking]);
 
   // Debounced Supabase Auto-Sync (triggers only when autoSync is enabled & credentials exist)
@@ -4333,7 +4377,8 @@ export default function App() {
   // Fullscreen Focus Mode renders cleanly without navigation chrome
   if (focusFullscreen && activeTab === 'focus') {
     return (
-      <div className="min-h-screen bg-[#F7F6F2] dark:bg-[#121211] text-[#1C1917] dark:text-[#F2EFE9]">
+      <>
+        <div ref={appShellRef} className="min-h-screen bg-[#F7F6F2] dark:bg-[#121211] text-[#1C1917] dark:text-[#F2EFE9]">
         <Suspense fallback={<ViewLoadingFallback />}>
           <FocusModeView
             pomodoro={pomodoro}
@@ -4369,13 +4414,32 @@ export default function App() {
           />
         </Suspense>
       </div>
+      {externalRestoreBlocking && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          data-testid="external-restore-lock-overlay"
+          className="fixed inset-0 z-[220] bg-[#141312]/55 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="max-w-md w-full rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 shadow-xl space-y-2 text-center">
+            <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+              Một tab ScholarOS khác đang khôi phục hồ sơ
+            </p>
+            <p className="text-xs text-[#6B655E] dark:text-[#9B958C] leading-relaxed">
+              Tạm khóa chỉnh sửa trong giây lát để bảo toàn dữ liệu và đồng bộ phiên bản mới nhất…
+            </p>
+          </div>
+        </div>
+      )}
+      </>
     );
   }
 
   const isTutorViewportLocked = activeTab === 'tutor' || activeTab === 'research';
 
   return (
-    <div className="h-[100dvh] md:h-screen overflow-hidden flex bg-[#F7F6F2] dark:bg-[#121211] text-[#1C1917] dark:text-[#F2EFE9]">
+    <>
+    <div ref={appShellRef} className="h-[100dvh] md:h-screen overflow-hidden flex bg-[#F7F6F2] dark:bg-[#121211] text-[#1C1917] dark:text-[#F2EFE9]">
       {/* Desktop Left Sidebar — Ultra Collapsible Rail (256px <-> 68px, Ctrl+B) */}
       <aside
         className={`hidden md:flex shrink-0 flex-col h-screen sticky top-0 border-r border-[#E5E2D9] dark:border-[#262623] bg-[#F1EFE9] dark:bg-[#161614] transition-[width] duration-200 ease-out relative z-20 ${
@@ -6358,24 +6422,25 @@ export default function App() {
 
       {/* Global Subtle Celebration Canvas + Warm Toast from Companion */}
       <CelebrationOverlay companionName={displayCompanion} />
-
-      {externalRestoreBlocking && (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          data-testid="external-restore-lock-overlay"
-          className="fixed inset-0 z-[220] bg-[#141312]/55 backdrop-blur-xs flex items-center justify-center p-4"
-        >
-          <div className="max-w-md w-full rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 shadow-xl space-y-2 text-center">
-            <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-              Một tab ScholarOS khác đang khôi phục hồ sơ
-            </p>
-            <p className="text-xs text-[#6B655E] dark:text-[#9B958C] leading-relaxed">
-              Tạm khóa chỉnh sửa trong giây lát để bảo toàn dữ liệu và đồng bộ phiên bản mới nhất…
-            </p>
-          </div>
-        </div>
-      )}
     </div>
+
+    {externalRestoreBlocking && (
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        data-testid="external-restore-lock-overlay"
+        className="fixed inset-0 z-[220] bg-[#141312]/55 backdrop-blur-xs flex items-center justify-center p-4"
+      >
+        <div className="max-w-md w-full rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 shadow-xl space-y-2 text-center">
+          <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+            Một tab ScholarOS khác đang khôi phục hồ sơ
+          </p>
+          <p className="text-xs text-[#6B655E] dark:text-[#9B958C] leading-relaxed">
+            Tạm khóa chỉnh sửa trong giây lát để bảo toàn dữ liệu và đồng bộ phiên bản mới nhất…
+          </p>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
