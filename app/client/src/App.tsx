@@ -80,6 +80,7 @@ import {
   markRecoveryRequired,
   reconcileExternalRestoreState,
 } from './storage/bootstrap';
+import { initMediaSyncCoordination } from './storage/mediaSyncState';
 import {
   hasAnyMeaningfulScholarData,
   sanitizeScholarData,
@@ -1260,6 +1261,7 @@ export default function App() {
   // Hydrate from IndexedDB if newer than localStorage — preserving any edit made before hydration finished (P1-R17-02)
   useEffect(() => {
     let mounted = true;
+    initMediaSyncCoordination();
     void loadFromIndexedDB().then((idbData) => {
       if (!mounted) return;
       hydratedRef.current = true;

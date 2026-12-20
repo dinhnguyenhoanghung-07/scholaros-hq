@@ -268,9 +268,12 @@ export function resetChatPersistStateForTests(): void {
 
 export function saveChatThreads(threads: ChatThread[]): void {
   if (typeof window === 'undefined' || !canPersist()) return;
-  // Announce pending cross-tab marker synchronously BEFORE publishing compacted records to localStorage
-  chatPersistQueue.enqueue(threads);
-  saveChatThreadsLocalStorageCompact(threads);
+  // Announce pending cross-tab marker synchronously BEFORE publishing compacted records to localStorage;
+  // skip publishing compacted localStorage copies when marker publication failed (e.g. QuotaExceededError).
+  const announce = chatPersistQueue.enqueue(threads);
+  if (announce.lsPublished) {
+    saveChatThreadsLocalStorageCompact(threads);
+  }
 }
 
 export async function saveChatThreadsDurable(threads: ChatThread[]): Promise<void> {

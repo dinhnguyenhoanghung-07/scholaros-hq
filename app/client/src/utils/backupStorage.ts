@@ -22,6 +22,7 @@ import {
   getSharedMediaCommittedRevision,
   inspectSharedMediaPendingForExport,
   resetSharedMediaSyncStateForGeneration,
+  withFullExportMediaBarrier,
 } from '../storage/mediaSyncState';
 import {
   PENDING_RESTORE_JOURNAL_KEY,
@@ -1267,6 +1268,12 @@ export function buildScholarOSBackupPayload(
 const CRASHED_MEDIA_WRITER_ERROR =
   'Phát hiện một tab ScholarOS trước đó đã đóng đột ngột khi dữ liệu trò chuyện hoặc media chưa kịp lưu hoàn tất xuống IndexedDB. Đã chặn tải bản sao lưu đầy đủ để tránh xuất tệp thiếu media.';
 
+const COORDINATION_UNAVAILABLE_ERROR =
+  'Không thể xác minh trạng thái đồng bộ dữ liệu media giữa các tab (bộ nhớ localStorage đầy hoặc Web Locks không khả dụng). Đã chặn tải bản sao lưu đầy đủ để tránh xuất tệp thiếu media.';
+
+const PENDING_MEDIA_EXPORT_ERROR =
+  'Dữ liệu trò chuyện hoặc media (từ tab này hoặc một tab ScholarOS khác) chưa lưu hoàn tất xuống bộ nhớ bền vững. Vui lòng thử sao lưu lại sau giây lát.';
+
 function readCurrentGenerationKeyForExport(): string {
   const { activeGeneration, activeRevision } = getGenerationState();
   return `${activeGeneration}:${activeRevision}`;
@@ -1296,6 +1303,9 @@ async function ensureMediaQueuesFlushedForFullExport(
     if (shared.status === 'crashed_pending') {
       throw new Error(CRASHED_MEDIA_WRITER_ERROR);
     }
+    if (shared.status === 'coordination_unavailable') {
+      throw new Error(COORDINATION_UNAVAILABLE_ERROR);
+    }
     if (
       chatFlushed &&
       overlayFlushed &&
@@ -1309,9 +1319,7 @@ async function ensureMediaQueuesFlushedForFullExport(
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
     }
   }
-  throw new Error(
-    'Dữ liệu trò chuyện hoặc media (từ tab này hoặc một tab ScholarOS khác) chưa lưu hoàn tất xuống bộ nhớ bền vững. Vui lòng thử sao lưu lại sau giây lát.'
-  );
+  throw new Error(PENDING_MEDIA_EXPORT_ERROR);
 }
 
 export async function buildFullScholarOSBackupPayloadAsync(
@@ -1321,36 +1329,69 @@ export async function buildFullScholarOSBackupPayloadAsync(
     const genKey = await ensureMediaQueuesFlushedForFullExport();
     const chatTokenBefore = getChatThreadsPersistVersionToken();
     const overlayTokenBefore = getTutorOverlayPersistVersionToken();
-    const sharedRevBefore = getSharedMediaCommittedRevision(genKey);
 
-    const storageMap = collectLocalStorageBackupMap(liveData);
-    const [chatSnap, overlaySnap] = await Promise.all([
-      hydrateChatThreadsFromIDBStrict(),
-      readOverlayFromIDBStrict(),
-    ]);
-    if (!chatSnap.ok || !overlaySnap.ok) {
-      const readErrors = [chatSnap.error, overlaySnap.error].filter(Boolean).join('; ');
-      throw new Error(
-        `Không thể đọc đầy đủ dữ liệu trò chuyện/media từ IndexedDB để tạo bản sao lưu đầy đủ (${readErrors || 'lỗi đọc'}).`
-      );
+    const barrierResult = await withFullExportMediaBarrier(
+      genKey,
+      async ({ snapshotRevBefore }) => {
+        const storageMap = collectLocalStorageBackupMap(liveData);
+        const [chatSnap, overlaySnap] = await Promise.all([
+          hydrateChatThreadsFromIDBStrict(),
+          readOverlayFromIDBStrict(),
+        ]);
+        if (!chatSnap.ok || !overlaySnap.ok) {
+          const readErrors = [chatSnap.error, overlaySnap.error].filter(Boolean).join('; ');
+          throw new Error(
+            `Không thể đọc đầy đủ dữ liệu trò chuyện/media từ IndexedDB để tạo bản sao lưu đầy đủ (${readErrors || 'lỗi đọc'}).`
+          );
+        }
+
+        const sharedAfterRead = await inspectSharedMediaPendingForExport(genKey, {
+          skipOriginLockProbe: true,
+        });
+        if (sharedAfterRead.status === 'crashed_pending') {
+          throw new Error(CRASHED_MEDIA_WRITER_ERROR);
+        }
+        if (sharedAfterRead.status === 'coordination_unavailable') {
+          throw new Error(COORDINATION_UNAVAILABLE_ERROR);
+        }
+
+        const mutatedDuringRead =
+          isStaleGenerationFenced() ||
+          readCurrentGenerationKeyForExport() !== genKey ||
+          hasPendingChatThreadsPersist() ||
+          hasPendingTutorOverlayPersist() ||
+          getChatThreadsPersistVersionToken() !== chatTokenBefore ||
+          getTutorOverlayPersistVersionToken() !== overlayTokenBefore ||
+          sharedAfterRead.status !== 'clean' ||
+          getSharedMediaCommittedRevision(genKey) !== snapshotRevBefore;
+
+        if (mutatedDuringRead) {
+          return { mutated: true as const, sharedRevBefore: snapshotRevBefore };
+        }
+        return {
+          mutated: false as const,
+          sharedRevBefore: snapshotRevBefore,
+          storageMap,
+          chatSnap,
+          overlaySnap,
+        };
+      }
+    );
+
+    if (!barrierResult.ok) {
+      if (barrierResult.status === 'crashed_pending') {
+        throw new Error(CRASHED_MEDIA_WRITER_ERROR);
+      }
+      if (barrierResult.status === 'coordination_unavailable') {
+        throw new Error(COORDINATION_UNAVAILABLE_ERROR);
+      }
+      if (consistencyAttempt === 0 && !isStaleGenerationFenced()) {
+        continue;
+      }
+      throw new Error(PENDING_MEDIA_EXPORT_ERROR);
     }
 
-    const sharedAfterRead = await inspectSharedMediaPendingForExport(genKey);
-    if (sharedAfterRead.status === 'crashed_pending') {
-      throw new Error(CRASHED_MEDIA_WRITER_ERROR);
-    }
-
-    const mutatedDuringRead =
-      isStaleGenerationFenced() ||
-      readCurrentGenerationKeyForExport() !== genKey ||
-      hasPendingChatThreadsPersist() ||
-      hasPendingTutorOverlayPersist() ||
-      getChatThreadsPersistVersionToken() !== chatTokenBefore ||
-      getTutorOverlayPersistVersionToken() !== overlayTokenBefore ||
-      sharedAfterRead.status !== 'clean' ||
-      getSharedMediaCommittedRevision(genKey) !== sharedRevBefore;
-
-    if (mutatedDuringRead) {
+    if (barrierResult.value.mutated) {
       if (consistencyAttempt === 0 && !isStaleGenerationFenced()) {
         continue;
       }
@@ -1358,6 +1399,8 @@ export async function buildFullScholarOSBackupPayloadAsync(
         'Dữ liệu trò chuyện hoặc media đang thay đổi và chưa lưu hoàn tất. Vui lòng thử sao lưu lại sau giây lát.'
       );
     }
+
+    const { sharedRevBefore, storageMap, chatSnap, overlaySnap } = barrierResult.value;
 
     if (chatSnap.threads && chatSnap.threads.length > 0) {
       storageMap[CHAT_THREADS_KEY] = stripSensitiveKeys(chatSnap.threads);
@@ -1395,6 +1438,9 @@ export async function buildFullScholarOSBackupPayloadAsync(
     const sharedFinal = await inspectSharedMediaPendingForExport(genKey);
     if (sharedFinal.status === 'crashed_pending') {
       throw new Error(CRASHED_MEDIA_WRITER_ERROR);
+    }
+    if (sharedFinal.status === 'coordination_unavailable') {
+      throw new Error(COORDINATION_UNAVAILABLE_ERROR);
     }
     if (
       isStaleGenerationFenced() ||

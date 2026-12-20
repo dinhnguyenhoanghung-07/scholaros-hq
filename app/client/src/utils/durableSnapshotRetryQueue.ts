@@ -10,7 +10,9 @@ import {
   announceSharedMediaPending,
   clearLocalSharedMediaPending,
   markSharedMediaCommitted,
+  waitForLocalMediaWriterLock,
   type MediaSyncScope,
+  type SharedMediaAnnounceResult,
 } from '../storage/mediaSyncState';
 import { withOrdinaryPersistLock } from '../storage/restoreJournal';
 
@@ -64,6 +66,7 @@ export class DurableSnapshotRetryQueue<T> {
   private activeFlushToken = 0;
   private rerunAfterFlush = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastAnnounceLsPublished = true;
   private boundWindow: Window | null = null;
   private readonly onExternalRestoreEvent: (ev: Event) => void;
   private readonly onGenerationChangedEvent: (ev: Event) => void;
@@ -173,6 +176,7 @@ export class DurableSnapshotRetryQueue<T> {
     this.latestSnapshot = null;
     this.persistedSeq = this.latestSeq;
     this.rerunAfterFlush = false;
+    this.lastAnnounceLsPublished = true;
     clearLocalSharedMediaPending(this.scope);
   }
 
@@ -189,9 +193,14 @@ export class DurableSnapshotRetryQueue<T> {
     return `${this.epoch}:${this.generationKey}:${this.latestSeq}:${this.persistedSeq}`;
   }
 
-  enqueue(payload: T): void {
+  enqueue(payload: T): SharedMediaAnnounceResult {
     if (typeof window === 'undefined' || isStaleGenerationFenced()) {
-      return;
+      return {
+        lsPublished: false,
+        hasWebLocks: false,
+        hasBroadcastChannel: false,
+        coordinated: false,
+      };
     }
     this.ensureWindowListeners();
 
@@ -211,15 +220,18 @@ export class DurableSnapshotRetryQueue<T> {
       payload,
     };
 
-    // Synchronously publish pending state in shared localStorage BEFORE caller writes compacted records
-    announceSharedMediaPending({
+    // Synchronously publish pending state in shared localStorage (verified) + Web Lock + BroadcastChannel
+    // BEFORE caller writes compacted records.
+    const announce = announceSharedMediaPending({
       scope: this.scope,
       generationKey: genKey,
       seq,
       hasMedia: this.detectHasMedia ? this.detectHasMedia(payload) : true,
     });
+    this.lastAnnounceLsPublished = announce.lsPublished;
 
     void this.flush();
+    return announce;
   }
 
   /**
@@ -231,6 +243,7 @@ export class DurableSnapshotRetryQueue<T> {
     this.activeFlushToken += 1;
     this.activeFlush = null;
     this.rerunAfterFlush = false;
+    this.lastAnnounceLsPublished = true;
     this.generationKey = nextGenerationKey ?? readLiveGenerationKey();
     this.latestSeq = 0;
     this.persistedSeq = 0;
@@ -245,6 +258,7 @@ export class DurableSnapshotRetryQueue<T> {
     this.activeFlushToken += 1;
     this.activeFlush = null;
     this.rerunAfterFlush = false;
+    this.lastAnnounceLsPublished = true;
     this.generationKey = '';
     this.latestSeq = 0;
     this.persistedSeq = 0;
@@ -315,6 +329,24 @@ export class DurableSnapshotRetryQueue<T> {
         return false;
       }
 
+      const lockReady = await waitForLocalMediaWriterLock();
+      if (this.activeFlushToken !== token) {
+        return false;
+      }
+      if (!lockReady && !this.lastAnnounceLsPublished) {
+        const retryAnnounce = announceSharedMediaPending({
+          scope: this.scope,
+          generationKey: target.generationKey,
+          seq: target.seq,
+          hasMedia: this.detectHasMedia ? this.detectHasMedia(target.payload) : true,
+        });
+        this.lastAnnounceLsPublished = retryAnnounce.lsPublished;
+        if (!retryAnnounce.coordinated) {
+          this.scheduleRetry();
+          return false;
+        }
+      }
+
       const isSuperseded = () =>
         this.activeFlushToken !== token ||
         this.epoch !== target.epoch ||
@@ -369,6 +401,7 @@ export class DurableSnapshotRetryQueue<T> {
           this.persistedSeq = Math.max(this.persistedSeq, target.seq);
           if (this.persistedSeq >= this.latestSeq) {
             this.latestSnapshot = null;
+            this.lastAnnounceLsPublished = true;
             this.clearRetryTimer();
           } else {
             this.rerunAfterFlush = true;
@@ -385,6 +418,15 @@ export class DurableSnapshotRetryQueue<T> {
             this.discardPending();
           }
           return false;
+        }
+        if (!this.lastAnnounceLsPublished) {
+          const retryAnnounce = announceSharedMediaPending({
+            scope: this.scope,
+            generationKey: target.generationKey,
+            seq: target.seq,
+            hasMedia: this.detectHasMedia ? this.detectHasMedia(target.payload) : true,
+          });
+          this.lastAnnounceLsPublished = retryAnnounce.lsPublished;
         }
         this.scheduleRetry();
         return false;

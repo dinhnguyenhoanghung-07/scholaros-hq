@@ -1778,8 +1778,371 @@ async function main() {
       }
     }
 
+    // Part F (P1-R18-01): Real localStorage quota exhaustion cross-tab protection (F1 boot lock, F2 tx aborts, F3 crashed writer)
+    async function fillLocalStorageToRealQuota(sessionId) {
+      const result = await cdp.evalInTab(
+        sessionId,
+        `(() => {
+          const sizes = [256 * 1024, 32 * 1024, 4096, 512, 64, 8, 1];
+          let idx = 0;
+          let hitQuota = false;
+          for (const sz of sizes) {
+            const chunk = 'q'.repeat(sz);
+            while (true) {
+              const key = '__r19_quota_fill_' + idx;
+              try {
+                window.localStorage.setItem(key, chunk);
+                idx += 1;
+              } catch (err) {
+                hitQuota = true;
+                break;
+              }
+            }
+          }
+          let overflowErrName = '';
+          try {
+            window.localStorage.setItem('__r19_overflow_check', 'x'.repeat(256));
+          } catch (err) {
+            overflowErrName = (err && err.name) ? String(err.name) : String(err);
+          }
+          return { fillKeys: idx, hitQuota, overflowErrName };
+        })()`
+      );
+      assert.equal(result.hitQuota, true, `F: expected real localStorage QuotaExceededError, got ${JSON.stringify(result)}`);
+      assert.match(result.overflowErrName, /QuotaExceededError/i, `F: expected QuotaExceededError on overflow write, got ${JSON.stringify(result)}`);
+      return result;
+    }
+
+    async function freeLocalStorageQuotaFiller(sessionId) {
+      await cdp.evalInTab(
+        sessionId,
+        `(() => {
+          const keys = [];
+          for (let i = 0; i < window.localStorage.length; i++) {
+            const k = window.localStorage.key(i);
+            if (k && (k.startsWith('__r19_quota_fill_') || k === '__r19_overflow_check')) {
+              keys.push(k);
+            }
+          }
+          for (const k of keys) {
+            window.localStorage.removeItem(k);
+          }
+        })()`
+      );
+    }
+
+    async function readMediaSyncPendingCount(sessionId) {
+      return cdp.evalInTab(
+        sessionId,
+        `(() => {
+          const raw = window.localStorage.getItem('scholaros_media_sync_state_v1');
+          if (!raw) return 0;
+          const parsed = JSON.parse(raw);
+          return parsed && parsed.pending ? Object.keys(parsed.pending).length : 0;
+        })()`
+      );
+    }
+
+    async function assertBackupRestoresInFreshContext(backupText, expectedBuf, expectedDataUrl, label) {
+      const parsed = JSON.parse(backupText);
+      assert.equal(parsed.backupMode, 'full', `${label}: backupMode must be full`);
+      const manifest = Array.isArray(parsed.mediaManifest) ? parsed.mediaManifest : [];
+      const omitted = manifest.filter((m) => m && m.omitted === true).length;
+      assert.equal(omitted, 0, `${label}: expected 0 omitted media, got ${omitted}`);
+      const payloads = parsed.mediaPayloads ? Object.values(parsed.mediaPayloads) : [];
+      assert.ok(payloads.length >= 1, `${label}: expected >= 1 mediaPayloads, got ${payloads.length}`);
+      const hasMatch = payloads.some((entry) => {
+        if (!entry || typeof entry.dataUrl !== 'string') return false;
+        const comma = entry.dataUrl.indexOf(',');
+        if (comma === -1) return false;
+        return Buffer.compare(Buffer.from(entry.dataUrl.slice(comma + 1), 'base64'), expectedBuf) === 0;
+      });
+      assert.equal(hasMatch, true, `${label}: mediaPayloads missing byte-for-byte matching PNG`);
+
+      const restorePath = path.join(userDataDir, `r19-${label.toLowerCase()}.scholaros-full.json`);
+      fs.writeFileSync(restorePath, backupText, 'utf8');
+      const { browserContextId: restoreCtxId } = await cdp.send('Target.createBrowserContext');
+      try {
+        const freshTab = await openTab(cdp, baseUrl, restoreCtxId);
+        await cdp.send('Target.activateTarget', { targetId: freshTab.targetId });
+        await waitForAppReady(cdp, freshTab.sessionId);
+
+        await cdp.evalInTab(
+          freshTab.sessionId,
+          `(() => {
+            const btn = document.querySelector('button[aria-label="Cài đặt"]');
+            if (!btn) throw new Error('Settings button not found in restore context');
+            btn.click();
+          })()`
+        );
+        const tabDl = Date.now() + 10000;
+        let okTab = false;
+        while (Date.now() < tabDl) {
+          okTab = await cdp.evalInTab(
+            freshTab.sessionId,
+            `(() => {
+              const tab = Array.from(document.querySelectorAll('button')).find((b) =>
+                (b.textContent || '').includes('Dữ liệu & Đồng bộ')
+              );
+              if (!tab) return false;
+              tab.click();
+              return true;
+            })()`
+          );
+          if (okTab) break;
+          await sleep(80);
+        }
+        assert.equal(okTab, true, `${label}: Dữ liệu & Đồng bộ tab not found in restore context`);
+        await sleep(150);
+
+        await cdp.send('DOM.enable', {}, freshTab.sessionId);
+        const fDoc = await cdp.send('DOM.getDocument', {}, freshTab.sessionId);
+        const backupInput = await cdp.send(
+          'DOM.querySelector',
+          { nodeId: fDoc.root.nodeId, selector: 'input[type="file"][accept*=".scholaros.json"]' },
+          freshTab.sessionId
+        );
+        assert.ok(backupInput.nodeId > 0, `${label}: backup file input not found`);
+        await cdp.send(
+          'DOM.setFileInputFiles',
+          { nodeId: backupInput.nodeId, files: [restorePath] },
+          freshTab.sessionId
+        );
+
+        const confirmDl = Date.now() + 12000;
+        let clickedConfirm = false;
+        while (Date.now() < confirmDl) {
+          clickedConfirm = await cdp.evalInTab(
+            freshTab.sessionId,
+            `(() => {
+              const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+                (b.textContent || '').includes('Xác nhận khôi phục hồ sơ') && !b.disabled
+              );
+              if (!btn) return false;
+              btn.click();
+              return true;
+            })()`
+          );
+          if (clickedConfirm) break;
+          await sleep(100);
+        }
+        assert.equal(clickedConfirm, true, `${label}: Confirm restore button never became ready`);
+
+        const mediaDl = Date.now() + 12000;
+        let restoredMedia = await readTutorChatIdbMedia(cdp, freshTab.sessionId, expectedDataUrl);
+        while ((!restoredMedia.chatHasExact || !restoredMedia.overlayHasExact) && Date.now() < mediaDl) {
+          await sleep(150);
+          restoredMedia = await readTutorChatIdbMedia(cdp, freshTab.sessionId, expectedDataUrl);
+        }
+        assert.equal(restoredMedia.chatHasExact, true, `${label}: restored chat_threads missing PNG`);
+        assert.equal(restoredMedia.overlayHasExact, true, `${label}: restored overlay_threads missing PNG`);
+
+        const freshReload = cdp.waitForEvent('Page.loadEventFired', freshTab.sessionId, 20000);
+        await cdp.send('Page.reload', { ignoreCache: false }, freshTab.sessionId);
+        await freshReload;
+        await waitForAppReady(cdp, freshTab.sessionId);
+        await openTutorDrawer(cdp, freshTab.sessionId);
+        const renderDl = Date.now() + 5000;
+        let dims = null;
+        while (Date.now() < renderDl) {
+          dims = await cdp.evalInTab(
+            freshTab.sessionId,
+            `(() => {
+              const img = Array.from(document.querySelectorAll('img')).find((el) => el.src === ${JSON.stringify(expectedDataUrl)});
+              return img && img.naturalWidth > 0 ? { w: img.naturalWidth, h: img.naturalHeight } : null;
+            })()`
+          );
+          if (dims) break;
+          await sleep(100);
+        }
+        assert.deepEqual(dims, { w: 512, h: 512 }, `${label}: restored 512x512 PNG did not render after reload`);
+      } finally {
+        try {
+          await cdp.send('Target.disposeBrowserContext', { browserContextId: restoreCtxId });
+        } catch {
+          // ignore dispose error
+        }
+      }
+    }
+
+    const { browserContextId: fCtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabFA = await openTab(cdp, baseUrl, fCtxId);
+      const tabFB = await openTab(cdp, baseUrl, fCtxId);
+      const tabFC = await openTab(cdp, baseUrl, fCtxId);
+      await waitForAppReady(cdp, tabFA.sessionId);
+      await waitForAppReady(cdp, tabFB.sessionId);
+      await waitForAppReady(cdp, tabFC.sessionId);
+
+      // Ensure baseline LS media sync state is settled and empty before exhausting quota
+      await cdp.evalInTab(
+        tabFA.sessionId,
+        `(() => {
+          window.localStorage.setItem(
+            'scholaros_media_sync_state_v1',
+            JSON.stringify({ generationKey: 'G1:1', committedRevision: 1, pending: {} })
+          );
+        })()`
+      );
+
+      // F1: Real localStorage quota exhaustion + exclusive boot recovery lock
+      const pngF1 = generateValidPng512(73);
+      const pngF1Url = `data:image/png;base64,${pngF1.toString('base64')}`;
+      const pngF1Path = path.join(userDataDir, 'r19-f1-512.png');
+      fs.writeFileSync(pngF1Path, pngF1);
+
+      await cdp.send('Target.activateTarget', { targetId: tabFA.targetId });
+      await holdExclusiveLockInTab(cdp, tabFC.sessionId);
+      await fillLocalStorageToRealQuota(tabFA.sessionId);
+      await attachAndSendPngInTutor(tabFA.sessionId, pngF1Path, 'R19 F1 quota lock');
+      await sleep(250);
+
+      const f1LsPending = await readMediaSyncPendingCount(tabFA.sessionId);
+      assert.equal(f1LsPending, 0, 'F1: expected QuotaExceededError to prevent LS pending marker publication');
+
+      const f1BlockedA = await attemptFullBackupViaSettings(tabFA.sessionId);
+      assert.equal(f1BlockedA.createCalls, 0, 'F1: Tab F_A must block incomplete export under quota + boot lock');
+      assert.match(f1BlockedA.text, /chưa lưu hoàn tất/i, 'F1: expected pending-media Vietnamese error in Tab F_A');
+
+      await cdp.send('Target.activateTarget', { targetId: tabFB.targetId });
+      const f1BlockedB = await attemptFullBackupViaSettings(tabFB.sessionId);
+      assert.equal(f1BlockedB.createCalls, 0, 'F1: Tab F_B must block incomplete export under quota + boot lock');
+      assert.match(f1BlockedB.text, /chưa lưu hoàn tất/i, 'F1: expected pending-media Vietnamese error in Tab F_B');
+
+      await freeLocalStorageQuotaFiller(tabFB.sessionId);
+      await releaseExclusiveLockInTab(cdp, tabFC.sessionId);
+      let f1Media = await readTutorChatIdbMedia(cdp, tabFB.sessionId, pngF1Url);
+      const f1Deadline = Date.now() + 4500;
+      while ((!f1Media.chatHasExact || !f1Media.overlayHasExact) && Date.now() < f1Deadline) {
+        await sleep(100);
+        f1Media = await readTutorChatIdbMedia(cdp, tabFB.sessionId, pngF1Url);
+      }
+      assert.equal(f1Media.chatHasExact, true, 'F1: chat_threads missing pngF1 after recovery');
+      assert.equal(f1Media.overlayHasExact, true, 'F1: overlay_threads missing pngF1 after recovery');
+
+      const f1Allowed = await attemptFullBackupViaSettings(tabFB.sessionId);
+      assert.ok(f1Allowed.captured, 'F1: Tab F_B should export full backup after recovery');
+      await assertBackupRestoresInFreshContext(f1Allowed.captured, pngF1, pngF1Url, 'F1');
+
+      // F2: Real localStorage quota exhaustion + transient IDB transaction aborts
+      const pngF2 = generateValidPng512(89);
+      const pngF2Url = `data:image/png;base64,${pngF2.toString('base64')}`;
+      const pngF2Path = path.join(userDataDir, 'r19-f2-512.png');
+      fs.writeFileSync(pngF2Path, pngF2);
+
+      await cdp.send('Target.activateTarget', { targetId: tabFA.targetId });
+      await cdp.evalInTab(
+        tabFA.sessionId,
+        `(() => {
+          const closeSettings = document.querySelector('button[aria-label="Đóng cài đặt"]');
+          if (closeSettings) closeSettings.click();
+          window.__r19AbortMediaPuts = true;
+          if (!window.__r19PatchedPut) {
+            window.__r19PatchedPut = true;
+            const origPut = IDBObjectStore.prototype.put;
+            IDBObjectStore.prototype.put = function () {
+              if (window.__r19AbortMediaPuts && (this.name === 'chat_threads' || this.name === 'overlay_threads')) {
+                const req = origPut.apply(this, arguments);
+                try { this.transaction.abort(); } catch {}
+                return req;
+              }
+              return origPut.apply(this, arguments);
+            };
+          }
+        })()`
+      );
+      await fillLocalStorageToRealQuota(tabFA.sessionId);
+      await attachAndSendPngInTutor(tabFA.sessionId, pngF2Path, 'R19 F2 quota abort');
+      await sleep(250);
+
+      const f2LsPending = await readMediaSyncPendingCount(tabFA.sessionId);
+      assert.equal(f2LsPending, 0, 'F2: expected QuotaExceededError to prevent LS pending marker publication');
+
+      const f2BlockedA = await attemptFullBackupViaSettings(tabFA.sessionId);
+      assert.equal(f2BlockedA.createCalls, 0, 'F2: Tab F_A must block incomplete export under quota + tx aborts');
+      assert.match(f2BlockedA.text, /chưa lưu hoàn tất/i, 'F2: expected pending-media error in Tab F_A');
+
+      await cdp.send('Target.activateTarget', { targetId: tabFB.targetId });
+      const f2BlockedB = await attemptFullBackupViaSettings(tabFB.sessionId);
+      assert.equal(f2BlockedB.createCalls, 0, 'F2: Tab F_B must block incomplete export under quota + tx aborts');
+      assert.match(f2BlockedB.text, /chưa lưu hoàn tất/i, 'F2: expected pending-media error in Tab F_B');
+
+      await cdp.evalInTab(tabFA.sessionId, `window.__r19AbortMediaPuts = false;`);
+      await freeLocalStorageQuotaFiller(tabFB.sessionId);
+      let f2Media = await readTutorChatIdbMedia(cdp, tabFB.sessionId, pngF2Url);
+      const f2Deadline = Date.now() + 4500;
+      while ((!f2Media.chatHasExact || !f2Media.overlayHasExact) && Date.now() < f2Deadline) {
+        await sleep(100);
+        f2Media = await readTutorChatIdbMedia(cdp, tabFB.sessionId, pngF2Url);
+      }
+      assert.equal(f2Media.chatHasExact, true, 'F2: chat_threads missing pngF2 after recovery');
+      assert.equal(f2Media.overlayHasExact, true, 'F2: overlay_threads missing pngF2 after recovery');
+
+      const f2Allowed = await attemptFullBackupViaSettings(tabFB.sessionId);
+      assert.ok(f2Allowed.captured, 'F2: Tab F_B should export full backup after tx recovery');
+      await assertBackupRestoresInFreshContext(f2Allowed.captured, pngF2, pngF2Url, 'F2');
+
+      // F3: Real localStorage quota exhaustion + crashed writer tab (BroadcastChannel persists crashed state across reload once quota clears)
+      const tabFCrash = await openTab(cdp, baseUrl, fCtxId);
+      await waitForAppReady(cdp, tabFCrash.sessionId);
+      const pngF3 = generateValidPng512(97);
+      const pngF3Path = path.join(userDataDir, 'r19-f3-512.png');
+      fs.writeFileSync(pngF3Path, pngF3);
+
+      await cdp.evalInTab(
+        tabFCrash.sessionId,
+        `(() => {
+          window.__r19AbortCrash = true;
+          const origPut = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function () {
+            if (window.__r19AbortCrash && (this.name === 'chat_threads' || this.name === 'overlay_threads')) {
+              const req = origPut.apply(this, arguments);
+              try { this.transaction.abort(); } catch {}
+              return req;
+            }
+            return origPut.apply(this, arguments);
+          };
+        })()`
+      );
+      await fillLocalStorageToRealQuota(tabFCrash.sessionId);
+      await attachAndSendPngInTutor(tabFCrash.sessionId, pngF3Path, 'R19 F3 quota crash');
+      await sleep(220);
+
+      const f3LsPendingBeforeCrash = await readMediaSyncPendingCount(tabFCrash.sessionId);
+      assert.equal(f3LsPendingBeforeCrash, 0, 'F3: expected QuotaExceededError to prevent LS marker before crash');
+
+      await cdp.send('Target.closeTarget', { targetId: tabFCrash.targetId });
+      await sleep(450);
+
+      await cdp.send('Target.activateTarget', { targetId: tabFB.targetId });
+      const f3BlockedUnderQuota = await attemptFullBackupViaSettings(tabFB.sessionId);
+      assert.equal(f3BlockedUnderQuota.createCalls, 0, 'F3: crashed writer under quota MUST block full export');
+      assert.match(f3BlockedUnderQuota.text, /đóng đột ngột|chưa kịp lưu hoàn tất/i, 'F3: expected crashed-writer Vietnamese error under quota');
+
+      // Free quota filler -> next check persists crashed marker into LS and MUST remain blocked even after reload
+      await freeLocalStorageQuotaFiller(tabFB.sessionId);
+      const f3BlockedAfterFree = await attemptFullBackupViaSettings(tabFB.sessionId);
+      assert.equal(f3BlockedAfterFree.createCalls, 0, 'F3: crashed writer MUST stay blocked after quota freed');
+      const f3LsPendingAfterFree = await readMediaSyncPendingCount(tabFB.sessionId);
+      assert.ok(f3LsPendingAfterFree >= 1, 'F3: expected crashed marker persisted to localStorage once quota freed');
+
+      const fbReload = cdp.waitForEvent('Page.loadEventFired', tabFB.sessionId, 20000);
+      await cdp.send('Page.reload', { ignoreCache: false }, tabFB.sessionId);
+      await fbReload;
+      await waitForAppReady(cdp, tabFB.sessionId);
+      const f3BlockedAfterReload = await attemptFullBackupViaSettings(tabFB.sessionId);
+      assert.equal(f3BlockedAfterReload.createCalls, 0, 'F3: crashed writer MUST remain fail-closed after reload');
+      assert.match(f3BlockedAfterReload.text, /đóng đột ngột|chưa kịp lưu hoàn tất/i, 'F3: expected crashed-writer error after reload');
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: fCtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
     console.log(
-      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), and Part E (P1-R17-02 early pre-hydration edit persistence across reload).'
+      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), Part E (P1-R17-02 early pre-hydration edit persistence across reload), and Part F (P1-R18-01 real localStorage quota exhaustion cross-tab protection).'
     );
   } finally {
     if (cdp) {

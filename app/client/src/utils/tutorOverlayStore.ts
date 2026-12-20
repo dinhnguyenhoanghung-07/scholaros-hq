@@ -317,9 +317,12 @@ export function invalidatePendingTutorOverlayPersist(nextGenerationKey?: string)
 
 function persistCache(next: OverlayMap): void {
   if (typeof window === 'undefined' || !canPersist()) return;
-  // Announce pending cross-tab marker synchronously BEFORE publishing compacted records to localStorage
-  overlayPersistQueue.enqueue(next);
-  persistLocalStorageOnly(next);
+  // Announce pending cross-tab marker synchronously BEFORE publishing compacted records to localStorage;
+  // skip publishing compacted localStorage copies when marker publication failed (e.g. QuotaExceededError).
+  const announce = overlayPersistQueue.enqueue(next);
+  if (announce.lsPublished) {
+    persistLocalStorageOnly(next);
+  }
 }
 
 function emitOverlayChanged(detail?: TutorOverlayChangedDetail): void {
@@ -462,8 +465,8 @@ export function deleteTutorOverlayThread(threadId: string): OverlayMap {
 export function clearAllTutorOverlay(): void {
   if (!canPersist()) return;
   memoryCache = {};
-  overlayPersistQueue.enqueue({});
-  if (typeof window !== 'undefined') {
+  const announce = overlayPersistQueue.enqueue({});
+  if (announce.lsPublished && typeof window !== 'undefined') {
     try {
       window.localStorage.removeItem(TUTOR_OVERLAY_STORAGE_KEY);
     } catch {
