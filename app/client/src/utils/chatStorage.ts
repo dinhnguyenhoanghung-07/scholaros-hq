@@ -1,7 +1,7 @@
 import { ChatSubjectFilter, ChatThread, normalizeGeminiModelId } from '../types';
 import { createId } from './helpers';
-import { canPersist, isCurrentGenerationAuthoritative } from '../storage/bootstrap';
-import { withOrdinaryPersistLock } from '../storage/restoreJournal';
+import { canPersist } from '../storage/bootstrap';
+import { DurableSnapshotRetryQueue } from './durableSnapshotRetryQueue';
 import {
   CHAT_THREADS_IDB_STORE,
   clearAllTutorOverlay,
@@ -154,6 +154,7 @@ export async function hydrateChatThreadsFromIDB(): Promise<ChatThread[] | null> 
 }
 
 export async function restoreChatThreadsIdbSnapshot(snapshot: unknown): Promise<boolean> {
+  chatPersistQueue.invalidateForGenerationChange();
   if (typeof window === 'undefined' || !('indexedDB' in window)) {
     return true;
   }
@@ -213,30 +214,43 @@ function saveChatThreadsLocalStorageCompact(threads: ChatThread[]): void {
   }
 }
 
-let latestChatPersistSeq = 0;
-let chatPersistQueue: Promise<unknown> = Promise.resolve();
+const chatPersistQueue = new DurableSnapshotRetryQueue<ChatThread[]>({
+  retryDelayMs: 100,
+  writeDurable: async (threads) => {
+    const res = await writeThreadsToIDB(threads);
+    if (res.ok) {
+      saveChatThreadsLocalStorageCompact(threads);
+    }
+    return res;
+  },
+});
+
+export function hasPendingChatThreadsPersist(): boolean {
+  return chatPersistQueue.hasPending();
+}
+
+export async function flushPendingChatThreadsPersist(): Promise<boolean> {
+  return chatPersistQueue.flush();
+}
+
+export function invalidatePendingChatThreadsPersist(nextGenerationKey?: string): void {
+  chatPersistQueue.invalidateForGenerationChange(nextGenerationKey);
+}
+
+export function resetChatPersistStateForTests(): void {
+  chatPersistQueue.resetForTests();
+}
 
 export function saveChatThreads(threads: ChatThread[]): void {
   if (typeof window === 'undefined' || !canPersist()) return;
-  const seq = ++latestChatPersistSeq;
   saveChatThreadsLocalStorageCompact(threads);
-  // Always persist complete threads durably to IndexedDB in monotonic order under restore exclusion
-  const run = async () => {
-    if (seq !== latestChatPersistSeq) return;
-    await withOrdinaryPersistLock(async () => {
-      if (seq !== latestChatPersistSeq) return;
-      if (!canPersist()) return;
-      if (!(await isCurrentGenerationAuthoritative())) return;
-      if (seq !== latestChatPersistSeq) return;
-      await writeThreadsToIDB(threads);
-    });
-  };
-  chatPersistQueue = chatPersistQueue.then(run, run);
+  // Retain full uncompacted threads & retry automatically if the shared restore lock is busy
+  chatPersistQueue.enqueue(threads);
 }
 
 export async function saveChatThreadsDurable(threads: ChatThread[]): Promise<void> {
   if (typeof window === 'undefined') return;
-  latestChatPersistSeq += 1;
+  chatPersistQueue.invalidateForGenerationChange();
   const idbRes = await writeThreadsToIDB(threads);
   if (!idbRes.ok) {
     throw new Error(idbRes.error || 'Không thể ghi lịch sử chat vào IndexedDB.');

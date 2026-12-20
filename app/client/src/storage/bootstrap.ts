@@ -565,6 +565,15 @@ export async function commitGenerationSnapshot(params: {
   return meta;
 }
 
+const bootResetTestHooks = new Set<() => void>();
+
+export function registerBootResetHookForTests(cb: () => void): () => void {
+  bootResetTestHooks.add(cb);
+  return () => {
+    bootResetTestHooks.delete(cb);
+  };
+}
+
 export function resetBootStateForTests(): void {
   bootState = typeof window === 'undefined' ? 'ready' : 'cold';
   activeGeneration = 'G0';
@@ -582,4 +591,11 @@ export function resetBootStateForTests(): void {
   bootInFlight = null;
   crossTabListenersBound = false;
   bootStateListeners.clear();
+  for (const hook of bootResetTestHooks) {
+    try {
+      hook();
+    } catch {
+      // Isolate test reset hook errors
+    }
+  }
 }

@@ -38,6 +38,7 @@ import { GPA_UPDATED_EVENT } from './plannerToolsStorage';
 import {
   ACTIVE_THREAD_ID_KEY,
   CHAT_THREADS_KEY,
+  flushPendingChatThreadsPersist,
   hydrateChatThreadsFromIDBStrict,
   readRawChatThreadsFromIDBStrict,
   restoreChatThreadsIdbSnapshot,
@@ -46,6 +47,7 @@ import {
 import {
   OverlayMap,
   TUTOR_OVERLAY_STORAGE_KEY,
+  flushPendingTutorOverlayPersist,
   readOverlayFromIDBStrict,
   replaceTutorOverlaySnapshotDurable,
   restoreOverlayIdbSnapshot,
@@ -784,19 +786,46 @@ export async function verifyBrowserMediaDecodable(
       try {
         const img = new Image();
         let settled = false;
+        let decodeTimer: ReturnType<typeof setTimeout> | null = null;
+        const outerTimer = setTimeout(() => done(false), 5000);
         const done = (val: boolean) => {
           if (settled) return;
           settled = true;
+          clearTimeout(outerTimer);
+          if (decodeTimer !== null) {
+            clearTimeout(decodeTimer);
+            decodeTimer = null;
+          }
           resolve(val);
         };
         img.onload = () => {
+          if (img.naturalWidth <= 0 || img.naturalHeight <= 0) {
+            done(false);
+            return;
+          }
           if (typeof img.decode === 'function') {
+            // In hidden/background tabs Chromium may stall img.decode() waiting for a compositor frame;
+            // fall back off-compositor to createImageBitmap(img) while staying strictly fail-closed on errors.
+            decodeTimer = setTimeout(() => {
+              if (settled) return;
+              if (typeof createImageBitmap === 'function') {
+                createImageBitmap(img)
+                  .then((bmp) => {
+                    const valid = bmp.width > 0 && bmp.height > 0;
+                    if (typeof bmp.close === 'function') bmp.close();
+                    done(valid);
+                  })
+                  .catch(() => done(false));
+              } else {
+                done(Boolean(img.complete && img.naturalWidth > 0 && img.naturalHeight > 0));
+              }
+            }, 1000);
             img
               .decode()
               .then(() => done(img.naturalWidth > 0 && img.naturalHeight > 0))
               .catch(() => done(false));
           } else {
-            done(img.naturalWidth > 0 && img.naturalHeight > 0);
+            done(true);
           }
         };
         img.onerror = () => done(false);
@@ -1228,6 +1257,10 @@ export function buildScholarOSBackupPayload(
 export async function buildFullScholarOSBackupPayloadAsync(
   liveData?: ScholarData
 ): Promise<ScholarOSBackupFile> {
+  await Promise.all([
+    flushPendingChatThreadsPersist(),
+    flushPendingTutorOverlayPersist(),
+  ]);
   const storageMap = collectLocalStorageBackupMap(liveData);
   const [chatSnap, overlaySnap] = await Promise.all([
     hydrateChatThreadsFromIDBStrict(),

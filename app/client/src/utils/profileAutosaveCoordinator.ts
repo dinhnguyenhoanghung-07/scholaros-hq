@@ -80,6 +80,7 @@ export class ProfileAutosaveCoordinator {
   private disposed = false;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private activeFlush: Promise<void> | null = null;
+  private activeFlushToken = 0;
   private rerunAfterFlush = false;
   private pendingReconcileOnRerun = false;
 
@@ -136,10 +137,13 @@ export class ProfileAutosaveCoordinator {
 
   /**
    * Invalidates all pending & in-flight edits from a previous generation (e.g. G1 -> G2 restore).
+   * Detaches any prior activeFlush reference so a generation reset can never inherit a completed promise.
    */
   resetForGenerationChange(nextGenerationKey?: string): void {
     this.clearDebounceTimer();
     this.epoch += 1;
+    this.activeFlushToken += 1;
+    this.activeFlush = null;
     this.generationKey = nextGenerationKey ?? this.readGenerationKey();
     this.latestEditRevision = 0;
     this.persistedEditRevision = 0;
@@ -221,8 +225,26 @@ export class ProfileAutosaveCoordinator {
 
     const reconcile = Boolean(options?.reconcileFirst || this.pendingReconcileOnRerun);
     this.pendingReconcileOnRerun = false;
-    this.activeFlush = this.runDrainLoop(reconcile);
-    return this.activeFlush;
+    const token = ++this.activeFlushToken;
+
+    // Defer runDrainLoop via Promise.resolve().then(...) so activeFlush is established BEFORE
+    // runDrainLoop can execute a synchronous early return, and bind cleanup strictly to this token.
+    const promise = Promise.resolve()
+      .then(() => this.runDrainLoop(reconcile, token))
+      .finally(() => {
+        if (this.activeFlush === promise && this.activeFlushToken === token) {
+          this.activeFlush = null;
+          if (!this.disposed && this.rerunAfterFlush && this.hasPendingUnsavedEdit()) {
+            const nextReconcile = this.pendingReconcileOnRerun;
+            this.rerunAfterFlush = false;
+            this.pendingReconcileOnRerun = false;
+            void this.flush({ reconcileFirst: nextReconcile });
+          }
+        }
+      });
+
+    this.activeFlush = promise;
+    return promise;
   }
 
   activate(): void {
@@ -232,117 +254,116 @@ export class ProfileAutosaveCoordinator {
   dispose(): void {
     this.disposed = true;
     this.clearDebounceTimer();
+    this.activeFlushToken += 1;
+    this.activeFlush = null;
     this.rerunAfterFlush = false;
     this.pendingReconcileOnRerun = false;
   }
 
-  private async runDrainLoop(initialReconcile: boolean): Promise<void> {
+  private async runDrainLoop(initialReconcile: boolean, token: number): Promise<void> {
     let shouldReconcile = initialReconcile;
-    try {
-      while (!this.disposed) {
-        this.rerunAfterFlush = false;
-        if (this.pendingReconcileOnRerun) {
-          shouldReconcile = true;
-          this.pendingReconcileOnRerun = false;
-        }
+    while (!this.disposed && this.activeFlushToken === token) {
+      this.rerunAfterFlush = false;
+      if (this.pendingReconcileOnRerun) {
+        shouldReconcile = true;
+        this.pendingReconcileOnRerun = false;
+      }
 
-        if (this.checkStaleFenced()) {
+      if (this.checkStaleFenced()) {
+        return;
+      }
+
+      if (!this.hasPendingUnsavedEdit()) {
+        this.setPendingRetry(false);
+        if (this.rerunAfterFlush) continue;
+        return;
+      }
+
+      if (shouldReconcile) {
+        shouldReconcile = false;
+        const stillBlocked = await this.reconcileExternalRestore();
+        if (this.disposed || this.activeFlushToken !== token) return;
+        this.onExternalRestoreBlockingChange?.(stillBlocked);
+        if (stillBlocked || this.checkStaleFenced()) {
           return;
         }
-
-        if (!this.hasPendingUnsavedEdit()) {
-          this.setPendingRetry(false);
-          if (this.rerunAfterFlush) continue;
-          return;
-        }
-
-        if (shouldReconcile) {
-          shouldReconcile = false;
-          const stillBlocked = await this.reconcileExternalRestore();
-          if (this.disposed) return;
-          this.onExternalRestoreBlockingChange?.(stillBlocked);
-          if (stillBlocked || this.checkStaleFenced()) {
-            return;
-          }
-          const authoritative = await this.checkAuthoritative();
-          if (this.disposed || !authoritative || !this.checkCanPersist()) {
-            return;
-          }
-        }
-
-        // Re-read latest snapshot AFTER all async reconciliation checks so we never persist stale data
-        const target = this.latestSnapshot;
-        if (
-          !target ||
-          target.epoch !== this.epoch ||
-          target.generationKey !== this.generationKey ||
-          target.editRevision <= this.persistedEditRevision
-        ) {
-          if (this.persistedEditRevision >= this.latestEditRevision) {
-            this.setPendingRetry(false);
-          }
-          if (this.rerunAfterFlush) continue;
-          return;
-        }
-
-        if (!this.checkCanPersist()) {
-          if (!this.checkStaleFenced()) {
-            this.setPendingRetry(true);
-          }
-          return;
-        }
-
-        const isSuperseded = () =>
-          this.disposed ||
-          this.epoch !== target.epoch ||
-          this.generationKey !== target.generationKey ||
-          this.latestEditRevision !== target.editRevision ||
-          target.editRevision <= this.persistedEditRevision;
-
-        const status = await this.saveWithStatus(target.data, { isSuperseded });
-        if (this.disposed) return;
-
-        if (status === 'saved') {
-          if (target.epoch === this.epoch && target.generationKey === this.generationKey) {
-            this.persistedEditRevision = Math.max(
-              this.persistedEditRevision,
-              target.editRevision
-            );
-            if (this.persistedEditRevision >= this.latestEditRevision) {
-              this.clearDebounceTimer();
-              this.setPendingRetry(false);
-            }
-          }
-        } else if (status === 'blocked') {
-          if (
-            !this.checkStaleFenced() &&
-            target.epoch === this.epoch &&
-            target.generationKey === this.generationKey &&
-            this.persistedEditRevision < this.latestEditRevision
-          ) {
-            this.setPendingRetry(true);
-          }
-          // Stop tight-looping while blocked; unlock event or 250ms poll will retry
-          return;
-        } else if (status === 'superseded') {
-          // A newer revision arrived before storage was mutated; if no debounce timer is
-          // pending for that newer revision in the current epoch, drain it immediately.
-          if (
-            this.debounceTimer === null &&
-            this.hasPendingUnsavedEdit() &&
-            this.checkCanPersist() &&
-            !this.checkStaleFenced()
-          ) {
-            this.rerunAfterFlush = true;
-          }
-        }
-
-        if (!this.rerunAfterFlush) {
+        const authoritative = await this.checkAuthoritative();
+        if (this.disposed || this.activeFlushToken !== token || !authoritative || !this.checkCanPersist()) {
           return;
         }
       }
-    } finally {
-      this.activeFlush = null;
+
+      // Re-read latest snapshot AFTER all async reconciliation checks so we never persist stale data
+      const target = this.latestSnapshot;
+      if (
+        !target ||
+        target.epoch !== this.epoch ||
+        target.generationKey !== this.generationKey ||
+        target.editRevision <= this.persistedEditRevision
+      ) {
+        if (this.persistedEditRevision >= this.latestEditRevision) {
+          this.setPendingRetry(false);
+        }
+        if (this.rerunAfterFlush) continue;
+        return;
+      }
+
+      if (!this.checkCanPersist()) {
+        if (!this.checkStaleFenced()) {
+          this.setPendingRetry(true);
+        }
+        return;
+      }
+
+      const isSuperseded = () =>
+        this.disposed ||
+        this.activeFlushToken !== token ||
+        this.epoch !== target.epoch ||
+        this.generationKey !== target.generationKey ||
+        this.latestEditRevision !== target.editRevision ||
+        target.editRevision <= this.persistedEditRevision;
+
+      const status = await this.saveWithStatus(target.data, { isSuperseded });
+      if (this.disposed || this.activeFlushToken !== token) return;
+
+      if (status === 'saved') {
+        if (target.epoch === this.epoch && target.generationKey === this.generationKey) {
+          this.persistedEditRevision = Math.max(
+            this.persistedEditRevision,
+            target.editRevision
+          );
+          if (this.persistedEditRevision >= this.latestEditRevision) {
+            this.clearDebounceTimer();
+            this.setPendingRetry(false);
+          }
+        }
+      } else if (status === 'blocked') {
+        if (
+          !this.checkStaleFenced() &&
+          target.epoch === this.epoch &&
+          target.generationKey === this.generationKey &&
+          this.persistedEditRevision < this.latestEditRevision
+        ) {
+          this.setPendingRetry(true);
+        }
+        // Stop tight-looping while blocked; unlock event or 250ms poll will retry
+        return;
+      } else if (status === 'superseded') {
+        // A newer revision arrived before storage was mutated; if no debounce timer is
+        // pending for that newer revision in the current epoch, drain it immediately.
+        if (
+          this.debounceTimer === null &&
+          this.hasPendingUnsavedEdit() &&
+          this.checkCanPersist() &&
+          !this.checkStaleFenced()
+        ) {
+          this.rerunAfterFlush = true;
+        }
+      }
+
+      if (!this.rerunAfterFlush) {
+        return;
+      }
     }
   }
 }

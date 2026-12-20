@@ -128,6 +128,7 @@ import {
   deriveNoteTitleFromReply,
   deriveThreadTitleFromPrompt,
   hydrateChatThreadsFromIDBStrict,
+  invalidatePendingChatThreadsPersist,
   loadActiveThreadId,
   loadChatThreads,
   resetChatThreadsStorage,
@@ -139,6 +140,7 @@ import {
   TutorOverlayChangedDetail,
   deleteTutorOverlayThread,
   hydrateTutorOverlayFromIDBStrict,
+  invalidatePendingTutorOverlayPersist,
   mergeAndSortThreadMessages,
   nextMonotonicIso,
   updateTutorOverlayThread,
@@ -1167,9 +1169,11 @@ export default function App() {
             );
             return;
           }
-          autosaveCoordinatorRef.current?.resetForGenerationChange(
-            targetGen && typeof targetRev === 'number' ? `${targetGen}:${targetRev}` : undefined
-          );
+          const nextGenKey =
+            targetGen && typeof targetRev === 'number' ? `${targetGen}:${targetRev}` : undefined;
+          autosaveCoordinatorRef.current?.resetForGenerationChange(nextGenKey);
+          invalidatePendingChatThreadsPersist(nextGenKey);
+          invalidatePendingTutorOverlayPersist(nextGenKey);
           setHasPendingDirtyData(false);
           setExternalRestoreBlocking(false);
           const freshProfile = idbSnap.data || loadLocalSyncFallback();
@@ -6247,6 +6251,8 @@ export default function App() {
             }}
             onProfileRestored={(restoredData, restoredChatThreads) => {
               autosaveCoordinatorRef.current?.resetForGenerationChange();
+              invalidatePendingChatThreadsPersist();
+              invalidatePendingTutorOverlayPersist();
               setHasPendingDirtyData(false);
               const normalized = normalizeScholarData(restoredData);
               skipAutosaveDataRef.current = normalized;

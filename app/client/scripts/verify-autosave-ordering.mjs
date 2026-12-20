@@ -5,6 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -468,6 +469,431 @@ async function reloadAndOpenScratchpad(cdp, sessionId) {
   await openScratchpad(cdp, sessionId);
 }
 
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    c = CRC32_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const typeBuf = Buffer.from(type, 'ascii');
+  const crcBuf = Buffer.alloc(4);
+  crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
+  return Buffer.concat([len, typeBuf, data, crcBuf]);
+}
+
+function generateValidPng512() {
+  const width = 512;
+  const height = 512;
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // RGB
+  ihdr[10] = 0; // compression
+  ihdr[11] = 0; // filter
+  ihdr[12] = 0; // interlace
+
+  const stride = 1 + width * 3;
+  const raw = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    const rowStart = y * stride;
+    raw[rowStart] = 0; // filter None
+    const by = y >> 4;
+    for (let x = 0; x < width; x++) {
+      const px = rowStart + 1 + x * 3;
+      const bx = x >> 5;
+      const diag = Math.abs(x - y) < 6 ? 1 : 0;
+      raw[px] = diag ? 235 : (by * 17 + bx * 19) & 0xff;
+      raw[px + 1] = diag ? 180 : (bx * 23 + ((by & 1) * 16)) & 0xff;
+      raw[px + 2] = diag ? 60 : (by * 13 + 40) & 0xff;
+    }
+  }
+  const idat = zlib.deflateSync(raw, { level: 6 });
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  return Buffer.concat([
+    signature,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', idat),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+async function armSimulatedRestore(cdp, sessionId, ownerTabId = 'tab_a_restorer') {
+  return cdp.evalInTab(
+    sessionId,
+    `(async () => {
+      const rawLs = localStorage.getItem('scholaros_state_v1');
+      const meta = await new Promise((resolve) => {
+        const req = indexedDB.open('ScholarOSCore', 1);
+        req.onerror = () => resolve({ activeGeneration: 'G1', revision: 1 });
+        req.onsuccess = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('meta')) {
+            resolve({ activeGeneration: 'G1', revision: 1 });
+            return;
+          }
+          const tx = db.transaction('meta', 'readonly');
+          const getReq = tx.objectStore('meta').get('generations');
+          getReq.onsuccess = () => resolve(getReq.result || { activeGeneration: 'G1', revision: 1 });
+          getReq.onerror = () => resolve({ activeGeneration: 'G1', revision: 1 });
+        };
+      });
+      const wal = {
+        status: 'in_progress',
+        startedAt: new Date().toISOString(),
+        expectedGeneration: meta.activeGeneration || 'G1',
+        expectedRevision: meta.revision || 1,
+        restoreScope: 'legacy_scholar_data',
+        ownerTabId: ${JSON.stringify(ownerTabId)},
+        heartbeatAt: Date.now(),
+        localStorageSnapshot: [['scholaros_state_v1', rawLs]],
+      };
+      await new Promise((resolve, reject) => {
+        const req = indexedDB.open('ScholarOSCore', 1);
+        req.onerror = () => reject(new Error('Failed to open ScholarOSCore'));
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('journal', 'readwrite');
+          tx.objectStore('journal').put(wal, 'pending_restore');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(new Error('Failed to write pending_restore'));
+          tx.onabort = () => reject(new Error('Aborted pending_restore write'));
+        };
+      });
+      const lease = JSON.stringify({
+        ownerTabId: ${JSON.stringify(ownerTabId)},
+        updatedAt: Date.now(),
+        expiresAt: Date.now() + 6000,
+      });
+      localStorage.setItem('scholaros_restore_lease_v1', lease);
+      window.dispatchEvent(new CustomEvent('scholaros:external-restore-state', { detail: { active: true } }));
+      return meta;
+    })()`
+  );
+}
+
+async function clearSimulatedRestore(cdp, sessionId, dispatchUnlockEvent = true) {
+  await cdp.evalInTab(
+    sessionId,
+    `(async () => {
+      await new Promise((resolve, reject) => {
+        const req = indexedDB.open('ScholarOSCore', 1);
+        req.onerror = () => reject(new Error('Failed to open ScholarOSCore'));
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('journal', 'readwrite');
+          tx.objectStore('journal').delete('pending_restore');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(new Error('Failed to delete pending_restore'));
+          tx.onabort = () => reject(new Error('Aborted pending_restore delete'));
+        };
+      });
+      localStorage.removeItem('scholaros_restore_lease_v1');
+      if (${JSON.stringify(dispatchUnlockEvent)}) {
+        window.dispatchEvent(new CustomEvent('scholaros:external-restore-state', { detail: { active: false } }));
+      }
+    })()`
+  );
+}
+
+async function commitSimulatedGenerationAdvance(cdp, sessionId, nextScratchpad) {
+  return cdp.evalInTab(
+    sessionId,
+    `(async () => {
+      const rawLs = localStorage.getItem('scholaros_state_v1');
+      const parsed = rawLs ? JSON.parse(rawLs) : {};
+      parsed.scratchpad = ${JSON.stringify(nextScratchpad)};
+      parsed.updatedAt = new Date().toISOString();
+      const serialized = JSON.stringify(parsed);
+      localStorage.setItem('scholaros_state_v1', serialized);
+
+      await new Promise((resolve, reject) => {
+        const req = indexedDB.open('ScholarOSDB', 1);
+        req.onerror = () => reject(new Error('Failed to open ScholarOSDB'));
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('snapshots', 'readwrite');
+          tx.objectStore('snapshots').put(parsed, 'primary');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(new Error('Failed to update ScholarOSDB'));
+          tx.onabort = () => reject(new Error('Aborted ScholarOSDB update'));
+        };
+      });
+
+      const nextMeta = await new Promise((resolve, reject) => {
+        const req = indexedDB.open('ScholarOSCore', 1);
+        req.onerror = () => reject(new Error('Failed to open ScholarOSCore'));
+        req.onsuccess = () => {
+          const db = req.result;
+          const txRead = db.transaction('meta', 'readonly');
+          const getReq = txRead.objectStore('meta').get('generations');
+          getReq.onsuccess = () => {
+            const cur = getReq.result || { activeGeneration: 'G1', revision: 1 };
+            const rev = (Number(cur.revision) || 1) + 1;
+            const meta = {
+              activeGeneration: 'G' + rev,
+              revision: rev,
+              updatedAt: new Date().toISOString(),
+            };
+            const txWrite = db.transaction(['meta', 'journal'], 'readwrite');
+            txWrite.objectStore('meta').put(meta, 'generations');
+            txWrite.objectStore('journal').delete('pending_restore');
+            txWrite.oncomplete = () => resolve(meta);
+            txWrite.onerror = () => reject(new Error('Failed to write next generation meta'));
+            txWrite.onabort = () => reject(new Error('Aborted next generation meta write'));
+          };
+          getReq.onerror = () => reject(new Error('Failed to read current generation meta'));
+        };
+      });
+
+      localStorage.setItem('scholaros_active_generation_v1', JSON.stringify(nextMeta));
+      localStorage.removeItem('scholaros_restore_lease_v1');
+      window.dispatchEvent(
+        new CustomEvent('scholaros:core-generation-changed', {
+          detail: {
+            type: 'GENERATION_CHANGED',
+            activeGeneration: nextMeta.activeGeneration,
+            revision: nextMeta.revision,
+          },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent('scholaros:external-restore-state', { detail: { active: false } })
+      );
+      return nextMeta;
+    })()`
+  );
+}
+
+async function openTutorDrawer(cdp, sessionId) {
+  const textareaSel = 'textarea[placeholder*="Ctrl+V dán ảnh chụp màn hình"]';
+  const expandSel = 'button[aria-label="Mở rộng Bảng điều khiển học tập"]';
+  const dockTutorSel = 'button[title*="Ctrl+J"]';
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    const state = await cdp.evalInTab(
+      sessionId,
+      `({
+        open: Boolean(document.querySelector(${JSON.stringify(textareaSel)})),
+        hasDockBtn: Boolean(document.querySelector(${JSON.stringify(dockTutorSel)})),
+        hasExpand: Boolean(document.querySelector(${JSON.stringify(expandSel)})),
+      })`
+    );
+    if (state.open) return;
+    if (state.hasDockBtn) {
+      await cdp.evalInTab(
+        sessionId,
+        `document.querySelector(${JSON.stringify(dockTutorSel)}).click()`
+      );
+      await waitForSelector(cdp, sessionId, textareaSel, 10000);
+      return;
+    }
+    if (state.hasExpand) {
+      await cdp.evalInTab(
+        sessionId,
+        `document.querySelector(${JSON.stringify(expandSel)}).click()`
+      );
+      await waitForSelector(cdp, sessionId, dockTutorSel, 10000);
+      await cdp.evalInTab(
+        sessionId,
+        `document.querySelector(${JSON.stringify(dockTutorSel)}).click()`
+      );
+      await waitForSelector(cdp, sessionId, textareaSel, 10000);
+      return;
+    }
+    await sleep(50);
+  }
+  throw new Error('Timed out opening Hỏi Em drawer');
+}
+
+async function readTutorChatIdbMedia(cdp, sessionId, expectedDataUrl) {
+  return cdp.evalInTab(
+    sessionId,
+    `(async () => {
+      const target = ${JSON.stringify(expectedDataUrl)};
+      const openDb = () => new Promise((resolve) => {
+        const req = indexedDB.open('scholaros_chat_history_db', 1);
+        req.onerror = () => resolve(null);
+        req.onsuccess = () => resolve(req.result);
+      });
+      const db = await openDb();
+      if (!db) return { chatHasExact: false, overlayHasExact: false, chatLen: 0, overlayLen: 0 };
+
+      const readKey = (storeName, key) => new Promise((resolve) => {
+        if (!db.objectStoreNames.contains(storeName)) return resolve(null);
+        const tx = db.transaction(storeName, 'readonly');
+        const r = tx.objectStore(storeName).get(key);
+        r.onsuccess = () => resolve(r.result ?? null);
+        r.onerror = () => resolve(null);
+      });
+
+      const chat = await readKey('chat_threads', 'threads');
+      const overlay = await readKey('overlay_threads', 'all');
+
+      let chatLen = 0;
+      let chatHasExact = false;
+      if (Array.isArray(chat)) {
+        for (const t of chat) {
+          for (const m of t?.messages || []) {
+            const url = m?.attachmentPreviewUrl;
+            if (typeof url === 'string' && url.length > chatLen) chatLen = url.length;
+            if (url === target) chatHasExact = true;
+          }
+        }
+      }
+
+      let overlayLen = 0;
+      let overlayHasExact = false;
+      if (overlay && typeof overlay === 'object') {
+        for (const list of Object.values(overlay)) {
+          if (!Array.isArray(list)) continue;
+          for (const m of list) {
+            const url = m?.attachmentPreviewUrl;
+            if (typeof url === 'string' && url.length > overlayLen) overlayLen = url.length;
+            if (url === target) overlayHasExact = true;
+          }
+        }
+      }
+
+      return { chatHasExact, overlayHasExact, chatLen, overlayLen };
+    })()`
+  );
+}
+
+async function captureFullBackupViaSettings(cdp, sessionId) {
+  await cdp.evalInTab(
+    sessionId,
+    `(() => {
+      window.__r16Errors = [];
+      const origErr = console.error.bind(console);
+      console.error = function (...args) {
+        window.__r16Errors.push(args.map((a) => String(a)).join(' '));
+        return origErr(...args);
+      };
+      window.__r16CapturedBackupText = null;
+      window.__r16CreateCalls = 0;
+      window.__r16LastBlobLen = 0;
+      const origCreate = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = function (blob) {
+        window.__r16CreateCalls += 1;
+        if (blob && typeof blob.text === 'function') {
+          blob.text().then((txt) => {
+            window.__r16LastBlobLen = txt.length;
+            if (txt.includes('"backupMode"')) {
+              window.__r16CapturedBackupText = txt;
+            }
+          });
+        }
+        return origCreate(blob);
+      };
+      const origClick = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        if (this.download && String(this.download).includes('scholaros-full')) {
+          return;
+        }
+        return origClick.apply(this, arguments);
+      };
+    })()`
+  );
+
+  // Close Hỏi Em drawer first if open so nothing intercepts modal backdrop/focus
+  await cdp.evalInTab(
+    sessionId,
+    `(() => {
+      const closeBtn = document.querySelector('button[aria-label="Đóng cửa sổ"]');
+      if (closeBtn) closeBtn.click();
+    })()`
+  );
+  await sleep(150);
+
+  // Open Settings modal -> Dữ liệu & Đồng bộ -> Tải sao lưu đầy đủ (kèm media)
+  await cdp.evalInTab(
+    sessionId,
+    `(() => {
+      const btn = document.querySelector('button[aria-label="Cài đặt"]');
+      if (!btn) throw new Error('Settings button not found');
+      btn.click();
+    })()`
+  );
+  const tabDeadline = Date.now() + 10000;
+  let clickedTab = false;
+  while (Date.now() < tabDeadline) {
+    clickedTab = await cdp.evalInTab(
+      sessionId,
+      `(() => {
+        const tab = Array.from(document.querySelectorAll('button')).find((b) =>
+          (b.textContent || '').includes('Dữ liệu & Đồng bộ')
+        );
+        if (!tab) return false;
+        tab.click();
+        return true;
+      })()`
+    );
+    if (clickedTab) break;
+    await sleep(80);
+  }
+  if (!clickedTab) throw new Error('Dữ liệu & Đồng bộ tab not found');
+
+  const btnDeadline = Date.now() + 10000;
+  let clickedExport = false;
+  while (Date.now() < btnDeadline) {
+    clickedExport = await cdp.evalInTab(
+      sessionId,
+      `(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+          (b.textContent || '').includes('Tải sao lưu đầy đủ (kèm media)')
+        );
+        if (!btn) return false;
+        btn.click();
+        return true;
+      })()`
+    );
+    if (clickedExport) break;
+    await sleep(80);
+  }
+  if (!clickedExport) throw new Error('Full backup button not found');
+
+  const deadline = Date.now() + 12000;
+  while (Date.now() < deadline) {
+    const txt = await cdp.evalInTab(sessionId, `window.__r16CapturedBackupText`);
+    if (typeof txt === 'string' && txt.length > 0) return txt;
+    await sleep(100);
+  }
+  const diag = await cdp.evalInTab(
+    sessionId,
+    `(() => {
+      const fullBtn = Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').includes('Tải sao lưu đầy đủ')
+      );
+      return {
+        createCalls: window.__r16CreateCalls || 0,
+        lastBlobLen: window.__r16LastBlobLen || 0,
+        fullBtnDisabled: fullBtn?.disabled,
+        errors: window.__r16Errors || [],
+        settingsText: (document.querySelector('[aria-label="Cài đặt ScholarOS"]')?.innerText || '').slice(-600),
+      };
+    })()`
+  );
+  throw new Error(`Timed out capturing full backup JSON blob. diag=${JSON.stringify(diag)}`);
+}
+
 async function main() {
   if (!fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
     throw new Error('dist/index.html missing — run `npm run build` first.');
@@ -498,8 +924,9 @@ async function main() {
     const afterBaseReload = await readDurableScratchpads(cdp, tabB.sessionId);
     assert.deepEqual(afterBaseReload, { ui: 'ORIGINAL', ls: 'ORIGINAL', idb: 'ORIGINAL' });
 
-    // Open Tab C on same origin to hold real Web Lock
+    // Open Tab C on same origin to hold real Web Lock, then re-activate Tab B as foreground tab
     const tabC = await openTab(cdp, baseUrl);
+    await cdp.send('Target.activateTarget', { targetId: tabB.targetId });
     await sleep(300);
 
     // Scenario 1: P1-R14-01 primary reproduction (FIRST EDIT blocked by lock -> SECOND EDIT -> delayed retry -> reload)
@@ -602,8 +1029,199 @@ async function main() {
       assert.deepEqual(reloaded, { ui: secondVal, ls: secondVal, idb: secondVal });
     }
 
+    // Part B (P1-R15-01): Edit recorded BEFORE restore lease starts (fires debounce while blocked)
+    // B1: Rollback to G1 with unlock event -> JUST BEFORE AND subsequent LATER EDIT survive reload
+    await setScratchpadValueViaReact(cdp, tabB.sessionId, 'ORIGINAL');
+    await sleep(400);
+    await setScratchpadValueViaReact(cdp, tabB.sessionId, 'JUST BEFORE');
+    await sleep(25); // BEFORE 150ms debounce fires!
+    await armSimulatedRestore(cdp, tabB.sessionId, 'tab_a_b1');
+    await sleep(260); // 150ms debounce fires synchronously while blocked (wedged R15!)
+
+    const b1WhileLocked = await readDurableScratchpads(cdp, tabB.sessionId);
+    assert.equal(b1WhileLocked.ls, 'ORIGINAL', 'B1: LS must stay ORIGINAL during restore lock');
+    assert.equal(b1WhileLocked.idb, 'ORIGINAL', 'B1: IDB must stay ORIGINAL during restore lock');
+
+    await clearSimulatedRestore(cdp, tabB.sessionId, true);
+    await sleep(600);
+    assert.deepEqual(await readDurableScratchpads(cdp, tabB.sessionId), {
+      ui: 'JUST BEFORE',
+      ls: 'JUST BEFORE',
+      idb: 'JUST BEFORE',
+    });
+    await reloadAndOpenScratchpad(cdp, tabB.sessionId);
+    assert.deepEqual(await readDurableScratchpads(cdp, tabB.sessionId), {
+      ui: 'JUST BEFORE',
+      ls: 'JUST BEFORE',
+      idb: 'JUST BEFORE',
+    });
+
+    await setScratchpadValueViaReact(cdp, tabB.sessionId, 'LATER EDIT');
+    await sleep(550);
+    assert.deepEqual(await readDurableScratchpads(cdp, tabB.sessionId), {
+      ui: 'LATER EDIT',
+      ls: 'LATER EDIT',
+      idb: 'LATER EDIT',
+    });
+    await reloadAndOpenScratchpad(cdp, tabB.sessionId);
+    assert.deepEqual(await readDurableScratchpads(cdp, tabB.sessionId), {
+      ui: 'LATER EDIT',
+      ls: 'LATER EDIT',
+      idb: 'LATER EDIT',
+    });
+
+    // B2: Rollback WITHOUT unlock event (relying solely on 250ms poll reconciliation)
+    await setScratchpadValueViaReact(cdp, tabB.sessionId, 'JUST BEFORE NO BC');
+    await sleep(25);
+    await armSimulatedRestore(cdp, tabB.sessionId, 'tab_a_b2');
+    await sleep(260);
+    await clearSimulatedRestore(cdp, tabB.sessionId, false);
+    await sleep(750);
+    assert.deepEqual(await readDurableScratchpads(cdp, tabB.sessionId), {
+      ui: 'JUST BEFORE NO BC',
+      ls: 'JUST BEFORE NO BC',
+      idb: 'JUST BEFORE NO BC',
+    });
+    await setScratchpadValueViaReact(cdp, tabB.sessionId, 'LATER EDIT NO BC');
+    await sleep(550);
+    await reloadAndOpenScratchpad(cdp, tabB.sessionId);
+    assert.deepEqual(await readDurableScratchpads(cdp, tabB.sessionId), {
+      ui: 'LATER EDIT NO BC',
+      ls: 'LATER EDIT NO BC',
+      idb: 'LATER EDIT NO BC',
+    });
+
+    // B3: Successful G1 -> G2 switch after blocked debounce -> G2 edit survives reload
+    await setScratchpadValueViaReact(cdp, tabB.sessionId, 'STALE PRE-G2');
+    await sleep(25);
+    await armSimulatedRestore(cdp, tabB.sessionId, 'tab_a_b3');
+    await sleep(260);
+    await commitSimulatedGenerationAdvance(cdp, tabB.sessionId, 'NEW G2');
+    await sleep(500);
+    assert.equal((await readDurableScratchpads(cdp, tabB.sessionId)).ls, 'NEW G2');
+    await setScratchpadValueViaReact(cdp, tabB.sessionId, 'LATER G2 EDIT');
+    await sleep(550);
+    await reloadAndOpenScratchpad(cdp, tabB.sessionId);
+    assert.deepEqual(await readDurableScratchpads(cdp, tabB.sessionId), {
+      ui: 'LATER G2 EDIT',
+      ls: 'LATER G2 EDIT',
+      idb: 'LATER G2 EDIT',
+    });
+
+    // Part C (P1-R15-02): Real 512x512 PNG upload in Hỏi Em while Tab C holds exclusive boot lock
+    const pngBuffer = generateValidPng512();
+    const expectedPngDataUrl = `data:image/png;base64,${pngBuffer.toString('base64')}`;
+    assert.ok(
+      expectedPngDataUrl.length > 6000,
+      `Expected 512x512 PNG dataUrl > 6000 chars so LS compacts it, got ${expectedPngDataUrl.length}`
+    );
+    const pngFilePath = path.join(userDataDir, 'r16-test-512.png');
+    fs.writeFileSync(pngFilePath, pngBuffer);
+
+    await openTutorDrawer(cdp, tabB.sessionId);
+    await cdp.send('DOM.enable', {}, tabB.sessionId);
+    const doc = await cdp.send('DOM.getDocument', {}, tabB.sessionId);
+    const fileInput = await cdp.send(
+      'DOM.querySelector',
+      {
+        nodeId: doc.root.nodeId,
+        selector: 'input[type="file"][accept*="image/*"]',
+      },
+      tabB.sessionId
+    );
+    assert.ok(fileInput.nodeId > 0, 'Hỏi Em image file input not found');
+    await cdp.send(
+      'DOM.setFileInputFiles',
+      {
+        nodeId: fileInput.nodeId,
+        files: [pngFilePath],
+      },
+      tabB.sessionId
+    );
+    await waitForSelector(cdp, tabB.sessionId, 'button[aria-label="Gỡ tệp"]', 10000);
+
+    // Tab C holds REAL exclusive Web Lock while Tab B sends the PNG message
+    await holdExclusiveLockInTab(cdp, tabC.sessionId);
+    await cdp.evalInTab(
+      tabB.sessionId,
+      `(() => {
+        const ta = document.querySelector('textarea[placeholder*="Ctrl+V dán ảnh chụp màn hình"]');
+        if (!ta) throw new Error('Tutor textarea not found');
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+        setter.call(ta, 'Kiểm tra ảnh PNG khi lock');
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        const form = ta.closest('form');
+        const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+        if (!submitBtn) throw new Error('Tutor submit button not found');
+        submitBtn.click();
+      })()`
+    );
+
+    // Confirm competing IDB writes do NOT occur while Tab C holds the exclusive lock
+    await sleep(350);
+    const duringLockMedia = await readTutorChatIdbMedia(cdp, tabB.sessionId, expectedPngDataUrl);
+    assert.equal(duringLockMedia.chatHasExact, false, 'chat_threads must not write during exclusive lock');
+    assert.equal(duringLockMedia.overlayHasExact, false, 'overlay_threads must not write during exclusive lock');
+
+    // Release Tab C lock -> retry queue MUST persist exact full PNG into BOTH stores
+    await releaseExclusiveLockInTab(cdp, tabC.sessionId);
+    let afterLockMedia = await readTutorChatIdbMedia(cdp, tabB.sessionId, expectedPngDataUrl);
+    const settleDeadline = Date.now() + 2500;
+    while (
+      (!afterLockMedia.chatHasExact || !afterLockMedia.overlayHasExact) &&
+      Date.now() < settleDeadline
+    ) {
+      await sleep(100);
+      afterLockMedia = await readTutorChatIdbMedia(cdp, tabB.sessionId, expectedPngDataUrl);
+    }
+    assert.equal(
+      afterLockMedia.chatHasExact,
+      true,
+      `chat_threads missing full PNG after lock release: ${JSON.stringify(afterLockMedia)}`
+    );
+    assert.equal(
+      afterLockMedia.overlayHasExact,
+      true,
+      `overlay_threads missing full PNG after lock release: ${JSON.stringify(afterLockMedia)}`
+    );
+
+    // Reload Tab B, re-open Hỏi Em, verify full PNG <img> survives reload
+    const reloadPromise = cdp.waitForEvent('Page.loadEventFired', tabB.sessionId, 20000);
+    await cdp.send('Page.reload', { ignoreCache: false }, tabB.sessionId);
+    await reloadPromise;
+    await sleep(450);
+    await openTutorDrawer(cdp, tabB.sessionId);
+    await sleep(350);
+    const hasImgAfterReload = await cdp.evalInTab(
+      tabB.sessionId,
+      `Array.from(document.querySelectorAll('img')).some((img) => img.src === ${JSON.stringify(expectedPngDataUrl)})`
+    );
+    assert.equal(hasImgAfterReload, true, 'Full 512x512 PNG <img> missing in Hỏi Em after reload');
+
+    // Capture Full Backup via Settings UI and verify byte-for-byte PNG integrity
+    const backupText = await captureFullBackupViaSettings(cdp, tabB.sessionId);
+    const backupJson = JSON.parse(backupText);
+    assert.equal(backupJson.backupMode, 'full', 'Exported backupMode must be full');
+    const manifest = Array.isArray(backupJson.mediaManifest) ? backupJson.mediaManifest : [];
+    const omittedCount = manifest.filter((m) => m && m.omitted === true).length;
+    assert.equal(omittedCount, 0, `Expected 0 omitted media entries, got ${omittedCount}`);
+    const payloadEntries = backupJson.mediaPayloads ? Object.values(backupJson.mediaPayloads) : [];
+    assert.ok(payloadEntries.length >= 1, 'Expected at least 1 mediaPayload entry in full backup');
+    const matchedByteForByte = payloadEntries.some((entry) => {
+      if (!entry || typeof entry.dataUrl !== 'string') return false;
+      const commaIdx = entry.dataUrl.indexOf(',');
+      if (commaIdx === -1) return false;
+      const decoded = Buffer.from(entry.dataUrl.slice(commaIdx + 1), 'base64');
+      return Buffer.compare(decoded, pngBuffer) === 0;
+    });
+    assert.equal(
+      matchedByteForByte,
+      true,
+      'Full backup mediaPayloads did not contain byte-for-byte matching 512x512 PNG'
+    );
+
     console.log(
-      '[test:chromium-autosave] PASS — Mounted Chromium verified lock contention, superseding edits (FIRST EDIT->SECOND EDIT, Results->Results!, 3/3 stress cycles), delayed 250ms retries, IndexedDB write ordering, and browser reloads.'
+      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), and Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup).'
     );
   } finally {
     if (cdp) {
