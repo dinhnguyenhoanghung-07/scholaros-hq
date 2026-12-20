@@ -213,19 +213,30 @@ function saveChatThreadsLocalStorageCompact(threads: ChatThread[]): void {
   }
 }
 
+let latestChatPersistSeq = 0;
+let chatPersistQueue: Promise<unknown> = Promise.resolve();
+
 export function saveChatThreads(threads: ChatThread[]): void {
   if (typeof window === 'undefined' || !canPersist()) return;
+  const seq = ++latestChatPersistSeq;
   saveChatThreadsLocalStorageCompact(threads);
-  // Always persist complete threads durably to IndexedDB only under shared persist exclusion
-  void withOrdinaryPersistLock(async () => {
-    if (!canPersist()) return;
-    if (!(await isCurrentGenerationAuthoritative())) return;
-    await writeThreadsToIDB(threads);
-  });
+  // Always persist complete threads durably to IndexedDB in monotonic order under restore exclusion
+  const run = async () => {
+    if (seq !== latestChatPersistSeq) return;
+    await withOrdinaryPersistLock(async () => {
+      if (seq !== latestChatPersistSeq) return;
+      if (!canPersist()) return;
+      if (!(await isCurrentGenerationAuthoritative())) return;
+      if (seq !== latestChatPersistSeq) return;
+      await writeThreadsToIDB(threads);
+    });
+  };
+  chatPersistQueue = chatPersistQueue.then(run, run);
 }
 
 export async function saveChatThreadsDurable(threads: ChatThread[]): Promise<void> {
   if (typeof window === 'undefined') return;
+  latestChatPersistSeq += 1;
   const idbRes = await writeThreadsToIDB(threads);
   if (!idbRes.ok) {
     throw new Error(idbRes.error || 'Không thể ghi lịch sử chat vào IndexedDB.');

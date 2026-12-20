@@ -214,15 +214,53 @@ export async function saveLocalDataStrict(data: ScholarData): Promise<StrictSave
   };
 }
 
-export async function saveLocalData(data: ScholarData): Promise<boolean> {
-  if (!canPersist()) return false;
-  const result = await withOrdinaryPersistLock(async () => {
-    if (!canPersist()) return false;
-    if (!(await isCurrentGenerationAuthoritative())) return false;
-    const res = await saveLocalDataStrict(data);
-    return res.ok;
-  });
-  return result === true;
+export interface SaveLocalDataOptions {
+  /**
+   * Re-evaluated after waiting on the in-tab persist queue, acquiring the shared restore lock,
+   * and checking generation authority — immediately before mutating localStorage or IndexedDB.
+   * Return true to abort a superseded/stale edit without writing anything.
+   */
+  isSuperseded?: () => boolean;
+}
+
+export type SaveLocalDataStatus = 'saved' | 'superseded' | 'blocked';
+
+let localDataPersistQueue: Promise<unknown> = Promise.resolve();
+
+export async function saveLocalDataWithStatus(
+  data: ScholarData,
+  options?: SaveLocalDataOptions
+): Promise<SaveLocalDataStatus> {
+  if (options?.isSuperseded?.()) return 'superseded';
+  if (!canPersist()) return 'blocked';
+
+  const run = async (): Promise<SaveLocalDataStatus> => {
+    if (options?.isSuperseded?.()) return 'superseded';
+    if (!canPersist()) return 'blocked';
+    const result = await withOrdinaryPersistLock<SaveLocalDataStatus>(async () => {
+      if (options?.isSuperseded?.()) return 'superseded';
+      if (!canPersist()) return 'blocked';
+      if (!(await isCurrentGenerationAuthoritative())) return 'blocked';
+      if (options?.isSuperseded?.()) return 'superseded';
+      const res = await saveLocalDataStrict(data);
+      return res.ok ? 'saved' : 'blocked';
+    });
+    return result ?? 'blocked';
+  };
+
+  const task = localDataPersistQueue.then(run, run);
+  localDataPersistQueue = task.then(
+    () => undefined,
+    () => undefined
+  );
+  return task;
+}
+
+export async function saveLocalData(
+  data: ScholarData,
+  options?: SaveLocalDataOptions
+): Promise<boolean> {
+  return (await saveLocalDataWithStatus(data, options)) === 'saved';
 }
 
 export async function restoreLegacyIdbSnapshot(snapshot: ScholarData | null): Promise<boolean> {

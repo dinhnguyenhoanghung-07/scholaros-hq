@@ -11,6 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test:unit": "npx tsx --test src/utils/*.test.ts",
+    "test:chromium-autosave": "node scripts/verify-autosave-ordering.mjs",
     "audit:ids": "npx tsx scripts/audit-ids.ts",
     "audit:questions": "npx tsx scripts/audit-questions.ts",
     "audit:bundle": "node scripts/audit-bundle.mjs",

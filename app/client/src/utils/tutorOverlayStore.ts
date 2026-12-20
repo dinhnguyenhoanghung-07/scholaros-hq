@@ -256,15 +256,29 @@ function persistLocalStorageOnly(next: OverlayMap): void {
   }
 }
 
+let latestOverlayPersistSeq = 0;
+let overlayPersistQueue: Promise<unknown> = Promise.resolve();
+
+function enqueueOverlayIdbPersist(next: OverlayMap): void {
+  const seq = ++latestOverlayPersistSeq;
+  const run = async () => {
+    if (seq !== latestOverlayPersistSeq) return;
+    await withOrdinaryPersistLock(async () => {
+      if (seq !== latestOverlayPersistSeq) return;
+      if (!canPersist()) return;
+      if (!(await isCurrentGenerationAuthoritative())) return;
+      if (seq !== latestOverlayPersistSeq) return;
+      await writeOverlayToIDB(next);
+    });
+  };
+  overlayPersistQueue = overlayPersistQueue.then(run, run);
+}
+
 function persistCache(next: OverlayMap): void {
   if (typeof window === 'undefined' || !canPersist()) return;
   persistLocalStorageOnly(next);
-  // Persist complete history (images/videos/music & pasted screenshots) only under restore exclusion
-  void withOrdinaryPersistLock(async () => {
-    if (!canPersist()) return;
-    if (!(await isCurrentGenerationAuthoritative())) return;
-    await writeOverlayToIDB(next);
-  });
+  // Persist complete history (images/videos/music & pasted screenshots) in monotonic order under restore exclusion
+  enqueueOverlayIdbPersist(next);
 }
 
 function emitOverlayChanged(detail?: TutorOverlayChangedDetail): void {
@@ -290,6 +304,7 @@ export async function hydrateTutorOverlayFromIDBStrict(options?: {
 
   const idbMap = res.data;
   if (options?.replace) {
+    latestOverlayPersistSeq += 1;
     let nextCache: OverlayMap = {};
     if (idbMap) {
       try {
@@ -375,6 +390,7 @@ export function replaceTutorOverlaySnapshot(nextMap: OverlayMap): OverlayMap {
 }
 
 export async function replaceTutorOverlaySnapshotDurable(nextMap: OverlayMap): Promise<OverlayMap> {
+  latestOverlayPersistSeq += 1;
   const safeMap = nextMap && typeof nextMap === 'object' && !Array.isArray(nextMap) ? nextMap : {};
   if (typeof window !== 'undefined') {
     const idbRes = await writeOverlayToIDB(safeMap);
@@ -412,11 +428,7 @@ export function clearAllTutorOverlay(): void {
       // ignore
     }
   }
-  void withOrdinaryPersistLock(async () => {
-    if (!canPersist()) return;
-    if (!(await isCurrentGenerationAuthoritative())) return;
-    await writeOverlayToIDB({});
-  });
+  enqueueOverlayIdbPersist({});
   emitOverlayChanged({ persisted: false });
 }
 

@@ -1,0 +1,348 @@
+import type { ScholarData } from '../types';
+import {
+  canPersist,
+  getGenerationState,
+  isCurrentGenerationAuthoritative,
+  isStaleGenerationFenced,
+  reconcileExternalRestoreState,
+} from '../storage/bootstrap';
+import {
+  saveLocalDataWithStatus,
+  type SaveLocalDataOptions,
+  type SaveLocalDataStatus,
+} from './storage';
+
+export interface RevisionedProfileSnapshot {
+  generationKey: string;
+  epoch: number;
+  editRevision: number;
+  data: ScholarData;
+}
+
+export interface ProfileAutosaveCoordinatorDeps {
+  saveWithStatus?: (
+    data: ScholarData,
+    options?: SaveLocalDataOptions
+  ) => Promise<SaveLocalDataStatus>;
+  canPersist?: () => boolean;
+  isStaleGenerationFenced?: () => boolean;
+  getGenerationKey?: () => string;
+  reconcileExternalRestoreState?: () => Promise<boolean>;
+  isCurrentGenerationAuthoritative?: () => Promise<boolean>;
+  debounceMs?: number;
+  onPendingChange?: (hasPending: boolean) => void;
+  onExternalRestoreBlockingChange?: (blocking: boolean) => void;
+}
+
+export interface ProfileAutosaveCoordinatorState {
+  epoch: number;
+  generationKey: string;
+  latestEditRevision: number;
+  persistedEditRevision: number;
+  pendingRetry: boolean;
+  hasPendingUnsavedEdit: boolean;
+}
+
+function defaultGenerationKey(): string {
+  const { activeGeneration, activeRevision } = getGenerationState();
+  return `${activeGeneration}:${activeRevision}`;
+}
+
+/**
+ * Coordinates ordinary debounced profile autosaves and lock/rollback retry flushes.
+ *
+ * Guarantees:
+ * 1. Every user edit within a storage generation receives a monotonically increasing editRevision.
+ * 2. Newer edits immediately supersede older pending snapshots (no stale snapshot buffer remains).
+ * 3. Ordinary saves and delayed retry flushes are serialized through a single-flight drain loop.
+ * 4. Every persistence attempt rechecks revision & generation authority immediately before writing.
+ */
+export class ProfileAutosaveCoordinator {
+  private readonly saveWithStatus: (
+    data: ScholarData,
+    options?: SaveLocalDataOptions
+  ) => Promise<SaveLocalDataStatus>;
+  private readonly checkCanPersist: () => boolean;
+  private readonly checkStaleFenced: () => boolean;
+  private readonly readGenerationKey: () => string;
+  private readonly reconcileExternalRestore: () => Promise<boolean>;
+  private readonly checkAuthoritative: () => Promise<boolean>;
+  private readonly debounceMs: number;
+  private readonly onPendingChange?: (hasPending: boolean) => void;
+  private readonly onExternalRestoreBlockingChange?: (blocking: boolean) => void;
+
+  private epoch = 1;
+  private generationKey = '';
+  private latestEditRevision = 0;
+  private persistedEditRevision = 0;
+  private latestSnapshot: RevisionedProfileSnapshot | null = null;
+  private pendingRetry = false;
+  private disposed = false;
+  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeFlush: Promise<void> | null = null;
+  private rerunAfterFlush = false;
+  private pendingReconcileOnRerun = false;
+
+  constructor(deps: ProfileAutosaveCoordinatorDeps = {}) {
+    this.saveWithStatus = deps.saveWithStatus ?? saveLocalDataWithStatus;
+    this.checkCanPersist = deps.canPersist ?? canPersist;
+    this.checkStaleFenced = deps.isStaleGenerationFenced ?? isStaleGenerationFenced;
+    this.readGenerationKey = deps.getGenerationKey ?? defaultGenerationKey;
+    this.reconcileExternalRestore =
+      deps.reconcileExternalRestoreState ?? reconcileExternalRestoreState;
+    this.checkAuthoritative =
+      deps.isCurrentGenerationAuthoritative ?? isCurrentGenerationAuthoritative;
+    this.debounceMs = typeof deps.debounceMs === 'number' ? deps.debounceMs : 150;
+    this.onPendingChange = deps.onPendingChange;
+    this.onExternalRestoreBlockingChange = deps.onExternalRestoreBlockingChange;
+  }
+
+  private setPendingRetry(next: boolean): void {
+    if (this.pendingRetry === next) return;
+    this.pendingRetry = next;
+    this.onPendingChange?.(next);
+  }
+
+  private clearDebounceTimer(): void {
+    if (this.debounceTimer !== null) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
+  }
+
+  hasPendingUnsavedEdit(): boolean {
+    return Boolean(
+      this.latestSnapshot &&
+        this.latestSnapshot.epoch === this.epoch &&
+        this.latestSnapshot.generationKey === this.generationKey &&
+        this.latestSnapshot.editRevision > this.persistedEditRevision
+    );
+  }
+
+  hasPendingRetry(): boolean {
+    return this.pendingRetry && this.hasPendingUnsavedEdit();
+  }
+
+  getState(): ProfileAutosaveCoordinatorState {
+    return {
+      epoch: this.epoch,
+      generationKey: this.generationKey,
+      latestEditRevision: this.latestEditRevision,
+      persistedEditRevision: this.persistedEditRevision,
+      pendingRetry: this.pendingRetry,
+      hasPendingUnsavedEdit: this.hasPendingUnsavedEdit(),
+    };
+  }
+
+  /**
+   * Invalidates all pending & in-flight edits from a previous generation (e.g. G1 -> G2 restore).
+   */
+  resetForGenerationChange(nextGenerationKey?: string): void {
+    this.clearDebounceTimer();
+    this.epoch += 1;
+    this.generationKey = nextGenerationKey ?? this.readGenerationKey();
+    this.latestEditRevision = 0;
+    this.persistedEditRevision = 0;
+    this.latestSnapshot = null;
+    this.rerunAfterFlush = false;
+    this.pendingReconcileOnRerun = false;
+    this.setPendingRetry(false);
+  }
+
+  /**
+   * Records a new profile state in the active generation, superseding any earlier pending edit.
+   */
+  recordEdit(data: ScholarData, options?: { immediate?: boolean }): number | null {
+    if (this.disposed || this.checkStaleFenced()) {
+      return null;
+    }
+
+    const genKey = this.readGenerationKey();
+    if (this.generationKey && this.generationKey !== genKey) {
+      this.epoch += 1;
+      this.latestEditRevision = 0;
+      this.persistedEditRevision = 0;
+      this.latestSnapshot = null;
+    }
+    this.generationKey = genKey;
+
+    this.clearDebounceTimer();
+    this.latestEditRevision += 1;
+    const rev = this.latestEditRevision;
+    this.latestSnapshot = {
+      generationKey: genKey,
+      epoch: this.epoch,
+      editRevision: rev,
+      data,
+    };
+
+    if (!this.checkCanPersist()) {
+      if (!this.checkStaleFenced()) {
+        this.setPendingRetry(true);
+      }
+      return rev;
+    }
+
+    if (options?.immediate) {
+      void this.flush({ reconcileFirst: false });
+      return rev;
+    }
+
+    this.debounceTimer = setTimeout(() => {
+      this.debounceTimer = null;
+      void this.flush({ reconcileFirst: false });
+    }, this.debounceMs);
+
+    return rev;
+  }
+
+  /**
+   * Flushes the latest unsaved edit through the serialized single-flight loop.
+   * Safe to invoke from debounced autosave, unlock events, or the 250ms retry poll.
+   */
+  async flush(options?: { reconcileFirst?: boolean }): Promise<void> {
+    if (this.disposed) return;
+
+    if (!this.hasPendingUnsavedEdit()) {
+      if (this.persistedEditRevision >= this.latestEditRevision) {
+        this.setPendingRetry(false);
+      }
+      return;
+    }
+
+    if (options?.reconcileFirst) {
+      this.pendingReconcileOnRerun = true;
+    }
+
+    if (this.activeFlush) {
+      this.rerunAfterFlush = true;
+      return this.activeFlush;
+    }
+
+    const reconcile = Boolean(options?.reconcileFirst || this.pendingReconcileOnRerun);
+    this.pendingReconcileOnRerun = false;
+    this.activeFlush = this.runDrainLoop(reconcile);
+    return this.activeFlush;
+  }
+
+  activate(): void {
+    this.disposed = false;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.clearDebounceTimer();
+    this.rerunAfterFlush = false;
+    this.pendingReconcileOnRerun = false;
+  }
+
+  private async runDrainLoop(initialReconcile: boolean): Promise<void> {
+    let shouldReconcile = initialReconcile;
+    try {
+      while (!this.disposed) {
+        this.rerunAfterFlush = false;
+        if (this.pendingReconcileOnRerun) {
+          shouldReconcile = true;
+          this.pendingReconcileOnRerun = false;
+        }
+
+        if (this.checkStaleFenced()) {
+          return;
+        }
+
+        if (!this.hasPendingUnsavedEdit()) {
+          this.setPendingRetry(false);
+          if (this.rerunAfterFlush) continue;
+          return;
+        }
+
+        if (shouldReconcile) {
+          shouldReconcile = false;
+          const stillBlocked = await this.reconcileExternalRestore();
+          if (this.disposed) return;
+          this.onExternalRestoreBlockingChange?.(stillBlocked);
+          if (stillBlocked || this.checkStaleFenced()) {
+            return;
+          }
+          const authoritative = await this.checkAuthoritative();
+          if (this.disposed || !authoritative || !this.checkCanPersist()) {
+            return;
+          }
+        }
+
+        // Re-read latest snapshot AFTER all async reconciliation checks so we never persist stale data
+        const target = this.latestSnapshot;
+        if (
+          !target ||
+          target.epoch !== this.epoch ||
+          target.generationKey !== this.generationKey ||
+          target.editRevision <= this.persistedEditRevision
+        ) {
+          if (this.persistedEditRevision >= this.latestEditRevision) {
+            this.setPendingRetry(false);
+          }
+          if (this.rerunAfterFlush) continue;
+          return;
+        }
+
+        if (!this.checkCanPersist()) {
+          if (!this.checkStaleFenced()) {
+            this.setPendingRetry(true);
+          }
+          return;
+        }
+
+        const isSuperseded = () =>
+          this.disposed ||
+          this.epoch !== target.epoch ||
+          this.generationKey !== target.generationKey ||
+          this.latestEditRevision !== target.editRevision ||
+          target.editRevision <= this.persistedEditRevision;
+
+        const status = await this.saveWithStatus(target.data, { isSuperseded });
+        if (this.disposed) return;
+
+        if (status === 'saved') {
+          if (target.epoch === this.epoch && target.generationKey === this.generationKey) {
+            this.persistedEditRevision = Math.max(
+              this.persistedEditRevision,
+              target.editRevision
+            );
+            if (this.persistedEditRevision >= this.latestEditRevision) {
+              this.clearDebounceTimer();
+              this.setPendingRetry(false);
+            }
+          }
+        } else if (status === 'blocked') {
+          if (
+            !this.checkStaleFenced() &&
+            target.epoch === this.epoch &&
+            target.generationKey === this.generationKey &&
+            this.persistedEditRevision < this.latestEditRevision
+          ) {
+            this.setPendingRetry(true);
+          }
+          // Stop tight-looping while blocked; unlock event or 250ms poll will retry
+          return;
+        } else if (status === 'superseded') {
+          // A newer revision arrived before storage was mutated; if no debounce timer is
+          // pending for that newer revision in the current epoch, drain it immediately.
+          if (
+            this.debounceTimer === null &&
+            this.hasPendingUnsavedEdit() &&
+            this.checkCanPersist() &&
+            !this.checkStaleFenced()
+          ) {
+            this.rerunAfterFlush = true;
+          }
+        }
+
+        if (!this.rerunAfterFlush) {
+          return;
+        }
+      }
+    } finally {
+      this.activeFlush = null;
+    }
+  }
+}

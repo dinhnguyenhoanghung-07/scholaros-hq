@@ -74,7 +74,6 @@ import {
 import {
   EXTERNAL_RESTORE_STATE_EVENT,
   canPersist,
-  isCurrentGenerationAuthoritative,
   isExternalRestoreActive,
   isStaleGenerationFenced,
   markGenerationHydrated,
@@ -93,8 +92,8 @@ import {
   loadFromIndexedDBStrict,
   loadLocalSyncFallback,
   pushToSupabase,
-  saveLocalData,
 } from './utils/storage';
+import { ProfileAutosaveCoordinator } from './utils/profileAutosaveCoordinator';
 import {
   loadExams,
   resetExamsReadiness,
@@ -957,12 +956,32 @@ export default function App() {
   const appShellRef = useRef<HTMLDivElement | null>(null);
   const hydratedRef = useRef(false);
   const chatHydratedRef = useRef(false);
-  const dirtyPendingDataRef = useRef<ScholarData | null>(null);
+  const skipAutosaveDataRef = useRef<ScholarData | null>(null);
+  const immediateAutosaveDataRef = useRef<ScholarData | null>(null);
+  const autosaveCoordinatorRef = useRef<ProfileAutosaveCoordinator | null>(null);
+  if (!autosaveCoordinatorRef.current) {
+    autosaveCoordinatorRef.current = new ProfileAutosaveCoordinator({
+      debounceMs: 150,
+      onPendingChange: (pending) => {
+        if (isMountedRef.current) {
+          setHasPendingDirtyData(pending);
+        }
+      },
+      onExternalRestoreBlockingChange: (blocking) => {
+        if (isMountedRef.current) {
+          setExternalRestoreBlocking(blocking);
+        }
+      },
+    });
+  }
 
   useEffect(() => {
     isMountedRef.current = true;
+    const coordinator = autosaveCoordinatorRef.current;
+    coordinator?.activate();
     return () => {
       isMountedRef.current = false;
+      coordinator?.dispose();
     };
   }, []);
   const toastTimerRef = useRef<number | null>(null);
@@ -1148,12 +1167,15 @@ export default function App() {
             );
             return;
           }
-          dirtyPendingDataRef.current = null;
+          autosaveCoordinatorRef.current?.resetForGenerationChange(
+            targetGen && typeof targetRev === 'number' ? `${targetGen}:${targetRev}` : undefined
+          );
           setHasPendingDirtyData(false);
           setExternalRestoreBlocking(false);
           const freshProfile = idbSnap.data || loadLocalSyncFallback();
           if (freshProfile) {
             const normalized = normalizeScholarData(freshProfile);
+            skipAutosaveDataRef.current = normalized;
             setData(normalized);
             setSelectedNoteId(normalized.notes[0]?.id || null);
           }
@@ -1231,7 +1253,9 @@ export default function App() {
       if (idbData && Array.isArray(idbData.notes)) {
         setData((current) => {
           if (!current.updatedAt || (idbData.updatedAt && idbData.updatedAt > current.updatedAt)) {
-            return normalizeScholarData(idbData);
+            const normalized = normalizeScholarData(idbData);
+            skipAutosaveDataRef.current = normalized;
+            return normalized;
           }
           return current;
         });
@@ -1330,59 +1354,23 @@ export default function App() {
 
   const flushPendingDirtyData = useCallback(async () => {
     if (!isMountedRef.current || isStaleGenerationFenced()) return;
-    const pendingData = dirtyPendingDataRef.current;
-    if (!pendingData) {
-      setHasPendingDirtyData(false);
-      return;
-    }
-    const stillBlocked = await reconcileExternalRestoreState();
-    if (!isMountedRef.current || stillBlocked || isStaleGenerationFenced()) {
-      return;
-    }
-    setExternalRestoreBlocking(false);
-    const authoritative = await isCurrentGenerationAuthoritative();
-    if (!isMountedRef.current || !authoritative || !canPersist()) {
-      return;
-    }
-    const saved = await saveLocalData(pendingData);
-    if (isMountedRef.current && saved && dirtyPendingDataRef.current === pendingData) {
-      dirtyPendingDataRef.current = null;
-      setHasPendingDirtyData(false);
-    }
+    const coordinator = autosaveCoordinatorRef.current;
+    if (!coordinator) return;
+    await coordinator.flush({ reconcileFirst: true });
   }, []);
 
-  // Persist to IndexedDB + localStorage on changes (preserving pending dirty edits if another tab temporarily locks restore)
+  // Persist to IndexedDB + localStorage via monotonic revisioned coordinator (superseding stale edits & serializing retries)
   useEffect(() => {
     if (!hydratedRef.current) return;
-    if (!canPersist()) {
-      if (!isStaleGenerationFenced()) {
-        dirtyPendingDataRef.current = data;
-        setHasPendingDirtyData(true);
-      }
+    if (skipAutosaveDataRef.current === data) {
+      skipAutosaveDataRef.current = null;
       return;
     }
-    const timeout = window.setTimeout(() => {
-      if (!canPersist()) {
-        if (!isStaleGenerationFenced()) {
-          dirtyPendingDataRef.current = data;
-          setHasPendingDirtyData(true);
-        }
-        return;
-      }
-      void saveLocalData(data).then((saved) => {
-        if (!isMountedRef.current) return;
-        if (saved) {
-          if (dirtyPendingDataRef.current === data) {
-            dirtyPendingDataRef.current = null;
-            setHasPendingDirtyData(false);
-          }
-        } else if (!isStaleGenerationFenced()) {
-          dirtyPendingDataRef.current = data;
-          setHasPendingDirtyData(true);
-        }
-      });
-    }, 150);
-    return () => window.clearTimeout(timeout);
+    const immediate = immediateAutosaveDataRef.current === data;
+    if (immediate) {
+      immediateAutosaveDataRef.current = null;
+    }
+    autosaveCoordinatorRef.current?.recordEdit(data, { immediate });
   }, [data]);
 
   // Effect A: Stable external-restore listener (never tears down when externalRestoreBlocking flips)
@@ -1416,7 +1404,7 @@ export default function App() {
       void reconcileExternalRestoreState().then((stillBlocked) => {
         if (!isMountedRef.current) return;
         setExternalRestoreBlocking(stillBlocked);
-        if (!stillBlocked && dirtyPendingDataRef.current) {
+        if (!stillBlocked && autosaveCoordinatorRef.current?.hasPendingUnsavedEdit()) {
           void flushPendingDirtyData();
         }
       });
@@ -2302,7 +2290,7 @@ export default function App() {
   const handleCleanSlateReset = useCallback(() => {
     setData((prev) => {
       const cleaned = buildCleanLearningSnapshot(prev, createSeedData());
-      void saveLocalData(cleaned);
+      immediateAutosaveDataRef.current = cleaned;
       return cleaned;
     });
     setSelectedNoteId(null);
@@ -6258,7 +6246,10 @@ export default function App() {
               setSelectedNoteId(normalized.notes[0]?.id || null);
             }}
             onProfileRestored={(restoredData, restoredChatThreads) => {
+              autosaveCoordinatorRef.current?.resetForGenerationChange();
+              setHasPendingDirtyData(false);
               const normalized = normalizeScholarData(restoredData);
+              skipAutosaveDataRef.current = normalized;
               setData(normalized);
               setSelectedNoteId(normalized.notes[0]?.id || null);
               setSubjects(loadSubjects());
