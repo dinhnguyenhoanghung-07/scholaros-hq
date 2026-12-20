@@ -55,17 +55,17 @@ const STUDY_SCENARIOS: StudyScenario[] = [
   {
     id: 'fast-lookup',
     title: 'Hỏi nhanh, Dịch & Tóm tắt',
-    tagline: 'Hỏi nhanh định nghĩa, dịch tiếng Anh, tóm tắt & ôn tập hằng ngày siêu tốc.',
+    tagline: 'Gemini Helium mới — thay thế Hydrogen, hỏi nhanh định nghĩa, dịch & tóm tắt siêu tốc, tiết kiệm token.',
     icon: Zap,
-    iconStyle: MODEL_VISUAL_META['gemini-4-hydrogen'].iconBoxClass,
-    selectedCardClass: MODEL_VISUAL_META['gemini-4-hydrogen'].selectedCardClass,
-    checkClass: MODEL_VISUAL_META['gemini-4-hydrogen'].checkClass,
-    modelId: 'gemini-4-hydrogen',
+    iconStyle: MODEL_VISUAL_META['gemini-helium'].iconBoxClass,
+    selectedCardClass: MODEL_VISUAL_META['gemini-helium'].selectedCardClass,
+    checkClass: MODEL_VISUAL_META['gemini-helium'].checkClass,
+    modelId: 'gemini-helium',
   },
   {
     id: 'balanced-study',
     title: 'Học hằng ngày, Code & Tác vụ',
-    tagline: 'Cân bằng giữa Hydrogen và Carbon — học bài Feynman/Socratic, viết code & hoàn thành tác vụ mượt mà.',
+    tagline: 'Cân bằng giữa Helium và Carbon — học bài Feynman/Socratic, viết code & hoàn thành tác vụ mượt mà.',
     icon: Scale,
     iconStyle: MODEL_VISUAL_META['gemini-4-neon'].iconBoxClass,
     selectedCardClass: MODEL_VISUAL_META['gemini-4-neon'].selectedCardClass,
@@ -346,7 +346,7 @@ export const AIModelAdvisorModal: React.FC<AIModelAdvisorModalProps> = ({
                 <span className="flex-1 h-px bg-[#E2DDD4] dark:bg-[#2F2C28]" />
               </div>
 
-              {/* 3 Tiered Manual Model Cards: Hydrogen -> Neon -> Carbon */}
+              {/* 3 Tiered Manual Model Cards: Helium -> Neon -> Carbon */}
               <div className="space-y-2">
                 {concreteModels.map((model) => {
                   const concreteId = model.id as ConcreteGeminiModelId;

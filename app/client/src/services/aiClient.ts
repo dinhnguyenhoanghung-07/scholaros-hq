@@ -1210,7 +1210,7 @@ export async function generateAIMusic(
   return {
     audioBase64: data.audioBase64,
     mimeType: data.mimeType || 'audio/mpeg',
-    model: data.model || (payload.mode === 'clip' ? 'lyria-3-clip-preview' : 'lyria-3.5'),
+    model: data.model || (payload.mode === 'clip' ? 'lyria-3-clip-preview' : 'lyria-4'),
     mode: data.mode === 'clip' ? 'clip' : 'full',
     description: typeof data.description === 'string' ? data.description : undefined,
     interactionId: typeof data.interactionId === 'string' ? data.interactionId : undefined,

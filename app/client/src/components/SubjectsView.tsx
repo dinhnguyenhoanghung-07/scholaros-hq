@@ -33,6 +33,8 @@ import {
   ListTodo,
   Loader2,
   MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   PenLine,
   Play,
   Plus,
@@ -255,6 +257,25 @@ interface LessonProgressEntry {
 type LessonProgressMap = Record<string, LessonProgressEntry>;
 
 const LESSON_PROGRESS_STORAGE_KEY = 'scholaros_lesson_progress_v1';
+const LEARN_ROADMAP_COLLAPSED_KEY = 'scholaros_learn_roadmap_collapsed_v1';
+
+function loadLearnRoadmapCollapsed(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(LEARN_ROADMAP_COLLAPSED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveLearnRoadmapCollapsed(collapsed: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LEARN_ROADMAP_COLLAPSED_KEY, String(collapsed));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const EMPTY_LESSON_PROGRESS: LessonProgressEntry = {
   theoryRead: false,
@@ -1150,6 +1171,43 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   const [exerciseDifficultyFilter, setExerciseDifficultyFilter] =
     useState<ExerciseTierFilter>('all');
   const [mobileRoadmapOpen, setMobileRoadmapOpen] = useState(false);
+  const [desktopRoadmapCollapsed, setDesktopRoadmapCollapsed] = useState<boolean>(() =>
+    loadLearnRoadmapCollapsed()
+  );
+  const toggleDesktopRoadmapCollapsed = () => {
+    playSoftTap();
+    setDesktopRoadmapCollapsed((prev) => {
+      const next = !prev;
+      saveLearnRoadmapCollapsed(next);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (subTab !== 'lessons') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key.toLowerCase() !== 'b') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      setDesktopRoadmapCollapsed((prev) => {
+        const next = !prev;
+        saveLearnRoadmapCollapsed(next);
+        return next;
+      });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [subTab]);
   const [expandedHints, setExpandedHints] = useState<Record<string, boolean>>({});
   const [expandedSolutions, setExpandedSolutions] = useState<Record<string, boolean>>({});
   const [customLessonFormOpen, setCustomLessonFormOpen] = useState(false);
@@ -3366,9 +3424,23 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
               <span className="text-sm font-semibold tracking-tight text-[#1C1917] dark:text-[#F2EFE9]">
                 Lộ trình giáo trình
               </span>
-              <span className="text-xs font-sans tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9] whitespace-nowrap">
-                Đã xong {progress.done}/{progress.total} bài · {progress.percent}%
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-sans tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9] whitespace-nowrap">
+                  Đã xong {progress.done}/{progress.total} bài · {progress.percent}%
+                </span>
+                {!isMobileDrawer && (
+                  <button
+                    type="button"
+                    onClick={toggleDesktopRoadmapCollapsed}
+                    title="Đóng danh sách bài học để phần lý thuyết & bài tập rộng hơn (Alt+B)"
+                    aria-label="Đóng danh sách bài học để đọc rộng hơn"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[11px] font-medium text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:border-[#BDB6AA] dark:hover:border-[#44403B] transition-colors cursor-pointer"
+                  >
+                    <PanelLeftClose className="w-3.5 h-3.5" />
+                    <span>Đóng</span>
+                  </button>
+                )}
+              </div>
             </div>
             <div className="h-2 w-full rounded-full bg-[#EAE6DE] dark:bg-[#2A2825] overflow-hidden">
               <div
@@ -3900,6 +3972,29 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                 Trình đọc giáo trình tương tác · Chọn bài bên trái để học từng khối lý thuyết, sơ đồ, ví dụ & bài tập.
               </p>
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleDesktopRoadmapCollapsed}
+                  aria-pressed={desktopRoadmapCollapsed}
+                  title="Đóng/mở danh sách bài học để phần lý thuyết và bài tập rộng tối đa (Alt+B)"
+                  className={`hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    desktopRoadmapCollapsed
+                      ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                      : 'border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F]'
+                  }`}
+                >
+                  {desktopRoadmapCollapsed ? (
+                    <>
+                      <PanelLeftOpen className="w-3.5 h-3.5" />
+                      <span>Mở danh sách bài</span>
+                    </>
+                  ) : (
+                    <>
+                      <PanelLeftClose className="w-3.5 h-3.5" />
+                      <span>Đóng bài học (Đọc rộng)</span>
+                    </>
+                  )}
+                </button>
                 {isCppSubject && (
                   <button
                     type="button"
@@ -3907,8 +4002,10 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-400/80 dark:border-emerald-700/70 bg-emerald-50/85 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100/90 dark:hover:bg-emerald-950/55 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
                     <Code2 className="w-3.5 h-3.5" />
-                    <span className="sm:hidden">Phòng luyện C++ (55)</span>
-                    <span className="hidden sm:inline">Phòng luyện C++ (55 bài &amp; AI vô hạn)</span>
+                    <span className="sm:hidden">Phòng luyện C++ ({CPP_ARENA_PROBLEMS.length})</span>
+                    <span className="hidden sm:inline">
+                      Phòng luyện C++ ({CPP_ARENA_PROBLEMS.length} bài &amp; AI vô hạn)
+                    </span>
                   </button>
                 )}
                 {activeSubject.domain === 'it' && (
@@ -4157,15 +4254,105 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                   {mobileRoadmapOpen && renderRoadmapPanel(true)}
                 </div>
 
-                {/* DESKTOP 2-COLUMN COURSE READER (Roomy 350px/390px Roadmap + Fluid Reader) */}
-                <div className="grid grid-cols-1 lg:grid-cols-[350px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)] gap-6 items-start">
+                {/* DESKTOP COLLAPSED FOCUS BAR (when lesson roadmap is closed for wider theory & exercises) */}
+                {desktopRoadmapCollapsed && (
+                  <div className="hidden lg:flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-[0_1px_3px_rgba(28,25,23,0.04)] sticky top-3 z-20">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <button
+                        type="button"
+                        onClick={toggleDesktopRoadmapCollapsed}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold hover:opacity-90 shrink-0 cursor-pointer transition-opacity"
+                        title="Mở lại danh sách bài học (Alt+B)"
+                      >
+                        <PanelLeftOpen className="w-3.5 h-3.5" />
+                        <span>Mở danh sách bài</span>
+                      </button>
+                      <span
+                        className={`w-7 h-7 rounded-lg font-sans tabular-nums text-[11px] font-semibold flex items-center justify-center shrink-0 ${
+                          (CHAPTER_ACCENT_STYLES[activeLesson.chapterAccent] || CHAPTER_ACCENT_STYLES.indigo).orderActive
+                        }`}
+                      >
+                        {String(activeLesson.order).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] truncate">
+                          Chế độ đọc tập trung rộng · {activeLesson.chapterTitle} ({progress.done}/{progress.total} bài · {progress.percent}%)
+                        </p>
+                        <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] truncate">
+                          {activeLesson.shortTitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => scrollToElementId(`lesson-theory-${activeLesson.id}`)}
+                        className="px-2.5 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F0EDE6] dark:hover:bg-[#24221F] cursor-pointer"
+                      >
+                        Lý thuyết
+                      </button>
+                      {activeLesson.workedExamples && activeLesson.workedExamples.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => scrollToElementId(`lesson-examples-${activeLesson.id}`)}
+                          className="px-2.5 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F0EDE6] dark:hover:bg-[#24221F] cursor-pointer"
+                        >
+                          Ví dụ
+                        </button>
+                      )}
+                      {activeLesson.exercises && activeLesson.exercises.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => scrollToElementId(`lesson-exercises-${activeLesson.id}`)}
+                          className="px-2.5 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F0EDE6] dark:hover:bg-[#24221F] cursor-pointer"
+                        >
+                          Bài tập
+                        </button>
+                      )}
+                      <div className="flex items-center gap-1 pl-2 ml-1 border-l border-[#EFECE6] dark:border-[#262422]">
+                        <button
+                          type="button"
+                          disabled={!prevLesson}
+                          onClick={() => prevLesson && handleSelectLesson(prevLesson.id, false)}
+                          aria-label="Bài trước"
+                          title="Bài trước"
+                          className="p-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] disabled:opacity-35 cursor-pointer"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!nextLesson}
+                          onClick={() => nextLesson && handleSelectLesson(nextLesson.id, false)}
+                          aria-label="Bài tiếp theo"
+                          title="Bài tiếp theo"
+                          className="p-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] disabled:opacity-35 cursor-pointer"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* DESKTOP 2-COLUMN COURSE READER (Collapsible 350px/390px Roadmap + Fluid Reader) */}
+                <div
+                  className={`grid grid-cols-1 gap-6 items-start ${
+                    desktopRoadmapCollapsed
+                      ? ''
+                      : 'lg:grid-cols-[350px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]'
+                  }`}
+                >
                   {/* LEFT COLUMN — Sticky Color-Coded Roadmap */}
-                  <aside
-                    aria-label="Lộ trình bài học theo chặng"
-                    className="hidden lg:block lg:sticky lg:top-5"
-                  >
-                    {renderRoadmapPanel(false)}
-                  </aside>
+                  {!desktopRoadmapCollapsed && (
+                    <aside
+                      aria-label="Lộ trình bài học theo chặng"
+                      className="hidden lg:block lg:sticky lg:top-5"
+                    >
+                      {renderRoadmapPanel(false)}
+                    </aside>
+                  )}
 
                   {/* RIGHT COLUMN — Structured 6-Block Lesson Reader */}
                   <div ref={readerTopRef} className="min-w-0 space-y-6 scroll-mt-6">
@@ -5927,7 +6114,10 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                             />
                           )}
                           {activeLesson.workedExamples && activeLesson.workedExamples.length > 0 && (
-                            <section className="rounded-2xl border border-violet-200/80 dark:border-violet-900/60 bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
+                            <section
+                              id={`lesson-examples-${activeLesson.id}`}
+                              className="scroll-mt-6 rounded-2xl border border-violet-200/80 dark:border-violet-900/60 bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden"
+                            >
                               <div className="px-5 sm:px-6 py-3.5 border-b border-violet-200/70 dark:border-violet-900/50 bg-violet-50/75 dark:bg-violet-950/30 flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2.5">
                                   <span className="w-7 h-7 rounded-lg bg-violet-600/12 dark:bg-violet-400/15 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0">

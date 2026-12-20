@@ -14,7 +14,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 type GeminiPoolModel =
-  | 'gemini-4-hydrogen'
+  | 'gemini-helium'
   | 'gemini-4-neon'
   | 'gemini-4-carbon';
 
@@ -39,7 +39,7 @@ const DEFAULT_MODEL: AllowedModel = 'gemini-4-neon';
 const GEMINI_FALLBACK_POOL: GeminiPoolModel[] = [
   'gemini-4-neon',
   'gemini-4-carbon',
-  'gemini-4-hydrogen',
+  'gemini-helium',
 ];
 
 const ALLOWED_MODELS_LIST: AllowedModel[] = [...GEMINI_FALLBACK_POOL];
@@ -47,7 +47,7 @@ const ALLOWED_MODELS = new Set<AllowedModel>(ALLOWED_MODELS_LIST);
 const SUPPORTED_MODEL_IDS: RequestedModel[] = ['auto', ...ALLOWED_MODELS_LIST];
 
 const MODEL_DISPLAY_LABELS: Record<AllowedModel, string> = {
-  'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
+  'gemini-helium': 'Gemini Helium',
   'gemini-4-neon': 'Gemini 4 Neon',
   'gemini-4-carbon': 'Gemini 4 Carbon',
 };
@@ -236,10 +236,10 @@ function resolveAutoModel(options: {
     };
   }
 
-  // Fastest quick lookup: short query (<= 95 chars) without code/debug/hard math/images -> Hydrogen
+  // Fastest quick lookup: short query (<= 95 chars) without code/debug/hard math/images -> Helium
   if (isShortQuickLookupQuery(cleanText)) {
     return {
-      model: 'gemini-4-hydrogen',
+      model: 'gemini-helium',
       routingReason: 'siêu tốc',
     };
   }
@@ -254,8 +254,13 @@ function resolveAutoModel(options: {
 function migrateLegacyRequestedModel(requested: unknown): unknown {
   if (typeof requested === 'string') {
     const trimmed = requested.trim();
-    if (trimmed.toLowerCase() === 'gemini-4-argon') {
-      return 'gemini-4-hydrogen';
+    const lower = trimmed.toLowerCase();
+    if (
+      lower === 'gemini-4-argon' ||
+      lower === 'gemini-4-hydrogen' ||
+      lower === 'gemini-4-helium'
+    ) {
+      return 'gemini-helium';
     }
     return trimmed;
   }
@@ -327,7 +332,7 @@ function extractWebSearchSources(
 }
 
 function getGeminiPoolShortLabel(model: GeminiPoolModel): string {
-  if (model === 'gemini-4-hydrogen') return '4 Hydrogen';
+  if (model === 'gemini-helium') return 'Helium';
   if (model === 'gemini-4-neon') return '4 Neon';
   return '4 Carbon';
 }
@@ -2167,7 +2172,7 @@ Design requirements:
     }
   });
 
-  // 0.7 AI Music Generation (Google Lyria 3.5 / Lyria 3 Clip via Interactions REST API)
+  // 0.7 AI Music Generation (Google Lyria 4 / Lyria 3.5 fallback / Lyria 3 Clip via Interactions REST API)
   app.post('/api/ai/music', async (req: Request, res: Response) => {
     const keyCandidates: string[] = [];
     const pushUniqueKey = (raw: string | undefined) => {
@@ -2231,7 +2236,8 @@ Design requirements:
       }
 
       const safeMode: 'full' | 'clip' = mode === 'clip' ? 'clip' : 'full';
-      const modelId = safeMode === 'clip' ? 'lyria-3-clip-preview' : 'lyria-3.5';
+      const musicModelCandidates =
+        safeMode === 'clip' ? ['lyria-3-clip-preview'] : ['lyria-4', 'lyria-3.5'];
       const isInstrumental = instrumentalOnly !== false;
       const cleanTitle = typeof title === 'string' ? title.trim().slice(0, 120) : '';
 
@@ -2292,184 +2298,207 @@ Design requirements:
 
       let lastErr: unknown = null;
 
-      for (const key of keyCandidates) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 240_000);
-        try {
-          const response = await fetch(
-            'https://generativelanguage.googleapis.com/v1beta/interactions',
-            {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Api-Revision': '2026-05-20',
-                'x-goog-api-key': key,
-                'User-Agent': 'aistudio-build',
-              },
-              body: JSON.stringify({
-                model: modelId,
-                input: finalPrompt,
-                response_format: { type: 'audio' },
-              }),
-              signal: controller.signal,
-            }
-          );
-
-          const rawText = await response.text();
-          let data: MusicInteractionResponse = {};
+      for (const modelId of musicModelCandidates) {
+        let shouldFallbackModel = false;
+        for (const key of keyCandidates) {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 300_000);
           try {
-            data = rawText ? (JSON.parse(rawText) as MusicInteractionResponse) : {};
-          } catch {
-            data = {};
-          }
+            const response = await fetch(
+              'https://generativelanguage.googleapis.com/v1beta/interactions',
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Api-Revision': '2026-05-20',
+                  'x-goog-api-key': key,
+                  'User-Agent': 'aistudio-build',
+                },
+                body: JSON.stringify({
+                  model: modelId,
+                  input: finalPrompt,
+                  response_format: { type: 'audio' },
+                }),
+                signal: controller.signal,
+              }
+            );
 
-          if (!response.ok) {
-            const detail =
-              data?.error?.message ||
-              rawText.slice(0, 400) ||
-              `HTTP ${response.status}`;
-            const err = new Error(`HTTP_${response.status}: ${detail}`);
-            if (
-              response.status === 401 ||
-              response.status === 403 ||
-              response.status === 429 ||
-              isAuthOrKeyError(err) ||
-              isQuotaOrRateLimitError(err)
-            ) {
-              lastErr = new Error(redactSecrets(err.message));
-              continue;
+            const rawText = await response.text();
+            let data: MusicInteractionResponse = {};
+            try {
+              data = rawText ? (JSON.parse(rawText) as MusicInteractionResponse) : {};
+            } catch {
+              data = {};
             }
-            throw err;
-          }
 
-          let audioBlock: MusicContentBlock | null = null;
-          const textNotes: string[] = [];
+            if (!response.ok) {
+              const detail =
+                data?.error?.message ||
+                rawText.slice(0, 400) ||
+                `HTTP ${response.status}`;
+              const err = new Error(`HTTP_${response.status}: ${detail}`);
+              const isModelUnavailable =
+                response.status === 404 ||
+                /not found|not supported|unknown model|invalid model|model.*unavailable/i.test(detail);
+              if (isModelUnavailable && musicModelCandidates.length > 1) {
+                lastErr = new Error(redactSecrets(err.message));
+                shouldFallbackModel = true;
+                break;
+              }
+              if (
+                response.status === 401 ||
+                response.status === 403 ||
+                response.status === 429 ||
+                isAuthOrKeyError(err) ||
+                isQuotaOrRateLimitError(err)
+              ) {
+                lastErr = new Error(redactSecrets(err.message));
+                continue;
+              }
+              throw err;
+            }
 
-          if (Array.isArray(data.steps)) {
-            for (const step of data.steps) {
-              if (step?.type === 'model_output' && Array.isArray(step.content)) {
-                for (const block of step.content) {
-                  if (block?.type === 'audio' && (block.data || block.uri)) {
-                    audioBlock = block;
-                  } else if (block?.type === 'text' && typeof block.text === 'string' && block.text.trim()) {
-                    textNotes.push(block.text.trim());
+            let audioBlock: MusicContentBlock | null = null;
+            const textNotes: string[] = [];
+
+            if (Array.isArray(data.steps)) {
+              for (const step of data.steps) {
+                if (step?.type === 'model_output' && Array.isArray(step.content)) {
+                  for (const block of step.content) {
+                    if (block?.type === 'audio' && (block.data || block.uri)) {
+                      audioBlock = block;
+                    } else if (block?.type === 'text' && typeof block.text === 'string' && block.text.trim()) {
+                      textNotes.push(block.text.trim());
+                    }
                   }
                 }
               }
             }
-          }
 
-          if (!audioBlock && Array.isArray(data.outputs)) {
-            for (const block of data.outputs) {
-              if (block?.type === 'audio' && (block.data || block.uri)) {
-                audioBlock = block;
-              } else if (block?.type === 'text' && typeof block.text === 'string' && block.text.trim()) {
-                textNotes.push(block.text.trim());
+            if (!audioBlock && Array.isArray(data.outputs)) {
+              for (const block of data.outputs) {
+                if (block?.type === 'audio' && (block.data || block.uri)) {
+                  audioBlock = block;
+                } else if (block?.type === 'text' && typeof block.text === 'string' && block.text.trim()) {
+                  textNotes.push(block.text.trim());
+                }
               }
             }
-          }
 
-          if (!audioBlock && data.output_audio) {
-            if (typeof data.output_audio === 'string' && data.output_audio.trim()) {
-              audioBlock = {
-                type: 'audio',
-                data: data.output_audio.trim(),
-                mime_type: 'audio/mpeg',
-              };
-            } else if (
-              typeof data.output_audio === 'object' &&
-              (data.output_audio.data || data.output_audio.uri)
-            ) {
-              audioBlock = {
-                type: 'audio',
-                data: data.output_audio.data,
-                uri: data.output_audio.uri,
-                mime_type: data.output_audio.mime_type || data.output_audio.mimeType || 'audio/mpeg',
-              };
+            if (!audioBlock && data.output_audio) {
+              if (typeof data.output_audio === 'string' && data.output_audio.trim()) {
+                audioBlock = {
+                  type: 'audio',
+                  data: data.output_audio.trim(),
+                  mime_type: 'audio/mpeg',
+                };
+              } else if (
+                typeof data.output_audio === 'object' &&
+                (data.output_audio.data || data.output_audio.uri)
+              ) {
+                audioBlock = {
+                  type: 'audio',
+                  data: data.output_audio.data,
+                  uri: data.output_audio.uri,
+                  mime_type: data.output_audio.mime_type || data.output_audio.mimeType || 'audio/mpeg',
+                };
+              }
             }
-          }
 
-          if (textNotes.length === 0 && typeof data.output_text === 'string' && data.output_text.trim()) {
-            textNotes.push(data.output_text.trim());
-          }
+            if (textNotes.length === 0 && typeof data.output_text === 'string' && data.output_text.trim()) {
+              textNotes.push(data.output_text.trim());
+            }
 
-          if (!audioBlock) {
-            throw new Error('NO_AUDIO_GENERATED');
-          }
-
-          let mimeType =
-            (typeof audioBlock.mime_type === 'string' && audioBlock.mime_type.trim()) ||
-            (typeof audioBlock.mimeType === 'string' && audioBlock.mimeType.trim()) ||
-            'audio/mpeg';
-          let audioBase64 = '';
-
-          if (typeof audioBlock.data === 'string' && audioBlock.data.trim()) {
-            const trimmedData = audioBlock.data.trim();
-            const dataUrlMatch = trimmedData.match(/^data:([^;]+);base64,(.+)$/i);
-            if (dataUrlMatch) {
-              mimeType = dataUrlMatch[1].trim() || mimeType;
-              audioBase64 = dataUrlMatch[2].replace(/\s+/g, '');
-            } else {
-              audioBase64 = trimmedData.replace(/\s+/g, '');
-            }
-          } else if (typeof audioBlock.uri === 'string' && audioBlock.uri.trim()) {
-            const safeUri = isAllowedGoogleVideoHost(audioBlock.uri.trim());
-            if (!safeUri) {
-              throw new Error('INVALID_AUDIO_URI');
-            }
-            if (!safeUri.searchParams.has('key')) {
-              safeUri.searchParams.set('key', key);
-            }
-            const dlRes = await fetch(safeUri.toString(), {
-              method: 'GET',
-              headers: {
-                'User-Agent': 'aistudio-build',
-                'x-goog-api-key': key,
-              },
-              signal: controller.signal,
-            });
-            if (!dlRes.ok) {
-              throw new Error(`AUDIO_DOWNLOAD_FAILED_${dlRes.status}`);
-            }
-            const dlMime = dlRes.headers.get('content-type')?.split(';')[0]?.trim();
-            if (dlMime && dlMime.startsWith('audio/')) {
-              mimeType = dlMime;
-            }
-            const buf = Buffer.from(await dlRes.arrayBuffer());
-            if (buf.length === 0) {
+            if (!audioBlock) {
               throw new Error('NO_AUDIO_GENERATED');
             }
-            audioBase64 = buf.toString('base64');
-          }
 
-          if (!audioBase64) {
-            throw new Error('NO_AUDIO_GENERATED');
-          }
+            let mimeType =
+              (typeof audioBlock.mime_type === 'string' && audioBlock.mime_type.trim()) ||
+              (typeof audioBlock.mimeType === 'string' && audioBlock.mimeType.trim()) ||
+              'audio/mpeg';
+            let audioBase64 = '';
 
-          res.json({
-            audioBase64,
-            mimeType,
-            model: modelId,
-            mode: safeMode,
-            description: textNotes.join('\n\n').trim(),
-            interactionId: typeof data.id === 'string' ? data.id : undefined,
-          });
-          return;
-        } catch (err) {
-          const isAbort = err instanceof Error && err.name === 'AbortError';
-          if (isAbort) {
-            lastErr = new Error('MUSIC_TIMEOUT');
+            if (typeof audioBlock.data === 'string' && audioBlock.data.trim()) {
+              const trimmedData = audioBlock.data.trim();
+              const dataUrlMatch = trimmedData.match(/^data:([^;]+);base64,(.+)$/i);
+              if (dataUrlMatch) {
+                mimeType = dataUrlMatch[1].trim() || mimeType;
+                audioBase64 = dataUrlMatch[2].replace(/\s+/g, '');
+              } else {
+                audioBase64 = trimmedData.replace(/\s+/g, '');
+              }
+            } else if (typeof audioBlock.uri === 'string' && audioBlock.uri.trim()) {
+              const safeUri = isAllowedGoogleVideoHost(audioBlock.uri.trim());
+              if (!safeUri) {
+                throw new Error('INVALID_AUDIO_URI');
+              }
+              if (!safeUri.searchParams.has('key')) {
+                safeUri.searchParams.set('key', key);
+              }
+              const dlRes = await fetch(safeUri.toString(), {
+                method: 'GET',
+                headers: {
+                  'User-Agent': 'aistudio-build',
+                  'x-goog-api-key': key,
+                },
+                signal: controller.signal,
+              });
+              if (!dlRes.ok) {
+                throw new Error(`AUDIO_DOWNLOAD_FAILED_${dlRes.status}`);
+              }
+              const dlMime = dlRes.headers.get('content-type')?.split(';')[0]?.trim();
+              if (dlMime && dlMime.startsWith('audio/')) {
+                mimeType = dlMime;
+              }
+              const buf = Buffer.from(await dlRes.arrayBuffer());
+              if (buf.length === 0) {
+                throw new Error('NO_AUDIO_GENERATED');
+              }
+              audioBase64 = buf.toString('base64');
+            }
+
+            if (!audioBase64) {
+              throw new Error('NO_AUDIO_GENERATED');
+            }
+
+            res.json({
+              audioBase64,
+              mimeType,
+              model: modelId,
+              mode: safeMode,
+              description: textNotes.join('\n\n').trim(),
+              interactionId: typeof data.id === 'string' ? data.id : undefined,
+            });
+            return;
+          } catch (err) {
+            const isAbort = err instanceof Error && err.name === 'AbortError';
+            if (isAbort) {
+              lastErr = new Error('MUSIC_TIMEOUT');
+              break;
+            }
+            const sanitized = new Error(redactSecrets(err instanceof Error ? err.message : String(err)));
+            lastErr = sanitized;
+            if (isAuthOrKeyError(sanitized) || isQuotaOrRateLimitError(sanitized)) {
+              continue;
+            }
             break;
+          } finally {
+            clearTimeout(timeoutId);
           }
-          const sanitized = new Error(redactSecrets(err instanceof Error ? err.message : String(err)));
-          lastErr = sanitized;
-          if (isAuthOrKeyError(sanitized) || isQuotaOrRateLimitError(sanitized)) {
-            continue;
-          }
-          break;
-        } finally {
-          clearTimeout(timeoutId);
         }
+        if (shouldFallbackModel) {
+          continue;
+        }
+        if (
+          modelId === 'lyria-4' &&
+          musicModelCandidates.length > 1 &&
+          lastErr instanceof Error &&
+          lastErr.message !== 'MUSIC_TIMEOUT'
+        ) {
+          continue;
+        }
+        break;
       }
 
       if (lastErr instanceof Error) {
@@ -2501,13 +2530,13 @@ Design requirements:
 
       if (raw === 'GEMINI_NOT_CONFIGURED' || raw === 'NO_AI_KEY_CONFIGURED') {
         res.status(503).json({
-          error: 'Chưa cấu hình GEMINI_API_KEY để sử dụng Google Lyria 3.5. Anh kiểm tra trong Settings > Secrets nhé 💛',
+          error: 'Chưa cấu hình GEMINI_API_KEY để sử dụng Google Lyria 4. Anh kiểm tra trong Settings > Secrets nhé 💛',
         });
         return;
       }
       if (raw.includes('API_KEY_INVALID') || raw.includes('401') || raw.includes('403') || raw.includes('PERMISSION_DENIED')) {
         res.status(403).json({
-          error: 'Khóa Gemini API chưa hợp lệ hoặc chưa bật thanh toán/quyền gọi Google Lyria 3.5. Anh kiểm tra lại Settings > Secrets nhé.',
+          error: 'Khóa Gemini API chưa hợp lệ hoặc chưa bật thanh toán/quyền gọi Google Lyria 4. Anh kiểm tra lại Settings > Secrets nhé.',
         });
         return;
       }
@@ -2530,7 +2559,7 @@ Design requirements:
         return;
       }
       res.status(500).json({
-        error: 'Em chưa sáng tác được nhạc lúc này do kết nối đến Google Lyria 3.5 bị gián đoạn. Anh thử lại sau vài giây nhé 💛',
+        error: 'Em chưa sáng tác được nhạc lúc này do kết nối đến Google Lyria 4 bị gián đoạn. Anh thử lại sau vài giây nhé 💛',
       });
     }
   });
@@ -4148,7 +4177,7 @@ Hãy viết đúng 2 câu tiếng Việt thật ấm áp, tinh tế và hơi lã
 
       const aiRes = await executeAI({
         req,
-        requestedModel: 'gemini-4-hydrogen',
+        requestedModel: 'gemini-helium',
         systemInstruction:
           `You are a strict, deterministic ${langSpec} compiler and execution engine. Trace the user's code line by line with 100% accuracy. Never invent or "fix" broken code: if there is a syntax/compile error, set compiled=false and put the realistic compiler diagnostic in compileError. Otherwise execute the code faithfully for every provided STDIN test case and return exact stdout, stderr, exitCode, and timedOut (true only for obvious infinite loops). Return JSON only.`,
         promptText: `Language: ${langSpec}
@@ -4215,7 +4244,7 @@ Return JSON with compiled, compileError, and results (array of length ${safeTest
 
     const aiRes = await executeAI({
       req,
-      requestedModel: 'gemini-4-hydrogen',
+      requestedModel: 'gemini-helium',
       systemInstruction:
         `You are a strict, deterministic ${langSpec} compiler and execution engine. Trace the user's code accurately for the given STDIN. Do not fix bugs in the code. If there is a compile/syntax error, set compiled=false, exitCode=1, and put the diagnostic in compileError and stderr. Otherwise return exact stdout, stderr, exitCode, and timedOut. Return JSON only.`,
       promptText: `Language: ${langSpec}
@@ -5556,7 +5585,7 @@ QUY TẮC BẮT BUỘC:
 ${safeWeakFocus ? `- Trọng tâm muốn luyện thêm: ${safeWeakFocus}` : '- Tạo tình huống mới mẻ, tránh trùng các bài quá nhàm chán như tính tổng a+b.'}
 - Mã ngẫu nhiên đổi bài: ${Date.now() % 100000}`;
 
-      const candidatePool: GeminiPoolModel[] = ['gemini-4-neon', 'gemini-4-carbon', 'gemini-4-hydrogen'];
+      const candidatePool: GeminiPoolModel[] = ['gemini-4-neon', 'gemini-4-carbon', 'gemini-helium'];
       let rawText = '';
       let usedModel: GeminiPoolModel = 'gemini-4-neon';
       let lastError: unknown = null;
@@ -5741,7 +5770,7 @@ ${safeWeakFocus ? `- Trọng tâm muốn luyện thêm: ${safeWeakFocus}` : '- T
       const isComplexCode =
         codeLines.length > 36 ||
         /(vector<vector|binary|mid\s*=|while\s*\([^)]*while|for\s*\([^)]*for)/i.test(safeCode);
-      const primaryModel: GeminiPoolModel = isComplexCode ? 'gemini-4-neon' : 'gemini-4-hydrogen';
+      const primaryModel: GeminiPoolModel = isComplexCode ? 'gemini-4-neon' : 'gemini-helium';
       const candidatePool: GeminiPoolModel[] = [
         primaryModel,
         ...GEMINI_FALLBACK_POOL.filter((m) => m !== primaryModel),
@@ -7218,9 +7247,9 @@ QUY TẮC BẮT BUỘC CHO MỖI PHẦN TỬ TRONG \`lessons\`:
   });
 
   // =========================================================================
-  // Gemini 4 Audio Endpoints (100% gemini-4-hydrogen / gemini-4-neon via inlineData)
+  // Gemini Audio Endpoints (100% gemini-helium / gemini-4-neon via inlineData)
   // =========================================================================
-  type VoiceAudioModelId = 'gemini-4-hydrogen' | 'gemini-4-neon';
+  type VoiceAudioModelId = 'gemini-helium' | 'gemini-4-neon';
   type VoiceCoachScenarioId = 'eng101_speaking' | 'project_defense' | 'feynman_oral' | 'free_qa';
 
   const MAX_AUDIO_BYTES = 20 * 1024 * 1024; // 20MB binary limit
@@ -7259,7 +7288,10 @@ QUY TẮC BẮT BUỘC CHO MỖI PHẦN TỬ TRONG \`lessons\`:
     requested: unknown,
     fallbackDefault: VoiceAudioModelId
   ): VoiceAudioModelId {
-    if (requested === 'gemini-4-hydrogen' || requested === 'gemini-4-neon') {
+    if (requested === 'gemini-4-hydrogen' || requested === 'gemini-4-helium') {
+      return 'gemini-helium';
+    }
+    if (requested === 'gemini-helium' || requested === 'gemini-4-neon') {
       return requested;
     }
     return fallbackDefault;
@@ -7339,7 +7371,7 @@ QUY TẮC BẮT BUỘC CHO MỖI PHẦN TỬ TRONG \`lessons\`:
     }
 
     const alternateModel: VoiceAudioModelId =
-      options.preferredModel === 'gemini-4-neon' ? 'gemini-4-hydrogen' : 'gemini-4-neon';
+      options.preferredModel === 'gemini-4-neon' ? 'gemini-helium' : 'gemini-4-neon';
     const candidateModels: VoiceAudioModelId[] = [options.preferredModel, alternateModel];
 
     let lastError: unknown = null;
@@ -7449,7 +7481,7 @@ QUY TẮC BẮT BUỘC CHO MỖI PHẦN TỬ TRONG \`lessons\`:
           ? (body.scenario as VoiceCoachScenarioId)
           : 'eng101_speaking';
 
-      const preferredModel = resolveGemini4AudioModel(body.model, 'gemini-4-hydrogen');
+      const preferredModel = resolveGemini4AudioModel(body.model, 'gemini-helium');
       const topic = typeof body.topic === 'string' ? body.topic.trim().slice(0, 240) : '';
       const userName = typeof body.userName === 'string' && body.userName.trim() ? body.userName.trim().slice(0, 40) : 'Anh';
       const companionName = typeof body.companionName === 'string' && body.companionName.trim() ? body.companionName.trim().slice(0, 40) : 'Em';

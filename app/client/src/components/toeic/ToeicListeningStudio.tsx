@@ -1,4 +1,4 @@
-import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -357,8 +357,9 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
     }
   }, [miniTestSession, activeTest.id]);
 
-  // Keep deadline stable while reading latest answers on timeout
-  const submitOnTimeout = useEffectEvent(() => handleSubmitMiniTest(true));
+  // Keep deadline stable while reading latest answers on timeout (React 18/19.0-compatible ref pattern)
+  const submitOnTimeoutRef = useRef<() => void>(() => {});
+  submitOnTimeoutRef.current = () => handleSubmitMiniTest(true);
   useEffect(() => {
     if (!miniTestSession || miniTestSession.submitted) {
       setRemainingSeconds(0);
@@ -368,7 +369,7 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
       const secs = secondsUntil(miniTestSession.endsAt);
       setRemainingSeconds(secs);
       if (secs === 0) {
-        submitOnTimeout();
+        submitOnTimeoutRef.current();
       }
     };
     tick();

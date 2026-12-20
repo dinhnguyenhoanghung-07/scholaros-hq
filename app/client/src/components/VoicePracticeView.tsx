@@ -306,7 +306,7 @@ export const VoicePracticeView: React.FC<VoicePracticeViewProps> = ({
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [scenario, setScenario] = useState<VoiceCoachScenario>(initialScenario || 'eng101_speaking');
   const [topic, setTopic] = useState<string>('');
-  const [audioModel, setAudioModel] = useState<VoiceAudioModel>('gemini-4-hydrogen');
+  const [audioModel, setAudioModel] = useState<VoiceAudioModel>('gemini-helium');
   const [autoSpeak, setAutoSpeak] = useState<boolean>(true);
   const [speakingTurnId, setSpeakingTurnId] = useState<string | null>(null);
   const [mobilePanel, setMobilePanel] = useState<'practice' | 'history'>('practice');
@@ -593,7 +593,7 @@ export const VoicePracticeView: React.FC<VoicePracticeViewProps> = ({
 
         const nowIso = new Date().toISOString();
         const usedModel: VoiceAudioModel =
-          payload.usedModel === 'gemini-4-neon' || payload.usedModel === 'gemini-4-hydrogen'
+          payload.usedModel === 'gemini-4-neon' || payload.usedModel === 'gemini-helium'
             ? payload.usedModel
             : audioModel;
 
@@ -1032,7 +1032,7 @@ export const VoicePracticeView: React.FC<VoicePracticeViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {/* Model Speed Selector: Hydrogen (Nhanh) vs Neon (Chấm kỹ) */}
+          {/* Model Speed Selector: Helium (Nhanh) vs Neon (Chấm kỹ) */}
           <div
             className="inline-flex p-1 rounded-lg border border-[#E5E2D9] dark:border-[#2D2B28] bg-[#F1EFE9] dark:bg-[#181715]"
             role="group"
@@ -1043,15 +1043,15 @@ export const VoicePracticeView: React.FC<VoicePracticeViewProps> = ({
               disabled={isRecording || analyzing}
               onClick={() => {
                 playSoftTap();
-                setAudioModel('gemini-4-hydrogen');
+                setAudioModel('gemini-helium');
               }}
               className={`min-h-[34px] px-3 py-1 rounded-md text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
-                audioModel === 'gemini-4-hydrogen'
+                audioModel === 'gemini-helium'
                   ? 'bg-[#FFFFFF] dark:bg-[#262522] text-[#1C1917] dark:text-[#F2EFE9] font-semibold shadow-xs'
                   : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
               }`}
             >
-              4 Hydrogen · Nhanh
+              Helium · Nhanh
             </button>
             <button
               type="button"
@@ -1555,7 +1555,7 @@ export const VoicePracticeView: React.FC<VoicePracticeViewProps> = ({
                         <span>
                           {turn.model === 'gemini-4-neon'
                             ? 'Gemini 4 Neon'
-                            : 'Gemini 4 Hydrogen'}
+                            : 'Gemini Helium'}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>{formatSessionDate(turn.timestamp)}</span>

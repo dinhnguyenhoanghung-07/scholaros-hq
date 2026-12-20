@@ -1511,7 +1511,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span className="flex-1 h-px bg-[#E2DDD4] dark:bg-[#2F2C28]" />
                 </div>
 
-                {/* 3 Concrete Google Gemini 4 Models (Hydrogen -> Neon -> Carbon) */}
+                {/* 3 Concrete Google Gemini Models (Helium -> Neon -> Carbon) */}
                 <div className="grid grid-cols-1 gap-2.5">
                   {GEMINI_MODELS.filter((m) => m.id !== 'auto').map((m) => {
                     const concreteId = m.id as ConcreteGeminiModelId;

@@ -96,13 +96,13 @@ function generateTrackId(): string {
 }
 
 export async function saveMusicTrack(input: SaveMusicTrackInput): Promise<MusicTrackRecord> {
-  const cleanTitle = (input.title || '').trim() || 'Bản nhạc học tập Lyria 3.5';
+  const cleanTitle = (input.title || '').trim() || 'Bản nhạc học tập Lyria 4';
   const record: MusicTrackRecord = {
     id: input.id || generateTrackId(),
     title: cleanTitle.slice(0, 120),
     prompt: (input.prompt || '').trim(),
     mode: input.mode === 'clip' ? 'clip' : 'full',
-    model: input.model || (input.mode === 'clip' ? 'lyria-3-clip-preview' : 'lyria-3.5'),
+    model: input.model || (input.mode === 'clip' ? 'lyria-3-clip-preview' : 'lyria-4'),
     instrumentalOnly: input.instrumentalOnly !== false,
     audioBase64: input.audioBase64,
     mimeType: input.mimeType || 'audio/mpeg',
@@ -234,7 +234,7 @@ export function estimateAudioSizeLabel(audioBase64: string): string {
 }
 
 export function downloadMusicTrack(
-  track: Pick<MusicTrackRecord, 'title' | 'audioBase64' | 'mimeType' | 'mode'>
+  track: Pick<MusicTrackRecord, 'title' | 'audioBase64' | 'mimeType' | 'mode'> & { model?: string }
 ): void {
   if (typeof window === 'undefined' || !track.audioBase64) return;
   const mime = track.mimeType || 'audio/mpeg';
@@ -246,7 +246,7 @@ export function downloadMusicTrack(
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
-  const fileName = `${slug || 'lyria-study-music'}-${track.mode === 'clip' ? '30s' : 'lyria35'}.${ext}`;
+  const fileName = `${slug || 'lyria-study-music'}-${track.mode === 'clip' ? '30s' : track.model === 'lyria-3.5' ? 'lyria35' : 'lyria4'}.${ext}`;
 
   const blob = audioBase64ToBlob(track.audioBase64, mime);
   const url = URL.createObjectURL(blob);

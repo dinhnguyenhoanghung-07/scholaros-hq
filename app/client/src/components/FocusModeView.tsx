@@ -374,7 +374,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   const [fileError, setFileError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Google Lyria 3.5 AI Music Library (IndexedDB synced)
+  // Google Lyria 4 AI Music Library (IndexedDB synced)
   const [aiTracks, setAiTracks] = useState<MusicTrackRecord[]>([]);
   const [aiTracksLoading, setAiTracksLoading] = useState<boolean>(true);
   const [selectedAiTrackId, setSelectedAiTrackId] = useState<string | null>(null);
@@ -763,7 +763,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       setAiMusicError(
         err instanceof Error
           ? err.message
-          : 'Chưa thể sáng tác nhạc bằng Lyria 3.5 lúc này. Anh thử lại sau vài giây nhé 🎵'
+          : 'Chưa thể sáng tác nhạc bằng Lyria 4 lúc này. Anh thử lại sau vài giây nhé 🎵'
       );
     } finally {
       setGeneratingAiMusic(false);
@@ -2423,7 +2423,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
         </section>
       )}
 
-      {/* Study Music Player Card (Kept mounted via CSS hidden in Zen Fullscreen so Lyria 3.5 AI audio never interrupts!) */}
+      {/* Study Music Player Card (Kept mounted via CSS hidden in Zen Fullscreen so Lyria 4 AI audio never interrupts!) */}
       <section
         ref={musicCardRef}
         aria-label="Trình phát nhạc nền học tập"
@@ -2454,7 +2454,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                         }`
                       : activeNatureCount > 0
                         ? `Đang bật ${activeNatureCount} lớp âm thanh thiên nhiên`
-                        : 'Âm nhạc tổng hợp ngoại tuyến, nhạc AI Lyria 3.5 hoặc YouTube & file MP3 của anh'}
+                        : 'Âm nhạc tổng hợp ngoại tuyến, nhạc AI Lyria 4 hoặc YouTube & file MP3 của anh'}
             </p>
           </div>
 
@@ -2496,7 +2496,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>🎵 Nhạc AI (Lyria 3.5)</span>
+                <span>🎵 Nhạc AI (Lyria 4)</span>
                 {aiTracks.length > 0 && (
                   <span className="px-1.5 py-0.5 rounded bg-emerald-600/12 dark:bg-emerald-400/15 text-[10px] font-sans font-semibold tabular-nums leading-none">
                     {aiTracks.length}
@@ -2699,7 +2699,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
           </div>
         )}
 
-        {/* TAB 2: Google Lyria 3.5 AI Study Music Library (IndexedDB Synced) */}
+        {/* TAB 2: Google Lyria 4 AI Study Music Library (IndexedDB Synced) */}
         {musicTab === 'ai' && (
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2725,7 +2725,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
-                <span>✨ Sáng tác nhạc AI (Lyria 3.5)</span>
+                <span>✨ Sáng tác nhạc AI (Lyria 4)</span>
               </button>
             </div>
 
@@ -2734,7 +2734,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                 <div className="min-w-0">
                   <p className="font-medium">
-                    Google Lyria 3.5 đang sáng tác bản nhạc học tập cho {displayUser.toLowerCase()}...
+                    Google Lyria 4 đang sáng tác bản nhạc học tập cho {displayUser.toLowerCase()}...
                   </p>
                   <p className="text-[11px] opacity-80 mt-0.5">
                     Anh cứ bật Pomodoro học bình thường nhé — nhạc xong sẽ tự lưu vào IndexedDB và hiện ngay tại đây.
@@ -2768,7 +2768,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                   Chưa có bản nhạc AI nào trong thư viện
                 </p>
                 <p className="text-xs text-[#6B655E] dark:text-[#9B958C] max-w-md mx-auto">
-                  Bấm nút “✨ Sáng tác nhạc AI (Lyria 3.5)” để chọn nhanh 1 trong 6 phong cách học tập hoặc mô tả giai điệu riêng của {displayUser.toLowerCase()}.
+                  Bấm nút “✨ Sáng tác nhạc AI (Lyria 4)” để chọn nhanh 1 trong 6 phong cách học tập hoặc mô tả giai điệu riêng của {displayUser.toLowerCase()}.
                 </p>
                 <button
                   type="button"
@@ -2795,7 +2795,11 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                             {selectedAiTrack.title}
                           </span>
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-600/15 dark:bg-emerald-400/15 text-emerald-900 dark:text-emerald-200 whitespace-nowrap">
-                            {selectedAiTrack.mode === 'clip' ? 'Lyria 3 Clip · 30s' : 'Lyria 3.5 · ~2 phút'}
+                            {selectedAiTrack.mode === 'clip'
+                              ? 'Lyria 3 Clip · 30s'
+                              : selectedAiTrack.model === 'lyria-3.5'
+                                ? 'Lyria 3.5 · ~2 phút'
+                                : 'Lyria 4 · 48kHz'}
                           </span>
                           {selectedAiTrack.instrumentalOnly && (
                             <span className="px-1.5 py-0.5 rounded text-[10px] bg-black/[0.06] dark:bg-white/10 text-[#57534E] dark:text-[#C7C2BA] whitespace-nowrap">
@@ -2944,7 +2948,11 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                               {track.title}
                             </p>
                             <p className="text-[10px] text-[#6B655E] dark:text-[#9B958C] truncate mt-0.5">
-                              {track.mode === 'clip' ? 'Clip 30s' : 'Lyria 3.5 (~2p)'}
+                              {track.mode === 'clip'
+                                ? 'Clip 30s'
+                                : track.model === 'lyria-3.5'
+                                  ? 'Lyria 3.5'
+                                  : 'Lyria 4 (48kHz)'}
                               {sizeLabel ? ` · ${sizeLabel}` : ''}
                               {track.source === 'tutor' ? ' · Hỏi Em' : ''}
                             </p>
@@ -2994,7 +3002,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               </div>
             )}
 
-            {/* Independent Nature Layer Mixer (also mixable with Lyria 3.5 AI music) */}
+            {/* Independent Nature Layer Mixer (also mixable with Lyria 4 AI music) */}
             <div className="pt-4 border-t border-[#EFECE6] dark:border-[#262422] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-[#57524C] dark:text-[#B5AFA5] mr-1 whitespace-nowrap">

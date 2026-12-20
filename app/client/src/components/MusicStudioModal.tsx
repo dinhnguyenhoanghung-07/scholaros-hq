@@ -161,7 +161,11 @@ const LibraryTrackRow: React.FC<LibraryTrackRowProps> = ({
                   : 'bg-emerald-100/90 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200'
               }`}
             >
-              {track.mode === 'clip' ? 'Lyria 3 Clip · 30s' : 'Lyria 3.5 · ~2 phút'}
+              {track.mode === 'clip'
+                ? 'Lyria 3 Clip · 30s'
+                : track.model === 'lyria-3.5'
+                  ? 'Lyria 3.5 · ~2 phút'
+                  : 'Lyria 4 · 48kHz'}
             </span>
             {track.instrumentalOnly && (
               <span className="px-1.5 py-0.5 rounded text-[10px] bg-[#F3F1EC] dark:bg-[#262420] text-[#57534E] dark:text-[#BDB7AD] whitespace-nowrap">
@@ -409,7 +413,7 @@ export const MusicStudioModal: React.FC<MusicStudioModalProps> = ({
 
     const payload: MusicStudioSubmitPayload = {
       prompt: cleanPrompt,
-      title: derivedTitle || 'Nhạc học tập Lyria 3.5',
+      title: derivedTitle || 'Nhạc học tập Lyria 4',
       mode,
       instrumentalOnly,
     };
@@ -477,7 +481,7 @@ export const MusicStudioModal: React.FC<MusicStudioModalProps> = ({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Sáng tác nhạc học tập AI bằng Google Lyria 3.5"
+      aria-label="Sáng tác nhạc học tập AI bằng Google Lyria 4"
     >
       <div
         className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#181715] text-[#1C1917] dark:text-[#F2EFE9] shadow-2xl overflow-hidden"
@@ -491,7 +495,7 @@ export const MusicStudioModal: React.FC<MusicStudioModalProps> = ({
                 <Music2 className="w-4 h-4" />
               </span>
               <h2 className="font-editorial text-lg font-medium tracking-tight truncate">
-                Phòng thu nhạc AI · Google Lyria 3.5
+                Phòng thu nhạc AI · Google Lyria 4
               </h2>
             </div>
             <p className="text-xs text-[#6B655E] dark:text-[#9B958C] mt-1">
@@ -574,14 +578,14 @@ export const MusicStudioModal: React.FC<MusicStudioModalProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                        Lyria 3.5 · Bản đầy đủ (~2 phút)
+                        Lyria 4 · Bản đầy đủ (48kHz · ~1–3 phút)
                       </span>
                       {mode === 'full' && (
                         <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300 shrink-0" />
                       )}
                     </div>
                     <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] mt-1 leading-relaxed">
-                      <span className="font-mono text-[10px]">lyria-3.5</span> · Stereo 44.1kHz MP3 · ước tính ~$0.08/bài
+                      <span className="font-mono text-[10px]">lyria-4</span> · Stereo 48kHz MP3 · tự dự phòng <span className="font-mono text-[10px]">lyria-3.5</span> nếu cần
                     </p>
                   </button>
 
@@ -728,8 +732,8 @@ export const MusicStudioModal: React.FC<MusicStudioModalProps> = ({
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                   <div className="min-w-0">
                     <p className="font-medium">
-                      {em} đang phối khí &amp; xuất MP3 44.1kHz bằng{' '}
-                      {mode === 'clip' ? 'Lyria 3 Clip (30 giây)' : 'Google Lyria 3.5 (~2 phút)'}...
+                      {em} đang phối khí &amp; xuất MP3 48kHz bằng{' '}
+                      {mode === 'clip' ? 'Lyria 3 Clip (30 giây)' : 'Google Lyria 4 (48kHz)'}...
                     </p>
                     <p className="text-[11px] opacity-80 mt-0.5">
                       Thường mất khoảng {mode === 'clip' ? '10–25 giây' : '25–55 giây'}. Nhạc xong sẽ tự lưu bền vững vào thư viện.
@@ -767,7 +771,7 @@ export const MusicStudioModal: React.FC<MusicStudioModalProps> = ({
                     Chưa có bản nhạc AI nào trong thư viện
                   </p>
                   <p className="text-xs text-[#6B655E] dark:text-[#9B958C] max-w-sm mx-auto">
-                    Bấm sang tab “Sáng tác nhạc mới” để tạo bản nhạc học tập đầu tiên bằng Google Lyria 3.5 — toàn bộ tệp MP3 sẽ được lưu bền vững ngay trên máy {anhLower}.
+                    Bấm sang tab “Sáng tác nhạc mới” để tạo bản nhạc học tập đầu tiên bằng Google Lyria 4 — toàn bộ tệp MP3 48kHz sẽ được lưu bền vững ngay trên máy {anhLower}.
                   </p>
                   <button
                     type="button"
@@ -811,7 +815,7 @@ export const MusicStudioModal: React.FC<MusicStudioModalProps> = ({
           <span className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">
             {activeTab === 'create'
               ? mode === 'full'
-                ? 'Lyria 3.5 (~2 phút · Stereo 44.1kHz MP3 · ~$0.08/bài)'
+                ? 'Lyria 4 (48kHz Stereo MP3 · tự động dự phòng Lyria 3.5)'
                 : 'Lyria 3 Clip (30 giây · nhanh gọn, tối ưu lặp vòng)'
               : `${tracks.length} bản nhạc lưu cục bộ trong IndexedDB`}
           </span>
@@ -863,7 +867,7 @@ interface InteractiveGeneratedMusicProps {
 }
 
 /**
- * Rich music card rendered directly inside Hỏi Em conversations after generating a track with Lyria 3.5.
+ * Rich music card rendered directly inside Hỏi Em conversations after generating a track with Lyria 4.
  */
 export const InteractiveGeneratedMusic: React.FC<InteractiveGeneratedMusicProps> = ({
   track,
@@ -885,7 +889,11 @@ export const InteractiveGeneratedMusic: React.FC<InteractiveGeneratedMusicProps>
               <span className="truncate">{track.title}</span>
             </span>
             <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-600/12 dark:bg-emerald-400/15 text-emerald-900 dark:text-emerald-200 whitespace-nowrap">
-              {track.mode === 'clip' ? 'Lyria 3 Clip · 30s' : 'Lyria 3.5 · ~2 phút'}
+              {track.mode === 'clip'
+                ? 'Lyria 3 Clip · 30s'
+                : track.model === 'lyria-3.5'
+                  ? 'Lyria 3.5 · ~2 phút'
+                  : 'Lyria 4 · 48kHz'}
             </span>
             {track.instrumentalOnly && (
               <span className="px-1.5 py-0.5 rounded text-[10px] bg-black/[0.05] dark:bg-white/10 text-[#57534E] dark:text-[#C7C2BA] whitespace-nowrap">

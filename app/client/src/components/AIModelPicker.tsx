@@ -13,8 +13,8 @@ import { playSoftTap } from '../utils/audio';
 
 export const AUTO_MODEL_LABEL = 'Auto ✨ · Tự động chọn thông minh';
 export const AUTO_MODEL_SHORT_DESC =
-  'Tự chọn Hydrogen (nhanh) · Neon (cân bằng) · Carbon (suy luận sâu nhất)';
-export const MANUAL_MODELS_DIVIDER_LABEL = 'Chọn thủ công (3 model Gemini 4)';
+  'Tự chọn Helium (siêu nhanh) · Neon (cân bằng) · Carbon (suy luận sâu nhất)';
+export const MANUAL_MODELS_DIVIDER_LABEL = 'Chọn thủ công (3 model Google Gemini)';
 
 export const ROLE_TAG_STYLES: Record<AIModelRoleTag, string> = {
   'Khuyên dùng':
@@ -38,7 +38,7 @@ export interface ModelVisualConfig {
 }
 
 export const MODEL_VISUAL_META: Record<ConcreteGeminiModelId, ModelVisualConfig> = {
-  'gemini-4-hydrogen': {
+  'gemini-helium': {
     icon: Zap,
     dotClass: 'bg-emerald-500 dark:bg-emerald-400',
     iconBoxClass:

@@ -509,7 +509,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'ws-heatmap-365',
         group: 'Không gian học tập',
         title: 'Nhiệt học 365 & Phân tích điểm yếu',
-        description: 'Biểu đồ nhiệt 365 ngày, Top 3 ưu tiên và tiến độ 9 chặng C++',
+        description: 'Biểu đồ nhiệt 365 ngày, Top 3 ưu tiên và tiến độ 11 chặng C++',
         keywords: 'nhiet hoc 365 heatmap phan tich thong ke analytics diem yeu',
         icon: Flame,
         onSelect: () => {

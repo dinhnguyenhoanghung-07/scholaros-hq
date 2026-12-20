@@ -1,4 +1,4 @@
-import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -425,9 +425,9 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   // speechSynthesis is shared with the Listening Studio, even while this drawer is hidden.
-  const stopDrawerSpeech = useEffectEvent(() => {
-    if (speakingMsgId) stopTutorSpeech();
-  });
+  // Use a ref (compatible with React 18 & all React 19.x builds, no useEffectEvent dependency).
+  const speakingMsgIdRef = useRef<string | null>(null);
+  speakingMsgIdRef.current = speakingMsgId;
 
   // Nano Banana 3 Educational Illustration studio state (messages live chronologically in thread stream)
   const [illustrating, setIllustrating] = useState(false);
@@ -439,7 +439,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
   const [videoError, setVideoError] = useState<string | null>(null);
   const [videoModalOpen, setVideoModalOpen] = useState(false);
 
-  // Google Lyria 3.5 AI Music studio state (messages live chronologically in thread stream)
+  // Google Lyria 4 AI Music studio state (messages live chronologically in thread stream)
   const [generatingMusic, setGeneratingMusic] = useState(false);
   const [musicError, setMusicError] = useState<string | null>(null);
   const [musicModalOpen, setMusicModalOpen] = useState(false);
@@ -560,7 +560,9 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
         // ignore
       }
       setIsListening(false);
-      stopDrawerSpeech();
+      if (speakingMsgIdRef.current) {
+        stopTutorSpeech();
+      }
       setSpeakingMsgId(null);
     }
   }, [
@@ -689,7 +691,9 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
         // ignore
       }
       streamAbortRef.current?.abort();
-      stopDrawerSpeech();
+      if (speakingMsgIdRef.current) {
+        stopTutorSpeech();
+      }
     };
   }, []);
 
@@ -1619,7 +1623,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
 
     const cleanPrompt = payload.prompt.trim();
     if (!cleanPrompt) {
-      setMusicError(`Anh nhập mô tả phong cách nhạc để ${emLower} sáng tác bằng Google Lyria 3.5 nhé 🎵`);
+      setMusicError(`Anh nhập mô tả phong cách nhạc để ${emLower} sáng tác bằng Google Lyria 4 nhé 🎵`);
       return;
     }
 
@@ -1666,7 +1670,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
       setMusicError(
         err instanceof Error
           ? err.message
-          : `${em} chưa thể sáng tác nhạc bằng Lyria 3.5 lúc này. Anh thử lại sau vài giây nhé 🎵`
+          : `${em} chưa thể sáng tác nhạc bằng Lyria 4 lúc này. Anh thử lại sau vài giây nhé 🎵`
       );
     } finally {
       setGeneratingMusic(false);
@@ -2667,7 +2671,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
             <div className="flex items-start">
               <div className="px-3.5 py-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-800/50 bg-emerald-50/55 dark:bg-emerald-950/25 inline-flex items-center gap-2 text-xs text-emerald-900 dark:text-emerald-200">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>{em} đang sáng tác nhạc AI bằng Google Lyria 3.5... 🎵</span>
+                <span>{em} đang sáng tác nhạc AI bằng Google Lyria 4... 🎵</span>
               </div>
             </div>
           )}
@@ -2852,7 +2856,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
               {generatingMusic && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-400/60 bg-emerald-50 dark:bg-emerald-950/35 text-[11px] font-medium text-emerald-800 dark:text-emerald-200">
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  <span>Lyria 3.5 đang tạo nhạc...</span>
+                  <span>Lyria 4 đang tạo nhạc...</span>
                 </span>
               )}
             </div>
@@ -3102,7 +3106,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
                   <div
                     role="menu"
                     aria-label="Menu công cụ Hỏi Em"
-                    className="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-full sm:left-0 sm:mb-2 z-40 sm:w-64 rounded-t-2xl sm:rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-2xl max-h-[70dvh] overflow-y-auto p-2 space-y-1"
+                    className="fixed inset-x-0 bottom-0 sm:absolute sm:inset-x-auto sm:bottom-full sm:left-0 sm:mb-2 z-50 sm:w-64 rounded-t-2xl sm:rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-2xl max-h-[70dvh] overflow-y-auto p-2 space-y-1"
                   >
                     <div className="flex items-center justify-between px-2 py-1 sm:hidden border-b border-[#E6E2DA] dark:border-[#2D2B28] mb-1">
                       <span className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
@@ -3235,7 +3239,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
                       className="w-full min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] disabled:opacity-50 cursor-pointer text-left"
                     >
                       <Music2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span>Tạo nhạc AI (Lyria 3.5)</span>
+                      <span>Tạo nhạc AI (Lyria 4)</span>
                     </button>
                     <div className="my-1 border-t border-[#E6E2DA] dark:border-[#2D2B28]" />
                     <button

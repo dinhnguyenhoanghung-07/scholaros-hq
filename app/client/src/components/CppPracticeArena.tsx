@@ -1419,7 +1419,7 @@ export const CppPracticeArena: React.FC<CppPracticeArenaProps> = ({
         <div className="pt-2 border-t border-[#EFECE6] dark:border-[#282623] flex flex-col lg:flex-row lg:items-start justify-between gap-3">
           <div
             role="tablist"
-            aria-label="Lọc theo 9 chặng chủ đề C++"
+            aria-label="Lọc theo 11 chặng chủ đề C++"
             className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#F5F2EC] dark:bg-[#23211E] border border-[#EAE4D9] dark:border-[#2F2C28]"
           >
             {(

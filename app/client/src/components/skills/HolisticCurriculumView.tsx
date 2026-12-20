@@ -3,14 +3,22 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Compass,
   ExternalLink,
+  Flame,
   Layers,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  Search,
   ShieldAlert,
   Sparkles,
   Timer,
   Trophy,
+  X,
 } from 'lucide-react';
 import {
   HOLISTIC_CLUSTERS,
@@ -23,11 +31,13 @@ import {
   DEVELOPMENT_PROGRESS_UPDATED_EVENT,
   DEVELOPMENT_PROGRESS_STORAGE_KEY,
   canTakeTransferCheck,
+  createDefaultDevelopmentProgressV1,
   HolisticProgressLevel,
   computeHolisticLessonLevel,
   loadDevelopmentProgressSafe,
   recordHolisticQuizScore,
   recordHolisticTransferCheck,
+  saveDevelopmentProgress,
   saveHolisticChallengeEvidence,
   toggleHolisticChallengeDay,
 } from '../../utils/developmentProgressStorage';
@@ -102,12 +112,53 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
   const devState = progress.state;
   const [saveError, setSaveError] = useState(false);
   const [today, setToday] = useState(() => getVietnamDateKey());
+  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
+  const [pillarFilter, setPillarFilter] = useState<'all' | HolisticPillar>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'not_started' | 'in_progress' | 'applied'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [lessonFocusWide, setLessonFocusWide] = useState(false);
+
+  const handleRecoverCorruptedProgress = () => {
+    playSoftTap();
+    const ok = saveDevelopmentProgress(createDefaultDevelopmentProgressV1(), {
+      allowOverwriteCorruption: true,
+    });
+    if (ok) {
+      setProgress(loadDevelopmentProgressSafe());
+      setSaveError(false);
+      setRecoveryNotice(
+        'Đã sao lưu dữ liệu cũ an toàn (localStorage backup) và mở khóa lưu tiến độ Toàn diện.'
+      );
+      playSuccessChime();
+    } else {
+      setSaveError(true);
+    }
+  };
+
   const warning = (progress.corruptedRaw !== null || progress.unavailable || saveError) && (
-    <p role="alert" className="sticky top-0 z-10 bg-rose-50 p-3 text-sm text-rose-900">
-      {progress.corruptedRaw !== null
-        ? 'Dữ liệu tiến độ bị hỏng. Hệ thống giữ nguyên bản gốc và tạm khóa lưu tiến độ.'
-        : 'Không thể lưu đầy đủ tiến độ. Hãy kiểm tra dung lượng và quyền lưu trữ.'}
-    </p>
+    <div
+      role="alert"
+      className="sticky top-0 z-10 rounded-xl border border-rose-300 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/50 p-3 text-xs sm:text-sm text-rose-900 dark:text-rose-100 flex flex-wrap items-center justify-between gap-2.5"
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+        <span>
+          {progress.corruptedRaw !== null
+            ? 'Dữ liệu tiến độ cũ bị lệch định dạng. Hệ thống đang giữ nguyên bản gốc và tạm khóa lưu tiến độ.'
+            : 'Không thể lưu đầy đủ tiến độ. Hãy kiểm tra dung lượng và quyền lưu trữ.'}
+        </span>
+      </div>
+      {progress.corruptedRaw !== null && (
+        <button
+          type="button"
+          onClick={handleRecoverCorruptedProgress}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-700 text-white hover:bg-rose-800 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span>Sao lưu bản cũ &amp; Khởi tạo lại</span>
+        </button>
+      )}
+    </div>
   );
   const [v3State, setV3State] = useState<ProgressV3State>(() => loadProgressV3State());
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
@@ -192,8 +243,51 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
       if (lvl === 'practiced' || lvl === 'applied') practiced += 1;
       if (lvl === 'applied') applied += 1;
     }
-    return { total: HOLISTIC_LESSONS.length, learned, practiced, applied };
+    const percent = HOLISTIC_LESSONS.length
+      ? Math.round((learned / HOLISTIC_LESSONS.length) * 100)
+      : 0;
+    return { total: HOLISTIC_LESSONS.length, learned, practiced, applied, percent };
   }, [devState.lessons, v3State.microSteps]);
+
+  const activeChallengeLesson = useMemo(() => {
+    const preferredId = devState.activeChallengeLessonId;
+    if (preferredId) {
+      const found = HOLISTIC_LESSONS.find((l) => l.id === preferredId);
+      const entry = found ? devState.lessons[found.id] : undefined;
+      if (found && entry?.challenge && entry.challenge.completedDayIds.length < 7) {
+        return found;
+      }
+    }
+    return (
+      HOLISTIC_LESSONS.find((l) => {
+        const ch = devState.lessons[l.id]?.challenge;
+        return ch && ch.completedDayIds.length > 0 && ch.completedDayIds.length < 7;
+      }) || null
+    );
+  }, [devState.activeChallengeLessonId, devState.lessons]);
+
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+
+  const matchesLessonStatus = (lesson: HolisticLesson): boolean => {
+    if (statusFilter === 'all') return true;
+    const lvl = computeHolisticLessonLevel(v3State.microSteps[lesson.id], devState.lessons[lesson.id]);
+    if (statusFilter === 'not_started') return lvl === 'not_started';
+    if (statusFilter === 'applied') return lvl === 'applied';
+    return lvl === 'learned' || lvl === 'practiced';
+  };
+
+  const clusterMatchesFilters = (cluster: HolisticClusterMeta, lessons: HolisticLesson[]): boolean => {
+    const statusOk =
+      statusFilter === 'all' ||
+      (lessons.length > 0 && lessons.some((l) => matchesLessonStatus(l)));
+    if (!statusOk) return false;
+    if (!normalizedSearch) return true;
+    const clusterHay = `${cluster.title} ${cluster.subtitle} ${cluster.description} ${cluster.b2Note || ''}`.toLowerCase();
+    if (clusterHay.includes(normalizedSearch)) return true;
+    return lessons.some((l) =>
+      `${l.title} ${l.shortTitle} ${l.summary} ${l.mentalModel.title}`.toLowerCase().includes(normalizedSearch)
+    );
+  };
 
   const openLesson = (lesson: HolisticLesson) => {
     playSoftTap();
@@ -292,70 +386,145 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
   };
 
   const renderPillarSection = (pillar: HolisticPillar, title: string, desc: string) => {
+    if (pillarFilter !== 'all' && pillarFilter !== pillar) return null;
     const clusters = HOLISTIC_CLUSTERS.filter((c) => c.pillar === pillar);
-    const p0Clusters = clusters.filter((c) => c.tier === 'P0');
-    const p1Clusters = clusters.filter((c) => c.tier === 'P1');
+    const p0Clusters = clusters
+      .filter((c) => c.tier === 'P0')
+      .filter((c) =>
+        clusterMatchesFilters(
+          c,
+          HOLISTIC_LESSONS.filter((l) => l.clusterId === c.id)
+        )
+      );
+    const p1Clusters = clusters
+      .filter((c) => c.tier === 'P1')
+      .filter((c) => {
+        if (statusFilter !== 'all') return false;
+        if (!normalizedSearch) return true;
+        return `${c.title} ${c.subtitle} ${c.description} ${c.b2Note || ''}`
+          .toLowerCase()
+          .includes(normalizedSearch);
+      });
+
+    if (p0Clusters.length === 0 && p1Clusters.length === 0) return null;
 
     return (
-      <details className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
-        <summary className="px-4 sm:px-5 py-4 cursor-pointer flex flex-wrap items-center justify-between gap-2 bg-[#FAF9F6] dark:bg-[#161513] list-none">
-          <div className="space-y-0.5">
+      <details
+        open
+        className="group rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden shadow-[0_1px_3px_rgba(28,25,23,0.03)]"
+      >
+        <summary className="px-4 sm:px-5 py-4 cursor-pointer flex flex-wrap items-center justify-between gap-2 bg-[#FAF9F6] dark:bg-[#161513] list-none select-none">
+          <div className="space-y-0.5 min-w-0">
             <h2 className="text-sm sm:text-base font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
               {title}
             </h2>
             <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">{desc}</p>
           </div>
-          <span className="text-xs font-medium text-indigo-700 dark:text-indigo-300">
-            {p0Clusters.length} cụm sẵn sàng · {p1Clusters.length} cụm P1 mở rộng
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs font-medium text-indigo-700 dark:text-indigo-300">
+              {p0Clusters.length} cụm sẵn sàng
+              {p1Clusters.length > 0 ? ` · ${p1Clusters.length} cụm P1 mở rộng` : ''}
+            </span>
+            <ChevronDown className="w-4 h-4 text-[#6B655E] dark:text-[#9B958C] transition-transform group-open:rotate-180" />
+          </div>
         </summary>
 
         <div className="p-4 sm:p-5 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
             {p0Clusters.map((cluster) => {
-              const lessons = HOLISTIC_LESSONS.filter((l) => l.clusterId === cluster.id);
+              const lessons = HOLISTIC_LESSONS.filter((l) => l.clusterId === cluster.id).sort(
+                (a, b) => a.order - b.order
+              );
               const doneCount = lessons.filter(
                 (l) => computeHolisticLessonLevel(v3State.microSteps[l.id], devState.lessons[l.id]) !== 'not_started'
               ).length;
               const appliedCount = lessons.filter(
                 (l) => computeHolisticLessonLevel(v3State.microSteps[l.id], devState.lessons[l.id]) === 'applied'
               ).length;
+              const clusterPct = lessons.length ? Math.round((doneCount / lessons.length) * 100) : 0;
 
               return (
-                <button
+                <div
                   key={cluster.id}
-                  type="button"
-                  onClick={() => {
-                    playSoftTap();
-                    setSelectedClusterId(cluster.id);
-                    setSelectedLessonId(lessons[0]?.id || null);
-                  }}
-                  className="p-4 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6]/75 dark:bg-[#141312] hover:border-amber-500/80 text-left flex flex-col justify-between gap-3 transition-colors cursor-pointer"
+                  className="p-4 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6]/75 dark:bg-[#141312] hover:border-amber-500/80 text-left flex flex-col justify-between gap-3 transition-colors"
                 >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xl">{cluster.icon}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#6B655E] dark:text-[#C7C2BA]">
-                        {lessons.length} bài · {cluster.b1Depth === 'deep' ? 'Làm sâu' : 'Nhập môn'}
-                      </span>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        setSelectedClusterId(cluster.id);
+                        setSelectedLessonId(lessons[0]?.id || null);
+                      }}
+                      className="w-full text-left space-y-1.5 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xl">{cluster.icon}</span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#6B655E] dark:text-[#C7C2BA]">
+                          {lessons.length} bài · {cluster.b1Depth === 'deep' ? 'Làm sâu' : 'Nhập môn'}
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                        {cluster.title}
+                      </h3>
+                      <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                        {cluster.subtitle}
+                      </p>
+                      <p className="text-xs text-[#6B655E] dark:text-[#9B958C] line-clamp-2">
+                        {cluster.description}
+                      </p>
+                    </button>
+
+                    {/* Direct lesson jump pills inside each cluster card */}
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {lessons.map((l) => {
+                        const lvl = computeHolisticLessonLevel(
+                          v3State.microSteps[l.id],
+                          devState.lessons[l.id]
+                        );
+                        return (
+                          <button
+                            key={l.id}
+                            type="button"
+                            onClick={() => openLesson(l)}
+                            className={`px-2 py-1 rounded-md border text-[11px] leading-tight text-left transition-colors cursor-pointer ${
+                              lvl === 'applied'
+                                ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200'
+                                : lvl !== 'not_started'
+                                  ? 'border-sky-300/80 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/25 text-sky-900 dark:text-sky-200'
+                                  : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#44403C] dark:text-[#D6D1C8] hover:border-amber-400'
+                            }`}
+                          >
+                            {l.shortTitle}
+                          </button>
+                        );
+                      })}
                     </div>
-                    <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                      {cluster.title}
-                    </h3>
-                    <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                      {cluster.subtitle}
-                    </p>
-                    <p className="text-xs text-[#6B655E] dark:text-[#9B958C] line-clamp-2">
-                      {cluster.description}
-                    </p>
                   </div>
-                  <div className="pt-2 border-t border-[#EFECE6] dark:border-[#262422] flex items-center justify-between text-[11px] text-[#57534E] dark:text-[#B5AFA6] tabular-nums">
-                    <span>Đã chạm: {doneCount}/{lessons.length} · Vận dụng: {appliedCount}</span>
-                    <span className="inline-flex items-center gap-0.5 font-semibold text-indigo-700 dark:text-indigo-300">
-                      Mở <ChevronRight className="w-3.5 h-3.5" />
-                    </span>
+
+                  <div className="space-y-1.5 pt-2 border-t border-[#EFECE6] dark:border-[#262422]">
+                    <div className="h-1.5 w-full rounded-full bg-[#EAE6DE] dark:bg-[#2A2825] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+                        style={{ width: `${clusterPct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-[#57534E] dark:text-[#B5AFA6] tabular-nums">
+                      <span>Đã chạm: {doneCount}/{lessons.length} · Vận dụng: {appliedCount}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSoftTap();
+                          setSelectedClusterId(cluster.id);
+                          setSelectedLessonId(lessons[0]?.id || null);
+                        }}
+                        className="inline-flex items-center gap-0.5 font-semibold text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer"
+                      >
+                        Vào cụm <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -373,7 +542,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                   </div>
                 ))}
               </div>
-              </details>
+            </details>
           )}
         </div>
       </details>
@@ -397,9 +566,24 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
       (it) => transferAnswers[it.id] === it.correctIndex
     ).length;
 
+    const globalLessonIdx = HOLISTIC_LESSONS.findIndex((l) => l.id === activeLesson.id);
+    const prevGlobalLesson = globalLessonIdx > 0 ? HOLISTIC_LESSONS[globalLessonIdx - 1] : null;
+    const nextGlobalLesson =
+      globalLessonIdx >= 0 && globalLessonIdx < HOLISTIC_LESSONS.length - 1
+        ? HOLISTIC_LESSONS[globalLessonIdx + 1]
+        : null;
+
     return (
       <div className="space-y-5">
         {warning}
+        {recoveryNotice && (
+          <div className="p-3 rounded-xl border border-emerald-300 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/35 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
+            <span>{recoveryNotice}</span>
+            <button type="button" onClick={() => setRecoveryNotice(null)} className="underline cursor-pointer">
+              Ẩn
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -412,52 +596,103 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Quay lại 2 Phần Phát triển toàn diện</span>
           </button>
-          <span className={`px-2.5 py-1 rounded-full border text-xs font-semibold ${badge.cls}`}>
-            Trạng thái thật: {badge.label}
-          </span>
-        </div>
-
-        {/* Cluster Lesson Switcher */}
-        <div className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                {activeCluster.pillar === 'skills' ? 'Phần 1 · Phát triển Kỹ năng' : 'Phần 2 · Kiến thức nền tảng'}
-              </p>
-              <h2 className="text-lg font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
-                {activeCluster.icon} {activeCluster.title}
-              </h2>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => onStartFocusForSkill(activeLesson.shortTitle)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/30 text-xs font-semibold text-amber-900 dark:text-amber-200 cursor-pointer"
+              onClick={() => {
+                playSoftTap();
+                setLessonFocusWide((v) => !v);
+              }}
+              aria-pressed={lessonFocusWide}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                lessonFocusWide
+                  ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                  : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+              }`}
+              title="Thu gọn thanh danh sách bài để tập trung đọc lý thuyết & làm bài"
             >
-              <Timer className="w-3.5 h-3.5" />
-              <span>Focus 25p</span>
+              {lessonFocusWide ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span>Hiện khung cụm bài</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span>Đọc tập trung</span>
+                </>
+              )}
             </button>
+            <span className={`px-2.5 py-1 rounded-full border text-xs font-semibold ${badge.cls}`}>
+              Trạng thái thật: {badge.label}
+            </span>
           </div>
+        </div>
 
-          <div className="flex flex-wrap gap-2">
-            {clusterLessons.map((l) => {
-              const lvl = computeHolisticLessonLevel(v3State.microSteps[l.id], devState.lessons[l.id]);
-              const isCur = l.id === activeLesson.id;
-              return (
-                <button
-                  key={l.id}
-                  type="button"
-                  onClick={() => setSelectedLessonId(l.id)}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
-                    isCur
-                      ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
-                      : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9]'
-                  }`}
-                >
-                  {l.shortTitle} · {LEVEL_BADGE[lvl].label}
-                </button>
-              );
-            })}
+        {/* Cluster Lesson Switcher (collapsible in Focus Reading mode) */}
+        {!lessonFocusWide && (
+          <div className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                  {activeCluster.pillar === 'skills' ? 'Phần 1 · Phát triển Kỹ năng' : 'Phần 2 · Kiến thức nền tảng'}
+                </p>
+                <h2 className="text-lg font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
+                  {activeCluster.icon} {activeCluster.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onStartFocusForSkill(activeLesson.shortTitle)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/30 text-xs font-semibold text-amber-900 dark:text-amber-200 cursor-pointer"
+              >
+                <Timer className="w-3.5 h-3.5" />
+                <span>Focus 25p</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {clusterLessons.map((l) => {
+                const lvl = computeHolisticLessonLevel(v3State.microSteps[l.id], devState.lessons[l.id]);
+                const isCur = l.id === activeLesson.id;
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => setSelectedLessonId(l.id)}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      isCur
+                        ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                        : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9]'
+                    }`}
+                  >
+                    {l.shortTitle} · {LEVEL_BADGE[lvl].label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+        )}
+
+        {/* Quick Section Jump Strip */}
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-[11px] font-medium text-[#6B655E] dark:text-[#9B958C] mr-1">
+            Đi nhanh:
+          </span>
+          {[
+            { id: 'holistic-theory', label: '1–2. Tình huống & Mô hình' },
+            { id: 'holistic-quiz', label: `3. Quiz (${activeLesson.quiz.length} câu)` },
+            { id: 'holistic-challenge', label: `4. Thử thách 7 ngày (${challengeDaysDone.length}/7)` },
+          ].map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => document.getElementById(sec.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="px-2.5 py-1 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#44403C] dark:text-[#D6D1C8] hover:border-amber-500/80 cursor-pointer transition-colors"
+            >
+              {sec.label}
+            </button>
+          ))}
         </div>
 
         {/* 4-Step Stepper */}
@@ -472,7 +707,10 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
         />
 
         {/* Step 1 & 2: Hook, Myth, Verification Sources, Mental Model */}
-        <article className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 space-y-5">
+        <article
+          id="holistic-theory"
+          className="scroll-mt-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6 space-y-5"
+        >
           <div className="space-y-1.5">
             <h3 className="text-lg sm:text-xl font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
               {activeLesson.title}
@@ -552,7 +790,7 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>💬 Hỏi {companionName} đóng vai / thực hành</span>
+                <span>Hỏi {companionName} đóng vai / thực hành</span>
               </button>
               <span className="text-[11px] text-[#6B655E] dark:text-[#9B958C] inline-flex items-center gap-1">
                 <ExternalLink className="w-3 h-3" />
@@ -930,52 +1168,271 @@ export const HolisticCurriculumView: React.FC<HolisticCurriculumViewProps> = ({
             </details>
           )}
         </section>
+        {/* Prev / Next Lesson Footer Navigation */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+          {prevGlobalLesson ? (
+            <button
+              type="button"
+              onClick={() => openLesson(prevGlobalLesson)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:border-amber-500/80 cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4 shrink-0" />
+              <span className="truncate max-w-[220px]">Bài trước: {prevGlobalLesson.shortTitle}</span>
+            </button>
+          ) : (
+            <span />
+          )}
+          {nextGlobalLesson && (
+            <button
+              type="button"
+              onClick={() => openLesson(nextGlobalLesson)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold hover:opacity-90 cursor-pointer"
+            >
+              <span className="truncate max-w-[220px]">Bài tiếp: {nextGlobalLesson.shortTitle}</span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
+            </button>
+          )}
+        </div>
       </div>
     );
   }
 
+  const skillsSection = renderPillarSection(
+    'skills',
+    'Phần 1 · Phát triển Kỹ năng ("Tôi làm được gì?")',
+    'Tư duy phản biện, thuyết phục, Dopamine & Kỷ luật, Sức khỏe & Endorphin, Nấu ăn sinh viên, Prompt AI, An toàn mạng & Tài chính cá nhân.'
+  );
+  const foundationsSection = renderPillarSection(
+    'foundations',
+    'Phần 2 · Phát triển Kiến thức nền tảng ("Tôi hiểu quy luật gì?")',
+    'Pháp luật & Thuế VN (kèm nguồn cập nhật), Kinh tế học, Lịch sử VN & Thế giới, Triết học, Tâm lý học hành vi & Xác suất thống kê.'
+  );
+
   return (
     <div className="space-y-5">
       {warning}
-
-      {/* Weekly Spotlight (Anti-overwhelm: 1 focus topic + 1 challenge at a time) */}
-      <section className="rounded-2xl border border-amber-300/80 dark:border-amber-800/60 bg-gradient-to-br from-[#FFFDF7] via-amber-50/45 to-[#FFFFFF] dark:from-[#1D1B17] dark:via-amber-950/20 dark:to-[#181715] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-            <Compass className="w-3.5 h-3.5" />
-            <span>TIÊU ĐIỂM TUẦN NÀY (CHỐNG NGỢP · 1 CHỦ ĐỀ / TUẦN)</span>
-          </div>
-          <h2 className="text-base sm:text-lg font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
-            {weeklySpotlightLesson.title}
-          </h2>
-          <p className="text-xs text-[#57534E] dark:text-[#B5AFA6]">
-            {weeklySpotlightLesson.summary}
-          </p>
-          <p className="text-[11px] font-medium tabular-nums text-[#6B655E] dark:text-[#9B958C]">
-            Tiến độ thật (24 bài B1): 📖 Đã học {progressStats.learned}/{progressStats.total} · 🛠️ Thực hành {progressStats.practiced} · 🏆 Vận dụng {progressStats.applied}
-          </p>
+      {recoveryNotice && (
+        <div className="p-3 rounded-xl border border-emerald-300 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/35 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
+          <span>{recoveryNotice}</span>
+          <button type="button" onClick={() => setRecoveryNotice(null)} className="underline cursor-pointer">
+            Ẩn
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => openLesson(weeklySpotlightLesson)}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold shrink-0 cursor-pointer"
-        >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>Học bài tiêu điểm ngay →</span>
-        </button>
-      </section>
-
-      {renderPillarSection(
-        'skills',
-        'Phần 1 · Phát triển Kỹ năng ("Tôi làm được gì?")',
-        'Tư duy phản biện, thuyết phục, Dopamine & Kỷ luật, Sức khỏe & Endorphin, Nấu ăn sinh viên, Prompt AI, An toàn mạng & Tài chính cá nhân.'
       )}
 
-      {renderPillarSection(
-        'foundations',
-        'Phần 2 · Phát triển Kiến thức nền tảng ("Tôi hiểu quy luật gì?")',
-        'Pháp luật & Thuế VN (kèm nguồn cập nhật), Kinh tế học, Lịch sử VN & Thế giới, Triết học, Tâm lý học hành vi & Xác suất thống kê.'
+      {/* Weekly Spotlight (Anti-overwhelm: 1 focus topic + 1 challenge at a time) + Mastery Progress Bar */}
+      <section className="rounded-2xl border border-amber-300/80 dark:border-amber-800/60 bg-gradient-to-br from-[#FFFDF7] via-amber-50/45 to-[#FFFFFF] dark:from-[#1D1B17] dark:via-amber-950/20 dark:to-[#181715] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+              <Compass className="w-3.5 h-3.5" />
+              <span>TIÊU ĐIỂM TUẦN NÀY (CHỐNG NGỢP · 1 CHỦ ĐỀ / TUẦN)</span>
+            </div>
+            <h2 className="text-base sm:text-lg font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
+              {weeklySpotlightLesson.title}
+            </h2>
+            <p className="text-xs text-[#57534E] dark:text-[#B5AFA6]">
+              {weeklySpotlightLesson.summary}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openLesson(weeklySpotlightLesson)}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold shrink-0 cursor-pointer"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Học bài tiêu điểm ngay →</span>
+          </button>
+        </div>
+
+        <div className="pt-3 border-t border-amber-200/70 dark:border-amber-900/50 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium tabular-nums text-[#57534E] dark:text-[#C7C2BA]">
+            <span>
+              Tiến độ thật (24 bài B1 · 15 cụm): Đã học {progressStats.learned}/{progressStats.total} · Thực hành {progressStats.practiced} · Vận dụng {progressStats.applied}
+            </span>
+            <span className="font-semibold text-amber-900 dark:text-amber-300">
+              {progressStats.percent}% đã chạm
+            </span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-amber-100/90 dark:bg-amber-950/50 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-600 transition-all duration-300"
+              style={{ width: `${progressStats.percent}%` }}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Active 7-Day Challenge Quick Check-In Strip */}
+      {activeChallengeLesson && (() => {
+        const chEntry = devState.lessons[activeChallengeLesson.id]?.challenge;
+        const doneIds = chEntry?.completedDayIds || [];
+        const nextDayIdx = activeChallengeLesson.challenge7Days.days.findIndex(
+          (_, i) => !doneIds.includes(`d${i + 1}`)
+        );
+        const nextDayId = nextDayIdx >= 0 ? `d${nextDayIdx + 1}` : null;
+        return (
+          <section className="rounded-2xl border border-emerald-300/80 dark:border-emerald-800/60 bg-emerald-50/55 dark:bg-emerald-950/20 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                <Flame className="w-3.5 h-3.5" />
+                <span>THỬ THÁCH 7 NGÀY ĐANG CHẠY · {doneIds.length}/7 NGÀY</span>
+              </div>
+              <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9] truncate">
+                {activeChallengeLesson.challenge7Days.title} ({activeChallengeLesson.shortTitle})
+              </p>
+              {nextDayIdx >= 0 && (
+                <p className="text-xs text-[#57534E] dark:text-[#C7C2BA]">
+                  Việc tiếp theo: {activeChallengeLesson.challenge7Days.days[nextDayIdx]}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {nextDayId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSoftTap();
+                    const ok = toggleHolisticChallengeDay(
+                      activeChallengeLesson.id,
+                      activeChallengeLesson.contentVersion,
+                      nextDayId
+                    );
+                    setSaveError(!ok);
+                    if (ok) playSuccessChime();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-700 text-white hover:bg-emerald-800 text-xs font-semibold cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Đánh dấu ngày {nextDayIdx + 1}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => openLesson(activeChallengeLesson)}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-emerald-400/70 dark:border-emerald-700/70 bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold text-emerald-900 dark:text-emerald-200 cursor-pointer"
+              >
+                <span>Mở bài →</span>
+              </button>
+            </div>
+          </section>
+        );
+      })()}
+
+      {/* Pillar Tabs + Status Filter + Quick Search Bar */}
+      <div className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Lọc theo phần Phát triển toàn diện"
+            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F2EFE9] dark:bg-[#141312]"
+          >
+            {(
+              [
+                { id: 'all', label: `Tất cả (${HOLISTIC_CLUSTERS.length} cụm)` },
+                {
+                  id: 'skills',
+                  label: `Kỹ năng (${HOLISTIC_CLUSTERS.filter((c) => c.pillar === 'skills').length})`,
+                },
+                {
+                  id: 'foundations',
+                  label: `Kiến thức nền tảng (${HOLISTIC_CLUSTERS.filter((c) => c.pillar === 'foundations').length})`,
+                },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={pillarFilter === tab.id}
+                onClick={() => {
+                  playSoftTap();
+                  setPillarFilter(tab.id);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  pillarFilter === tab.id
+                    ? 'bg-[#FFFFFF] dark:bg-[#262422] text-[#1C1917] dark:text-[#F2EFE9] shadow-xs font-semibold'
+                    : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative flex-1 lg:max-w-xs">
+            <Search className="w-3.5 h-3.5 text-[#8A837A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm chủ đề, bài học, mô hình tư duy..."
+              aria-label="Tìm chủ đề Phát triển toàn diện"
+              className="w-full pl-8 pr-8 py-1.5 text-xs rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] focus:outline-none focus:border-[#1C1917] dark:focus:border-[#F2EFE9]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Xóa tìm kiếm"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-[#8A837A] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] text-[#6B655E] dark:text-[#9B958C] mr-1">Trạng thái:</span>
+          {(
+            [
+              { id: 'all', label: 'Tất cả' },
+              { id: 'not_started', label: 'Chưa bắt đầu' },
+              { id: 'in_progress', label: 'Đang học / Thực hành' },
+              { id: 'applied', label: 'Đã vận dụng' },
+            ] as const
+          ).map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => {
+                playSoftTap();
+                setStatusFilter(st.id);
+              }}
+              className={`px-2.5 py-1 rounded-full border text-[11px] font-medium transition-colors cursor-pointer ${
+                statusFilter === st.id
+                  ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                  : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#57534E] dark:text-[#C7C2BA] hover:border-[#BDB6AA]'
+              }`}
+            >
+              {st.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {skillsSection}
+      {foundationsSection}
+
+      {!skillsSection && !foundationsSection && (
+        <div className="rounded-2xl border border-dashed border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#141312] p-8 text-center space-y-2.5">
+          <p className="text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9]">
+            Không có cụm chủ đề nào khớp bộ lọc hiện tại
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setPillarFilter('all');
+              setStatusFilter('all');
+              setSearchQuery('');
+            }}
+            className="inline-flex items-center px-3.5 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] cursor-pointer"
+          >
+            Hiện lại toàn bộ 15 cụm chủ đề
+          </button>
+        </div>
       )}
     </div>
   );

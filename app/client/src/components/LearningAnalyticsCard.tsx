@@ -1288,7 +1288,7 @@ export const LearningAnalyticsCard: React.FC<LearningAnalyticsCardProps> = ({
                     : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
                 }`}
               >
-                9 chặng C++ ({cppStageStats.totalSolved}/{cppStageStats.totalProblems})
+                11 chặng C++ ({cppStageStats.totalSolved}/{cppStageStats.totalProblems})
               </button>
             </div>
           </div>

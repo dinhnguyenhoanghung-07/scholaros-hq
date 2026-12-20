@@ -2339,7 +2339,7 @@ export const KnowledgeWorkspace: React.FC<KnowledgeWorkspaceProps> = ({
                   </button>
                 </div>
 
-                {/* Model Selector: Gemini 4 Neon vs Gemini 4 Hydrogen */}
+                {/* Model Selector: Gemini 4 Neon vs Gemini Helium */}
                 <div className="inline-flex p-1 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#F5F3EE] dark:bg-[#181715]">
                   <button
                     type="button"
@@ -2356,14 +2356,14 @@ export const KnowledgeWorkspace: React.FC<KnowledgeWorkspaceProps> = ({
                   <button
                     type="button"
                     disabled={audioTranscribing}
-                    onClick={() => setAudioModel('gemini-4-hydrogen')}
+                    onClick={() => setAudioModel('gemini-helium')}
                     className={`px-3 py-1 rounded-md text-xs transition-colors whitespace-nowrap cursor-pointer ${
-                      audioModel === 'gemini-4-hydrogen'
+                      audioModel === 'gemini-helium'
                         ? 'bg-[#FFFFFF] dark:bg-[#262422] text-[#1C1917] dark:text-[#F2EFE9] font-semibold'
                         : 'text-[#6B655E] dark:text-[#9B958C]'
                     }`}
                   >
-                    Gemini 4 Hydrogen · Nhanh
+                    Gemini Helium · Nhanh
                   </button>
                 </div>
               </div>
@@ -2571,8 +2571,8 @@ export const KnowledgeWorkspace: React.FC<KnowledgeWorkspaceProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B655E] dark:text-[#9B958C]">
                     <span className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
                       Kết quả chép lời ·{' '}
-                      {audioResult.usedModel === 'gemini-4-hydrogen'
-                        ? 'Gemini 4 Hydrogen'
+                      {audioResult.usedModel === 'gemini-helium'
+                        ? 'Gemini Helium'
                         : 'Gemini 4 Neon'}
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
@@ -2732,7 +2732,7 @@ export const KnowledgeWorkspace: React.FC<KnowledgeWorkspaceProps> = ({
               <span className="text-xs text-[#6B655E] dark:text-[#9B958C]">
                 Động cơ âm thanh: 100%{' '}
                 <strong className="text-[#1C1917] dark:text-[#F2EFE9]">
-                  {audioModel === 'gemini-4-neon' ? 'Gemini 4 Neon' : 'Gemini 4 Hydrogen'}
+                  {audioModel === 'gemini-4-neon' ? 'Gemini 4 Neon' : 'Gemini Helium'}
                 </strong>
               </span>
               <button

@@ -307,7 +307,7 @@ export interface CloudSyncConfig {
 export type AIProviderId = 'google';
 
 export type ConcreteGeminiModelId =
-  | 'gemini-4-hydrogen'
+  | 'gemini-helium'
   | 'gemini-4-neon'
   | 'gemini-4-carbon';
 
@@ -370,31 +370,31 @@ export const GEMINI_MODELS: AIModelDefinition[] = [
     roleTag: 'Khuyên dùng',
     roleBadge: 'Khuyên dùng',
     shortTagline:
-      'Tự chọn Hydrogen (nhanh) · Neon (cân bằng) · Carbon (suy luận sâu nhất)',
+      'Tự chọn Helium (siêu nhanh) · Neon (cân bằng) · Carbon (suy luận sâu nhất)',
     purpose:
-      'Tự chọn Hydrogen (nhanh) · Neon (cân bằng) · Carbon (suy luận sâu nhất)',
+      'Tự chọn Helium (siêu nhanh) · Neon (cân bằng) · Carbon (suy luận sâu nhất)',
     bestFor:
-      'Tự chọn Hydrogen (nhanh) · Neon (cân bằng) · Carbon (suy luận sâu nhất)',
+      'Tự chọn Helium (siêu nhanh) · Neon (cân bằng) · Carbon (suy luận sâu nhất)',
     description:
-      'Auto ✨ · Tự động chọn thông minh giữa 3 model Google Gemini 4',
+      'Auto ✨ · Tự động chọn thông minh giữa 3 model Google Gemini mới nhất',
   },
   {
-    id: 'gemini-4-hydrogen',
+    id: 'gemini-helium',
     provider: 'google',
-    label: 'Gemini 4 Hydrogen',
-    shortLabel: '4 Hydrogen',
-    badgeTag: '4 Hydrogen',
+    label: 'Gemini Helium',
+    shortLabel: 'Helium',
+    badgeTag: 'Helium',
     speedTag: 'Siêu nhanh',
     roleTag: 'Nhanh nhất',
     roleBadge: '⚡ Nhanh nhất',
     shortTagline:
-      'Hỏi nhanh định nghĩa, dịch tiếng Anh, tóm tắt & ôn tập hằng ngày siêu tốc.',
+      'Thế hệ mới thay thế Hydrogen — hỏi nhanh định nghĩa, dịch tiếng Anh, tóm tắt & tác vụ hằng ngày siêu tốc, tiết kiệm token.',
     purpose:
-      '⚡ Nhanh nhất · Hỏi nhanh định nghĩa, dịch tiếng Anh, tóm tắt & ôn tập hằng ngày siêu tốc.',
+      '⚡ Nhanh nhất · Thế hệ mới thay thế Hydrogen — hỏi nhanh định nghĩa, dịch tiếng Anh, tóm tắt & tác vụ hằng ngày siêu tốc.',
     bestFor:
-      'Hỏi nhanh định nghĩa, dịch tiếng Anh, tóm tắt & ôn tập hằng ngày siêu tốc.',
+      'Hỏi nhanh định nghĩa, dịch tiếng Anh, tóm tắt & tác vụ hằng ngày siêu tốc, tiết kiệm token.',
     description:
-      '⚡ Nhanh nhất · Hỏi nhanh định nghĩa, dịch tiếng Anh, tóm tắt & ôn tập hằng ngày siêu tốc.',
+      '⚡ Nhanh nhất · Thế hệ mới thay thế Hydrogen — hỏi nhanh định nghĩa, dịch tiếng Anh, tóm tắt & tác vụ hằng ngày siêu tốc.',
   },
   {
     id: 'gemini-4-neon',
@@ -406,13 +406,13 @@ export const GEMINI_MODELS: AIModelDefinition[] = [
     roleTag: 'Cân bằng',
     roleBadge: '⚖️ Cân bằng',
     shortTagline:
-      'Cân bằng giữa Hydrogen và Carbon — học bài Feynman/Socratic, viết code & hoàn thành tác vụ mượt mà.',
+      'Cân bằng giữa Helium và Carbon — học bài Feynman/Socratic, viết code & hoàn thành tác vụ mượt mà.',
     purpose:
-      '⚖️ Cân bằng · Cân bằng giữa Hydrogen và Carbon — học bài Feynman/Socratic, viết code & hoàn thành tác vụ mượt mà.',
+      '⚖️ Cân bằng · Cân bằng giữa Helium và Carbon — học bài Feynman/Socratic, viết code & hoàn thành tác vụ mượt mà.',
     bestFor:
-      'Cân bằng giữa Hydrogen và Carbon — học bài Feynman/Socratic, viết code & hoàn thành tác vụ mượt mà.',
+      'Cân bằng giữa Helium và Carbon — học bài Feynman/Socratic, viết code & hoàn thành tác vụ mượt mà.',
     description:
-      '⚖️ Cân bằng · Cân bằng giữa Hydrogen và Carbon — học bài Feynman/Socratic, viết code & hoàn thành tác vụ mượt mà.',
+      '⚖️ Cân bằng · Cân bằng giữa Helium và Carbon — học bài Feynman/Socratic, viết code & hoàn thành tác vụ mượt mà.',
   },
   {
     id: 'gemini-4-carbon',
@@ -441,7 +441,7 @@ export const AI_PROVIDER_GROUPS: Array<{
 }> = [
   {
     id: 'google',
-    label: 'Google Gemini 4',
+    label: 'Google Gemini (Helium & Gemini 4)',
     models: GEMINI_MODELS,
   },
 ];
@@ -451,8 +451,13 @@ const VALID_AI_MODEL_SET = new Set<string>(GEMINI_MODELS.map((m) => m.id));
 export function normalizeGeminiModelId(value: unknown): GeminiModelId {
   if (typeof value === 'string') {
     const trimmed = value.trim();
-    if (trimmed.toLowerCase() === 'gemini-4-argon') {
-      return 'gemini-4-hydrogen';
+    const lower = trimmed.toLowerCase();
+    if (
+      lower === 'gemini-4-argon' ||
+      lower === 'gemini-4-hydrogen' ||
+      lower === 'gemini-4-helium'
+    ) {
+      return 'gemini-helium';
     }
     if (VALID_AI_MODEL_SET.has(trimmed)) {
       return trimmed as GeminiModelId;
@@ -881,7 +886,7 @@ export type VoiceCoachScenario =
   | 'feynman_oral'
   | 'free_qa';
 
-export type VoiceAudioModel = 'gemini-4-hydrogen' | 'gemini-4-neon';
+export type VoiceAudioModel = 'gemini-helium' | 'gemini-4-neon';
 
 export interface VoiceCoachImprovement {
   said: string;

@@ -805,7 +805,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
               }}
               className="w-full py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] text-[11px] font-medium text-[#57524C] dark:text-[#B5AFA5] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] transition-colors cursor-pointer"
             >
-              Mở Nhạc AI Lyria 3.5 &amp; Lớp thiên nhiên trong Focus →
+              Mở Nhạc AI Lyria 4 &amp; Lớp thiên nhiên trong Focus →
             </button>
           </div>
         </div>

@@ -6234,8 +6234,12 @@ export default function App() {
 
       {/* Right Slide-Over Global AI Tutor Drawer (Lazy-loaded on open) */}
       {drawerOpen && activeThread && (
-        <Suspense fallback={null}>
-          <GlobalTutorDrawer
+        <ViewErrorBoundary
+          viewName={`Hỏi ${displayCompanion}`}
+          onResetToToday={() => setDrawerOpen(false)}
+        >
+          <Suspense fallback={null}>
+            <GlobalTutorDrawer
             open={drawerOpen}
             onClose={() => setDrawerOpen(false)}
             onExpandFullPage={() => {
@@ -6289,7 +6293,8 @@ export default function App() {
             onOpenMath3DStudio={handleOpenMath3DStudio}
             onConvertRegionTo3D={handleConvertRegionTo3D}
           />
-        </Suspense>
+          </Suspense>
+        </ViewErrorBoundary>
       )}
 
       {/* 1-Click Flashcard Creation Modal from AI Replies (Lazy-loaded on open) */}

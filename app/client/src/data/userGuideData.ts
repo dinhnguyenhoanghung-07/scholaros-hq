@@ -304,7 +304,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
   {
     id: 'subjects',
     order: 3,
-    title: 'Giáo trình, Lộ trình Mục tiêu & Phòng luyện C++ 55 bài',
+    title: 'Giáo trình, Lộ trình Mục tiêu & Phòng luyện C++ 70 bài',
     shortTitle: 'Giáo trình & C++',
     iconName: 'graduation',
     description:
@@ -360,10 +360,10 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
       },
       {
         id: 'subjects-cpp-arena',
-        title: 'Phòng luyện C++ 55 bài (Chấm g++ -O2 thật, 11 chặng V2)',
+        title: 'Phòng luyện C++ 70 bài (Chấm g++ -O2 thật, 11 chặng V2)',
         badge: 'Mới',
         summary:
-          'Môi trường luyện thuật toán C++ chuyên sâu với 55 bài thực chiến theo 11 chặng (bao gồm Chặng 8b Hash Table & Chặng 9a/9b Quay lui, Memo, Bottom-up DP) trên trình biên dịch g++ -O2.',
+          'Môi trường luyện thuật toán C++ chuyên sâu với 70 bài thực chiến theo 11 chặng (bao gồm Chặng 8b Hash Table & Chặng 9a/9b Quay lui, Memo, Bottom-up DP) trên trình biên dịch g++ -O2.',
         steps: [
           'Vào môn CS101 -> chuyển sang tab "Phòng luyện C++" để chọn bài từ Chặng 1 đến Chặng 9b.',
           'Viết code trong trình soạn có tô màu cú pháp, nhấn Ctrl+Enter để biên dịch & chấm bộ test thật ngay tức thì.',
@@ -403,20 +403,20 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
     items: [
       {
         id: 'ai-gemini4-selector',
-        title: 'Chọn đúng model Google Gemini 4 (Auto ✨ · Hydrogen · Neon · Carbon)',
+        title: 'Chọn đúng model Google Gemini (Auto ✨ · Helium · Neon · Carbon)',
         badge: 'AI',
         summary:
           'ScholarOS dùng trọn bộ hệ sinh thái Google Gemini 4 cho phép bạn chọn tốc độ hoặc độ sâu suy luận phù hợp từng câu hỏi.',
         steps: [
-          'Auto ✨ (Khuyên dùng): Tự phân tích câu hỏi để chọn Hydrogen cho câu ngắn, Neon cho học hằng ngày và Carbon cho bài khó.',
-          'Gemini 4 Hydrogen ⚡ (Nhanh nhất): Hỏi định nghĩa nhanh, dịch tiếng Anh, tóm tắt gọn và kiểm tra ý ngắn siêu tốc.',
+          'Auto ✨ (Khuyên dùng): Tự phân tích câu hỏi để chọn Helium cho câu ngắn, Neon cho học hằng ngày và Carbon cho bài khó.',
+          'Gemini Helium ⚡ (Nhanh nhất · thay thế Hydrogen): Hỏi định nghĩa nhanh, dịch tiếng Anh, tóm tắt gọn và kiểm tra ý ngắn siêu tốc, tiết kiệm token.',
           'Gemini 4 Neon ⚖️ (Cân bằng): Học theo Feynman/Socratic, giải thích bài giảng, viết & sửa code hằng ngày mượt mà.',
           'Gemini 4 Carbon 🧠 (Suy luận sâu nhất): Giải Toán khó, chứng minh chặt chẽ, debug C++ phức tạp và phân tích ảnh đề thi.',
         ],
         tip: 'Xem bảng so sánh chi tiết ngay bên dưới trang Hướng dẫn này để chọn model tối ưu chỉ trong 3 giây.',
         targetTab: 'tutor',
         targetLabel: 'Mở Hỏi Em',
-        keywords: ['gemini 4', 'auto', 'hydrogen', 'neon', 'carbon', 'model', 'ai google'],
+        keywords: ['gemini 4', 'auto', 'helium', 'hydrogen', 'neon', 'carbon', 'model', 'ai google'],
       },
       {
         id: 'ai-tutor-modes',
@@ -486,19 +486,19 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
       },
       {
         id: 'ai-studio-video-music',
-        title: 'Studio Video (Gemini Omni 1.2 Flash) & Nhạc học tập (Google Lyria 3.5)',
+        title: 'Studio Video (Gemini Omni 1.2 Flash) & Nhạc học tập (Google Lyria 4)',
         badge: 'Mới',
         summary:
           'Biến khái niệm trừu tượng thành clip trực quan ngắn và tự sáng tác nhạc không lời tập trung đồng bộ sang Focus Studio.',
         steps: [
           'Video AI (Gemini Omni 1.2 Flash): Chọn thời lượng 5s / 8s / 10s, tỷ lệ 16:9 hoặc 9:16, độ phân giải 360p / 720p / 1080p với hiển thị ước tính chi phí minh bạch trước khi tạo và hỗ trợ sửa nối tiếp.',
-          'Nhạc học tập (Google Lyria 3.5): Mô tả không khí mong muốn (Lo-Fi thư viện, mưa nhẹ piano, synth tập trung...) để sinh nhạc không lời độc quyền.',
-          'Mọi video và bản nhạc tạo ra đều xuất hiện đúng thứ tự chat, tự lưu sang Thư viện và nhạc Lyria 3.5 đồng bộ thẳng sang trình phát của Focus Studio.',
+          'Nhạc học tập (Google Lyria 4): Mô tả không khí mong muốn (Lo-Fi thư viện, mưa nhẹ piano, synth tập trung...) để sinh nhạc 48kHz không lời độc quyền (tự dự phòng Lyria 3.5 nếu cần).',
+          'Mọi video và bản nhạc tạo ra đều xuất hiện đúng thứ tự chat, tự lưu sang Thư viện và nhạc Lyria 4 đồng bộ thẳng sang trình phát của Focus Studio.',
         ],
         tip: 'Khi mới thử ý tưởng video, hãy tạo ở mức 5s · 360p hoặc 720p để xem bố cục nhanh rồi mới nâng lên bản sắc nét.',
         targetTab: 'tutor',
         targetLabel: 'Mở Studio Video & Nhạc',
-        keywords: ['omni 1.2', 'video ai', 'lyria 3.5', 'nhac hoc tap', '16:9', '1080p', 'lo-fi'],
+        keywords: ['omni 1.2', 'video ai', 'lyria 4', 'lyria 3.5', 'nhac hoc tap', '16:9', '1080p', 'lo-fi'],
       },
       {
         id: 'ai-deep-research',
@@ -568,7 +568,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         steps: [
           'Thêm tài liệu đang học (sách, PDF, video, tài liệu web) kèm tiến độ trang/chương để theo dõi không bị đứt mạch.',
           'Mở chế độ Đọc tách đôi để vừa đọc tài liệu bên trái vừa ghi chú hoặc hỏi Em bên phải.',
-          'Chuyển sang khu vực Kho Đa phương tiện AI để xem lại, tải xuống hoặc phát lại Ảnh Nano Banana 3, Video Omni 1.2 và Nhạc Lyria 3.5.',
+          'Chuyển sang khu vực Kho Đa phương tiện AI để xem lại, tải xuống hoặc phát lại Ảnh Nano Banana 3, Video Omni 1.2 và Nhạc Lyria 4.',
         ],
         tip: 'Mọi tài nguyên đa phương tiện sinh trong Hỏi Em đều tự động lưu sang Thư viện nên bạn không lo bị trôi mất sau nhiều cuộc trò chuyện.',
         targetTab: 'library',
@@ -627,7 +627,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         steps: [
           'Chọn nhanh khung 15p / 25p / 45p / 50p / Tùy chỉnh hoặc chế độ Flow Đếm xuôi khi đang vào mạch sâu không muốn bị cắt ngang.',
           'Bật "Tự động luân phiên Học <-> Nghỉ" với 3 nhịp chuẩn (25<->5, 45<->10, 50<->10) để đồng hồ tự dẫn dắt trọn chu kỳ.',
-          'Tùy chọn 3 kiểu tiếng tích-tắc êm dịu (tự động dừng khi sang giờ nghỉ), 3 kiểu chuông báo hết giờ và phát nhạc nền Lo-Fi / Google Lyria 3.5.',
+          'Tùy chọn 3 kiểu tiếng tích-tắc êm dịu (tự động dừng khi sang giờ nghỉ), 3 kiểu chuông báo hết giờ và phát nhạc nền Lo-Fi / Google Lyria 4.',
           'Bấm "Zen Toàn màn hình" để ẩn toàn bộ thanh bên, chỉ giữ đồng hồ và 1 mục tiêu duy nhất.',
         ],
         tip: 'Mỗi phiên hoàn thành tự động ghi nhận số phút thật vào Hôm nay, Cây Tri Thức và Bản đồ nhiệt 365 ngày.',
@@ -731,22 +731,22 @@ export const GUIDE_AI_MATRIX: GuideAiEntry[] = [
     tag: 'Khuyên dùng',
     role: 'Tự chọn thông minh trong hệ Gemini 4',
     whenToUse: 'Mọi buổi học hằng ngày khi bạn không muốn phải cân nhắc đổi model thủ công.',
-    strength: 'Tự điều phối giữa Hydrogen (nhanh), Neon (cân bằng) và Carbon (suy luận sâu) theo độ khó câu hỏi.',
+    strength: 'Tự điều phối giữa Helium (siêu nhanh), Neon (cân bằng) và Carbon (suy luận sâu) theo độ khó câu hỏi.',
     targetTab: 'tutor',
     targetLabel: 'Dùng trong Hỏi Em',
     keywords: ['auto', 'tu dong', 'gemini 4'],
   },
   {
-    id: 'ai-hydrogen',
+    id: 'ai-helium',
     group: 'gemini4',
-    name: 'Gemini 4 Hydrogen ⚡',
+    name: 'Gemini Helium ⚡',
     tag: 'Nhanh nhất',
     role: 'Phản hồi siêu tốc cho tác vụ gọn',
     whenToUse: 'Tra định nghĩa, dịch tiếng Anh, tóm tắt đoạn ngắn, tạo câu ví dụ hoặc hỏi đáp nhanh.',
     strength: 'Tốc độ trả lời nhanh nhất giúp giữ nhịp học liền mạch không phải chờ đợi.',
     targetTab: 'tutor',
-    targetLabel: 'Thử Hydrogen',
-    keywords: ['hydrogen', 'nhanh nhat', 'dinh nghia', 'dich', 'tom tat'],
+    targetLabel: 'Thử Helium',
+    keywords: ['helium', 'hydrogen', 'nhanh nhat', 'dinh nghia', 'dich', 'tom tat'],
   },
   {
     id: 'ai-neon',
@@ -799,14 +799,14 @@ export const GUIDE_AI_MATRIX: GuideAiEntry[] = [
   {
     id: 'studio-lyria',
     group: 'studio',
-    name: 'Google Lyria 3.5',
+    name: 'Google Lyria 4',
     tag: 'Nhạc học tập',
     role: 'Sáng tác nhạc không lời tập trung',
     whenToUse: 'Tạo giai điệu nền Lo-Fi, Piano, Ambient không lời phù hợp tâm trạng học sâu.',
     strength: 'Đồng bộ thẳng sang trình phát của Focus Studio và tự lưu vào Thư viện để nghe lại.',
     targetTab: 'focus',
     targetLabel: 'Nghe ở Focus Studio',
-    keywords: ['lyria 3.5', 'nhac', 'lo-fi', 'khong loi', 'focus'],
+    keywords: ['lyria 4', 'lyria 3.5', 'nhac', 'lo-fi', 'khong loi', 'focus'],
   },
   {
     id: 'studio-deep-research',
@@ -950,10 +950,10 @@ export const GUIDE_FAQ: GuideFaqItem[] = [
   },
   {
     id: 'faq-choose-ai',
-    question: 'Khi nào nên để Auto ✨ và khi nào nên chọn tay Gemini 4 Hydrogen / Neon / Carbon?',
+    question: 'Khi nào nên để Auto ✨ và khi nào nên chọn tay Gemini Helium / 4 Neon / 4 Carbon?',
     answer:
-      'Hầu hết thời gian bạn cứ để Auto ✨ (hoặc Gemini 4 Neon ⚖️) là mượt nhất. Chỉ cần chọn tay Hydrogen ⚡ khi muốn tra định nghĩa/dịch câu thật nhanh liên tục, hoặc chọn thẳng Carbon 🧠 khi gặp bài Toán chứng minh khó, ảnh đề thi phức tạp hay lỗi thuật toán C++ cần AI suy luận thật sâu.',
-    keywords: ['auto', 'hydrogen', 'neon', 'carbon', 'chon model', 'gemini 4'],
+      'Hầu hết thời gian bạn cứ để Auto ✨ (hoặc Gemini 4 Neon ⚖️) là mượt nhất. Chỉ cần chọn tay Gemini Helium ⚡ (thay thế Hydrogen) khi muốn tra định nghĩa/dịch câu thật nhanh liên tục, hoặc chọn thẳng Carbon 🧠 khi gặp bài Toán chứng minh khó, ảnh đề thi phức tạp hay lỗi thuật toán C++ cần AI suy luận thật sâu.',
+    keywords: ['auto', 'helium', 'hydrogen', 'neon', 'carbon', 'chon model', 'gemini 4'],
   },
 ];
 
