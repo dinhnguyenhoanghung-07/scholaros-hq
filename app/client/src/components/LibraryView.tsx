@@ -859,75 +859,37 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
-      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 pb-5 border-b border-[#E6E2DA] dark:border-[#2D2B28]">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl sm:text-3xl font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
-            {section === 'curriculum'
-              ? 'Giáo trình & Luyện Code 💻'
-              : section === 'illustrations'
-                ? 'Kho ảnh minh họa AI 🖼️'
-                : 'Thư viện học tập & Đọc song song 📖'}
-          </h1>
-          <p className="mt-1 text-sm text-[#6B655E] dark:text-[#9B958C]">
-            {section === 'curriculum'
-              ? `Học C++ bài bản, Toán Cao Cấp & Toán Rời Rạc kèm trình biên dịch GCC/Python chấm test case thật cùng ${emLower}.`
-              : section === 'illustrations'
-                ? `Xem lại toàn bộ sơ đồ & tranh minh họa Nano Banana 3 đã vẽ ở mọi nơi trong ScholarOS — phóng to, đổi phiên bản, sửa chữ SVG, tải PNG/SVG hoặc quản lý cùng ${emLower}.`
-                : `Lưu trữ sách, PDF, khóa học Video và tài liệu kỹ thuật — mở trình đọc chia đôi để vừa đọc vừa ghi chú cùng ${emLower}.`}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex flex-wrap p-1 rounded-lg bg-[#F3F1EC] dark:bg-[#22201E]">
-            <button
-              type="button"
-              onClick={() => setSection('shelf')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs transition-colors whitespace-nowrap cursor-pointer ${
-                section === 'shelf'
-                  ? 'bg-[#FFFFFF] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] font-medium'
-                  : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Tài liệu & Đọc đôi</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSection('curriculum')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs transition-colors whitespace-nowrap cursor-pointer ${
-                section === 'curriculum'
-                  ? 'bg-[#FFFFFF] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] font-medium'
-                  : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
-              }`}
-            >
-              <Code2 className="w-3.5 h-3.5" />
-              <span>Giáo trình & Luyện Code</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSection('illustrations')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs transition-colors whitespace-nowrap cursor-pointer ${
-                section === 'illustrations'
-                  ? 'bg-[#FFFFFF] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] font-medium'
-                  : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
-              }`}
-            >
-              <ImageIcon className="w-3.5 h-3.5" />
-              <span>Ảnh minh họa AI ({illustrationCount}) 🖼️</span>
-            </button>
+      <div className="space-y-4 pb-5 border-b border-[#E6E2DA] dark:border-[#2D2B28]">
+        {/* Row 1: Spacious full-width title + compact right-aligned actions */}
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div className="min-w-0 flex-1 max-w-2xl">
+            <h1 className="text-2xl sm:text-3xl font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9] leading-tight">
+              {section === 'curriculum'
+                ? 'Giáo trình & Luyện Code'
+                : section === 'illustrations'
+                  ? 'Kho ảnh minh họa AI'
+                  : 'Thư viện học tập & Đọc song song'}
+            </h1>
+            <p className="mt-1.5 text-sm text-[#6B655E] dark:text-[#9B958C] leading-relaxed">
+              {section === 'curriculum'
+                ? `Học C++ bài bản, Toán Cao Cấp & Toán Rời Rạc kèm trình biên dịch GCC/Python chấm test case thật cùng ${emLower}.`
+                : section === 'illustrations'
+                  ? `Xem lại toàn bộ sơ đồ & tranh minh họa Nano Banana 3 đã vẽ ở mọi nơi trong ScholarOS — phóng to, đổi phiên bản, sửa chữ SVG, tải PNG/SVG hoặc quản lý cùng ${emLower}.`
+                  : `Lưu trữ sách, PDF, khóa học Video và tài liệu kỹ thuật — mở trình đọc chia đôi để vừa đọc vừa ghi chú cùng ${emLower}.`}
+            </p>
           </div>
 
           {section === 'shelf' && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0 lg:pt-1">
               {onOpenStudyPackImporter && (
                 <button
                   type="button"
                   onClick={() => onOpenStudyPackImporter()}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-indigo-400/80 dark:border-indigo-700/70 bg-indigo-50/90 dark:bg-indigo-950/35 text-xs font-semibold text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100/90 dark:hover:bg-indigo-950/55 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <FileUp className="w-3.5 h-3.5" />
-                  <span className="sm:hidden">📄 Nhập PDF → Bài học AI</span>
-                  <span className="hidden sm:inline">📄 Nhập PDF / Đề cương → Bài học AI</span>
+                  <FileUp className="w-3.5 h-3.5 shrink-0" />
+                  <span className="sm:hidden">Nhập PDF → Bài học AI</span>
+                  <span className="hidden sm:inline">Nhập PDF / Đề cương → Bài học AI</span>
                 </button>
               )}
               <button
@@ -935,11 +897,53 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 onClick={() => setAddOpen(true)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 shrink-0" />
                 <span>Thêm tài liệu mới</span>
               </button>
             </div>
           )}
+        </div>
+
+        {/* Row 2: Dedicated full-width tab switcher (never squeezes the title) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex flex-wrap p-1 rounded-xl bg-[#F3F1EC] dark:bg-[#22201E]">
+            <button
+              type="button"
+              onClick={() => setSection('shelf')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs transition-colors whitespace-nowrap cursor-pointer ${
+                section === 'shelf'
+                  ? 'bg-[#FFFFFF] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] font-medium shadow-xs'
+                  : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              <span>Tài liệu &amp; Đọc đôi</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('curriculum')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs transition-colors whitespace-nowrap cursor-pointer ${
+                section === 'curriculum'
+                  ? 'bg-[#FFFFFF] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] font-medium shadow-xs'
+                  : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+              }`}
+            >
+              <Code2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Giáo trình &amp; Luyện Code</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('illustrations')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs transition-colors whitespace-nowrap cursor-pointer ${
+                section === 'illustrations'
+                  ? 'bg-[#FFFFFF] dark:bg-[#141312] text-[#1C1917] dark:text-[#F2EFE9] font-medium shadow-xs'
+                  : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>Ảnh minh họa AI ({illustrationCount})</span>
+            </button>
+          </div>
         </div>
       </div>
 

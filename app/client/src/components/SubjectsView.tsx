@@ -3416,9 +3416,13 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
     };
 
     const renderRoadmapPanel = (isMobileDrawer: boolean) => (
-      <div className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden shadow-[0_1px_3px_rgba(28,25,23,0.04)]">
+      <div
+        className={`rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden shadow-[0_1px_3px_rgba(28,25,23,0.04)] ${
+          isMobileDrawer ? '' : 'lg:flex lg:flex-col lg:max-h-[calc(100dvh-10rem)]'
+        }`}
+      >
         {/* Progress & 3-Button Filter Header */}
-        <div className="p-4 sm:p-5 border-b border-[#EFECE6] dark:border-[#262422] space-y-3.5 bg-[#FAF9F6]/80 dark:bg-[#181715]">
+        <div className="shrink-0 p-4 sm:p-5 border-b border-[#EFECE6] dark:border-[#262422] space-y-3.5 bg-[#FAF9F6]/80 dark:bg-[#181715]">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold tracking-tight text-[#1C1917] dark:text-[#F2EFE9]">
@@ -3484,8 +3488,8 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
 
         {/* Chapter-Grouped Lesson List */}
         <div
-          className={`p-3.5 sm:p-4 space-y-4 overflow-y-auto overscroll-contain ${
-            isMobileDrawer ? 'max-h-[68vh]' : 'lg:max-h-[calc(100vh-140px)]'
+          className={`p-3.5 sm:p-4 space-y-4 overflow-y-auto ${
+            isMobileDrawer ? 'max-h-[68dvh]' : 'lg:flex-1 lg:min-h-0'
           }`}
         >
           {chapterGroups.length === 0 ? (
@@ -4254,9 +4258,9 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                   {mobileRoadmapOpen && renderRoadmapPanel(true)}
                 </div>
 
-                {/* DESKTOP COLLAPSED FOCUS BAR (when lesson roadmap is closed for wider theory & exercises) */}
+                {/* DESKTOP COLLAPSED FOCUS BAR (when lesson roadmap is closed — balanced reading width) */}
                 {desktopRoadmapCollapsed && (
-                  <div className="hidden lg:flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-[0_1px_3px_rgba(28,25,23,0.04)] sticky top-3 z-20">
+                  <div className="hidden lg:flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF]/95 dark:bg-[#1C1B19]/95 backdrop-blur-sm shadow-[0_1px_3px_rgba(28,25,23,0.04)] sticky top-3 z-20 lg:max-w-[880px] lg:mx-auto">
                     <div className="flex items-center gap-3 min-w-0">
                       <button
                         type="button"
@@ -4340,15 +4344,15 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                 <div
                   className={`grid grid-cols-1 gap-6 items-start ${
                     desktopRoadmapCollapsed
-                      ? ''
-                      : 'lg:grid-cols-[350px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]'
+                      ? 'lg:max-w-[880px] lg:mx-auto'
+                      : 'lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[372px_minmax(0,1fr)]'
                   }`}
                 >
                   {/* LEFT COLUMN — Sticky Color-Coded Roadmap */}
                   {!desktopRoadmapCollapsed && (
                     <aside
                       aria-label="Lộ trình bài học theo chặng"
-                      className="hidden lg:block lg:sticky lg:top-5"
+                      className="hidden lg:block lg:sticky lg:top-4 lg:self-start"
                     >
                       {renderRoadmapPanel(false)}
                     </aside>
