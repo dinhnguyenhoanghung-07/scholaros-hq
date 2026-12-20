@@ -1,11 +1,123 @@
 import { CloudSyncConfig, ScholarData, normalizeGeminiModelId } from '../types';
-import { canPersist, isCurrentGenerationAuthoritative } from '../storage/bootstrap';
+import {
+  canPersist,
+  getActiveDriver,
+  getGenerationState,
+  isCurrentGenerationAuthoritative,
+  registerBootResetHookForTests,
+} from '../storage/bootstrap';
 import { withOrdinaryPersistLock } from '../storage/restoreJournal';
+import { canonicalEqual, reconcileProfileSnapshots3Way } from './profileMerge';
 
 export const LS_KEY = 'scholaros_state_v1';
+export const PROFILE_WRITE_REVISION_LS_KEY = 'scholaros_profile_write_rev_v1';
+export const PROFILE_WRITE_REVISION_META_KEY = 'profile_write_rev';
+export const PROFILE_ORDINARY_WRITE_LOCK_NAME = 'scholaros_profile_ordinary_write_lock';
 const IDB_NAME = 'ScholarOSDB';
 const IDB_STORE = 'snapshots';
 const IDB_KEY = 'primary';
+
+interface ProfileWriteRevisionRecord {
+  generationKey: string;
+  revision: number;
+  updatedAt: string;
+}
+
+let inMemoryProfileWriteRev: { generationKey: string; revision: number } = {
+  generationKey: '',
+  revision: 0,
+};
+
+function currentProfileGenerationKey(): string {
+  const { activeGeneration, activeRevision } = getGenerationState();
+  return `${activeGeneration}:${activeRevision}`;
+}
+
+function parseProfileWriteRevRecord(raw: unknown, targetGenKey: string): number {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 0;
+  const obj = raw as Partial<ProfileWriteRevisionRecord>;
+  if (obj.generationKey !== targetGenKey) return 0;
+  return typeof obj.revision === 'number' && Number.isFinite(obj.revision) && obj.revision > 0
+    ? obj.revision
+    : 0;
+}
+
+export async function readDurableProfileWriteRevision(generationKey?: string): Promise<number> {
+  const genKey = generationKey || currentProfileGenerationKey();
+  let rev = inMemoryProfileWriteRev.generationKey === genKey ? inMemoryProfileWriteRev.revision : 0;
+
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const raw = window.localStorage.getItem(PROFILE_WRITE_REVISION_LS_KEY);
+      if (raw) {
+        rev = Math.max(rev, parseProfileWriteRevRecord(JSON.parse(raw), genKey));
+      }
+    } catch {
+      // Ignore parse/storage restrictions
+    }
+  }
+
+  try {
+    const meta = await getActiveDriver().get<unknown>('meta', PROFILE_WRITE_REVISION_META_KEY);
+    rev = Math.max(rev, parseProfileWriteRevRecord(meta, genKey));
+  } catch {
+    // Ignore driver unavailability
+  }
+
+  inMemoryProfileWriteRev = { generationKey: genKey, revision: rev };
+  return rev;
+}
+
+async function writeDurableProfileWriteRevision(
+  generationKey: string,
+  revision: number
+): Promise<void> {
+  const rec: ProfileWriteRevisionRecord = {
+    generationKey,
+    revision,
+    updatedAt: new Date().toISOString(),
+  };
+  inMemoryProfileWriteRev = { generationKey, revision };
+
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(PROFILE_WRITE_REVISION_LS_KEY, JSON.stringify(rec));
+    } catch {
+      // Ignore quota restrictions; meta store retains revision
+    }
+  }
+
+  try {
+    await getActiveDriver().put('meta', PROFILE_WRITE_REVISION_META_KEY, rec);
+  } catch {
+    // Ignore driver unavailability
+  }
+}
+
+export async function resetDurableProfileWriteRevisionForGeneration(
+  generationKey: string
+): Promise<void> {
+  await writeDurableProfileWriteRevision(generationKey, 0);
+}
+
+async function withProfileWriteExclusiveLock<T>(fn: () => Promise<T>): Promise<T> {
+  const lockManager =
+    typeof navigator !== 'undefined' &&
+    navigator.locks &&
+    typeof navigator.locks.request === 'function'
+      ? navigator.locks
+      : null;
+  if (!lockManager) {
+    return fn();
+  }
+  return lockManager.request(PROFILE_ORDINARY_WRITE_LOCK_NAME, { mode: 'exclusive' }, async () =>
+    fn()
+  );
+}
+
+registerBootResetHookForTests(() => {
+  inMemoryProfileWriteRev = { generationKey: '', revision: 0 };
+});
 
 function migrateStoredScholarData(raw: ScholarData | null): {
   data: ScholarData | null;
@@ -221,6 +333,27 @@ export interface SaveLocalDataOptions {
    * Return true to abort a superseded/stale edit without writing anything.
    */
   isSuperseded?: () => boolean;
+  /**
+   * Last known durable baseline snapshot in this tab for 3-way reconciliation against newer
+   * cross-tab commits within the same restore generation.
+   */
+  baseData?: ScholarData | null;
+  /**
+   * Last known durable ordinary-write revision observed in this tab for the active generation.
+   */
+  baseWriteRevision?: number;
+  /**
+   * Set true ONLY for intentional whole-profile replacements (e.g. Clean Slate reset).
+   */
+  replaceAll?: boolean;
+  /**
+   * Invoked after a verified durable write commits with the exact merged payload and revision.
+   */
+  onCommitted?: (committed: {
+    data: ScholarData;
+    writeRevision: number;
+    reconciledFromDurable: boolean;
+  }) => void;
 }
 
 export type SaveLocalDataStatus = 'saved' | 'superseded' | 'blocked';
@@ -237,14 +370,52 @@ export async function saveLocalDataWithStatus(
   const run = async (): Promise<SaveLocalDataStatus> => {
     if (options?.isSuperseded?.()) return 'superseded';
     if (!canPersist()) return 'blocked';
-    const result = await withOrdinaryPersistLock<SaveLocalDataStatus>(async () => {
-      if (options?.isSuperseded?.()) return 'superseded';
-      if (!canPersist()) return 'blocked';
-      if (!(await isCurrentGenerationAuthoritative())) return 'blocked';
-      if (options?.isSuperseded?.()) return 'superseded';
-      const res = await saveLocalDataStrict(data);
-      return res.ok ? 'saved' : 'blocked';
-    });
+    const result = await withOrdinaryPersistLock<SaveLocalDataStatus>(async () =>
+      withProfileWriteExclusiveLock<SaveLocalDataStatus>(async () => {
+        if (options?.isSuperseded?.()) return 'superseded';
+        if (!canPersist()) return 'blocked';
+        if (!(await isCurrentGenerationAuthoritative())) return 'blocked';
+        if (options?.isSuperseded?.()) return 'superseded';
+
+        const genKey = currentProfileGenerationKey();
+        const durableWriteRev = await readDurableProfileWriteRevision(genKey);
+        const baseRev =
+          typeof options?.baseWriteRevision === 'number' && Number.isFinite(options.baseWriteRevision)
+            ? options.baseWriteRevision
+            : 0;
+
+        let payloadToSave = data;
+        let reconciledFromDurable = false;
+
+        if (!options?.replaceAll && options?.baseData) {
+          const idbRes = await loadFromIndexedDBStrict();
+          if (!idbRes.ok) {
+            return 'blocked';
+          }
+          const latestDurable = idbRes.data || loadLocalSyncFallback();
+          if (
+            latestDurable &&
+            (durableWriteRev > baseRev || !canonicalEqual(options.baseData, latestDurable))
+          ) {
+            payloadToSave = reconcileProfileSnapshots3Way(options.baseData, data, latestDurable);
+            reconciledFromDurable = !canonicalEqual(payloadToSave, data);
+          }
+        }
+
+        if (options?.isSuperseded?.()) return 'superseded';
+        const res = await saveLocalDataStrict(payloadToSave);
+        if (!res.ok) return 'blocked';
+
+        const nextWriteRev = Math.max(durableWriteRev, baseRev) + 1;
+        await writeDurableProfileWriteRevision(genKey, nextWriteRev);
+        options?.onCommitted?.({
+          data: payloadToSave,
+          writeRevision: nextWriteRev,
+          reconciledFromDurable,
+        });
+        return 'saved';
+      })
+    );
     return result ?? 'blocked';
   };
 

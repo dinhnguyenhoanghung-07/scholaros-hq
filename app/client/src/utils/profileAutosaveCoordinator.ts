@@ -11,12 +11,14 @@ import {
   type SaveLocalDataOptions,
   type SaveLocalDataStatus,
 } from './storage';
+import { reconcileProfileSnapshots3Way } from './profileMerge';
 
 export interface RevisionedProfileSnapshot {
   generationKey: string;
   epoch: number;
   editRevision: number;
   data: ScholarData;
+  replaceAll?: boolean;
 }
 
 export interface ProfileAutosaveCoordinatorDeps {
@@ -32,6 +34,7 @@ export interface ProfileAutosaveCoordinatorDeps {
   debounceMs?: number;
   onPendingChange?: (hasPending: boolean) => void;
   onExternalRestoreBlockingChange?: (blocking: boolean) => void;
+  onReconciledCommit?: (committed: ScholarData, submittedTarget: ScholarData) => void;
 }
 
 export interface ProfileAutosaveCoordinatorState {
@@ -70,12 +73,18 @@ export class ProfileAutosaveCoordinator {
   private readonly debounceMs: number;
   private readonly onPendingChange?: (hasPending: boolean) => void;
   private readonly onExternalRestoreBlockingChange?: (blocking: boolean) => void;
+  private readonly onReconciledCommit?: (
+    committed: ScholarData,
+    submittedTarget: ScholarData
+  ) => void;
 
   private epoch = 1;
   private generationKey = '';
   private latestEditRevision = 0;
   private persistedEditRevision = 0;
   private latestSnapshot: RevisionedProfileSnapshot | null = null;
+  private committedBaseData: ScholarData | null = null;
+  private committedWriteRevision = 0;
   private pendingRetry = false;
   private disposed = false;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -96,6 +105,14 @@ export class ProfileAutosaveCoordinator {
     this.debounceMs = typeof deps.debounceMs === 'number' ? deps.debounceMs : 150;
     this.onPendingChange = deps.onPendingChange;
     this.onExternalRestoreBlockingChange = deps.onExternalRestoreBlockingChange;
+    this.onReconciledCommit = deps.onReconciledCommit;
+  }
+
+  setCommittedBase(data: ScholarData, writeRevision?: number): void {
+    this.committedBaseData = data;
+    if (typeof writeRevision === 'number' && Number.isFinite(writeRevision) && writeRevision >= 0) {
+      this.committedWriteRevision = writeRevision;
+    }
   }
 
   private setPendingRetry(next: boolean): void {
@@ -148,6 +165,8 @@ export class ProfileAutosaveCoordinator {
     this.latestEditRevision = 0;
     this.persistedEditRevision = 0;
     this.latestSnapshot = null;
+    this.committedBaseData = null;
+    this.committedWriteRevision = 0;
     this.rerunAfterFlush = false;
     this.pendingReconcileOnRerun = false;
     this.setPendingRetry(false);
@@ -156,7 +175,10 @@ export class ProfileAutosaveCoordinator {
   /**
    * Records a new profile state in the active generation, superseding any earlier pending edit.
    */
-  recordEdit(data: ScholarData, options?: { immediate?: boolean }): number | null {
+  recordEdit(
+    data: ScholarData,
+    options?: { immediate?: boolean; replaceAll?: boolean }
+  ): number | null {
     if (this.disposed || this.checkStaleFenced()) {
       return null;
     }
@@ -167,6 +189,8 @@ export class ProfileAutosaveCoordinator {
       this.latestEditRevision = 0;
       this.persistedEditRevision = 0;
       this.latestSnapshot = null;
+      this.committedBaseData = null;
+      this.committedWriteRevision = 0;
     }
     this.generationKey = genKey;
 
@@ -178,6 +202,7 @@ export class ProfileAutosaveCoordinator {
       epoch: this.epoch,
       editRevision: rev,
       data,
+      ...(options?.replaceAll ? { replaceAll: true } : {}),
     };
 
     if (!this.checkCanPersist()) {
@@ -323,11 +348,40 @@ export class ProfileAutosaveCoordinator {
         this.latestEditRevision !== target.editRevision ||
         target.editRevision <= this.persistedEditRevision;
 
-      const status = await this.saveWithStatus(target.data, { isSuperseded });
+      let commitCallbackInvoked = false;
+      const status = await this.saveWithStatus(target.data, {
+        isSuperseded,
+        baseData: target.replaceAll ? undefined : this.committedBaseData,
+        baseWriteRevision: this.committedWriteRevision,
+        replaceAll: target.replaceAll,
+        onCommitted: ({ data: committedData, writeRevision, reconciledFromDurable }) => {
+          commitCallbackInvoked = true;
+          if (target.epoch !== this.epoch || target.generationKey !== this.generationKey) return;
+          this.committedBaseData = committedData;
+          this.committedWriteRevision = writeRevision;
+          if (reconciledFromDurable) {
+            if (
+              this.latestSnapshot &&
+              this.latestSnapshot.editRevision > target.editRevision &&
+              !this.latestSnapshot.replaceAll
+            ) {
+              this.latestSnapshot.data = reconcileProfileSnapshots3Way(
+                target.data,
+                this.latestSnapshot.data,
+                committedData
+              );
+            }
+            this.onReconciledCommit?.(committedData, target.data);
+          }
+        },
+      });
       if (this.disposed || this.activeFlushToken !== token) return;
 
       if (status === 'saved') {
         if (target.epoch === this.epoch && target.generationKey === this.generationKey) {
+          if (!commitCallbackInvoked) {
+            this.committedBaseData = target.data;
+          }
           this.persistedEditRevision = Math.max(
             this.persistedEditRevision,
             target.editRevision

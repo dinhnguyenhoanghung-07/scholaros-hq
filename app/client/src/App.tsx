@@ -98,7 +98,9 @@ import {
   loadFromIndexedDBStrict,
   loadLocalSyncFallback,
   pushToSupabase,
+  readDurableProfileWriteRevision,
 } from './utils/storage';
+import { reconcileProfileSnapshots3Way } from './utils/profileMerge';
 import {
   ProfileAutosaveCoordinator,
   reconcilePreHydrationEdit,
@@ -132,6 +134,7 @@ import {
   saveTutorMemories,
 } from './utils/tutorMemoryStorage';
 import {
+  CHAT_THREADS_RECONCILED_EVENT,
   createNewChatThread,
   deriveFlashcardDraftFromPair,
   deriveNoteTitleFromReply,
@@ -140,12 +143,15 @@ import {
   invalidatePendingChatThreadsPersist,
   loadActiveThreadId,
   loadChatThreads,
+  markChatThreadDeleted,
+  mergeChatThreadsWithDurable,
   reconcileHydratedChatThreads,
   resetChatThreadsStorage,
   saveActiveThreadId,
   saveChatThreads,
   serializeChatThreadsCanonical,
 } from './utils/chatStorage';
+import { readChatTombstonesSync } from './utils/chatTombstones';
 import {
   TUTOR_OVERLAY_EVENT,
   TutorOverlayChangedDetail,
@@ -980,6 +986,7 @@ export default function App() {
   const skipRedundantChatCanonicalRef = useRef<string | null>(null);
   const skipAutosaveDataRef = useRef<ScholarData | null>(null);
   const immediateAutosaveDataRef = useRef<ScholarData | null>(null);
+  const replaceAllAutosaveDataRef = useRef<ScholarData | null>(null);
   const autosaveCoordinatorRef = useRef<ProfileAutosaveCoordinator | null>(null);
   if (!autosaveCoordinatorRef.current) {
     autosaveCoordinatorRef.current = new ProfileAutosaveCoordinator({
@@ -994,7 +1001,18 @@ export default function App() {
           setExternalRestoreBlocking(blocking);
         }
       },
+      onReconciledCommit: (committedData, submittedTarget) => {
+        if (!isMountedRef.current) return;
+        setData((cur) => {
+          if (cur === submittedTarget) {
+            skipAutosaveDataRef.current = committedData;
+            return committedData;
+          }
+          return reconcileProfileSnapshots3Way(submittedTarget, cur, committedData);
+        });
+      },
     });
+    autosaveCoordinatorRef.current.setCommittedBase(initialBootDataRef.current, 0);
   }
 
   useEffect(() => {
@@ -1022,15 +1040,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!chatHydratedRef.current || !canPersist()) return;
-    const skipCanonical = skipRedundantChatCanonicalRef.current;
-    if (skipCanonical !== null) {
-      skipRedundantChatCanonicalRef.current = null;
-      if (serializeChatThreadsCanonical(chatThreads) === skipCanonical) {
-        return;
+    if (!chatHydratedRef.current) return;
+    if (canPersist()) {
+      const skipCanonical = skipRedundantChatCanonicalRef.current;
+      if (skipCanonical !== null) {
+        skipRedundantChatCanonicalRef.current = null;
+        if (serializeChatThreadsCanonical(chatThreads) !== skipCanonical) {
+          saveChatThreads(chatThreads);
+        }
+      } else {
+        saveChatThreads(chatThreads);
       }
     }
-    saveChatThreads(chatThreads);
+    setChatHydrated((cur) => (cur ? cur : true));
   }, [chatThreads]);
 
   useEffect(() => {
@@ -1064,7 +1086,7 @@ export default function App() {
           skipRedundantChatCanonicalRef.current = reconciled.needsPersist
             ? null
             : reconciled.canonical;
-          return recoveredThreads;
+          return [...recoveredThreads];
         });
 
         const savedActive = loadActiveThreadId();
@@ -1073,11 +1095,31 @@ export default function App() {
           if (savedActive && recoveredThreads.some((t) => t.id === savedActive)) return savedActive;
           return recoveredThreads[0]?.id || cur;
         });
-        setChatHydrated(true);
       }
     );
     return () => {
       mounted = false;
+    };
+  }, []);
+
+  // Reconcile durable cross-tab chat merges back into in-memory React state without triggering redundant writes
+  useEffect(() => {
+    const onChatReconciled = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ threads?: ChatThread[] }> | undefined)?.detail;
+      if (!detail || !Array.isArray(detail.threads)) return;
+      const committed = detail.threads;
+      setChatThreads((prev) => {
+        const merged = mergeChatThreadsWithDurable(committed, prev, readChatTombstonesSync());
+        const mergedCanonical = serializeChatThreadsCanonical(merged);
+        if (mergedCanonical === serializeChatThreadsCanonical(committed)) {
+          skipRedundantChatCanonicalRef.current = mergedCanonical;
+        }
+        return merged;
+      });
+    };
+    window.addEventListener(CHAT_THREADS_RECONCILED_EVENT, onChatReconciled as EventListener);
+    return () => {
+      window.removeEventListener(CHAT_THREADS_RECONCILED_EVENT, onChatReconciled as EventListener);
     };
   }, []);
 
@@ -1179,6 +1221,7 @@ export default function App() {
           if (freshProfile) {
             const normalized = normalizeScholarData(freshProfile);
             skipAutosaveDataRef.current = normalized;
+            autosaveCoordinatorRef.current?.setCommittedBase(normalized, 0);
             setData(normalized);
             setSelectedNoteId(normalized.notes[0]?.id || null);
           }
@@ -1259,49 +1302,65 @@ export default function App() {
   useEffect(() => {
     let mounted = true;
     initMediaSyncCoordination();
-    void loadFromIndexedDB().then((idbData) => {
-      if (!mounted) return;
-      hydratedRef.current = true;
-      setProfileHydrated(true);
+    void Promise.all([loadFromIndexedDB(), readDurableProfileWriteRevision()]).then(
+      ([idbData, durableWriteRev]) => {
+        if (!mounted) return;
+        hydratedRef.current = true;
+        setProfileHydrated(true);
 
-      const preEdit = preHydrationPendingDataRef.current;
-      const preImmediate = preHydrationImmediateRef.current;
-      preHydrationPendingDataRef.current = null;
-      preHydrationImmediateRef.current = false;
+        const preEdit = preHydrationPendingDataRef.current;
+        const preImmediate = preHydrationImmediateRef.current;
+        preHydrationPendingDataRef.current = null;
+        preHydrationImmediateRef.current = false;
 
-      if (preEdit) {
+        if (preEdit) {
+          if (idbData && Array.isArray(idbData.notes)) {
+            const bootBase = initialBootDataRef.current;
+            const idbIsNewer =
+              !bootBase.updatedAt || (idbData.updatedAt && idbData.updatedAt > bootBase.updatedAt);
+            const normalizedIdb = normalizeScholarData(idbData);
+            if (idbIsNewer) {
+              autosaveCoordinatorRef.current?.setCommittedBase(normalizedIdb, durableWriteRev);
+              const reconciled = reconcilePreHydrationEdit(bootBase, preEdit, normalizedIdb);
+              if (preImmediate) {
+                immediateAutosaveDataRef.current = reconciled;
+              }
+              setData(reconciled);
+              return;
+            }
+          }
+          autosaveCoordinatorRef.current?.setCommittedBase(
+            initialBootDataRef.current,
+            durableWriteRev
+          );
+          autosaveCoordinatorRef.current?.recordEdit(preEdit, { immediate: preImmediate });
+          return;
+        }
+
         if (idbData && Array.isArray(idbData.notes)) {
+          const normalized = normalizeScholarData(idbData);
           const bootBase = initialBootDataRef.current;
           const idbIsNewer =
             !bootBase.updatedAt || (idbData.updatedAt && idbData.updatedAt > bootBase.updatedAt);
-          if (idbIsNewer) {
-            const reconciled = reconcilePreHydrationEdit(
-              bootBase,
-              preEdit,
-              normalizeScholarData(idbData)
-            );
-            if (preImmediate) {
-              immediateAutosaveDataRef.current = reconciled;
+          autosaveCoordinatorRef.current?.setCommittedBase(
+            idbIsNewer ? normalized : bootBase,
+            durableWriteRev
+          );
+          setData((current) => {
+            if (!current.updatedAt || (idbData.updatedAt && idbData.updatedAt > current.updatedAt)) {
+              skipAutosaveDataRef.current = normalized;
+              return normalized;
             }
-            setData(reconciled);
-            return;
-          }
+            return current;
+          });
+          return;
         }
-        autosaveCoordinatorRef.current?.recordEdit(preEdit, { immediate: preImmediate });
-        return;
+        autosaveCoordinatorRef.current?.setCommittedBase(
+          initialBootDataRef.current,
+          durableWriteRev
+        );
       }
-
-      if (idbData && Array.isArray(idbData.notes)) {
-        setData((current) => {
-          if (!current.updatedAt || (idbData.updatedAt && idbData.updatedAt > current.updatedAt)) {
-            const normalized = normalizeScholarData(idbData);
-            skipAutosaveDataRef.current = normalized;
-            return normalized;
-          }
-          return current;
-        });
-      }
-    });
+    );
     return () => {
       mounted = false;
     };
@@ -1410,6 +1469,10 @@ export default function App() {
     if (immediate) {
       immediateAutosaveDataRef.current = null;
     }
+    const replaceAll = replaceAllAutosaveDataRef.current === data;
+    if (replaceAll) {
+      replaceAllAutosaveDataRef.current = null;
+    }
     if (!hydratedRef.current) {
       if (data !== initialBootDataRef.current) {
         preHydrationPendingDataRef.current = data;
@@ -1417,7 +1480,7 @@ export default function App() {
       }
       return;
     }
-    autosaveCoordinatorRef.current?.recordEdit(data, { immediate });
+    autosaveCoordinatorRef.current?.recordEdit(data, { immediate, replaceAll });
   }, [data]);
 
   // Effect A: Stable external-restore listener (never tears down when externalRestoreBlocking flips)
@@ -2338,6 +2401,7 @@ export default function App() {
     setData((prev) => {
       const cleaned = buildCleanLearningSnapshot(prev, createSeedData());
       immediateAutosaveDataRef.current = cleaned;
+      replaceAllAutosaveDataRef.current = cleaned;
       return cleaned;
     });
     setSelectedNoteId(null);
@@ -3912,6 +3976,7 @@ export default function App() {
 
   const handleDeleteThread = useCallback(
     (threadId: string) => {
+      markChatThreadDeleted(threadId);
       deleteTutorOverlayThread(threadId);
       setChatThreads((prev) => {
         const remaining = prev.filter((t) => t.id !== threadId);
@@ -6319,6 +6384,7 @@ export default function App() {
               setHasPendingDirtyData(false);
               const normalized = normalizeScholarData(restoredData);
               skipAutosaveDataRef.current = normalized;
+              autosaveCoordinatorRef.current?.setCommittedBase(normalized, 0);
               setData(normalized);
               setSelectedNoteId(normalized.notes[0]?.id || null);
               setSubjects(loadSubjects());

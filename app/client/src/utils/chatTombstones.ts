@@ -1,0 +1,223 @@
+import { ChatThread, ChatThreadMessage } from '../types';
+import { getActiveDriver, registerBootResetHookForTests } from '../storage/bootstrap';
+
+export const CHAT_HISTORY_WRITE_LOCK_NAME = 'scholaros_chat_history_write_lock';
+export const CHAT_TOMBSTONES_LS_KEY = 'scholaros_chat_tombstones_v1';
+export const CHAT_TOMBSTONES_META_KEY = 'chat_tombstones';
+
+export interface ChatTombstoneState {
+  deletedThreads: Record<string, number>;
+  resetAllBeforeMs: number;
+}
+
+function emptyTombstones(): ChatTombstoneState {
+  return { deletedThreads: {}, resetAllBeforeMs: 0 };
+}
+
+let inMemoryTombstones: ChatTombstoneState = emptyTombstones();
+
+function mergeTombstoneStates(
+  a: ChatTombstoneState | null | undefined,
+  b: ChatTombstoneState | null | undefined
+): ChatTombstoneState {
+  const deletedThreads: Record<string, number> = {};
+  for (const src of [a?.deletedThreads, b?.deletedThreads]) {
+    if (!src || typeof src !== 'object' || Array.isArray(src)) continue;
+    for (const [tid, ts] of Object.entries(src)) {
+      if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) continue;
+      deletedThreads[tid] = Math.max(deletedThreads[tid] ?? 0, ts);
+    }
+  }
+  const resetA =
+    typeof a?.resetAllBeforeMs === 'number' && Number.isFinite(a.resetAllBeforeMs)
+      ? a.resetAllBeforeMs
+      : 0;
+  const resetB =
+    typeof b?.resetAllBeforeMs === 'number' && Number.isFinite(b.resetAllBeforeMs)
+      ? b.resetAllBeforeMs
+      : 0;
+  return {
+    deletedThreads,
+    resetAllBeforeMs: Math.max(resetA, resetB),
+  };
+}
+
+function parseRawTombstones(raw: unknown): ChatTombstoneState {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return emptyTombstones();
+  }
+  const obj = raw as Partial<ChatTombstoneState>;
+  return mergeTombstoneStates(
+    {
+      deletedThreads:
+        obj.deletedThreads && typeof obj.deletedThreads === 'object' && !Array.isArray(obj.deletedThreads)
+          ? obj.deletedThreads
+          : {},
+      resetAllBeforeMs:
+        typeof obj.resetAllBeforeMs === 'number' && Number.isFinite(obj.resetAllBeforeMs)
+          ? obj.resetAllBeforeMs
+          : 0,
+    },
+    null
+  );
+}
+
+function readLocalStorageTombstones(): ChatTombstoneState {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return emptyTombstones();
+  }
+  try {
+    const raw = window.localStorage.getItem(CHAT_TOMBSTONES_LS_KEY);
+    if (!raw) return emptyTombstones();
+    return parseRawTombstones(JSON.parse(raw));
+  } catch {
+    return emptyTombstones();
+  }
+}
+
+function writeLocalStorageTombstones(state: ChatTombstoneState): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(CHAT_TOMBSTONES_LS_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore localStorage quota restrictions; meta store & memory copy still preserve tombstones
+  }
+}
+
+function persistTombstonesMetaAsync(state: ChatTombstoneState): void {
+  try {
+    void getActiveDriver()
+      .put('meta', CHAT_TOMBSTONES_META_KEY, state)
+      .catch(() => undefined);
+  } catch {
+    // Ignore driver unavailability in minimal test environments
+  }
+}
+
+export function readChatTombstonesSync(): ChatTombstoneState {
+  const fromLs = readLocalStorageTombstones();
+  inMemoryTombstones = mergeTombstoneStates(inMemoryTombstones, fromLs);
+  return {
+    deletedThreads: { ...inMemoryTombstones.deletedThreads },
+    resetAllBeforeMs: inMemoryTombstones.resetAllBeforeMs,
+  };
+}
+
+export async function loadChatTombstonesDurable(): Promise<ChatTombstoneState> {
+  const fromLs = readLocalStorageTombstones();
+  let fromMeta = emptyTombstones();
+  try {
+    const stored = await getActiveDriver().get<unknown>('meta', CHAT_TOMBSTONES_META_KEY);
+    fromMeta = parseRawTombstones(stored);
+  } catch {
+    // Ignore unavailable meta driver; fall back to memory + localStorage
+  }
+  inMemoryTombstones = mergeTombstoneStates(
+    mergeTombstoneStates(inMemoryTombstones, fromLs),
+    fromMeta
+  );
+  return {
+    deletedThreads: { ...inMemoryTombstones.deletedThreads },
+    resetAllBeforeMs: inMemoryTombstones.resetAllBeforeMs,
+  };
+}
+
+export function recordDeletedChatThreadTombstone(
+  threadId: string,
+  deletedAtMs = Date.now()
+): ChatTombstoneState {
+  const cleanId = threadId.trim();
+  const base = readChatTombstonesSync();
+  if (!cleanId) return base;
+  const ts = Math.max(deletedAtMs, (base.deletedThreads[cleanId] ?? 0) + 1);
+  const next: ChatTombstoneState = {
+    deletedThreads: { ...base.deletedThreads, [cleanId]: ts },
+    resetAllBeforeMs: base.resetAllBeforeMs,
+  };
+  inMemoryTombstones = next;
+  writeLocalStorageTombstones(next);
+  persistTombstonesMetaAsync(next);
+  return next;
+}
+
+export function recordResetAllChatTombstone(resetAtMs = Date.now()): ChatTombstoneState {
+  const base = readChatTombstonesSync();
+  const ts = Math.max(resetAtMs, base.resetAllBeforeMs + 1);
+  const next: ChatTombstoneState = {
+    deletedThreads: {},
+    resetAllBeforeMs: ts,
+  };
+  inMemoryTombstones = next;
+  writeLocalStorageTombstones(next);
+  persistTombstonesMetaAsync(next);
+  return next;
+}
+
+export async function clearChatTombstonesForRestore(): Promise<void> {
+  inMemoryTombstones = emptyTombstones();
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.removeItem(CHAT_TOMBSTONES_LS_KEY);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+  try {
+    await getActiveDriver().delete('meta', CHAT_TOMBSTONES_META_KEY);
+  } catch {
+    // Ignore driver unavailability
+  }
+}
+
+export async function withChatHistoryWriteLock<T>(fn: () => Promise<T>): Promise<T> {
+  const lockManager =
+    typeof navigator !== 'undefined' &&
+    navigator.locks &&
+    typeof navigator.locks.request === 'function'
+      ? navigator.locks
+      : null;
+  if (!lockManager) {
+    return fn();
+  }
+  return lockManager.request(CHAT_HISTORY_WRITE_LOCK_NAME, { mode: 'exclusive' }, async () =>
+    fn()
+  );
+}
+
+export function getMessagesLatestActivityMs(msgs: ChatThreadMessage[]): number {
+  let latest = 0;
+  for (const m of msgs) {
+    const parsed = Date.parse(m?.createdAt || '');
+    if (Number.isFinite(parsed) && parsed > latest) latest = parsed;
+  }
+  return latest;
+}
+
+export function getThreadLatestActivityMs(thread: ChatThread): number {
+  let latest = 0;
+  for (const raw of [thread.updatedAt, thread.createdAt]) {
+    const parsed = Date.parse(raw || '');
+    if (Number.isFinite(parsed) && parsed > latest) latest = parsed;
+  }
+  const msgLatest = Array.isArray(thread.messages) ? getMessagesLatestActivityMs(thread.messages) : 0;
+  return Math.max(latest, msgLatest);
+}
+
+export function isThreadTombstoned(
+  threadId: string,
+  latestActivityMs: number,
+  tombstones: ChatTombstoneState
+): boolean {
+  if (tombstones.resetAllBeforeMs > 0 && latestActivityMs <= tombstones.resetAllBeforeMs) {
+    return true;
+  }
+  const deletedAt = tombstones.deletedThreads[threadId];
+  if (typeof deletedAt === 'number' && Number.isFinite(deletedAt) && latestActivityMs <= deletedAt) {
+    return true;
+  }
+  return false;
+}
+
+registerBootResetHookForTests(() => {
+  inMemoryTombstones = emptyTombstones();
+});

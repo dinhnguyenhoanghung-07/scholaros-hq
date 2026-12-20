@@ -2,6 +2,7 @@ import { ChatThread, ScholarData, normalizeGeminiModelId } from '../types';
 import {
   LS_KEY,
   loadFromIndexedDBStrict,
+  resetDurableProfileWriteRevisionForGeneration,
   restoreLegacyIdbSnapshot,
   saveLocalDataStrict,
 } from './storage';
@@ -1291,6 +1292,7 @@ async function ensureMediaQueuesFlushedForFullExport(
       'Phiên hiện tại đã cũ so với thế hệ dữ liệu mới nhất. Vui lòng tải lại trang trước khi sao lưu đầy đủ.'
     );
   }
+  const deadline = Date.now() + 4500;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const [chatFlushed, overlayFlushed] = await Promise.all([
       flushPendingChatThreadsPersist(),
@@ -1321,8 +1323,10 @@ async function ensureMediaQueuesFlushedForFullExport(
     ) {
       return genKey;
     }
-    if (attempt < maxAttempts - 1) {
+    if (attempt < maxAttempts - 1 && Date.now() + retryDelayMs < deadline) {
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    } else {
+      break;
     }
   }
   throw new Error(PENDING_MEDIA_EXPORT_ERROR);
@@ -2283,9 +2287,9 @@ export async function restoreScholarOSBackup(
               records: coreRecords,
               quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
             });
-            resetSharedMediaSyncStateForGeneration(
-              `${committedMeta.activeGeneration}:${committedMeta.revision}`
-            );
+            const nextGenKey = `${committedMeta.activeGeneration}:${committedMeta.revision}`;
+            await resetDurableProfileWriteRevisionForGeneration(nextGenKey);
+            resetSharedMediaSyncStateForGeneration(nextGenKey);
           } catch (err) {
             const msg = err instanceof Error ? err.message : 'lỗi giao dịch ScholarOSCore';
             await throwWithRollback(`Không thể hoàn tất giao dịch khôi phục nguyên tử: ${msg}.`);
@@ -2394,9 +2398,9 @@ export async function restoreScholarOSBackup(
               records: [{ store: 'profile', key: LS_KEY, value: nextScholarData }],
               quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
             });
-            resetSharedMediaSyncStateForGeneration(
-              `${committedMeta.activeGeneration}:${committedMeta.revision}`
-            );
+            const nextGenKey = `${committedMeta.activeGeneration}:${committedMeta.revision}`;
+            await resetDurableProfileWriteRevisionForGeneration(nextGenKey);
+            resetSharedMediaSyncStateForGeneration(nextGenKey);
           } catch (err) {
             const rollbackFailures = await rollbackLegacyAll();
             throw new Error(

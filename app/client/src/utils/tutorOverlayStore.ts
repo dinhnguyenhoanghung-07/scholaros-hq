@@ -1,5 +1,16 @@
 import { ChatThreadMessage } from '../types';
 import { canPersist } from '../storage/bootstrap';
+import {
+  clearChatTombstonesForRestore,
+  getMessagesLatestActivityMs,
+  isThreadTombstoned,
+  loadChatTombstonesDurable,
+  readChatTombstonesSync,
+  recordDeletedChatThreadTombstone,
+  recordResetAllChatTombstone,
+  withChatHistoryWriteLock,
+  type ChatTombstoneState,
+} from './chatTombstones';
 import { DurableSnapshotRetryQueue } from './durableSnapshotRetryQueue';
 
 export const TUTOR_OVERLAY_STORAGE_KEY = 'scholaros_tutor_stream_overlay_v1';
@@ -95,30 +106,103 @@ async function readOverlayFromIDB(): Promise<OverlayMap | null> {
   return res.ok ? res.data : null;
 }
 
-async function writeOverlayToIDB(next: OverlayMap): Promise<{ ok: boolean; error?: string }> {
+export function mergeOverlayMapsWithDurable(
+  durable: OverlayMap | null,
+  incoming: OverlayMap,
+  tombstones: ChatTombstoneState
+): OverlayMap {
+  const result: OverlayMap = {};
+  const allIds = new Set<string>([
+    ...Object.keys(durable && typeof durable === 'object' ? durable : {}),
+    ...Object.keys(incoming && typeof incoming === 'object' ? incoming : {}),
+  ]);
+  for (const tid of allIds) {
+    const rawDurable = durable && Array.isArray(durable[tid]) ? durable[tid] : [];
+    const rawIncoming = incoming && Array.isArray(incoming[tid]) ? incoming[tid] : [];
+    const dAlive =
+      rawDurable.length > 0 &&
+      !isThreadTombstoned(tid, getMessagesLatestActivityMs(rawDurable), tombstones)
+        ? rawDurable
+        : [];
+    const iAlive =
+      rawIncoming.length > 0 &&
+      !isThreadTombstoned(tid, getMessagesLatestActivityMs(rawIncoming), tombstones)
+        ? rawIncoming
+        : [];
+    if (dAlive.length === 0 && iAlive.length === 0) continue;
+    const merged = mergeAndSortThreadMessages(dAlive, iAlive);
+    if (merged.length > 0) {
+      result[tid] = merged;
+    }
+  }
+  return result;
+}
+
+function overlayMapsEqualSimple(a: OverlayMap, b: OverlayMap): boolean {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
+async function writeOverlayToIDB(
+  next: OverlayMap,
+  options?: { replace?: boolean }
+): Promise<{ ok: boolean; merged?: OverlayMap; error?: string }> {
   if (typeof window === 'undefined' || !('indexedDB' in window)) {
-    return { ok: true };
+    return { ok: true, merged: next };
   }
   const db = await openChatHistoryIDB();
   if (!db) {
     return { ok: false, error: 'Không mở được IndexedDB overlay.' };
   }
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(OVERLAY_IDB_STORE, 'readwrite');
-      const store = tx.objectStore(OVERLAY_IDB_STORE);
-      store.put(next, OVERLAY_IDB_KEY);
-      tx.oncomplete = () => resolve({ ok: true });
-      tx.onerror = () => resolve({ ok: false, error: tx.error?.message || 'Lỗi ghi IndexedDB overlay.' });
-      tx.onabort = () => resolve({ ok: false, error: tx.error?.message || 'Giao dịch ghi overlay bị hủy.' });
-    } catch (err) {
-      resolve({ ok: false, error: err instanceof Error ? err.message : 'Ngoại lệ ghi IndexedDB overlay.' });
-    }
+  if (options?.replace) {
+    await clearChatTombstonesForRestore();
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(OVERLAY_IDB_STORE, 'readwrite');
+        const store = tx.objectStore(OVERLAY_IDB_STORE);
+        store.put(next, OVERLAY_IDB_KEY);
+        tx.oncomplete = () => resolve({ ok: true, merged: next });
+        tx.onerror = () => resolve({ ok: false, error: tx.error?.message || 'Lỗi ghi IndexedDB overlay.' });
+        tx.onabort = () => resolve({ ok: false, error: tx.error?.message || 'Giao dịch ghi overlay bị hủy.' });
+      } catch (err) {
+        resolve({ ok: false, error: err instanceof Error ? err.message : 'Ngoại lệ ghi IndexedDB overlay.' });
+      }
+    });
+  }
+
+  return withChatHistoryWriteLock(async () => {
+    const tombstones = await loadChatTombstonesDurable();
+    return new Promise<{ ok: boolean; merged?: OverlayMap; error?: string }>((resolve) => {
+      let mergedSnapshot: OverlayMap = next;
+      try {
+        const tx = db.transaction(OVERLAY_IDB_STORE, 'readwrite');
+        const store = tx.objectStore(OVERLAY_IDB_STORE);
+        const getReq = store.get(OVERLAY_IDB_KEY);
+        getReq.onerror = () =>
+          resolve({ ok: false, error: getReq.error?.message || 'Lỗi đọc IndexedDB overlay trước khi gộp.' });
+        getReq.onsuccess = () => {
+          const val = getReq.result;
+          const existingDurable =
+            val && typeof val === 'object' && !Array.isArray(val) ? (val as OverlayMap) : null;
+          mergedSnapshot = mergeOverlayMapsWithDurable(existingDurable, next, tombstones);
+          store.put(mergedSnapshot, OVERLAY_IDB_KEY);
+        };
+        tx.oncomplete = () => resolve({ ok: true, merged: mergedSnapshot });
+        tx.onerror = () => resolve({ ok: false, error: tx.error?.message || 'Lỗi ghi IndexedDB overlay.' });
+        tx.onabort = () => resolve({ ok: false, error: tx.error?.message || 'Giao dịch ghi overlay bị hủy.' });
+      } catch (err) {
+        resolve({ ok: false, error: err instanceof Error ? err.message : 'Ngoại lệ ghi IndexedDB overlay.' });
+      }
+    });
   });
 }
 
 export async function restoreOverlayIdbSnapshot(snapshot: OverlayMap | null): Promise<boolean> {
   overlayPersistQueue.invalidateForGenerationChange();
+  await clearChatTombstonesForRestore();
   if (typeof window === 'undefined' || !('indexedDB' in window)) {
     memoryCache = snapshot || {};
     return true;
@@ -285,14 +369,19 @@ const overlayPersistQueue = new DurableSnapshotRetryQueue<OverlayMap>({
   writeDurable: async (next) => {
     const res = await writeOverlayToIDB(next);
     if (res.ok) {
-      if (Object.keys(next).length === 0) {
+      const committed = res.merged ?? next;
+      memoryCache = committed;
+      if (Object.keys(committed).length === 0) {
         try {
           window.localStorage.removeItem(TUTOR_OVERLAY_STORAGE_KEY);
         } catch {
           // ignore
         }
       } else {
-        persistLocalStorageOnly(next);
+        persistLocalStorageOnly(committed);
+      }
+      if (res.merged && !overlayMapsEqualSimple(res.merged, next)) {
+        emitOverlayChanged({ persisted: false });
       }
     }
     return res;
@@ -321,7 +410,12 @@ function persistCache(next: OverlayMap): void {
   // skip publishing compacted localStorage copies when marker publication failed (e.g. QuotaExceededError).
   const announce = overlayPersistQueue.enqueue(next);
   if (announce.lsPublished) {
-    persistLocalStorageOnly(next);
+    const mergedLs = mergeOverlayMapsWithDurable(
+      readLocalStorageOverlay(),
+      next,
+      readChatTombstonesSync()
+    );
+    persistLocalStorageOnly(mergedLs);
   }
 }
 
@@ -437,7 +531,7 @@ export async function replaceTutorOverlaySnapshotDurable(nextMap: OverlayMap): P
   overlayPersistQueue.invalidateForGenerationChange();
   const safeMap = nextMap && typeof nextMap === 'object' && !Array.isArray(nextMap) ? nextMap : {};
   if (typeof window !== 'undefined') {
-    const idbRes = await writeOverlayToIDB(safeMap);
+    const idbRes = await writeOverlayToIDB(safeMap, { replace: true });
     if (!idbRes.ok) {
       throw new Error(idbRes.error || 'Không thể ghi dữ liệu overlay vào IndexedDB.');
     }
@@ -452,6 +546,7 @@ export async function replaceTutorOverlaySnapshotDurable(nextMap: OverlayMap): P
 
 export function deleteTutorOverlayThread(threadId: string): OverlayMap {
   if (!canPersist()) return getCache();
+  recordDeletedChatThreadTombstone(threadId);
   const prevMap = getCache();
   if (!(threadId in prevMap)) return prevMap;
   const nextMap: OverlayMap = { ...prevMap };
@@ -464,6 +559,7 @@ export function deleteTutorOverlayThread(threadId: string): OverlayMap {
 
 export function clearAllTutorOverlay(): void {
   if (!canPersist()) return;
+  recordResetAllChatTombstone();
   memoryCache = {};
   const announce = overlayPersistQueue.enqueue({});
   if (announce.lsPublished && typeof window !== 'undefined') {

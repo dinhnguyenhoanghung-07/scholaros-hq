@@ -1,6 +1,17 @@
 import { ChatSubjectFilter, ChatThread, ChatThreadMessage, normalizeGeminiModelId } from '../types';
 import { createId } from './helpers';
 import { canPersist } from '../storage/bootstrap';
+import {
+  clearChatTombstonesForRestore,
+  getThreadLatestActivityMs,
+  isThreadTombstoned,
+  loadChatTombstonesDurable,
+  readChatTombstonesSync,
+  recordDeletedChatThreadTombstone,
+  recordResetAllChatTombstone,
+  withChatHistoryWriteLock,
+  type ChatTombstoneState,
+} from './chatTombstones';
 import { DurableSnapshotRetryQueue } from './durableSnapshotRetryQueue';
 import {
   CHAT_THREADS_IDB_STORE,
@@ -14,7 +25,71 @@ export { compactMessagesForChatThread };
 
 export const CHAT_THREADS_KEY = 'chatThreads';
 export const ACTIVE_THREAD_ID_KEY = 'scholaros_active_chat_thread_v1';
+export const CHAT_THREADS_RECONCILED_EVENT = 'scholaros:chat-threads-reconciled';
 const CHAT_THREADS_IDB_KEY = 'threads';
+
+function isDefaultThreadTitle(title: string): boolean {
+  return title.startsWith('Cuộc trò chuyện mới') || title.startsWith('Góc hỏi đáp');
+}
+
+export function markChatThreadDeleted(threadId: string): void {
+  if (typeof window === 'undefined' || !canPersist()) return;
+  recordDeletedChatThreadTombstone(threadId);
+}
+
+export function mergeChatThreadsWithDurable(
+  durable: ChatThread[] | null,
+  incoming: ChatThread[],
+  tombstones: ChatTombstoneState
+): ChatThread[] {
+  const byId = new Map<string, ChatThread>();
+  for (const t of incoming) {
+    if (!t || typeof t.id !== 'string') continue;
+    if (isThreadTombstoned(t.id, getThreadLatestActivityMs(t), tombstones)) continue;
+    byId.set(t.id, t);
+  }
+  if (Array.isArray(durable)) {
+    for (const d of durable) {
+      if (!d || typeof d.id !== 'string') continue;
+      if (isThreadTombstoned(d.id, getThreadLatestActivityMs(d), tombstones)) continue;
+      const cur = byId.get(d.id);
+      if (!cur) {
+        byId.set(d.id, d);
+      } else {
+        const mergedMsgs = mergeAndSortThreadMessages(d.messages, cur.messages);
+        const curTime = Date.parse(cur.updatedAt || '') || 0;
+        const dTime = Date.parse(d.updatedAt || '') || 0;
+        let nextTitle = cur.title;
+        if (isDefaultThreadTitle(cur.title) && !isDefaultThreadTitle(d.title)) {
+          nextTitle = d.title;
+        } else if (!isDefaultThreadTitle(cur.title) && isDefaultThreadTitle(d.title)) {
+          nextTitle = cur.title;
+        } else {
+          nextTitle = dTime > curTime ? d.title : cur.title;
+        }
+        const nextUpdatedAt = dTime > curTime ? d.updatedAt : cur.updatedAt;
+        byId.set(d.id, {
+          ...d,
+          ...cur,
+          title: nextTitle,
+          updatedAt: nextUpdatedAt,
+          messages: mergedMsgs,
+        });
+      }
+    }
+  }
+
+  const nextList = Array.from(byId.values());
+  const hasNonEmpty = nextList.some((t) => (t.messages?.length || 0) > 0);
+  const filtered =
+    hasNonEmpty && nextList.length > 1
+      ? nextList.filter((t) => (t.messages?.length || 0) > 0 || !isDefaultThreadTitle(t.title))
+      : nextList;
+  if (filtered.length === 0 && incoming.length > 0) {
+    return incoming;
+  }
+  return filtered;
+}
 
 export function createNewChatThread(
   domain: ChatSubjectFilter = 'it',
@@ -84,25 +159,70 @@ export function loadChatThreads(): ChatThread[] {
   }
 }
 
-async function writeThreadsToIDB(threads: ChatThread[]): Promise<{ ok: boolean; error?: string }> {
+function loadChatThreadsRawFromLS(): ChatThread[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(CHAT_THREADS_KEY);
+    if (!raw) return [];
+    return normalizeLoadedThreads(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+async function writeThreadsToIDB(
+  threads: ChatThread[],
+  options?: { replace?: boolean }
+): Promise<{ ok: boolean; merged?: ChatThread[]; error?: string }> {
   if (typeof window === 'undefined' || !('indexedDB' in window)) {
-    return { ok: true };
+    return { ok: true, merged: threads };
   }
   const db = await openChatHistoryIDB();
   if (!db) {
     return { ok: false, error: 'Không mở được IndexedDB lịch sử chat.' };
   }
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(CHAT_THREADS_IDB_STORE, 'readwrite');
-      const store = tx.objectStore(CHAT_THREADS_IDB_STORE);
-      store.put(threads, CHAT_THREADS_IDB_KEY);
-      tx.oncomplete = () => resolve({ ok: true });
-      tx.onerror = () => resolve({ ok: false, error: tx.error?.message || 'Lỗi ghi IndexedDB lịch sử chat.' });
-      tx.onabort = () => resolve({ ok: false, error: tx.error?.message || 'Giao dịch ghi lịch sử chat bị hủy.' });
-    } catch (err) {
-      resolve({ ok: false, error: err instanceof Error ? err.message : 'Ngoại lệ ghi IndexedDB lịch sử chat.' });
-    }
+  if (options?.replace) {
+    await clearChatTombstonesForRestore();
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(CHAT_THREADS_IDB_STORE, 'readwrite');
+        const store = tx.objectStore(CHAT_THREADS_IDB_STORE);
+        store.put(threads, CHAT_THREADS_IDB_KEY);
+        tx.oncomplete = () => resolve({ ok: true, merged: threads });
+        tx.onerror = () => resolve({ ok: false, error: tx.error?.message || 'Lỗi ghi IndexedDB lịch sử chat.' });
+        tx.onabort = () => resolve({ ok: false, error: tx.error?.message || 'Giao dịch ghi lịch sử chat bị hủy.' });
+      } catch (err) {
+        resolve({ ok: false, error: err instanceof Error ? err.message : 'Ngoại lệ ghi IndexedDB lịch sử chat.' });
+      }
+    });
+  }
+
+  return withChatHistoryWriteLock(async () => {
+    const tombstones = await loadChatTombstonesDurable();
+    return new Promise<{ ok: boolean; merged?: ChatThread[]; error?: string }>((resolve) => {
+      let mergedSnapshot: ChatThread[] = threads;
+      try {
+        const tx = db.transaction(CHAT_THREADS_IDB_STORE, 'readwrite');
+        const store = tx.objectStore(CHAT_THREADS_IDB_STORE);
+        const getReq = store.get(CHAT_THREADS_IDB_KEY);
+        getReq.onerror = () =>
+          resolve({ ok: false, error: getReq.error?.message || 'Lỗi đọc IndexedDB lịch sử chat trước khi gộp.' });
+        getReq.onsuccess = () => {
+          const existing = normalizeLoadedThreads(getReq.result);
+          mergedSnapshot = mergeChatThreadsWithDurable(
+            existing.length > 0 ? existing : null,
+            threads,
+            tombstones
+          );
+          store.put(mergedSnapshot, CHAT_THREADS_IDB_KEY);
+        };
+        tx.oncomplete = () => resolve({ ok: true, merged: mergedSnapshot });
+        tx.onerror = () => resolve({ ok: false, error: tx.error?.message || 'Lỗi ghi IndexedDB lịch sử chat.' });
+        tx.onabort = () => resolve({ ok: false, error: tx.error?.message || 'Giao dịch ghi lịch sử chat bị hủy.' });
+      } catch (err) {
+        resolve({ ok: false, error: err instanceof Error ? err.message : 'Ngoại lệ ghi IndexedDB lịch sử chat.' });
+      }
+    });
   });
 }
 
@@ -156,6 +276,7 @@ export async function hydrateChatThreadsFromIDB(): Promise<ChatThread[] | null> 
 
 export async function restoreChatThreadsIdbSnapshot(snapshot: unknown): Promise<boolean> {
   chatPersistQueue.invalidateForGenerationChange();
+  await clearChatTombstonesForRestore();
   if (typeof window === 'undefined' || !('indexedDB' in window)) {
     return true;
   }
@@ -264,7 +385,18 @@ export function reconcileHydratedChatThreads(
 }
 
 export function resetChatThreadsStorage(): ChatThread[] {
-  const fresh = [createEmptyStarterThread()];
+  const canWrite = typeof window !== 'undefined' && canPersist();
+  let starterIso: string | null = null;
+  if (canWrite) {
+    const nextTombstone = recordResetAllChatTombstone();
+    starterIso = new Date(nextTombstone.resetAllBeforeMs + 1).toISOString();
+  }
+  const starter = createEmptyStarterThread();
+  if (starterIso) {
+    starter.createdAt = starterIso;
+    starter.updatedAt = starterIso;
+  }
+  const fresh = [starter];
   if (typeof window !== 'undefined') {
     saveChatThreads(fresh);
     saveActiveThreadId(fresh[0].id);
@@ -325,7 +457,24 @@ const chatPersistQueue = new DurableSnapshotRetryQueue<ChatThread[]>({
   writeDurable: async (threads) => {
     const res = await writeThreadsToIDB(threads);
     if (res.ok) {
-      saveChatThreadsLocalStorageCompact(threads);
+      const committed = res.merged ?? threads;
+      saveChatThreadsLocalStorageCompact(committed);
+      if (
+        res.merged &&
+        typeof window !== 'undefined' &&
+        typeof window.dispatchEvent === 'function' &&
+        serializeChatThreadsCanonical(res.merged) !== serializeChatThreadsCanonical(threads)
+      ) {
+        try {
+          window.dispatchEvent(
+            new CustomEvent(CHAT_THREADS_RECONCILED_EVENT, {
+              detail: { threads: committed },
+            })
+          );
+        } catch {
+          // ignore dispatch restrictions
+        }
+      }
     }
     return res;
   },
@@ -357,14 +506,20 @@ export function saveChatThreads(threads: ChatThread[]): void {
   // skip publishing compacted localStorage copies when marker publication failed (e.g. QuotaExceededError).
   const announce = chatPersistQueue.enqueue(threads);
   if (announce.lsPublished) {
-    saveChatThreadsLocalStorageCompact(threads);
+    const existingLs = loadChatThreadsRawFromLS();
+    const mergedLs = mergeChatThreadsWithDurable(
+      existingLs.length > 0 ? existingLs : null,
+      threads,
+      readChatTombstonesSync()
+    );
+    saveChatThreadsLocalStorageCompact(mergedLs);
   }
 }
 
 export async function saveChatThreadsDurable(threads: ChatThread[]): Promise<void> {
   if (typeof window === 'undefined') return;
   chatPersistQueue.invalidateForGenerationChange();
-  const idbRes = await writeThreadsToIDB(threads);
+  const idbRes = await writeThreadsToIDB(threads, { replace: true });
   if (!idbRes.ok) {
     throw new Error(idbRes.error || 'Không thể ghi lịch sử chat vào IndexedDB.');
   }

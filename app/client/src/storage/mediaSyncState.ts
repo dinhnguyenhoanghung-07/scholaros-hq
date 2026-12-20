@@ -90,6 +90,20 @@ const observedRemotePending = new Map<string, SharedMediaPendingEntry>();
 const observedRemoteCommitted = new Map<string, { generationKey: string; maxCommittedSeq: number }>();
 const statusListeners = new Set<(status: MediaSyncPersistenceStatus) => void>();
 const activeCleanupTimers = new Set<ReturnType<typeof setTimeout>>();
+const upgradeUnblockedWaiters = new Set<() => void>();
+
+function notifyUpgradeUnblockedWaiters(): void {
+  if (upgradeUnblockedWaiters.size === 0) return;
+  const waiters = Array.from(upgradeUnblockedWaiters);
+  upgradeUnblockedWaiters.clear();
+  for (const wake of waiters) {
+    try {
+      wake();
+    } catch {
+      // isolate waiter errors
+    }
+  }
+}
 
 let observedRemoteRevision = 0;
 let uncoordinatedPendingGenerationKey: string | null = null;
@@ -347,6 +361,7 @@ function openMediaSyncIDB(): Promise<IDBDatabase | null> {
         }
         if (opEpoch !== mediaSyncEpoch) return;
         mediaSyncIdbUpgradeBlocked = false;
+        notifyUpgradeUnblockedWaiters();
         try {
           const db = req.result;
           if (!db.objectStoreNames.contains(MEDIA_SYNC_IDB_STORE)) {
@@ -386,6 +401,7 @@ function openMediaSyncIDB(): Promise<IDBDatabase | null> {
           if (mediaSyncIdbPromise === thisPromise) {
             mediaSyncIdbPromise = null;
           }
+          notifyUpgradeUnblockedWaiters();
           return;
         }
         if (
@@ -434,6 +450,7 @@ function openMediaSyncIDB(): Promise<IDBDatabase | null> {
         mediaSyncIdbHandle = db;
         mediaSyncIdbOpenFailed = false;
         mediaSyncIdbUpgradeBlocked = false;
+        notifyUpgradeUnblockedWaiters();
         settled = true;
         resolve(db);
       };
@@ -509,11 +526,25 @@ function enqueueCacheMarkerOp(op: () => Promise<void>): Promise<void> {
   return next;
 }
 
-async function waitForLocalDurableMarkerOps(): Promise<void> {
-  await Promise.allSettled([
+async function waitForLocalDurableMarkerOps(timeoutMs?: number): Promise<void> {
+  const all = Promise.allSettled([
     idbMarkerOpChain.catch(() => undefined),
     cacheMarkerOpChain.catch(() => undefined),
   ]);
+  if (typeof timeoutMs !== 'number' || timeoutMs <= 0) {
+    await all;
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    if (typeof (timer as unknown as { unref?: () => void }).unref === 'function') {
+      (timer as unknown as { unref: () => void }).unref();
+    }
+    void all.finally(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }
 
 function runVerifiedCleanupWithRetry(
@@ -543,15 +574,26 @@ function runVerifiedCleanupWithRetry(
         return;
       }
       const delayMs =
-        attempt <= CLEANUP_FAST_ATTEMPTS ? CLEANUP_FAST_RETRY_MS : CLEANUP_SLOW_RETRY_MS;
-      const timer = setTimeout(() => {
+        mediaSyncIdbUpgradeBlocked || attempt > CLEANUP_FAST_ATTEMPTS
+          ? CLEANUP_SLOW_RETRY_MS
+          : CLEANUP_FAST_RETRY_MS;
+      let fired = false;
+      const wake = () => {
+        if (fired) return;
+        fired = true;
+        clearTimeout(timer);
         activeCleanupTimers.delete(timer);
+        upgradeUnblockedWaiters.delete(wake);
         tryOnce();
-      }, delayMs);
+      };
+      const timer = setTimeout(wake, delayMs);
       if (typeof (timer as unknown as { unref?: () => void }).unref === 'function') {
         (timer as unknown as { unref: () => void }).unref();
       }
       activeCleanupTimers.add(timer);
+      if (mediaSyncIdbUpgradeBlocked) {
+        upgradeUnblockedWaiters.add(wake);
+      }
     });
   };
 
@@ -1877,7 +1919,17 @@ export async function inspectSharedMediaPendingForExport(
     return { status: 'live_pending', pendingEntries: Array.from(localPendingEntries.values()) };
   }
 
-  await waitForLocalDurableMarkerOps();
+  if (mediaSyncIdbUpgradeBlocked) {
+    const dbProbe = await openMediaSyncIDB();
+    if (!dbProbe && mediaSyncIdbUpgradeBlocked) {
+      return { status: 'upgrade_blocked', pendingEntries: [] };
+    }
+  }
+
+  await waitForLocalDurableMarkerOps(600);
+  if (mediaSyncIdbUpgradeBlocked && activeLocalPendingScopes.size === 0) {
+    return { status: 'upgrade_blocked', pendingEntries: [] };
+  }
   await waitForLocalMediaLocksReleased();
   if (activeLocalPendingScopes.size > 0) {
     return { status: 'live_pending', pendingEntries: Array.from(localPendingEntries.values()) };
@@ -1900,7 +1952,18 @@ export async function inspectSharedMediaPendingForExport(
           async (lock) => (lock ? 'available' : 'held')
         )
         .catch(() => 'error' as const);
-      if (originProbe === 'held') return { status: 'live_pending', pendingEntries: [] };
+      if (originProbe === 'held') {
+        if (mediaSyncIdbUpgradeBlocked) {
+          return { status: 'upgrade_blocked', pendingEntries: [] };
+        }
+        if (pendingCleanupCount > 0) {
+          const dbProbe = await openMediaSyncIDB();
+          if (!dbProbe && mediaSyncIdbUpgradeBlocked) {
+            return { status: 'upgrade_blocked', pendingEntries: [] };
+          }
+        }
+        return { status: 'live_pending', pendingEntries: [] };
+      }
       if (originProbe === 'error') return { status: 'coordination_unavailable', pendingEntries: [] };
     } else if (!probeLocalStorageWritable()) {
       return { status: 'coordination_unavailable', pendingEntries: [] };
@@ -2069,7 +2132,16 @@ export async function withFullExportMediaBarrier<T>(
   }
 
   if (activeLocalPendingScopes.size > 0) return { ok: false, status: 'live_pending' };
-  await waitForLocalDurableMarkerOps();
+  if (mediaSyncIdbUpgradeBlocked) {
+    const dbProbe = await openMediaSyncIDB();
+    if (!dbProbe && mediaSyncIdbUpgradeBlocked) {
+      return { ok: false, status: 'upgrade_blocked' };
+    }
+  }
+  await waitForLocalDurableMarkerOps(600);
+  if (mediaSyncIdbUpgradeBlocked && activeLocalPendingScopes.size === 0) {
+    return { ok: false, status: 'upgrade_blocked' };
+  }
   await waitForLocalMediaLocksReleased();
   if (activeLocalPendingScopes.size > 0) return { ok: false, status: 'live_pending' };
 
@@ -2081,7 +2153,18 @@ export async function withFullExportMediaBarrier<T>(
         MEDIA_ACTIVE_WRITER_LOCK_NAME,
         { mode: 'exclusive', ifAvailable: true },
         async (lock) => {
-          if (!lock) return { ok: false as const, status: 'live_pending' as const };
+          if (!lock) {
+            if (mediaSyncIdbUpgradeBlocked) {
+              return { ok: false as const, status: 'upgrade_blocked' as const };
+            }
+            if (pendingCleanupCount > 0) {
+              const dbProbe = await openMediaSyncIDB();
+              if (!dbProbe && mediaSyncIdbUpgradeBlocked) {
+                return { ok: false as const, status: 'upgrade_blocked' as const };
+              }
+            }
+            return { ok: false as const, status: 'live_pending' as const };
+          }
           const inspected = await inspectSharedMediaPendingForExport(generationKey, {
             skipOriginLockProbe: true,
           });
@@ -2111,6 +2194,7 @@ export async function withFullExportMediaBarrier<T>(
 registerBootResetHookForTests(() => {
   for (const timer of activeCleanupTimers) clearTimeout(timer);
   activeCleanupTimers.clear();
+  upgradeUnblockedWaiters.clear();
   activeLocalPendingScopes.clear();
   localPendingEntries.clear();
   localUnpublishedScopes.clear();

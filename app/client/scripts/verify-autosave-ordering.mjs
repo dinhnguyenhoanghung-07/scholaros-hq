@@ -2806,8 +2806,487 @@ async function main() {
       }
     }
 
+    // Part I (R23: P0-R22-01 cross-tab chat/overlay loss, P0-R22-02 cross-tab profile loss, P2-R22-01 zero premature-ready, P2-R22-02 blocked upgrade during cleanup)
+    async function sendTextInTutor(sessionId, promptText) {
+      await openTutorDrawer(cdp, sessionId);
+      await waitForSelector(cdp, sessionId, 'textarea[placeholder*="Ctrl+V dán ảnh chụp màn hình"]', 10000);
+      await cdp.evalInTab(
+        sessionId,
+        `(() => {
+          const ta = document.querySelector('textarea[placeholder*="Ctrl+V dán ảnh chụp màn hình"]');
+          if (!ta) throw new Error('Tutor textarea not found');
+          const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+          setter.call(ta, ${JSON.stringify(promptText)});
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+          const submitBtn = ta.closest('form')?.querySelector('button[type="submit"]');
+          if (!submitBtn) throw new Error('Tutor submit button not found');
+          submitBtn.click();
+        })()`
+      );
+    }
+
+    async function readChatOverlaySnapshot(sessionId) {
+      return cdp.evalInTab(
+        sessionId,
+        `(async () => {
+          const db = await new Promise((resolve, reject) => {
+            const req = indexedDB.open('scholaros_chat_history_db', 1);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+          const tx = db.transaction(['chat_threads', 'overlay_threads'], 'readonly');
+          const chatThreads = await new Promise((resolve, reject) => {
+            const r = tx.objectStore('chat_threads').get('threads');
+            r.onsuccess = () => resolve(Array.isArray(r.result) ? r.result : []);
+            r.onerror = () => reject(r.error);
+          });
+          const overlayMap = await new Promise((resolve, reject) => {
+            const r = tx.objectStore('overlay_threads').get('all');
+            r.onsuccess = () => resolve(r.result && typeof r.result === 'object' ? r.result : {});
+            r.onerror = () => reject(r.error);
+          });
+          db.close();
+          let lsThreads = [];
+          try {
+            const raw = localStorage.getItem('chatThreads');
+            lsThreads = raw ? JSON.parse(raw) : [];
+          } catch {
+            lsThreads = [];
+          }
+          const chatMsgs = chatThreads.flatMap((t) => Array.isArray(t.messages) ? t.messages : []);
+          const overlayMsgs = Object.values(overlayMap).flatMap((list) => Array.isArray(list) ? list : []);
+          const lsMsgs = Array.isArray(lsThreads) ? lsThreads.flatMap((t) => Array.isArray(t.messages) ? t.messages : []) : [];
+          return {
+            chatThreads,
+            overlayMap,
+            chatContents: chatMsgs.map((m) => m.content || ''),
+            overlayContents: overlayMsgs.map((m) => m.content || ''),
+            lsContents: lsMsgs.map((m) => m.content || ''),
+            chatMediaUrls: chatMsgs.map((m) => m.attachmentPreviewUrl).filter(Boolean),
+            overlayMediaUrls: overlayMsgs.map((m) => m.attachmentPreviewUrl).filter(Boolean),
+          };
+        })()`
+      );
+    }
+
+    async function waitForChatHistorySettled(sessionId, timeoutMs = 6000) {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        const settled = await cdp.evalInTab(
+          sessionId,
+          `Boolean(document.querySelector('[data-media-sync-settled="true"]'))`
+        );
+        const counts = await readDurableMediaSyncPendingCounts(sessionId);
+        if (settled && counts.idbPending === 0 && counts.cachePending === 0) return;
+        await sleep(100);
+      }
+      throw new Error('Timed out waiting for chat media sync markers to settle');
+    }
+
+    // I1a (P0-R22-01 Repro 1): Open Tab A & Tab B -> A commits PNG & closes -> stale B sends text & closes -> BOTH survive!
+    const { browserContextId: i1aCtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabI1aA = await openTab(cdp, baseUrl, i1aCtxId);
+      const tabI1aB = await openTab(cdp, baseUrl, i1aCtxId);
+      await waitForAppReady(cdp, tabI1aA.sessionId);
+      await waitForAppReady(cdp, tabI1aB.sessionId);
+
+      const pngI1a = generateValidPng512(149);
+      const pngI1aUrl = `data:image/png;base64,${pngI1a.toString('base64')}`;
+      const pngI1aPath = path.join(userDataDir, 'r23-i1a-512.png');
+      fs.writeFileSync(pngI1aPath, pngI1a);
+
+      await cdp.send('Target.activateTarget', { targetId: tabI1aA.targetId });
+      await attachAndSendPngInTutor(tabI1aA.sessionId, pngI1aPath, 'Image question from A');
+      await waitForChatHistorySettled(tabI1aA.sessionId);
+      const i1aBackupA = await attemptFullBackupViaSettings(tabI1aA.sessionId);
+      assert.ok(i1aBackupA.captured, 'I1a: Tab A initial full backup must succeed');
+      await assertFullBackupContainsExactBuffer(i1aBackupA.captured, pngI1a, 'I1a-TabA');
+      await cdp.send('Target.closeTarget', { targetId: tabI1aA.targetId });
+
+      // Stale already-open Tab B sends text-only follow-up
+      await cdp.send('Target.activateTarget', { targetId: tabI1aB.targetId });
+      await sendTextInTutor(tabI1aB.sessionId, 'Follow-up from B');
+      const i1aWaitB = Date.now() + 5000;
+      while (Date.now() < i1aWaitB) {
+        const snap = await readChatOverlaySnapshot(tabI1aB.sessionId);
+        if (snap.chatContents.some((c) => c.includes('Follow-up from B')) && snap.overlayContents.some((c) => c.includes('Follow-up from B'))) {
+          break;
+        }
+        await sleep(100);
+      }
+      await waitForChatHistorySettled(tabI1aB.sessionId);
+      await cdp.send('Target.closeTarget', { targetId: tabI1aB.targetId });
+
+      const tabI1aC = await openTab(cdp, baseUrl, i1aCtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabI1aC.targetId });
+      await waitForAppReady(cdp, tabI1aC.sessionId);
+      const snapI1a = await readChatOverlaySnapshot(tabI1aC.sessionId);
+      assert.equal(snapI1a.chatContents.some((c) => c.includes('Image question from A')), true, 'I1a: chat IDB lost Tab A message');
+      assert.equal(snapI1a.chatContents.some((c) => c.includes('Follow-up from B')), true, 'I1a: chat IDB missing Tab B message');
+      assert.equal(snapI1a.overlayContents.some((c) => c.includes('Image question from A')), true, 'I1a: overlay IDB lost Tab A message');
+      assert.equal(snapI1a.overlayContents.some((c) => c.includes('Follow-up from B')), true, 'I1a: overlay IDB missing Tab B message');
+      assert.equal(snapI1a.chatMediaUrls.includes(pngI1aUrl), true, 'I1a: chat IDB lost exact Tab A PNG');
+      assert.equal(snapI1a.overlayMediaUrls.includes(pngI1aUrl), true, 'I1a: overlay IDB lost exact Tab A PNG');
+      assert.equal(snapI1a.lsContents.some((c) => c.includes('Image question from A')), true, 'I1a: LS lost Tab A message');
+      const i1aFinal = await attemptFullBackupViaSettings(tabI1aC.sessionId);
+      assert.ok(i1aFinal.captured, 'I1a: Tab C full backup must succeed');
+      await assertFullBackupContainsExactBuffer(i1aFinal.captured, pngI1a, 'I1a-Final');
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: i1aCtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // I1b (P0-R22-01 Repro 2): Shared existing conversation -> Tab A adds PNG & closes -> stale Tab B adds text -> ALL 3 survive!
+    const { browserContextId: i1bCtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabI1bA = await openTab(cdp, baseUrl, i1bCtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabI1bA.targetId });
+      await waitForAppReady(cdp, tabI1bA.sessionId);
+      await sendTextInTutor(tabI1bA.sessionId, 'Shared baseline chat');
+      const baseWait = Date.now() + 5000;
+      while (Date.now() < baseWait) {
+        const snap = await readChatOverlaySnapshot(tabI1bA.sessionId);
+        if (snap.chatContents.some((c) => c.includes('Shared baseline chat'))) break;
+        await sleep(100);
+      }
+      await waitForChatHistorySettled(tabI1bA.sessionId);
+
+      // Tab B hydrates AFTER shared baseline exists
+      const tabI1bB = await openTab(cdp, baseUrl, i1bCtxId);
+      await waitForAppReady(cdp, tabI1bB.sessionId);
+
+      const pngI1b = generateValidPng512(151);
+      const pngI1bUrl = `data:image/png;base64,${pngI1b.toString('base64')}`;
+      const pngI1bPath = path.join(userDataDir, 'r23-i1b-512.png');
+      fs.writeFileSync(pngI1bPath, pngI1b);
+
+      await cdp.send('Target.activateTarget', { targetId: tabI1bA.targetId });
+      await attachAndSendPngInTutor(tabI1bA.sessionId, pngI1bPath, 'Shared PNG from A');
+      await waitForChatHistorySettled(tabI1bA.sessionId);
+      await cdp.send('Target.closeTarget', { targetId: tabI1bA.targetId });
+
+      // Stale Tab B sends text in the SAME shared conversation
+      await cdp.send('Target.activateTarget', { targetId: tabI1bB.targetId });
+      await sendTextInTutor(tabI1bB.sessionId, 'Shared follow-up from B');
+      const waitI1b = Date.now() + 5000;
+      while (Date.now() < waitI1b) {
+        const snap = await readChatOverlaySnapshot(tabI1bB.sessionId);
+        if (snap.chatContents.some((c) => c.includes('Shared follow-up from B'))) break;
+        await sleep(100);
+      }
+      await waitForChatHistorySettled(tabI1bB.sessionId);
+      await cdp.send('Target.closeTarget', { targetId: tabI1bB.targetId });
+
+      const tabI1bC = await openTab(cdp, baseUrl, i1bCtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabI1bC.targetId });
+      await waitForAppReady(cdp, tabI1bC.sessionId);
+      const snapI1b = await readChatOverlaySnapshot(tabI1bC.sessionId);
+      for (const expectedText of ['Shared baseline chat', 'Shared PNG from A', 'Shared follow-up from B']) {
+        assert.equal(snapI1b.chatContents.some((c) => c.includes(expectedText)), true, `I1b: chat IDB missing "${expectedText}"`);
+        assert.equal(snapI1b.overlayContents.some((c) => c.includes(expectedText)), true, `I1b: overlay IDB missing "${expectedText}"`);
+      }
+      assert.equal(snapI1b.chatMediaUrls.includes(pngI1bUrl), true, 'I1b: chat IDB lost shared PNG');
+      assert.equal(snapI1b.overlayMediaUrls.includes(pngI1bUrl), true, 'I1b: overlay IDB lost shared PNG');
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: i1bCtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // I2 (P0-R22-02): Stale Tab B changing display name preserves Tab A's committed scratchpad edit
+    const { browserContextId: i2CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabI2A = await openTab(cdp, baseUrl, i2CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabI2A.targetId });
+      await waitForAppReady(cdp, tabI2A.sessionId);
+      await openScratchpad(cdp, tabI2A.sessionId);
+      await setScratchpadValueViaReact(cdp, tabI2A.sessionId, 'Shared baseline');
+      assert.deepEqual(
+        await waitForDurableScratchpad(cdp, tabI2A.sessionId, 'Shared baseline', 4000),
+        { ui: 'Shared baseline', ls: 'Shared baseline', idb: 'Shared baseline' }
+      );
+
+      const tabI2B = await openTab(cdp, baseUrl, i2CtxId);
+      await waitForAppReady(cdp, tabI2B.sessionId);
+
+      // Tab A updates scratchpad & closes
+      await cdp.send('Target.activateTarget', { targetId: tabI2A.targetId });
+      await setScratchpadValueViaReact(cdp, tabI2A.sessionId, 'Saved note from A');
+      assert.deepEqual(
+        await waitForDurableScratchpad(cdp, tabI2A.sessionId, 'Saved note from A', 4000),
+        { ui: 'Saved note from A', ls: 'Saved note from A', idb: 'Saved note from A' }
+      );
+      await cdp.send('Target.closeTarget', { targetId: tabI2A.targetId });
+
+      // Stale Tab B changes ONLY display name in Settings
+      await cdp.send('Target.activateTarget', { targetId: tabI2B.targetId });
+      await cdp.evalInTab(
+        tabI2B.sessionId,
+        `document.querySelector('button[aria-label="Cài đặt"]')?.click()`
+      );
+      await waitForSelector(cdp, tabI2B.sessionId, '#settings-user-name', 8000);
+      await cdp.evalInTab(
+        tabI2B.sessionId,
+        `(() => {
+          const input = document.querySelector('#settings-user-name');
+          if (!input) throw new Error('settings-user-name input not found');
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+          setter.call(input, 'New name from B');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          document.querySelector('button[aria-label="Đóng cài đặt"]')?.click();
+        })()`
+      );
+
+      const i2Wait = Date.now() + 4000;
+      let i2Durable = null;
+      while (Date.now() < i2Wait) {
+        i2Durable = await cdp.evalInTab(
+          tabI2B.sessionId,
+          `(async () => {
+            let ls = null;
+            try {
+              const raw = localStorage.getItem('scholaros_state_v1');
+              ls = raw ? JSON.parse(raw) : null;
+            } catch {}
+            const idb = await new Promise((resolve) => {
+              const req = indexedDB.open('ScholarOSDB', 1);
+              req.onsuccess = () => {
+                const tx = req.result.transaction('snapshots', 'readonly');
+                const g = tx.objectStore('snapshots').get('primary');
+                g.onsuccess = () => { req.result.close(); resolve(g.result || null); };
+                g.onerror = () => { req.result.close(); resolve(null); };
+              };
+              req.onerror = () => resolve(null);
+            });
+            return {
+              lsScratch: ls?.scratchpad ?? null,
+              lsName: ls?.settings?.userName ?? null,
+              idbScratch: idb?.scratchpad ?? null,
+              idbName: idb?.settings?.userName ?? null,
+            };
+          })()`
+        );
+        if (i2Durable.lsName === 'New name from B' && i2Durable.idbName === 'New name from B') break;
+        await sleep(100);
+      }
+      assert.deepEqual(
+        i2Durable,
+        {
+          lsScratch: 'Saved note from A',
+          lsName: 'New name from B',
+          idbScratch: 'Saved note from A',
+          idbName: 'New name from B',
+        },
+        'I2: stale Tab B name edit MUST preserve Tab A scratchpad in both LS and IDB'
+      );
+      await cdp.send('Target.closeTarget', { targetId: tabI2B.targetId });
+
+      const tabI2C = await openTab(cdp, baseUrl, i2CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabI2C.targetId });
+      await waitForAppReady(cdp, tabI2C.sessionId);
+      await openScratchpad(cdp, tabI2C.sessionId);
+      const tabI2CState = await readDurableScratchpads(cdp, tabI2C.sessionId);
+      assert.deepEqual(tabI2CState, {
+        ui: 'Saved note from A',
+        ls: 'Saved note from A',
+        idb: 'Saved note from A',
+      });
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: i2CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // I3 (P2-R22-01): Genuine boot overlay merge MUST NOT emit a premature-ready window before chat persistence enqueues
+    const { browserContextId: i3CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabI3A = await openTab(cdp, baseUrl, i3CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabI3A.targetId });
+      await waitForAppReady(cdp, tabI3A.sessionId);
+      const pngI3 = generateValidPng512(157);
+      const pngI3Path = path.join(userDataDir, 'r23-i3-512.png');
+      fs.writeFileSync(pngI3Path, pngI3);
+      await attachAndSendPngInTutor(tabI3A.sessionId, pngI3Path, 'I3 baseline PNG');
+      await waitForChatHistorySettled(tabI3A.sessionId);
+
+      // Inject one extra message ONLY into overlay_threads so next boot triggers a genuine merge write
+      await cdp.evalInTab(
+        tabI3A.sessionId,
+        `new Promise((resolve, reject) => {
+          const req = indexedDB.open('scholaros_chat_history_db', 1);
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction(['chat_threads', 'overlay_threads'], 'readwrite');
+            const cStore = tx.objectStore('chat_threads');
+            const oStore = tx.objectStore('overlay_threads');
+            const g = cStore.get('threads');
+            g.onsuccess = () => {
+              const threads = Array.isArray(g.result) ? g.result : [];
+              const tid = threads[0]?.id;
+              if (!tid) { reject(new Error('I3 missing thread')); return; }
+              const go = oStore.get('all');
+              go.onsuccess = () => {
+                const map = go.result && typeof go.result === 'object' ? go.result : {};
+                const list = Array.isArray(map[tid]) ? map[tid] : [];
+                list.push({
+                  id: 'm_i3_overlay_only',
+                  role: 'assistant',
+                  content: 'I3 genuine overlay merge message',
+                  timestamp: '10:59',
+                  createdAt: new Date(Date.now() + 2000).toISOString(),
+                });
+                map[tid] = list;
+                oStore.put(map, 'all');
+              };
+            };
+            tx.oncomplete = () => { db.close(); resolve(true); };
+            tx.onerror = () => reject(tx.error);
+          };
+        })`
+      );
+      await cdp.send('Target.closeTarget', { targetId: tabI3A.targetId });
+
+      const tabI3B = await openTabWithInitScript(
+        cdp,
+        baseUrl,
+        `(() => {
+          window.__i3ChatPutCount = 0;
+          window.__i3PrematureReadyCount = 0;
+          const origPut = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function () {
+            if (this.name === 'chat_threads') {
+              window.__i3ChatPutCount += 1;
+            }
+            return origPut.apply(this, arguments);
+          };
+          const checkReady = () => {
+            const el = document.querySelector('[data-profile-hydrated="true"][data-chat-hydrated="true"][data-media-sync-settled="true"]');
+            if (el && window.__i3ChatPutCount === 0) {
+              window.__i3PrematureReadyCount += 1;
+            }
+          };
+          const observer = new MutationObserver(checkReady);
+          const start = () => {
+            if (document.documentElement) {
+              observer.observe(document.documentElement, { subtree: true, attributes: true, childList: true });
+              checkReady();
+            } else {
+              setTimeout(start, 0);
+            }
+          };
+          start();
+        })();`,
+        i3CtxId
+      );
+      await cdp.send('Target.activateTarget', { targetId: tabI3B.targetId });
+      await waitForAppReady(cdp, tabI3B.sessionId);
+      await sleep(200);
+      const i3Stats = await cdp.evalInTab(
+        tabI3B.sessionId,
+        `({ puts: window.__i3ChatPutCount, premature: window.__i3PrematureReadyCount })`
+      );
+      assert.equal(i3Stats.premature, 0, 'I3: MUST NOT expose premature-ready state before genuine overlay merge persists');
+      assert.ok(i3Stats.puts >= 1, 'I3: genuine overlay merge must persist to chat_threads');
+      const snapI3 = await readChatOverlaySnapshot(tabI3B.sessionId);
+      assert.equal(
+        snapI3.chatContents.some((c) => c.includes('I3 genuine overlay merge message')),
+        true,
+        'I3: merged overlay message must persist in chat_threads IDB'
+      );
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: i3CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // I4 (P2-R22-02): Blocked v1->v2 upgrade WITH active media cleanup MUST surface actionable warning within < 6s
+    const { browserContextId: i4CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabI4Old = await openTab(cdp, `${baseUrl}/manifest.json`, i4CtxId);
+      await cdp.evalInTab(
+        tabI4Old.sessionId,
+        `new Promise((resolve, reject) => {
+          const req = indexedDB.open('scholaros_media_sync_db', 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains('pending_markers')) {
+              db.createObjectStore('pending_markers');
+            }
+          };
+          req.onerror = () => reject(new Error('I4 failed to open legacy v1 db'));
+          req.onsuccess = () => {
+            window.__i4OldV1Db = req.result;
+            resolve(req.result.version);
+          };
+        })`
+      );
+
+      const tabI4New = await openTab(cdp, baseUrl, i4CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabI4New.targetId });
+      await waitForAppReady(cdp, tabI4New.sessionId);
+
+      const pngI4 = generateValidPng512(163);
+      const pngI4Url = `data:image/png;base64,${pngI4.toString('base64')}`;
+      const pngI4Path = path.join(userDataDir, 'r23-i4-512.png');
+      fs.writeFileSync(pngI4Path, pngI4);
+      await attachAndSendPngInTutor(tabI4New.sessionId, pngI4Path, 'I4 PNG during blocked upgrade');
+
+      let i4Media = await readTutorChatIdbMedia(cdp, tabI4New.sessionId, pngI4Url);
+      const i4MediaDl = Date.now() + 5000;
+      while ((!i4Media.chatHasExact || !i4Media.overlayHasExact) && Date.now() < i4MediaDl) {
+        await sleep(100);
+        i4Media = await readTutorChatIdbMedia(cdp, tabI4New.sessionId, pngI4Url);
+      }
+      assert.equal(i4Media.chatHasExact, true, 'I4: chat_threads missing PNG');
+      assert.equal(i4Media.overlayHasExact, true, 'I4: overlay_threads missing PNG');
+
+      const i4Start = Date.now();
+      const i4Blocked = await attemptFullBackupViaSettings(tabI4New.sessionId);
+      const i4Elapsed = Date.now() - i4Start;
+      assert.ok(i4Elapsed < 6000, `I4: blocked upgrade during active cleanup MUST warn within <6s, took ${i4Elapsed}ms`);
+      assert.equal(i4Blocked.createCalls, 0, 'I4: blocked upgrade MUST block export');
+      assert.match(
+        i4Blocked.text,
+        /phiên bản cũ|nâng cấp cơ sở dữ liệu|đóng hoặc tải lại/i,
+        'I4: expected actionable Vietnamese v1->v2 upgrade-blocked warning during cleanup'
+      );
+
+      await cdp.evalInTab(
+        tabI4Old.sessionId,
+        `(() => {
+          if (window.__i4OldV1Db) {
+            window.__i4OldV1Db.close();
+            window.__i4OldV1Db = null;
+          }
+        })()`
+      );
+      await cdp.send('Target.closeTarget', { targetId: tabI4Old.targetId });
+      await sleep(700);
+
+      const i4Recovered = await attemptFullBackupViaSettings(tabI4New.sessionId);
+      assert.ok(i4Recovered.captured, 'I4: full backup MUST recover cleanly after closing legacy v1 tab');
+      await assertFullBackupContainsExactBuffer(i4Recovered.captured, pngI4, 'I4-recovered');
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: i4CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
     console.log(
-      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), Part E (P1-R17-02 early pre-hydration edit persistence across reload), Part F (P1-R18-01/P1-R19-01/P2-R19-01 real localStorage quota exhaustion cross-tab protection, durable IDB crash marker across direct reload & new tab, and strict boolean hasMedia validation), Part G (P1-R20-01/P1-R20-02 Cache Storage WAL solo crash with stalled pending_markers tx, delayed observer completed watermark reconciliation, and single chat/overlay cleanup tx abort retry), and Part H (P1-R21-01 shipped /sw.js preserves WAL cache, P1-R21-02 zero redundant startup chat_threads puts, P2-R21-01 deterministic hydration/settled readiness, and P2-R21-02 bounded v1->v2 upgrade-blocked warning & recovery).'
+      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), Part E (P1-R17-02 early pre-hydration edit persistence across reload), Part F (P1-R18-01/P1-R19-01/P2-R19-01 real localStorage quota exhaustion cross-tab protection, durable IDB crash marker across direct reload & new tab, and strict boolean hasMedia validation), Part G (P1-R20-01/P1-R20-02 Cache Storage WAL solo crash with stalled pending_markers tx, delayed observer completed watermark reconciliation, and single chat/overlay cleanup tx abort retry), Part H (P1-R21-01 shipped /sw.js preserves WAL cache, P1-R21-02 zero redundant startup chat_threads puts, P2-R21-01 deterministic hydration/settled readiness, and P2-R21-02 bounded v1->v2 upgrade-blocked warning & recovery), and Part I (P0-R22-01 cross-tab chat/overlay merge preserving PNG & shared thread, P0-R22-02 cross-tab 3-way profile merge preserving scratchpad & name edit, P2-R22-01 zero premature-ready window on genuine overlay merge, and P2-R22-02 fast upgrade-blocked warning during active media cleanup).'
     );
   } finally {
     if (cdp) {
