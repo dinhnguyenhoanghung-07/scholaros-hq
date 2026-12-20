@@ -5,6 +5,10 @@ export const MEDIA_SYNC_STATE_LS_KEY = 'scholaros_media_sync_state_v1';
 export const MEDIA_ACTIVE_WRITER_LOCK_NAME = 'scholaros_media_active_writer_shared_lock';
 export const MEDIA_SYNC_CHANNEL_NAME = 'scholaros_media_sync_channel_v1';
 
+export const MEDIA_SYNC_IDB_NAME = 'scholaros_media_sync_db';
+export const MEDIA_SYNC_IDB_VERSION = 1;
+export const MEDIA_SYNC_IDB_STORE = 'pending_markers';
+
 const MEDIA_SYNC_PROBE_LS_KEY = 'scholaros_media_sync_probe_v1';
 const WRITER_LOCK_PREFIX = 'scholaros_media_writer_alive_';
 const WRITER_HEARTBEAT_INTERVAL_MS = 800;
@@ -95,6 +99,15 @@ let livenessLockPromise: Promise<void> | null = null;
 
 let syncChannel: BroadcastChannel | null = null;
 
+let mediaSyncIdbHandle: IDBDatabase | null = null;
+let mediaSyncIdbPromise: Promise<IDBDatabase | null> | null = null;
+let mediaSyncIdbFactoryRef: IDBFactory | null = null;
+let mediaSyncIdbSupported: boolean | null = null;
+let mediaSyncIdbOpenFailed = false;
+let idbMarkerOpChain: Promise<void> = Promise.resolve();
+let pendingIdbCleanupCount = 0;
+let mediaSyncEpoch = 1;
+
 function emptyState(): SharedMediaSyncState {
   return { generationKey: '', committedRevision: 0, pending: {} };
 }
@@ -113,15 +126,266 @@ function isValidPendingEntry(v: unknown): v is SharedMediaPendingEntry {
   const entry = v as Partial<SharedMediaPendingEntry>;
   return (
     typeof entry.tabId === 'string' &&
+    entry.tabId.length > 0 &&
     (entry.scope === 'chat' || entry.scope === 'overlay') &&
     typeof entry.generationKey === 'string' &&
+    entry.generationKey.length > 0 &&
     typeof entry.seq === 'number' &&
     Number.isFinite(entry.seq) &&
+    typeof entry.hasMedia === 'boolean' &&
     typeof entry.startedAt === 'number' &&
     Number.isFinite(entry.startedAt) &&
     typeof entry.heartbeatAt === 'number' &&
     Number.isFinite(entry.heartbeatAt)
   );
+}
+
+function hasBrowserIndexedDB(): boolean {
+  return typeof window !== 'undefined' && 'indexedDB' in window && Boolean(window.indexedDB);
+}
+
+function canUseMediaSyncIDB(): boolean {
+  if (!hasBrowserIndexedDB()) return false;
+  if (mediaSyncIdbSupported === false && mediaSyncIdbFactoryRef === window.indexedDB) {
+    return false;
+  }
+  return true;
+}
+
+function openMediaSyncIDB(): Promise<IDBDatabase | null> {
+  if (!hasBrowserIndexedDB()) {
+    return Promise.resolve(null);
+  }
+  const currentFactory = window.indexedDB;
+  if (mediaSyncIdbPromise && mediaSyncIdbFactoryRef === currentFactory) {
+    return mediaSyncIdbPromise;
+  }
+  mediaSyncIdbSupported = null;
+  mediaSyncIdbOpenFailed = false;
+  mediaSyncIdbFactoryRef = currentFactory;
+
+  const opEpoch = mediaSyncEpoch;
+  mediaSyncIdbPromise = new Promise((resolve) => {
+    try {
+      const req = currentFactory.open(MEDIA_SYNC_IDB_NAME, MEDIA_SYNC_IDB_VERSION);
+      req.onupgradeneeded = () => {
+        if (opEpoch !== mediaSyncEpoch) return;
+        try {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(MEDIA_SYNC_IDB_STORE)) {
+            db.createObjectStore(MEDIA_SYNC_IDB_STORE);
+          }
+        } catch {
+          // Handled by store presence check in onsuccess
+        }
+      };
+      req.onsuccess = () => {
+        if (opEpoch !== mediaSyncEpoch) {
+          resolve(null);
+          return;
+        }
+        const db = req.result;
+        if (!db || !db.objectStoreNames || !db.objectStoreNames.contains(MEDIA_SYNC_IDB_STORE)) {
+          // Minimal unit test mocks stub only chat_threads/overlay_threads without pending_markers
+          mediaSyncIdbSupported = false;
+          resolve(null);
+          return;
+        }
+        try {
+          const probeTx = db.transaction(MEDIA_SYNC_IDB_STORE, 'readonly');
+          const probeStore = probeTx.objectStore(MEDIA_SYNC_IDB_STORE);
+          if (!probeStore || typeof probeStore.getAll !== 'function') {
+            mediaSyncIdbSupported = false;
+            resolve(null);
+            return;
+          }
+        } catch {
+          mediaSyncIdbSupported = false;
+          resolve(null);
+          return;
+        }
+        mediaSyncIdbSupported = true;
+        mediaSyncIdbHandle = db;
+        mediaSyncIdbOpenFailed = false;
+        resolve(db);
+      };
+      req.onerror = () => {
+        mediaSyncIdbOpenFailed = true;
+        resolve(null);
+      };
+    } catch {
+      mediaSyncIdbOpenFailed = true;
+      resolve(null);
+    }
+  });
+  return mediaSyncIdbPromise;
+}
+
+function enqueueIdbMarkerOp(op: () => Promise<void>): Promise<void> {
+  const opEpoch = mediaSyncEpoch;
+  const wrapped = async () => {
+    if (opEpoch !== mediaSyncEpoch) return;
+    await op();
+  };
+  const next = idbMarkerOpChain.then(wrapped, wrapped);
+  idbMarkerOpChain = next.catch(() => undefined);
+  return next;
+}
+
+async function waitForLocalIdbMarkerOps(): Promise<void> {
+  await idbMarkerOpChain.catch(() => undefined);
+}
+
+async function putPendingEntryToIDB(
+  key: string,
+  entry: SharedMediaPendingEntry
+): Promise<boolean> {
+  const db = await openMediaSyncIDB();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(MEDIA_SYNC_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(MEDIA_SYNC_IDB_STORE);
+      store.put({ ...entry }, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+async function deletePendingEntryFromIDBIfStale(
+  key: string,
+  generationKey: string,
+  maxSeq: number
+): Promise<void> {
+  const db = await openMediaSyncIDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(MEDIA_SYNC_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(MEDIA_SYNC_IDB_STORE);
+      const getReq = store.get(key);
+      getReq.onsuccess = () => {
+        const existing = getReq.result;
+        if (
+          !existing ||
+          !isValidPendingEntry(existing) ||
+          (existing.generationKey === generationKey && existing.seq <= maxSeq)
+        ) {
+          try {
+            store.delete(key);
+          } catch {
+            // ignore delete error inside tx
+          }
+        }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function deletePendingKeyFromIDB(key: string): Promise<void> {
+  const db = await openMediaSyncIDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(MEDIA_SYNC_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(MEDIA_SYNC_IDB_STORE);
+      store.delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function clearAllPendingEntriesInIDB(): Promise<void> {
+  const db = await openMediaSyncIDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(MEDIA_SYNC_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(MEDIA_SYNC_IDB_STORE);
+      if (typeof store.clear !== 'function') {
+        resolve();
+        return;
+      }
+      store.clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function readAllPendingEntriesFromIDBStrict(): Promise<{
+  ok: boolean;
+  supported: boolean;
+  entries: Array<{ key: string; entry: SharedMediaPendingEntry }>;
+}> {
+  if (!hasBrowserIndexedDB()) {
+    return { ok: true, supported: false, entries: [] };
+  }
+  const db = await openMediaSyncIDB();
+  if (!db) {
+    if (
+      mediaSyncIdbSupported === false &&
+      mediaSyncIdbFactoryRef === window.indexedDB &&
+      !mediaSyncIdbOpenFailed
+    ) {
+      return { ok: true, supported: false, entries: [] };
+    }
+    return { ok: false, supported: true, entries: [] };
+  }
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(MEDIA_SYNC_IDB_STORE, 'readonly');
+      const store = tx.objectStore(MEDIA_SYNC_IDB_STORE);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const rawList = req.result;
+        if (!Array.isArray(rawList)) {
+          resolve({ ok: false, supported: true, entries: [] });
+          return;
+        }
+        const entries: Array<{ key: string; entry: SharedMediaPendingEntry }> = [];
+        for (const item of rawList) {
+          if (!isValidPendingEntry(item)) {
+            resolve({ ok: false, supported: true, entries: [] });
+            return;
+          }
+          entries.push({
+            key: `${item.tabId}:${item.scope}`,
+            entry: {
+              tabId: item.tabId,
+              scope: item.scope,
+              generationKey: item.generationKey,
+              seq: item.seq,
+              hasMedia: item.hasMedia,
+              startedAt: item.startedAt,
+              heartbeatAt: item.heartbeatAt,
+            },
+          });
+        }
+        resolve({ ok: true, supported: true, entries });
+      };
+      req.onerror = () => resolve({ ok: false, supported: true, entries: [] });
+      tx.onabort = () => resolve({ ok: false, supported: true, entries: [] });
+    } catch {
+      resolve({ ok: false, supported: true, entries: [] });
+    }
+  });
 }
 
 function readStateStrict(): { ok: boolean; state: SharedMediaSyncState; exists: boolean } {
@@ -152,7 +416,7 @@ function readStateStrict(): { ok: boolean; state: SharedMediaSyncState; exists: 
             scope: v.scope,
             generationKey: v.generationKey,
             seq: v.seq,
-            hasMedia: Boolean(v.hasMedia),
+            hasMedia: v.hasMedia,
             startedAt: v.startedAt,
             heartbeatAt: v.heartbeatAt,
           };
@@ -228,18 +492,33 @@ function handleChannelMessage(ev: MessageEvent): void {
     const key = `${entry.tabId}:${entry.scope}`;
     const prev = observedRemotePending.get(key);
     const prevSameGen = prev && prev.generationKey === entry.generationKey ? prev : null;
-    observedRemotePending.set(key, {
+    const merged: SharedMediaPendingEntry = {
       tabId: entry.tabId,
       scope: entry.scope,
       generationKey: entry.generationKey,
       seq: prevSameGen ? Math.max(prevSameGen.seq, entry.seq) : entry.seq,
-      hasMedia: Boolean(entry.hasMedia || prevSameGen?.hasMedia),
+      hasMedia: entry.hasMedia || Boolean(prevSameGen?.hasMedia),
       startedAt: prevSameGen ? Math.min(prevSameGen.startedAt, entry.startedAt) : entry.startedAt,
       heartbeatAt: prevSameGen
         ? Math.max(prevSameGen.heartbeatAt, entry.heartbeatAt)
         : entry.heartbeatAt,
-    });
+    };
+    observedRemotePending.set(key, merged);
     observedRemoteRevision += 1;
+
+    if (!data.lsPublished && canUseMediaSyncIDB()) {
+      void enqueueIdbMarkerOp(async () => {
+        const current = observedRemotePending.get(key);
+        if (
+          !current ||
+          current.generationKey !== merged.generationKey ||
+          current.seq !== merged.seq
+        ) {
+          return;
+        }
+        await putPendingEntryToIDB(key, merged);
+      });
+    }
     return;
   }
 
@@ -288,6 +567,15 @@ function handleChannelMessage(ev: MessageEvent): void {
         lsPublished: !localUnpublishedScopes.has(scope),
       });
     }
+    for (const entry of observedRemotePending.values()) {
+      if (entry.hasMedia) {
+        postSyncMessage({
+          type: 'media-pending',
+          entry,
+          lsPublished: false,
+        });
+      }
+    }
   }
 }
 
@@ -331,12 +619,13 @@ function postSyncMessage(message: MediaSyncChannelMessage): void {
 }
 
 /**
- * Initializes cross-tab media sync coordination (BroadcastChannel mirror) and requests
- * active pending-media snapshots from already open tabs.
+ * Initializes cross-tab media sync coordination (BroadcastChannel mirror + dedicated IDB marker store)
+ * and requests active pending-media snapshots from already open tabs.
  */
 export function initMediaSyncCoordination(): void {
   if (typeof window === 'undefined') return;
   const ch = ensureSyncChannel();
+  void openMediaSyncIDB();
   if (!ch) return;
   postSyncMessage({
     type: 'media-sync-query',
@@ -369,7 +658,7 @@ function mergeLocalEntriesIntoState(
       scope,
       generationKey: localEntry.generationKey,
       seq: prevSameGen ? Math.max(prevSameGen.seq, localEntry.seq) : localEntry.seq,
-      hasMedia: Boolean(localEntry.hasMedia || prevSameGen?.hasMedia),
+      hasMedia: localEntry.hasMedia || Boolean(prevSameGen?.hasMedia),
       startedAt: prevSameGen
         ? Math.min(prevSameGen.startedAt, localEntry.startedAt)
         : localEntry.startedAt,
@@ -390,7 +679,10 @@ function ensureLocalLivenessResources(): void {
     sharedLockFailed = false;
     const p = lockManager
       .request(MEDIA_ACTIVE_WRITER_LOCK_NAME, { mode: 'shared' }, async () => {
-        if (holdId !== sharedLockHoldSeq || activeLocalPendingScopes.size === 0) {
+        if (
+          holdId !== sharedLockHoldSeq ||
+          (activeLocalPendingScopes.size === 0 && pendingIdbCleanupCount === 0)
+        ) {
           if (holdId === sharedLockHoldSeq) {
             sharedLockAcquiring = false;
             flushSharedLockWaiters();
@@ -430,7 +722,10 @@ function ensureLocalLivenessResources(): void {
     livenessLockAcquiring = true;
     const p = lockManager
       .request(`${WRITER_LOCK_PREFIX}${tabId}`, { mode: 'exclusive' }, async () => {
-        if (holdId !== livenessLockHoldSeq || activeLocalPendingScopes.size === 0) {
+        if (
+          holdId !== livenessLockHoldSeq ||
+          (activeLocalPendingScopes.size === 0 && pendingIdbCleanupCount === 0)
+        ) {
           if (holdId === livenessLockHoldSeq) {
             livenessLockAcquiring = false;
           }
@@ -464,7 +759,9 @@ function ensureLocalLivenessResources(): void {
   if (heartbeatTimer === null) {
     const timer = setInterval(() => {
       if (activeLocalPendingScopes.size === 0) {
-        stopLocalLivenessResources();
+        if (pendingIdbCleanupCount === 0) {
+          stopLocalLivenessResources();
+        }
         return;
       }
       const now = Date.now();
@@ -550,7 +847,7 @@ export async function waitForLocalMediaWriterLock(): Promise<boolean> {
 }
 
 async function waitForLocalMediaLocksReleased(): Promise<void> {
-  if (activeLocalPendingScopes.size > 0) return;
+  if (activeLocalPendingScopes.size > 0 || pendingIdbCleanupCount > 0) return;
   const pending: Promise<void>[] = [];
   if (sharedLockPromise) pending.push(sharedLockPromise);
   if (livenessLockPromise) pending.push(livenessLockPromise);
@@ -561,9 +858,10 @@ async function waitForLocalMediaLocksReleased(): Promise<void> {
 
 /**
  * Synchronously records an uncommitted chat/overlay write in shared localStorage (with read-back
- * verification), broadcasts it over BroadcastChannel, and holds both an origin-wide shared active
- * writer Web Lock and a per-tab exclusive liveness Web Lock so full export NEVER fails open even
- * when localStorage hits QuotaExceededError.
+ * verification), durably mirrors it into the dedicated `scholaros_media_sync_db` IndexedDB store,
+ * broadcasts it over BroadcastChannel, and holds both an origin-wide shared active writer Web Lock
+ * and a per-tab exclusive liveness Web Lock so full export NEVER fails open across reloads or new
+ * tabs even when localStorage hits QuotaExceededError.
  */
 export function announceSharedMediaPending(params: {
   scope: MediaSyncScope;
@@ -605,7 +903,6 @@ export function announceSharedMediaPending(params: {
   let lsPublished = false;
   if (readRes.ok) {
     if (state.generationKey && state.generationKey !== params.generationKey) {
-      // Drop obsolete pending entries from superseded generations while keeping monotonic revision
       for (const [existingKey, existingEntry] of Object.entries(state.pending)) {
         if (existingEntry.generationKey !== params.generationKey) {
           delete state.pending[existingKey];
@@ -621,6 +918,16 @@ export function announceSharedMediaPending(params: {
     localUnpublishedScopes.delete(params.scope);
   } else {
     localUnpublishedScopes.add(params.scope);
+  }
+
+  if (canUseMediaSyncIDB()) {
+    void enqueueIdbMarkerOp(async () => {
+      const current = localPendingEntries.get(params.scope);
+      if (!current || current.generationKey !== entry.generationKey || current.seq !== entry.seq) {
+        return;
+      }
+      await putPendingEntryToIDB(key, entry);
+    });
   }
 
   ensureLocalLivenessResources();
@@ -648,7 +955,7 @@ export function announceSharedMediaPending(params: {
 
 /**
  * Marks a queued write durably committed ONLY after IndexedDB confirms tx.oncomplete.
- * Clears this tab's pending marker when no newer sequence supersedes it and bumps committedRevision.
+ * Deletes durable pending markers before releasing Web Locks so observers never see a false crash.
  */
 export function markSharedMediaCommitted(params: {
   scope: MediaSyncScope;
@@ -687,7 +994,29 @@ export function markSharedMediaCommitted(params: {
     localPendingEntries.delete(params.scope);
     localUnpublishedScopes.delete(params.scope);
     activeLocalPendingScopes.delete(params.scope);
-    if (activeLocalPendingScopes.size === 0) {
+
+    if (canUseMediaSyncIDB()) {
+      pendingIdbCleanupCount += 1;
+      void enqueueIdbMarkerOp(() =>
+        deletePendingEntryFromIDBIfStale(key, params.generationKey, params.seq)
+      ).finally(() => {
+        pendingIdbCleanupCount = Math.max(0, pendingIdbCleanupCount - 1);
+        if (activeLocalPendingScopes.size === 0 && pendingIdbCleanupCount === 0) {
+          uncoordinatedPendingGenerationKey = null;
+          stopLocalLivenessResources();
+        }
+        postSyncMessage({
+          type: 'media-committed',
+          tabId,
+          scope: params.scope,
+          generationKey: params.generationKey,
+          seq: params.seq,
+        });
+      });
+      return;
+    }
+
+    if (activeLocalPendingScopes.size === 0 && pendingIdbCleanupCount === 0) {
       uncoordinatedPendingGenerationKey = null;
       stopLocalLivenessResources();
     }
@@ -734,7 +1063,22 @@ export function clearLocalSharedMediaPending(scope?: MediaSyncScope): void {
     localUnpublishedScopes.delete(s);
     activeLocalPendingScopes.delete(s);
   }
-  if (activeLocalPendingScopes.size === 0) {
+
+  if (canUseMediaSyncIDB()) {
+    pendingIdbCleanupCount += 1;
+    const keysToDelete = scopesToClear.map((s) => `${tabId}:${s}`);
+    void enqueueIdbMarkerOp(async () => {
+      for (const k of keysToDelete) {
+        await deletePendingKeyFromIDB(k);
+      }
+    }).finally(() => {
+      pendingIdbCleanupCount = Math.max(0, pendingIdbCleanupCount - 1);
+      if (activeLocalPendingScopes.size === 0 && pendingIdbCleanupCount === 0) {
+        uncoordinatedPendingGenerationKey = null;
+        stopLocalLivenessResources();
+      }
+    });
+  } else if (activeLocalPendingScopes.size === 0 && pendingIdbCleanupCount === 0) {
     uncoordinatedPendingGenerationKey = null;
     stopLocalLivenessResources();
   }
@@ -770,6 +1114,11 @@ export function resetSharedMediaSyncStateForGeneration(nextGenerationKey: string
   }
   observedRemoteRevision += 1;
   stopLocalLivenessResources();
+
+  if (canUseMediaSyncIDB()) {
+    void enqueueIdbMarkerOp(() => clearAllPendingEntriesInIDB());
+  }
+
   postSyncMessage({
     type: 'media-generation-reset',
     tabId: getCurrentTabId(),
@@ -783,11 +1132,34 @@ export function getSharedMediaCommittedRevision(generationKey: string): string {
   return `${key}:${readRes.state.committedRevision}:${observedRemoteRevision}`;
 }
 
+function mergePendingEntry(
+  target: Map<string, SharedMediaPendingEntry>,
+  key: string,
+  entry: SharedMediaPendingEntry
+): void {
+  const prev = target.get(key);
+  if (!prev) {
+    target.set(key, { ...entry });
+    return;
+  }
+  target.set(key, {
+    tabId: entry.tabId,
+    scope: entry.scope,
+    generationKey: entry.generationKey,
+    seq: Math.max(prev.seq, entry.seq),
+    hasMedia: prev.hasMedia || entry.hasMedia,
+    startedAt: Math.min(prev.startedAt, entry.startedAt),
+    heartbeatAt: Math.max(prev.heartbeatAt, entry.heartbeatAt),
+  });
+}
+
 /**
- * Inspects shared cross-tab pending media markers and the origin-wide active-writer Web Lock
- * for the active generation before exporting a full backup. Fails closed whenever coordination
- * state cannot be reliably verified (corrupt marker, localStorage quota without Web Locks,
- * live pending writer, or crashed writer with unresolved media).
+ * Inspects shared cross-tab pending media markers across localStorage, the dedicated
+ * `scholaros_media_sync_db` IndexedDB store, BroadcastChannel memory mirror, and the
+ * origin-wide active-writer Web Lock for the active generation before exporting a full backup.
+ * Fails closed whenever coordination state cannot be reliably verified (corrupt marker,
+ * malformed `hasMedia`, localStorage quota without Web Locks, live pending writer, or crashed
+ * writer with unresolved media).
  */
 export async function inspectSharedMediaPendingForExport(
   generationKey: string,
@@ -808,6 +1180,7 @@ export async function inspectSharedMediaPendingForExport(
     };
   }
 
+  await waitForLocalIdbMarkerOps();
   await waitForLocalMediaLocksReleased();
   if (activeLocalPendingScopes.size > 0) {
     return {
@@ -847,27 +1220,27 @@ export async function inspectSharedMediaPendingForExport(
     }
   }
 
+  const idbRes = await readAllPendingEntriesFromIDBStrict();
+  if (!idbRes.ok) {
+    return { status: 'coordination_unavailable', pendingEntries: [] };
+  }
+
+  const idbKeySet = new Set<string>();
   const mergedByKey = new Map<string, SharedMediaPendingEntry>();
   for (const [k, entry] of Object.entries(readRes.state.pending)) {
     if (entry.generationKey === generationKey) {
-      mergedByKey.set(k, { ...entry });
+      mergePendingEntry(mergedByKey, k, entry);
+    }
+  }
+  for (const { key, entry } of idbRes.entries) {
+    idbKeySet.add(key);
+    if (entry.generationKey === generationKey) {
+      mergePendingEntry(mergedByKey, key, entry);
     }
   }
   for (const [k, entry] of observedRemotePending.entries()) {
-    if (entry.generationKey !== generationKey) continue;
-    const prev = mergedByKey.get(k);
-    if (!prev) {
-      mergedByKey.set(k, { ...entry });
-    } else {
-      mergedByKey.set(k, {
-        tabId: entry.tabId,
-        scope: entry.scope,
-        generationKey: entry.generationKey,
-        seq: Math.max(prev.seq, entry.seq),
-        hasMedia: Boolean(prev.hasMedia || entry.hasMedia),
-        startedAt: Math.min(prev.startedAt, entry.startedAt),
-        heartbeatAt: Math.max(prev.heartbeatAt, entry.heartbeatAt),
-      });
+    if (entry.generationKey === generationKey) {
+      mergePendingEntry(mergedByKey, k, entry);
     }
   }
 
@@ -880,6 +1253,7 @@ export async function inspectSharedMediaPendingForExport(
   let hasCrashed = false;
   let stateChanged = false;
   const surviving: SharedMediaPendingEntry[] = [];
+  const idbDeletes: string[] = [];
 
   for (const [key, entry] of mergedByKey.entries()) {
     if (entry.tabId === myTabId) {
@@ -899,7 +1273,10 @@ export async function inspectSharedMediaPendingForExport(
         .catch(() => 'error' as const);
 
       if (lockProbe === 'error') {
-        return { status: 'coordination_unavailable', pendingEntries: Array.from(mergedByKey.values()) };
+        return {
+          status: 'coordination_unavailable',
+          pendingEntries: Array.from(mergedByKey.values()),
+        };
       }
       if (lockProbe === 'held') {
         hasLive = true;
@@ -926,6 +1303,11 @@ export async function inspectSharedMediaPendingForExport(
           readRes.state.pending[key] = { ...entry };
           stateChanged = true;
         }
+        if (idbRes.supported && !idbKeySet.has(key)) {
+          void enqueueIdbMarkerOp(async () => {
+            await putPendingEntryToIDB(key, entry);
+          });
+        }
       } else {
         // Dead tab non-media write (e.g. starter thread interrupted by routine reload)
         observedRemotePending.delete(key);
@@ -933,10 +1315,21 @@ export async function inspectSharedMediaPendingForExport(
           delete readRes.state.pending[key];
           stateChanged = true;
         }
+        if (idbRes.supported && idbKeySet.has(key)) {
+          idbDeletes.push(key);
+        }
       }
     } else {
       surviving.push(entry);
     }
+  }
+
+  if (idbDeletes.length > 0) {
+    await enqueueIdbMarkerOp(async () => {
+      for (const k of idbDeletes) {
+        await deletePendingKeyFromIDB(k);
+      }
+    });
   }
 
   if (stateChanged) {
@@ -973,6 +1366,7 @@ export async function withFullExportMediaBarrier<T>(
   if (activeLocalPendingScopes.size > 0) {
     return { ok: false, status: 'live_pending' };
   }
+  await waitForLocalIdbMarkerOps();
   await waitForLocalMediaLocksReleased();
   if (activeLocalPendingScopes.size > 0) {
     return { ok: false, status: 'live_pending' };
@@ -1030,6 +1424,21 @@ registerBootResetHookForTests(() => {
   observedRemotePending.clear();
   observedRemoteRevision = 0;
   uncoordinatedPendingGenerationKey = null;
+  pendingIdbCleanupCount = 0;
+  mediaSyncEpoch += 1;
+  idbMarkerOpChain = Promise.resolve();
   stopLocalLivenessResources();
   closeSyncChannel();
+  if (mediaSyncIdbHandle) {
+    try {
+      mediaSyncIdbHandle.close();
+    } catch {
+      // ignore close errors during test teardown
+    }
+    mediaSyncIdbHandle = null;
+  }
+  mediaSyncIdbPromise = null;
+  mediaSyncIdbFactoryRef = null;
+  mediaSyncIdbSupported = null;
+  mediaSyncIdbOpenFailed = false;
 });

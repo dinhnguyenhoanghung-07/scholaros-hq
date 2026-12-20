@@ -2082,7 +2082,7 @@ async function main() {
       assert.ok(f2Allowed.captured, 'F2: Tab F_B should export full backup after tx recovery');
       await assertBackupRestoresInFreshContext(f2Allowed.captured, pngF2, pngF2Url, 'F2');
 
-      // F3: Real localStorage quota exhaustion + crashed writer tab (BroadcastChannel persists crashed state across reload once quota clears)
+      // F3: Real localStorage quota exhaustion + crashed writer tab (Repro B: new tab while quota full; Repro A: direct reload after free without intermediate export)
       const tabFCrash = await openTab(cdp, baseUrl, fCtxId);
       await waitForAppReady(cdp, tabFCrash.sessionId);
       const pngF3 = generateValidPng512(97);
@@ -2106,7 +2106,7 @@ async function main() {
       );
       await fillLocalStorageToRealQuota(tabFCrash.sessionId);
       await attachAndSendPngInTutor(tabFCrash.sessionId, pngF3Path, 'R19 F3 quota crash');
-      await sleep(220);
+      await sleep(250);
 
       const f3LsPendingBeforeCrash = await readMediaSyncPendingCount(tabFCrash.sessionId);
       assert.equal(f3LsPendingBeforeCrash, 0, 'F3: expected QuotaExceededError to prevent LS marker before crash');
@@ -2116,23 +2116,70 @@ async function main() {
 
       await cdp.send('Target.activateTarget', { targetId: tabFB.targetId });
       const f3BlockedUnderQuota = await attemptFullBackupViaSettings(tabFB.sessionId);
-      assert.equal(f3BlockedUnderQuota.createCalls, 0, 'F3: crashed writer under quota MUST block full export');
+      assert.equal(f3BlockedUnderQuota.createCalls, 0, 'F3: crashed writer under quota MUST block full export in existing observer');
       assert.match(f3BlockedUnderQuota.text, /đóng đột ngột|chưa kịp lưu hoàn tất/i, 'F3: expected crashed-writer Vietnamese error under quota');
 
-      // Free quota filler -> next check persists crashed marker into LS and MUST remain blocked even after reload
-      await freeLocalStorageQuotaFiller(tabFB.sessionId);
-      const f3BlockedAfterFree = await attemptFullBackupViaSettings(tabFB.sessionId);
-      assert.equal(f3BlockedAfterFree.createCalls, 0, 'F3: crashed writer MUST stay blocked after quota freed');
-      const f3LsPendingAfterFree = await readMediaSyncPendingCount(tabFB.sessionId);
-      assert.ok(f3LsPendingAfterFree >= 1, 'F3: expected crashed marker persisted to localStorage once quota freed');
+      // F3a (P1-R19-01 Repro B): Newly opened tab while localStorage quota REMAINS 100% full MUST still reject!
+      const tabFNewUnderQuota = await openTab(cdp, baseUrl, fCtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabFNewUnderQuota.targetId });
+      await waitForAppReady(cdp, tabFNewUnderQuota.sessionId);
+      const f3aNewTabBlocked = await attemptFullBackupViaSettings(tabFNewUnderQuota.sessionId);
+      assert.equal(f3aNewTabBlocked.createCalls, 0, 'F3a: newly opened tab while quota full MUST block incomplete full export');
+      assert.match(f3aNewTabBlocked.text, /đóng đột ngột|chưa kịp lưu hoàn tất/i, 'F3a: expected crashed-writer error in newly opened tab');
+      await cdp.send('Target.closeTarget', { targetId: tabFNewUnderQuota.targetId });
 
+      // F3b (P1-R19-01 Repro A): Free quota, wait, and DIRECTLY reload Tab F_B WITHOUT any intermediate export!
+      await cdp.send('Target.activateTarget', { targetId: tabFB.targetId });
+      await freeLocalStorageQuotaFiller(tabFB.sessionId);
+      await sleep(300);
       const fbReload = cdp.waitForEvent('Page.loadEventFired', tabFB.sessionId, 20000);
       await cdp.send('Page.reload', { ignoreCache: false }, tabFB.sessionId);
       await fbReload;
       await waitForAppReady(cdp, tabFB.sessionId);
-      const f3BlockedAfterReload = await attemptFullBackupViaSettings(tabFB.sessionId);
-      assert.equal(f3BlockedAfterReload.createCalls, 0, 'F3: crashed writer MUST remain fail-closed after reload');
-      assert.match(f3BlockedAfterReload.text, /đóng đột ngột|chưa kịp lưu hoàn tất/i, 'F3: expected crashed-writer error after reload');
+      const f3bBlockedAfterDirectReload = await attemptFullBackupViaSettings(tabFB.sessionId);
+      assert.equal(f3bBlockedAfterDirectReload.createCalls, 0, 'F3b: direct observer reload after quota freed MUST stay fail-closed without intermediate export');
+      assert.match(f3bBlockedAfterDirectReload.text, /đóng đột ngột|chưa kịp lưu hoàn tất/i, 'F3b: expected crashed-writer error after direct reload');
+
+      // F4 (P2-R19-01): Malformed hasMedia (missing / null) MUST fail closed via coordination_unavailable
+      const { browserContextId: fP2CtxId } = await cdp.send('Target.createBrowserContext');
+      try {
+        const tabFP2 = await openTab(cdp, baseUrl, fP2CtxId);
+        await cdp.send('Target.activateTarget', { targetId: tabFP2.targetId });
+        await waitForAppReady(cdp, tabFP2.sessionId);
+
+        const baseEntry = {
+          tabId: 'tab_malformed_p2',
+          scope: 'chat',
+          generationKey: 'G1:1',
+          seq: 1,
+          startedAt: Date.now() - 10_000,
+          heartbeatAt: Date.now() - 10_000,
+        };
+        for (const variant of [
+          { ...baseEntry },
+          { ...baseEntry, hasMedia: null },
+        ]) {
+          await cdp.evalInTab(
+            tabFP2.sessionId,
+            `window.localStorage.setItem('scholaros_media_sync_state_v1', ${JSON.stringify(
+              JSON.stringify({
+                generationKey: 'G1:1',
+                committedRevision: 1,
+                pending: { 'tab_malformed_p2:chat': variant },
+              })
+            )});`
+          );
+          const f4Blocked = await attemptFullBackupViaSettings(tabFP2.sessionId);
+          assert.equal(f4Blocked.createCalls, 0, 'F4: malformed hasMedia MUST block incomplete export');
+          assert.match(f4Blocked.text, /Không thể xác minh trạng thái đồng bộ/i, 'F4: expected coordination_unavailable Vietnamese error');
+        }
+      } finally {
+        try {
+          await cdp.send('Target.disposeBrowserContext', { browserContextId: fP2CtxId });
+        } catch {
+          // ignore dispose error
+        }
+      }
     } finally {
       try {
         await cdp.send('Target.disposeBrowserContext', { browserContextId: fCtxId });
@@ -2142,7 +2189,7 @@ async function main() {
     }
 
     console.log(
-      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), Part E (P1-R17-02 early pre-hydration edit persistence across reload), and Part F (P1-R18-01 real localStorage quota exhaustion cross-tab protection).'
+      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), Part E (P1-R17-02 early pre-hydration edit persistence across reload), and Part F (P1-R18-01/P1-R19-01/P2-R19-01 real localStorage quota exhaustion cross-tab protection, durable IDB crash marker across direct reload & new tab, and strict boolean hasMedia validation).'
     );
   } finally {
     if (cdp) {
