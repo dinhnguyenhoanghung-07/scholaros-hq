@@ -13,6 +13,7 @@ import {
   getBootState,
   getGenerationState,
   isInjectedTestDriver,
+  isStaleGenerationFenced,
   markRecoveryRequired,
   setRestoreInProgress,
   syncGenerationState,
@@ -39,6 +40,8 @@ import {
   ACTIVE_THREAD_ID_KEY,
   CHAT_THREADS_KEY,
   flushPendingChatThreadsPersist,
+  getChatThreadsPersistVersionToken,
+  hasPendingChatThreadsPersist,
   hydrateChatThreadsFromIDBStrict,
   readRawChatThreadsFromIDBStrict,
   restoreChatThreadsIdbSnapshot,
@@ -48,6 +51,8 @@ import {
   OverlayMap,
   TUTOR_OVERLAY_STORAGE_KEY,
   flushPendingTutorOverlayPersist,
+  getTutorOverlayPersistVersionToken,
+  hasPendingTutorOverlayPersist,
   readOverlayFromIDBStrict,
   replaceTutorOverlaySnapshotDurable,
   restoreOverlayIdbSnapshot,
@@ -1254,57 +1259,128 @@ export function buildScholarOSBackupPayload(
   return assembleScholarOSBackupPayload(storageMap, mode);
 }
 
+async function ensureMediaQueuesFlushedForFullExport(
+  maxAttempts = 3,
+  retryDelayMs = 120
+): Promise<void> {
+  if (isStaleGenerationFenced()) {
+    throw new Error(
+      'Phiên hiện tại đã cũ so với thế hệ dữ liệu mới nhất. Vui lòng tải lại trang trước khi sao lưu đầy đủ.'
+    );
+  }
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const [chatFlushed, overlayFlushed] = await Promise.all([
+      flushPendingChatThreadsPersist(),
+      flushPendingTutorOverlayPersist(),
+    ]);
+    if (isStaleGenerationFenced()) {
+      throw new Error(
+        'Phiên hiện tại đã cũ so với thế hệ dữ liệu mới nhất. Vui lòng tải lại trang trước khi sao lưu đầy đủ.'
+      );
+    }
+    if (
+      chatFlushed &&
+      overlayFlushed &&
+      !hasPendingChatThreadsPersist() &&
+      !hasPendingTutorOverlayPersist()
+    ) {
+      return;
+    }
+    if (attempt < maxAttempts - 1) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    }
+  }
+  throw new Error(
+    'Dữ liệu trò chuyện hoặc media chưa lưu hoàn tất xuống bộ nhớ bền vững. Vui lòng thử sao lưu lại sau giây lát.'
+  );
+}
+
 export async function buildFullScholarOSBackupPayloadAsync(
   liveData?: ScholarData
 ): Promise<ScholarOSBackupFile> {
-  await Promise.all([
-    flushPendingChatThreadsPersist(),
-    flushPendingTutorOverlayPersist(),
-  ]);
-  const storageMap = collectLocalStorageBackupMap(liveData);
-  const [chatSnap, overlaySnap] = await Promise.all([
-    hydrateChatThreadsFromIDBStrict(),
-    readOverlayFromIDBStrict(),
-  ]);
-  if (!chatSnap.ok || !overlaySnap.ok) {
-    const readErrors = [chatSnap.error, overlaySnap.error].filter(Boolean).join('; ');
-    throw new Error(
-      `Không thể đọc đầy đủ dữ liệu trò chuyện/media từ IndexedDB để tạo bản sao lưu đầy đủ (${readErrors || 'lỗi đọc'}).`
-    );
-  }
-  if (chatSnap.threads && chatSnap.threads.length > 0) {
-    storageMap[CHAT_THREADS_KEY] = stripSensitiveKeys(chatSnap.threads);
-  }
-  if (overlaySnap.data && Object.keys(overlaySnap.data).length > 0) {
-    storageMap[TUTOR_OVERLAY_STORAGE_KEY] = stripSensitiveKeys(overlaySnap.data);
-  }
+  for (let consistencyAttempt = 0; consistencyAttempt < 2; consistencyAttempt++) {
+    await ensureMediaQueuesFlushedForFullExport();
+    const chatTokenBefore = getChatThreadsPersistVersionToken();
+    const overlayTokenBefore = getTutorOverlayPersistVersionToken();
 
-  const payload = assembleScholarOSBackupPayload(storageMap, 'full');
-  if (payload.mediaPayloads) {
-    for (const [mediaId, entry] of Object.entries(payload.mediaPayloads)) {
-      const digest =
-        typeof globalThis.crypto?.subtle !== 'undefined'
-          ? await sha256Hex(entry.dataUrl)
-          : sha256Sync(entry.dataUrl);
-      entry.sha256 = digest;
-      const manifestEntry = payload.mediaManifest?.find((m) => m.mediaId === mediaId);
-      if (manifestEntry) {
-        manifestEntry.sha256 = digest;
-        manifestEntry.omitted = false;
+    const storageMap = collectLocalStorageBackupMap(liveData);
+    const [chatSnap, overlaySnap] = await Promise.all([
+      hydrateChatThreadsFromIDBStrict(),
+      readOverlayFromIDBStrict(),
+    ]);
+    if (!chatSnap.ok || !overlaySnap.ok) {
+      const readErrors = [chatSnap.error, overlaySnap.error].filter(Boolean).join('; ');
+      throw new Error(
+        `Không thể đọc đầy đủ dữ liệu trò chuyện/media từ IndexedDB để tạo bản sao lưu đầy đủ (${readErrors || 'lỗi đọc'}).`
+      );
+    }
+
+    const mutatedDuringRead =
+      isStaleGenerationFenced() ||
+      hasPendingChatThreadsPersist() ||
+      hasPendingTutorOverlayPersist() ||
+      getChatThreadsPersistVersionToken() !== chatTokenBefore ||
+      getTutorOverlayPersistVersionToken() !== overlayTokenBefore;
+
+    if (mutatedDuringRead) {
+      if (consistencyAttempt === 0 && !isStaleGenerationFenced()) {
+        continue;
+      }
+      throw new Error(
+        'Dữ liệu trò chuyện hoặc media đang thay đổi và chưa lưu hoàn tất. Vui lòng thử sao lưu lại sau giây lát.'
+      );
+    }
+
+    if (chatSnap.threads && chatSnap.threads.length > 0) {
+      storageMap[CHAT_THREADS_KEY] = stripSensitiveKeys(chatSnap.threads);
+    }
+    if (overlaySnap.data && Object.keys(overlaySnap.data).length > 0) {
+      storageMap[TUTOR_OVERLAY_STORAGE_KEY] = stripSensitiveKeys(overlaySnap.data);
+    }
+
+    const payload = assembleScholarOSBackupPayload(storageMap, 'full');
+    if (payload.mediaPayloads) {
+      for (const [mediaId, entry] of Object.entries(payload.mediaPayloads)) {
+        const digest =
+          typeof globalThis.crypto?.subtle !== 'undefined'
+            ? await sha256Hex(entry.dataUrl)
+            : sha256Sync(entry.dataUrl);
+        entry.sha256 = digest;
+        const manifestEntry = payload.mediaManifest?.find((m) => m.mediaId === mediaId);
+        if (manifestEntry) {
+          manifestEntry.sha256 = digest;
+          manifestEntry.omitted = false;
+        }
       }
     }
+    payload.integrityChecksum =
+      typeof globalThis.crypto?.subtle !== 'undefined'
+        ? await sha256Hex(JSON.stringify(payload.storage))
+        : sha256Sync(JSON.stringify(payload.storage));
+    const selfValidation = await validateBackupFileAsync(JSON.stringify(payload));
+    if (!selfValidation.valid) {
+      throw new Error(
+        `Bản sao lưu đầy đủ không đạt kiểm tra toàn vẹn tự thân (${selfValidation.error || 'không hợp lệ'}).`
+      );
+    }
+
+    if (
+      isStaleGenerationFenced() ||
+      hasPendingChatThreadsPersist() ||
+      hasPendingTutorOverlayPersist() ||
+      getChatThreadsPersistVersionToken() !== chatTokenBefore ||
+      getTutorOverlayPersistVersionToken() !== overlayTokenBefore
+    ) {
+      throw new Error(
+        'Dữ liệu trò chuyện hoặc media vừa có cập nhật mới chưa kịp đưa vào bản sao lưu. Vui lòng thử sao lưu lại sau giây lát.'
+      );
+    }
+    return payload;
   }
-  payload.integrityChecksum =
-    typeof globalThis.crypto?.subtle !== 'undefined'
-      ? await sha256Hex(JSON.stringify(payload.storage))
-      : sha256Sync(JSON.stringify(payload.storage));
-  const selfValidation = await validateBackupFileAsync(JSON.stringify(payload));
-  if (!selfValidation.valid) {
-    throw new Error(
-      `Bản sao lưu đầy đủ không đạt kiểm tra toàn vẹn tự thân (${selfValidation.error || 'không hợp lệ'}).`
-    );
-  }
-  return payload;
+
+  throw new Error(
+    'Dữ liệu trò chuyện hoặc media chưa lưu hoàn tất xuống bộ nhớ bền vững. Vui lòng thử sao lưu lại sau giây lát.'
+  );
 }
 
 function triggerBackupDownload(payload: ScholarOSBackupFile, fileName: string): void {

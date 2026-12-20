@@ -172,6 +172,10 @@ export class DurableSnapshotRetryQueue<T> {
     );
   }
 
+  getVersionToken(): string {
+    return `${this.epoch}:${this.generationKey}:${this.latestSeq}:${this.persistedSeq}`;
+  }
+
   enqueue(payload: T): void {
     if (typeof window === 'undefined' || isStaleGenerationFenced()) {
       return;

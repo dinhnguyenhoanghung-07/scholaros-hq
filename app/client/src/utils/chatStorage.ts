@@ -229,6 +229,10 @@ export function hasPendingChatThreadsPersist(): boolean {
   return chatPersistQueue.hasPending();
 }
 
+export function getChatThreadsPersistVersionToken(): string {
+  return chatPersistQueue.getVersionToken();
+}
+
 export async function flushPendingChatThreadsPersist(): Promise<boolean> {
   return chatPersistQueue.flush();
 }

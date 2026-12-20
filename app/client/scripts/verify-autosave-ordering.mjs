@@ -257,8 +257,10 @@ async function launchChromium(executablePath, userDataDir) {
   return { proc, cdp: new CdpClient(ws) };
 }
 
-async function openTab(cdp, url) {
-  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+async function openTab(cdp, url, browserContextId) {
+  const createParams = { url: 'about:blank' };
+  if (browserContextId) createParams.browserContextId = browserContextId;
+  const { targetId } = await cdp.send('Target.createTarget', createParams);
   const { sessionId } = await cdp.send('Target.attachToTarget', {
     targetId,
     flatten: true,
@@ -498,7 +500,7 @@ function pngChunk(type, data) {
   return Buffer.concat([len, typeBuf, data, crcBuf]);
 }
 
-function generateValidPng512() {
+function generateValidPng512(seedOffset = 0) {
   const width = 512;
   const height = 512;
   const ihdr = Buffer.alloc(13);
@@ -520,9 +522,9 @@ function generateValidPng512() {
       const px = rowStart + 1 + x * 3;
       const bx = x >> 5;
       const diag = Math.abs(x - y) < 6 ? 1 : 0;
-      raw[px] = diag ? 235 : (by * 17 + bx * 19) & 0xff;
-      raw[px + 1] = diag ? 180 : (bx * 23 + ((by & 1) * 16)) & 0xff;
-      raw[px + 2] = diag ? 60 : (by * 13 + 40) & 0xff;
+      raw[px] = diag ? (235 + seedOffset) & 0xff : (by * 17 + bx * 19 + seedOffset * 7) & 0xff;
+      raw[px + 1] = diag ? 180 : (bx * 23 + ((by & 1) * 16) + seedOffset * 13) & 0xff;
+      raw[px + 2] = diag ? 60 : (by * 13 + 40 + seedOffset * 29) & 0xff;
     }
   }
   const idat = zlib.deflateSync(raw, { level: 6 });
@@ -1220,8 +1222,360 @@ async function main() {
       'Full backup mediaPayloads did not contain byte-for-byte matching 512x512 PNG'
     );
 
+    // Helper: install URL.createObjectURL capture + click "Tải sao lưu đầy đủ (kèm media)" and return outcome
+    async function attemptFullBackupViaSettings(sessionId) {
+      await cdp.evalInTab(
+        sessionId,
+        `(() => {
+          if (!window.__r17HookedObjectUrl) {
+            window.__r17HookedObjectUrl = true;
+            const origCreate = URL.createObjectURL.bind(URL);
+            URL.createObjectURL = function (blob) {
+              window.__r17CreateCalls = (window.__r17CreateCalls || 0) + 1;
+              if (blob && typeof blob.text === 'function') {
+                blob.text().then((txt) => {
+                  if (txt.includes('"backupMode"')) {
+                    window.__r17CapturedBackupText = txt;
+                  }
+                });
+              }
+              return origCreate(blob);
+            };
+            const origClick = HTMLAnchorElement.prototype.click;
+            HTMLAnchorElement.prototype.click = function () {
+              if (this.download && String(this.download).includes('scholaros-full')) {
+                return;
+              }
+              return origClick.apply(this, arguments);
+            };
+          }
+          window.__r17CreateCalls = 0;
+          window.__r17CapturedBackupText = null;
+          const closeBtn = document.querySelector('button[aria-label="Đóng cửa sổ"]');
+          if (closeBtn) closeBtn.click();
+        })()`
+      );
+      await sleep(120);
+
+      await cdp.evalInTab(
+        sessionId,
+        `(() => {
+          const settingsOpen = Boolean(document.querySelector('[aria-label="Cài đặt ScholarOS"]'));
+          if (!settingsOpen) {
+            const btn = document.querySelector('button[aria-label="Cài đặt"]');
+            if (!btn) throw new Error('Settings button not found');
+            btn.click();
+          }
+        })()`
+      );
+
+      const tabDeadline = Date.now() + 10000;
+      let clickedTab = false;
+      while (Date.now() < tabDeadline) {
+        clickedTab = await cdp.evalInTab(
+          sessionId,
+          `(() => {
+            const tab = Array.from(document.querySelectorAll('button')).find((b) =>
+              (b.textContent || '').includes('Dữ liệu & Đồng bộ')
+            );
+            if (!tab) return false;
+            tab.click();
+            return true;
+          })()`
+        );
+        if (clickedTab) break;
+        await sleep(80);
+      }
+      if (!clickedTab) throw new Error('Dữ liệu & Đồng bộ tab not found');
+
+      const btnDeadline = Date.now() + 10000;
+      let clickedBtn = false;
+      while (Date.now() < btnDeadline) {
+        clickedBtn = await cdp.evalInTab(
+          sessionId,
+          `(() => {
+            const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+              (b.textContent || '').includes('Tải sao lưu đầy đủ (kèm media)')
+            );
+            if (!btn || btn.disabled) return false;
+            btn.click();
+            return true;
+          })()`
+        );
+        if (clickedBtn) break;
+        await sleep(80);
+      }
+      if (!clickedBtn) throw new Error('Full backup button not available');
+
+      // Wait until export settles (either downloaded blob or re-enabled button with error message)
+      await sleep(120);
+      const settleStart = Date.now();
+      while (Date.now() - settleStart < 10000) {
+        const res = await cdp.evalInTab(
+          sessionId,
+          `(() => {
+            const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+              (b.textContent || '').includes('Tải sao lưu đầy đủ (kèm media)')
+            );
+            return {
+              disabled: Boolean(btn?.disabled),
+              createCalls: window.__r17CreateCalls || 0,
+              captured: window.__r17CapturedBackupText,
+              text: (document.querySelector('[aria-label="Cài đặt ScholarOS"]')?.innerText || ''),
+            };
+          })()`
+        );
+        if (!res.disabled && (res.captured || res.createCalls === 0)) {
+          return res;
+        }
+        if (res.captured) {
+          return res;
+        }
+        await sleep(100);
+      }
+      throw new Error('Timed out waiting for full backup export attempt to settle');
+    }
+
+    async function attachAndSendPngInTutor(sessionId, filePath, promptText) {
+      await openTutorDrawer(cdp, sessionId);
+      await cdp.send('DOM.enable', {}, sessionId);
+      const doc = await cdp.send('DOM.getDocument', {}, sessionId);
+      const fileInput = await cdp.send(
+        'DOM.querySelector',
+        {
+          nodeId: doc.root.nodeId,
+          selector: 'input[type="file"][accept*="image/*"]',
+        },
+        sessionId
+      );
+      assert.ok(fileInput.nodeId > 0, 'Hỏi Em image file input not found');
+      await cdp.send('DOM.setFileInputFiles', { nodeId: fileInput.nodeId, files: [filePath] }, sessionId);
+      await waitForSelector(cdp, sessionId, 'button[aria-label="Gỡ tệp"]', 10000);
+      await cdp.evalInTab(
+        sessionId,
+        `(() => {
+          const ta = document.querySelector('textarea[placeholder*="Ctrl+V dán ảnh chụp màn hình"]');
+          if (!ta) throw new Error('Tutor textarea not found');
+          const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+          setter.call(ta, ${JSON.stringify(promptText)});
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+          const submitBtn = ta.closest('form')?.querySelector('button[type="submit"]');
+          if (!submitBtn) throw new Error('Tutor submit button not found');
+          submitBtn.click();
+        })()`
+      );
+    }
+
+    function assertBackupContainsExactPng(backupText, expectedBuf, label) {
+      const parsed = JSON.parse(backupText);
+      assert.equal(parsed.backupMode, 'full', `${label}: backupMode must be full`);
+      const manifest = Array.isArray(parsed.mediaManifest) ? parsed.mediaManifest : [];
+      const omitted = manifest.filter((m) => m && m.omitted === true).length;
+      assert.equal(omitted, 0, `${label}: expected 0 omitted media, got ${omitted}`);
+      const payloads = parsed.mediaPayloads ? Object.values(parsed.mediaPayloads) : [];
+      assert.ok(payloads.length >= 2, `${label}: expected >= 2 mediaPayloads, got ${payloads.length}`);
+      const hasMatch = payloads.some((entry) => {
+        if (!entry || typeof entry.dataUrl !== 'string') return false;
+        const comma = entry.dataUrl.indexOf(',');
+        if (comma === -1) return false;
+        return Buffer.compare(Buffer.from(entry.dataUrl.slice(comma + 1), 'base64'), expectedBuf) === 0;
+      });
+      assert.equal(hasMatch, true, `${label}: mediaPayloads missing byte-for-byte matching PNG`);
+      return parsed;
+    }
+
+    // Part D1 (P1-R16-01): Exclusive Web Lock prevents incomplete full backup download
+    const pngD1 = generateValidPng512(11);
+    const pngD1Url = `data:image/png;base64,${pngD1.toString('base64')}`;
+    const pngD1Path = path.join(userDataDir, 'r17-d1-512.png');
+    fs.writeFileSync(pngD1Path, pngD1);
+
+    // Close Settings modal left open by Part C before starting Part D1
+    await cdp.evalInTab(
+      tabB.sessionId,
+      `(() => {
+        const closeSettings = document.querySelector('button[aria-label="Đóng cài đặt"]');
+        if (closeSettings) closeSettings.click();
+      })()`
+    );
+    await sleep(120);
+
+    await holdExclusiveLockInTab(cdp, tabC.sessionId);
+    await attachAndSendPngInTutor(tabB.sessionId, pngD1Path, 'R17 D1 lock export');
+    await sleep(200);
+    const d1Blocked = await attemptFullBackupViaSettings(tabB.sessionId);
+    assert.equal(d1Blocked.createCalls, 0, 'D1: incomplete full backup must NOT download while lock holds pending media');
+    assert.match(d1Blocked.text, /chưa lưu hoàn tất/i, 'D1: expected clear Vietnamese pending-media error message');
+
+    await releaseExclusiveLockInTab(cdp, tabC.sessionId);
+    let d1Media = await readTutorChatIdbMedia(cdp, tabB.sessionId, pngD1Url);
+    const d1Deadline = Date.now() + 3000;
+    while ((!d1Media.chatHasExact || !d1Media.overlayHasExact) && Date.now() < d1Deadline) {
+      await sleep(100);
+      d1Media = await readTutorChatIdbMedia(cdp, tabB.sessionId, pngD1Url);
+    }
+    assert.equal(d1Media.chatHasExact, true, `D1: chat_threads missing pngD1 after lock release: ${JSON.stringify(d1Media)}`);
+    assert.equal(d1Media.overlayHasExact, true, `D1: overlay_threads missing pngD1 after lock release: ${JSON.stringify(d1Media)}`);
+
+    const d1Allowed = await attemptFullBackupViaSettings(tabB.sessionId);
+    assert.ok(d1Allowed.captured, 'D1: full backup should download after persistence completes');
+    assertBackupContainsExactPng(d1Allowed.captured, pngD1, 'D1');
+
+    // Part D2 (P1-R16-01): Transient media tx abort prevents incomplete full backup download
+    const pngD2 = generateValidPng512(27);
+    const pngD2Url = `data:image/png;base64,${pngD2.toString('base64')}`;
+    const pngD2Path = path.join(userDataDir, 'r17-d2-512.png');
+    fs.writeFileSync(pngD2Path, pngD2);
+
+    await cdp.evalInTab(
+      tabB.sessionId,
+      `(() => {
+        window.__r17AbortMediaPuts = true;
+        if (!window.__r17PatchedPut) {
+          window.__r17PatchedPut = true;
+          const origPut = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function () {
+            if (window.__r17AbortMediaPuts && (this.name === 'chat_threads' || this.name === 'overlay_threads')) {
+              const req = origPut.apply(this, arguments);
+              try { this.transaction.abort(); } catch {}
+              return req;
+            }
+            return origPut.apply(this, arguments);
+          };
+        }
+        const closeSettings = document.querySelector('button[aria-label="Đóng cài đặt"]');
+        if (closeSettings) closeSettings.click();
+      })()`
+    );
+    await sleep(120);
+    await attachAndSendPngInTutor(tabB.sessionId, pngD2Path, 'R17 D2 abort export');
+    await sleep(220);
+
+    const d2Blocked = await attemptFullBackupViaSettings(tabB.sessionId);
+    assert.equal(d2Blocked.createCalls, 0, 'D2: incomplete full backup must NOT download while tx aborts keep media pending');
+    assert.match(d2Blocked.text, /chưa lưu hoàn tất/i, 'D2: expected clear Vietnamese pending-media error message');
+
+    await cdp.evalInTab(tabB.sessionId, `window.__r17AbortMediaPuts = false;`);
+    let d2Media = await readTutorChatIdbMedia(cdp, tabB.sessionId, pngD2Url);
+    const d2Deadline = Date.now() + 3000;
+    while ((!d2Media.chatHasExact || !d2Media.overlayHasExact) && Date.now() < d2Deadline) {
+      await sleep(100);
+      d2Media = await readTutorChatIdbMedia(cdp, tabB.sessionId, pngD2Url);
+    }
+    assert.equal(d2Media.chatHasExact, true, 'D2: chat_threads missing pngD2 after aborts cleared');
+    assert.equal(d2Media.overlayHasExact, true, 'D2: overlay_threads missing pngD2 after aborts cleared');
+
+    const d2Allowed = await attemptFullBackupViaSettings(tabB.sessionId);
+    assert.ok(d2Allowed.captured, 'D2: full backup should download after tx recovery');
+    assertBackupContainsExactPng(d2Allowed.captured, pngD2, 'D2');
+
+    // Part D3 (P1-R16-01): Restore exported full backup into a completely fresh browser context
+    const exportedPath = path.join(userDataDir, 'r17-exported.scholaros-full.json');
+    fs.writeFileSync(exportedPath, d2Allowed.captured, 'utf8');
+    const { browserContextId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const freshTab = await openTab(cdp, baseUrl, browserContextId);
+      await cdp.send('Target.activateTarget', { targetId: freshTab.targetId });
+      await sleep(450);
+
+      const beforeRestore = await readTutorChatIdbMedia(cdp, freshTab.sessionId, pngD2Url);
+      assert.equal(beforeRestore.chatHasExact, false, 'D3: fresh context must start empty');
+      assert.equal(beforeRestore.overlayHasExact, false, 'D3: fresh context must start empty');
+
+      await cdp.evalInTab(
+        freshTab.sessionId,
+        `(() => {
+          const btn = document.querySelector('button[aria-label="Cài đặt"]');
+          if (!btn) throw new Error('Settings button not found in fresh context');
+          btn.click();
+        })()`
+      );
+      const tabDl = Date.now() + 10000;
+      let okTab = false;
+      while (Date.now() < tabDl) {
+        okTab = await cdp.evalInTab(
+          freshTab.sessionId,
+          `(() => {
+            const tab = Array.from(document.querySelectorAll('button')).find((b) =>
+              (b.textContent || '').includes('Dữ liệu & Đồng bộ')
+            );
+            if (!tab) return false;
+            tab.click();
+            return true;
+          })()`
+        );
+        if (okTab) break;
+        await sleep(80);
+      }
+      assert.equal(okTab, true, 'D3: Dữ liệu & Đồng bộ tab not found in fresh context');
+      await sleep(150);
+
+      await cdp.send('DOM.enable', {}, freshTab.sessionId);
+      const fDoc = await cdp.send('DOM.getDocument', {}, freshTab.sessionId);
+      const backupInput = await cdp.send(
+        'DOM.querySelector',
+        { nodeId: fDoc.root.nodeId, selector: 'input[type="file"][accept*=".scholaros.json"]' },
+        freshTab.sessionId
+      );
+      assert.ok(backupInput.nodeId > 0, 'D3: backup file input not found in fresh context');
+      await cdp.send(
+        'DOM.setFileInputFiles',
+        { nodeId: backupInput.nodeId, files: [exportedPath] },
+        freshTab.sessionId
+      );
+
+      const confirmDl = Date.now() + 12000;
+      let clickedConfirm = false;
+      while (Date.now() < confirmDl) {
+        clickedConfirm = await cdp.evalInTab(
+          freshTab.sessionId,
+          `(() => {
+            const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+              (b.textContent || '').includes('Xác nhận khôi phục hồ sơ') && !b.disabled
+            );
+            if (!btn) return false;
+            btn.click();
+            return true;
+          })()`
+        );
+        if (clickedConfirm) break;
+        await sleep(100);
+      }
+      assert.equal(clickedConfirm, true, 'D3: Confirm restore button never became ready');
+
+      const restoreDl = Date.now() + 12000;
+      let restoredMedia = await readTutorChatIdbMedia(cdp, freshTab.sessionId, pngD2Url);
+      while ((!restoredMedia.chatHasExact || !restoredMedia.overlayHasExact) && Date.now() < restoreDl) {
+        await sleep(150);
+        restoredMedia = await readTutorChatIdbMedia(cdp, freshTab.sessionId, pngD2Url);
+      }
+      assert.equal(restoredMedia.chatHasExact, true, 'D3: restored fresh context chat_threads missing pngD2');
+      assert.equal(restoredMedia.overlayHasExact, true, 'D3: restored fresh context overlay_threads missing pngD2');
+
+      const freshReload = cdp.waitForEvent('Page.loadEventFired', freshTab.sessionId, 20000);
+      await cdp.send('Page.reload', { ignoreCache: false }, freshTab.sessionId);
+      await freshReload;
+      await sleep(450);
+      await openTutorDrawer(cdp, freshTab.sessionId);
+      await sleep(400);
+      const renderedDims = await cdp.evalInTab(
+        freshTab.sessionId,
+        `(() => {
+          const img = Array.from(document.querySelectorAll('img')).find((el) => el.src === ${JSON.stringify(pngD2Url)});
+          return img ? { w: img.naturalWidth, h: img.naturalHeight } : null;
+        })()`
+      );
+      assert.deepEqual(renderedDims, { w: 512, h: 512 }, 'D3: restored 512x512 PNG did not render after reload in fresh context');
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
     console.log(
-      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), and Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup).'
+      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), and Part D (P1-R16-01 fail-closed full export during lock/tx aborts + fresh-context restore).'
     );
   } finally {
     if (cdp) {

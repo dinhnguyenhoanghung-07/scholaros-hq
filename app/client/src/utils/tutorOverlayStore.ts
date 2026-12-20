@@ -281,6 +281,10 @@ export function hasPendingTutorOverlayPersist(): boolean {
   return overlayPersistQueue.hasPending();
 }
 
+export function getTutorOverlayPersistVersionToken(): string {
+  return overlayPersistQueue.getVersionToken();
+}
+
 export async function flushPendingTutorOverlayPersist(): Promise<boolean> {
   return overlayPersistQueue.flush();
 }
