@@ -396,7 +396,7 @@ test('R23 P0-R22-01: shared conversation merge preserves PNG & text, and explici
       messages: [baseMsg, msgB],
     };
 
-    const emptyTs = { deletedThreads: {}, resetAllBeforeMs: 0 };
+    const emptyTs = { generationKey: 'G1:1', deletedThreads: {}, resetAllBeforeMs: 0 };
     const mergedChat = mergeChatThreadsWithDurable([durableThread], [staleBThread], emptyTs);
     assert.equal(mergedChat.length, 1);
     assert.deepEqual(

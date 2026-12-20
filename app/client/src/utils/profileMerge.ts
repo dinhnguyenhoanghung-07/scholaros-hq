@@ -22,15 +22,25 @@ export function canonicalEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(canonicalizeValue(a)) === JSON.stringify(canonicalizeValue(b));
 }
 
-export function nextMonotonicProfileIso(a?: string, b?: string): string {
+export function nextMonotonicProfileIso(
+  a?: string,
+  b?: string,
+  strictlyAfterIso?: string
+): string {
   const now = Date.now();
   const msA = a ? Date.parse(a) : 0;
   const msB = b ? Date.parse(b) : 0;
-  const base = Math.max(
+  let base = Math.max(
     now,
     Number.isFinite(msA) ? msA : 0,
     Number.isFinite(msB) ? msB : 0
   );
+  if (strictlyAfterIso) {
+    const floorMs = Date.parse(strictlyAfterIso);
+    if (Number.isFinite(floorMs) && base <= floorMs) {
+      base = floorMs + 1;
+    }
+  }
   return new Date(base).toISOString();
 }
 

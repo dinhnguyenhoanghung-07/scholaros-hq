@@ -7,7 +7,7 @@ import {
   registerBootResetHookForTests,
 } from '../storage/bootstrap';
 import { withOrdinaryPersistLock } from '../storage/restoreJournal';
-import { canonicalEqual, reconcileProfileSnapshots3Way } from './profileMerge';
+import { canonicalEqual, nextMonotonicProfileIso, reconcileProfileSnapshots3Way } from './profileMerge';
 
 export const LS_KEY = 'scholaros_state_v1';
 export const PROFILE_WRITE_REVISION_LS_KEY = 'scholaros_profile_write_rev_v1';
@@ -271,26 +271,26 @@ export interface StrictSaveResult {
   error?: string;
 }
 
+export function pickFresherDurableProfile(
+  idbData: ScholarData | null,
+  lsData: ScholarData | null
+): { data: ScholarData | null; idbStale: boolean } {
+  if (!idbData) return { data: lsData, idbStale: Boolean(lsData) };
+  if (!lsData) return { data: idbData, idbStale: false };
+  const idbMs = Date.parse(idbData.updatedAt || '') || 0;
+  const lsMs = Date.parse(lsData.updatedAt || '') || 0;
+  if (lsMs > idbMs) {
+    return { data: lsData, idbStale: true };
+  }
+  return { data: idbData, idbStale: false };
+}
+
 export async function saveLocalDataStrict(data: ScholarData): Promise<StrictSaveResult> {
   const { data: migrated } = migrateStoredScholarData(data);
   const payload = migrated || data;
   const serialized = JSON.stringify(payload);
-
-  let savedLocal = false;
-  let localError: string | undefined;
-  if (typeof window !== 'undefined' && 'localStorage' in window) {
-    try {
-      window.localStorage.setItem(LS_KEY, serialized);
-      const readBack = window.localStorage.getItem(LS_KEY);
-      if (readBack === serialized) {
-        savedLocal = true;
-      } else {
-        localError = 'Dữ liệu đọc lại từ localStorage không khớp.';
-      }
-    } catch (err) {
-      localError = err instanceof Error ? err.message : 'localStorage từ chối ghi dữ liệu.';
-    }
-  }
+  const hasIdb =
+    typeof window !== 'undefined' && 'indexedDB' in window && Boolean(window.indexedDB);
 
   let savedIdb = false;
   let idbError: string | undefined;
@@ -315,14 +315,34 @@ export async function saveLocalDataStrict(data: ScholarData): Promise<StrictSave
         resolve(false);
       }
     });
+  } else if (hasIdb) {
+    idbError = 'Không mở được IndexedDB hồ sơ chính (ScholarOSDB).';
   }
 
-  const ok = savedLocal || savedIdb;
+  let savedLocal = false;
+  let localError: string | undefined;
+  if (typeof window !== 'undefined' && 'localStorage' in window) {
+    try {
+      window.localStorage.setItem(LS_KEY, serialized);
+      const readBack = window.localStorage.getItem(LS_KEY);
+      if (readBack === serialized) {
+        savedLocal = true;
+      } else {
+        localError = 'Dữ liệu đọc lại từ localStorage không khớp.';
+      }
+    } catch (err) {
+      localError = err instanceof Error ? err.message : 'localStorage từ chối ghi dữ liệu.';
+    }
+  }
+
+  // Require verified IndexedDB commit whenever IndexedDB is available so partial LS-only writes
+  // never advance profileWriteRevision or become a misleading reconciliation baseline.
+  const ok = hasIdb ? savedIdb : savedLocal;
   return {
     ok,
     savedLocal,
     savedIdb,
-    error: ok ? undefined : [localError, idbError].filter(Boolean).join(' | ') || 'Không thể lưu dữ liệu.',
+    error: ok ? undefined : [idbError, localError].filter(Boolean).join(' | ') || 'Không thể lưu dữ liệu.',
   };
 }
 
@@ -346,6 +366,11 @@ export interface SaveLocalDataOptions {
    * Set true ONLY for intentional whole-profile replacements (e.g. Clean Slate reset).
    */
   replaceAll?: boolean;
+  /**
+   * When used with `replaceAll: true` (Clean Slate reset), reads the latest authoritative durable
+   * profile under the profile write lock and preserves its settings while clearing learning data.
+   */
+  preserveDurableSettings?: boolean;
   /**
    * Invoked after a verified durable write commits with the exact merged payload and revision.
    */
@@ -387,18 +412,48 @@ export async function saveLocalDataWithStatus(
         let payloadToSave = data;
         let reconciledFromDurable = false;
 
-        if (!options?.replaceAll && options?.baseData) {
+        const needsDurableRead =
+          (!options?.replaceAll && Boolean(options?.baseData)) ||
+          (Boolean(options?.replaceAll) && Boolean(options?.preserveDurableSettings));
+
+        if (needsDurableRead) {
           const idbRes = await loadFromIndexedDBStrict();
           if (!idbRes.ok) {
             return 'blocked';
           }
-          const latestDurable = idbRes.data || loadLocalSyncFallback();
-          if (
-            latestDurable &&
-            (durableWriteRev > baseRev || !canonicalEqual(options.baseData, latestDurable))
-          ) {
-            payloadToSave = reconcileProfileSnapshots3Way(options.baseData, data, latestDurable);
-            reconciledFromDurable = !canonicalEqual(payloadToSave, data);
+          const { data: latestDurable } = pickFresherDurableProfile(
+            idbRes.data,
+            loadLocalSyncFallback()
+          );
+
+          if (options?.replaceAll && options?.preserveDurableSettings) {
+            if (latestDurable) {
+              const cleaned = buildCleanLearningSnapshot(latestDurable, data);
+              const nextIso = nextMonotonicProfileIso(
+                latestDurable.updatedAt,
+                cleaned.updatedAt,
+                latestDurable.updatedAt
+              );
+              payloadToSave = { ...cleaned, updatedAt: nextIso };
+              reconciledFromDurable = !canonicalEqual(payloadToSave, data);
+            }
+          } else if (options?.baseData) {
+            if (
+              latestDurable &&
+              (durableWriteRev > baseRev || !canonicalEqual(options.baseData, latestDurable))
+            ) {
+              payloadToSave = reconcileProfileSnapshots3Way(
+                options.baseData,
+                data,
+                latestDurable
+              );
+              reconciledFromDurable = !canonicalEqual(payloadToSave, data);
+            }
+            const prevIso = latestDurable?.updatedAt || options.baseData.updatedAt;
+            const nextIso = nextMonotonicProfileIso(prevIso, payloadToSave.updatedAt, prevIso);
+            if (payloadToSave.updatedAt !== nextIso) {
+              payloadToSave = { ...payloadToSave, updatedAt: nextIso };
+            }
           }
         }
 

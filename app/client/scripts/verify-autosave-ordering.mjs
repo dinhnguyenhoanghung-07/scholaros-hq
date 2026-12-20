@@ -3285,8 +3285,352 @@ async function main() {
       }
     }
 
+    // Part J (R24: P0-R23-01 generation-scoped tombstones, P0-R23-02 strict IDB durability across tx abort, P1-R23-01 per-message tombstone exclusion, P1-R23-02 Clean Slate preserves newer durable settings)
+    async function deleteActiveThreadViaTutorTab(sessionId) {
+      await cdp.evalInTab(
+        sessionId,
+        `(() => {
+          window.location.hash = '#/tutor';
+        })()`
+      );
+      await waitForSelector(cdp, sessionId, 'button[title="Xóa cuộc trò chuyện"]', 10000);
+      await cdp.evalInTab(
+        sessionId,
+        `document.querySelector('button[title="Xóa cuộc trò chuyện"]')?.click()`
+      );
+      await sleep(300);
+    }
+
+    async function openSettingsDataTab(sessionId) {
+      await cdp.evalInTab(
+        sessionId,
+        `document.querySelector('button[aria-label="Cài đặt"]')?.click()`
+      );
+      const tabDl = Date.now() + 10000;
+      let okTab = false;
+      while (Date.now() < tabDl) {
+        okTab = await cdp.evalInTab(
+          sessionId,
+          `(() => {
+            const tab = Array.from(document.querySelectorAll('button')).find((b) =>
+              (b.textContent || '').includes('Dữ liệu & Đồng bộ')
+            );
+            if (!tab) return false;
+            tab.click();
+            return true;
+          })()`
+        );
+        if (okTab) break;
+        await sleep(80);
+      }
+      assert.equal(okTab, true, 'Settings Dữ liệu & Đồng bộ tab did not appear');
+      await sleep(150);
+    }
+
+    async function restoreBackupFileInSettings(sessionId, filePath) {
+      await openSettingsDataTab(sessionId);
+      await waitForSelector(cdp, sessionId, 'input[type="file"][accept*=".scholaros.json"]', 10000);
+      await cdp.send('DOM.enable', {}, sessionId);
+      const doc = await cdp.send('DOM.getDocument', {}, sessionId);
+      const input = await cdp.send(
+        'DOM.querySelector',
+        { nodeId: doc.root.nodeId, selector: 'input[type="file"][accept*=".scholaros.json"]' },
+        sessionId
+      );
+      assert.ok(input.nodeId > 0, 'J1: backup file input not found');
+      await cdp.send('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [filePath] }, sessionId);
+      const confirmDl = Date.now() + 10000;
+      let clicked = false;
+      while (Date.now() < confirmDl) {
+        clicked = await cdp.evalInTab(
+          sessionId,
+          `(() => {
+            const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+              (b.textContent || '').includes('Xác nhận khôi phục hồ sơ') && !b.disabled
+            );
+            if (!btn) return false;
+            btn.click();
+            return true;
+          })()`
+        );
+        if (clicked) break;
+        await sleep(100);
+      }
+      assert.equal(clicked, true, 'J1: confirm restore button did not become ready');
+      await sleep(600);
+    }
+
+    // J1 (P0-R23-01): Delete thread in A (G1) -> restore backup in B (G2) -> stale A creates new chat & sends msg -> G2 PNG survives!
+    const { browserContextId: j1CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabJ1Init = await openTab(cdp, baseUrl, j1CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabJ1Init.targetId });
+      await waitForAppReady(cdp, tabJ1Init.sessionId);
+
+      const pngJ1 = generateValidPng512(173);
+      const pngJ1Url = `data:image/png;base64,${pngJ1.toString('base64')}`;
+      const pngJ1Path = path.join(userDataDir, 'r24-j1-512.png');
+      fs.writeFileSync(pngJ1Path, pngJ1);
+      await attachAndSendPngInTutor(tabJ1Init.sessionId, pngJ1Path, 'J1 original PNG');
+      await waitForChatHistorySettled(tabJ1Init.sessionId);
+
+      const j1Backup = await attemptFullBackupViaSettings(tabJ1Init.sessionId);
+      assert.ok(j1Backup.captured, 'J1: initial full backup must succeed');
+      const j1BackupPath = path.join(userDataDir, 'r24-j1-backup.scholaros.json');
+      fs.writeFileSync(j1BackupPath, j1Backup.captured);
+      await cdp.send('Target.closeTarget', { targetId: tabJ1Init.targetId });
+
+      const tabJ1A = await openTab(cdp, baseUrl, j1CtxId);
+      const tabJ1B = await openTab(cdp, baseUrl, j1CtxId);
+      await waitForAppReady(cdp, tabJ1A.sessionId);
+      await waitForAppReady(cdp, tabJ1B.sessionId);
+
+      // Delete conversation in A (records G1 tombstone)
+      await cdp.send('Target.activateTarget', { targetId: tabJ1A.targetId });
+      await deleteActiveThreadViaTutorTab(tabJ1A.sessionId);
+      await waitForChatHistorySettled(tabJ1A.sessionId);
+
+      // Restore original backup in B (switches to G2)
+      await cdp.send('Target.activateTarget', { targetId: tabJ1B.targetId });
+      await restoreBackupFileInSettings(tabJ1B.sessionId, j1BackupPath);
+      const j1RestoredDl = Date.now() + 8000;
+      let j1Media = await readTutorChatIdbMedia(cdp, tabJ1B.sessionId, pngJ1Url);
+      while ((!j1Media.chatHasExact || !j1Media.overlayHasExact) && Date.now() < j1RestoredDl) {
+        await sleep(120);
+        j1Media = await readTutorChatIdbMedia(cdp, tabJ1B.sessionId, pngJ1Url);
+      }
+      assert.equal(j1Media.chatHasExact, true, 'J1: G2 restore missing chat PNG');
+      assert.equal(j1Media.overlayHasExact, true, 'J1: G2 restore missing overlay PNG');
+      await sleep(300);
+
+      // Stale Tab A sends an unrelated message -> MUST NOT erase G2 restored PNG!
+      await cdp.send('Target.activateTarget', { targetId: tabJ1A.targetId });
+      await sendTextInTutor(tabJ1A.sessionId, 'J1 unrelated message from A');
+      await waitForChatHistorySettled(tabJ1A.sessionId);
+      await cdp.send('Target.closeTarget', { targetId: tabJ1A.targetId });
+      await cdp.send('Target.closeTarget', { targetId: tabJ1B.targetId });
+
+      const tabJ1C = await openTab(cdp, baseUrl, j1CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabJ1C.targetId });
+      await waitForAppReady(cdp, tabJ1C.sessionId);
+      const j1After = await readChatOverlaySnapshot(tabJ1C.sessionId);
+      assert.equal(j1After.chatMediaUrls.includes(pngJ1Url), true, 'J1: stale G1 tombstone erased restored G2 chat PNG');
+      assert.equal(j1After.overlayMediaUrls.includes(pngJ1Url), true, 'J1: stale G1 tombstone erased restored G2 overlay PNG');
+      const j1FinalBackup = await attemptFullBackupViaSettings(tabJ1C.sessionId);
+      assert.ok(j1FinalBackup.captured, 'J1: final full backup must succeed');
+      await assertFullBackupContainsExactBuffer(j1FinalBackup.captured, pngJ1, 'J1-G2-final');
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: j1CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // J2 (P0-R23-02): Single ScholarOSDB tx abort MUST NOT revert scratchpad on subsequent unrelated name edit
+    const { browserContextId: j2CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabJ2 = await openTab(cdp, baseUrl, j2CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabJ2.targetId });
+      await waitForAppReady(cdp, tabJ2.sessionId);
+      await openScratchpad(cdp, tabJ2.sessionId);
+      await setScratchpadValueViaReact(cdp, tabJ2.sessionId, 'ORIGINAL');
+      assert.deepEqual(
+        await waitForDurableScratchpad(cdp, tabJ2.sessionId, 'ORIGINAL', 4000),
+        { ui: 'ORIGINAL', ls: 'ORIGINAL', idb: 'ORIGINAL' }
+      );
+
+      // Abort exactly ONE put on ScholarOSDB snapshots
+      await cdp.evalInTab(
+        tabJ2.sessionId,
+        `(() => {
+          window.__j2AbortOnce = true;
+          const origPut = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function () {
+            if (window.__j2AbortOnce && this.name === 'snapshots') {
+              window.__j2AbortOnce = false;
+              const req = origPut.apply(this, arguments);
+              try { this.transaction.abort(); } catch {}
+              return req;
+            }
+            return origPut.apply(this, arguments);
+          };
+        })()`
+      );
+      await setScratchpadValueViaReact(cdp, tabJ2.sessionId, 'IMPORTANT new text');
+      // Wait for automatic retry to heal IDB
+      assert.deepEqual(
+        await waitForDurableScratchpad(cdp, tabJ2.sessionId, 'IMPORTANT new text', 4000),
+        { ui: 'IMPORTANT new text', ls: 'IMPORTANT new text', idb: 'IMPORTANT new text' }
+      );
+
+      // Change only display name -> scratchpad MUST stay IMPORTANT new text
+      await cdp.evalInTab(
+        tabJ2.sessionId,
+        `document.querySelector('button[aria-label="Cài đặt"]')?.click()`
+      );
+      await waitForSelector(cdp, tabJ2.sessionId, '#settings-user-name', 8000);
+      await cdp.evalInTab(
+        tabJ2.sessionId,
+        `(() => {
+          const input = document.querySelector('#settings-user-name');
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+          setter.call(input, 'J2 Name');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          document.querySelector('button[aria-label="Đóng cài đặt"]')?.click();
+        })()`
+      );
+      await sleep(500);
+      await cdp.send('Target.closeTarget', { targetId: tabJ2.targetId });
+
+      const tabJ2Reopen = await openTab(cdp, baseUrl, j2CtxId);
+      await waitForAppReady(cdp, tabJ2Reopen.sessionId);
+      await openScratchpad(cdp, tabJ2Reopen.sessionId);
+      const j2Final = await readDurableScratchpads(cdp, tabJ2Reopen.sessionId);
+      assert.deepEqual(j2Final, {
+        ui: 'IMPORTANT new text',
+        ls: 'IMPORTANT new text',
+        idb: 'IMPORTANT new text',
+      });
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: j2CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // J3 (P1-R23-01): Deleted PNG conversation MUST NOT be resurrected by stale follow-up from Tab B
+    const { browserContextId: j3CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabJ3A = await openTab(cdp, baseUrl, j3CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabJ3A.targetId });
+      await waitForAppReady(cdp, tabJ3A.sessionId);
+      const pngJ3 = generateValidPng512(179);
+      const pngJ3Url = `data:image/png;base64,${pngJ3.toString('base64')}`;
+      const pngJ3Path = path.join(userDataDir, 'r24-j3-512.png');
+      fs.writeFileSync(pngJ3Path, pngJ3);
+      await attachAndSendPngInTutor(tabJ3A.sessionId, pngJ3Path, 'J3 shared PNG to delete');
+      await waitForChatHistorySettled(tabJ3A.sessionId);
+
+      // Tab B loads shared conversation before deletion
+      const tabJ3B = await openTab(cdp, baseUrl, j3CtxId);
+      await waitForAppReady(cdp, tabJ3B.sessionId);
+
+      // Tab A deletes conversation
+      await cdp.send('Target.activateTarget', { targetId: tabJ3A.targetId });
+      await deleteActiveThreadViaTutorTab(tabJ3A.sessionId);
+      await waitForChatHistorySettled(tabJ3A.sessionId);
+
+      // Stale Tab B sends follow-up inside the deleted conversation
+      await cdp.send('Target.activateTarget', { targetId: tabJ3B.targetId });
+      await sendTextInTutor(tabJ3B.sessionId, 'J3 stale follow-up');
+      await waitForChatHistorySettled(tabJ3B.sessionId);
+      await cdp.send('Target.closeTarget', { targetId: tabJ3A.targetId });
+      await cdp.send('Target.closeTarget', { targetId: tabJ3B.targetId });
+
+      const tabJ3C = await openTab(cdp, baseUrl, j3CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabJ3C.targetId });
+      await waitForAppReady(cdp, tabJ3C.sessionId);
+      const snapJ3 = await readChatOverlaySnapshot(tabJ3C.sessionId);
+      assert.equal(snapJ3.chatMediaUrls.includes(pngJ3Url), false, 'J3: deleted PNG resurrected in chat_threads IDB');
+      assert.equal(snapJ3.overlayMediaUrls.includes(pngJ3Url), false, 'J3: deleted PNG resurrected in overlay_threads IDB');
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: j3CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // J4 (P1-R23-02): Clean Slate from stale Tab B MUST preserve Tab A's newer committed display name
+    const { browserContextId: j4CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabJ4A = await openTab(cdp, baseUrl, j4CtxId);
+      const tabJ4B = await openTab(cdp, baseUrl, j4CtxId);
+      await waitForAppReady(cdp, tabJ4A.sessionId);
+      await waitForAppReady(cdp, tabJ4B.sessionId);
+
+      await cdp.send('Target.activateTarget', { targetId: tabJ4A.targetId });
+      await cdp.evalInTab(
+        tabJ4A.sessionId,
+        `document.querySelector('button[aria-label="Cài đặt"]')?.click()`
+      );
+      await waitForSelector(cdp, tabJ4A.sessionId, '#settings-user-name', 8000);
+      await cdp.evalInTab(
+        tabJ4A.sessionId,
+        `(() => {
+          const input = document.querySelector('#settings-user-name');
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+          setter.call(input, 'Preserve me');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          document.querySelector('button[aria-label="Đóng cài đặt"]')?.click();
+        })()`
+      );
+      const j4WaitA = Date.now() + 4000;
+      while (Date.now() < j4WaitA) {
+        const name = await cdp.evalInTab(
+          tabJ4A.sessionId,
+          `JSON.parse(localStorage.getItem('scholaros_state_v1') || '{}')?.settings?.userName || ''`
+        );
+        if (name === 'Preserve me') break;
+        await sleep(100);
+      }
+      await sleep(300);
+      await cdp.send('Target.closeTarget', { targetId: tabJ4A.targetId });
+
+      // Stale Tab B performs Clean Slate via Settings -> Dữ liệu & Đồng bộ
+      await cdp.send('Target.activateTarget', { targetId: tabJ4B.targetId });
+      await openSettingsDataTab(tabJ4B.sessionId);
+      await cdp.evalInTab(
+        tabJ4B.sessionId,
+        `Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('Đặt lại về 0 (Xóa dữ liệu học tập cũ)'))?.click()`
+      );
+      await sleep(100);
+      await cdp.evalInTab(
+        tabJ4B.sessionId,
+        `Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('Xác nhận đặt lại về 0'))?.click()`
+      );
+      await sleep(600);
+      await cdp.send('Target.closeTarget', { targetId: tabJ4B.targetId });
+
+      const tabJ4C = await openTab(cdp, baseUrl, j4CtxId);
+      await waitForAppReady(cdp, tabJ4C.sessionId);
+      const j4Check = await cdp.evalInTab(
+        tabJ4C.sessionId,
+        `(async () => {
+          const ls = JSON.parse(localStorage.getItem('scholaros_state_v1') || '{}');
+          const idb = await new Promise((resolve) => {
+            const req = indexedDB.open('ScholarOSDB', 1);
+            req.onsuccess = () => {
+              const g = req.result.transaction('snapshots', 'readonly').objectStore('snapshots').get('primary');
+              g.onsuccess = () => { req.result.close(); resolve(g.result || null); };
+              g.onerror = () => { req.result.close(); resolve(null); };
+            };
+            req.onerror = () => resolve(null);
+          });
+          return {
+            lsName: ls?.settings?.userName ?? null,
+            idbName: idb?.settings?.userName ?? null,
+            idbScratch: idb?.scratchpad ?? null,
+          };
+        })()`
+      );
+      assert.deepEqual(j4Check, {
+        lsName: 'Preserve me',
+        idbName: 'Preserve me',
+        idbScratch: '',
+      });
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: j4CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
     console.log(
-      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), Part E (P1-R17-02 early pre-hydration edit persistence across reload), Part F (P1-R18-01/P1-R19-01/P2-R19-01 real localStorage quota exhaustion cross-tab protection, durable IDB crash marker across direct reload & new tab, and strict boolean hasMedia validation), Part G (P1-R20-01/P1-R20-02 Cache Storage WAL solo crash with stalled pending_markers tx, delayed observer completed watermark reconciliation, and single chat/overlay cleanup tx abort retry), Part H (P1-R21-01 shipped /sw.js preserves WAL cache, P1-R21-02 zero redundant startup chat_threads puts, P2-R21-01 deterministic hydration/settled readiness, and P2-R21-02 bounded v1->v2 upgrade-blocked warning & recovery), and Part I (P0-R22-01 cross-tab chat/overlay merge preserving PNG & shared thread, P0-R22-02 cross-tab 3-way profile merge preserving scratchpad & name edit, P2-R22-01 zero premature-ready window on genuine overlay merge, and P2-R22-02 fast upgrade-blocked warning during active media cleanup).'
+      '[test:chromium-autosave] PASS — Mounted Chromium verified Parts A–I plus Part J (P0-R23-01 generation-scoped tombstones preserve restored G2 PNG, P0-R23-02 single ScholarOSDB tx abort heals cleanly without reverting scratchpad, P1-R23-01 deleted PNG is never resurrected by stale follow-up, and P1-R23-02 Clean Slate from stale tab preserves newer durable settings).'
     );
   } finally {
     if (cdp) {

@@ -19,6 +19,7 @@ export interface RevisionedProfileSnapshot {
   editRevision: number;
   data: ScholarData;
   replaceAll?: boolean;
+  preserveDurableSettings?: boolean;
 }
 
 export interface ProfileAutosaveCoordinatorDeps {
@@ -177,7 +178,7 @@ export class ProfileAutosaveCoordinator {
    */
   recordEdit(
     data: ScholarData,
-    options?: { immediate?: boolean; replaceAll?: boolean }
+    options?: { immediate?: boolean; replaceAll?: boolean; preserveDurableSettings?: boolean }
   ): number | null {
     if (this.disposed || this.checkStaleFenced()) {
       return null;
@@ -203,6 +204,7 @@ export class ProfileAutosaveCoordinator {
       editRevision: rev,
       data,
       ...(options?.replaceAll ? { replaceAll: true } : {}),
+      ...(options?.preserveDurableSettings ? { preserveDurableSettings: true } : {}),
     };
 
     if (!this.checkCanPersist()) {
@@ -354,6 +356,7 @@ export class ProfileAutosaveCoordinator {
         baseData: target.replaceAll ? undefined : this.committedBaseData,
         baseWriteRevision: this.committedWriteRevision,
         replaceAll: target.replaceAll,
+        preserveDurableSettings: target.preserveDurableSettings,
         onCommitted: ({ data: committedData, writeRevision, reconciledFromDurable }) => {
           commitCallbackInvoked = true;
           if (target.epoch !== this.epoch || target.generationKey !== this.generationKey) return;

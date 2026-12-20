@@ -64,6 +64,7 @@ import {
   replaceTutorOverlaySnapshotDurable,
   restoreOverlayIdbSnapshot,
 } from './tutorOverlayStore';
+import { clearChatTombstonesForRestore } from './chatTombstones';
 
 export const LAST_BACKUP_AT_KEY = 'scholaros_last_backup_at_v1';
 
@@ -2288,6 +2289,7 @@ export async function restoreScholarOSBackup(
               quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
             });
             const nextGenKey = `${committedMeta.activeGeneration}:${committedMeta.revision}`;
+            await clearChatTombstonesForRestore(nextGenKey);
             await resetDurableProfileWriteRevisionForGeneration(nextGenKey);
             resetSharedMediaSyncStateForGeneration(nextGenKey);
           } catch (err) {
@@ -2399,6 +2401,7 @@ export async function restoreScholarOSBackup(
               quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
             });
             const nextGenKey = `${committedMeta.activeGeneration}:${committedMeta.revision}`;
+            await clearChatTombstonesForRestore(nextGenKey);
             await resetDurableProfileWriteRevisionForGeneration(nextGenKey);
             resetSharedMediaSyncStateForGeneration(nextGenKey);
           } catch (err) {

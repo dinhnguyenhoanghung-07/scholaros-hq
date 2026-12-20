@@ -2,8 +2,7 @@ import { ChatThreadMessage } from '../types';
 import { canPersist } from '../storage/bootstrap';
 import {
   clearChatTombstonesForRestore,
-  getMessagesLatestActivityMs,
-  isThreadTombstoned,
+  filterMessagesAfterTombstone,
   loadChatTombstonesDurable,
   readChatTombstonesSync,
   recordDeletedChatThreadTombstone,
@@ -119,16 +118,8 @@ export function mergeOverlayMapsWithDurable(
   for (const tid of allIds) {
     const rawDurable = durable && Array.isArray(durable[tid]) ? durable[tid] : [];
     const rawIncoming = incoming && Array.isArray(incoming[tid]) ? incoming[tid] : [];
-    const dAlive =
-      rawDurable.length > 0 &&
-      !isThreadTombstoned(tid, getMessagesLatestActivityMs(rawDurable), tombstones)
-        ? rawDurable
-        : [];
-    const iAlive =
-      rawIncoming.length > 0 &&
-      !isThreadTombstoned(tid, getMessagesLatestActivityMs(rawIncoming), tombstones)
-        ? rawIncoming
-        : [];
+    const dAlive = filterMessagesAfterTombstone(tid, rawDurable, tombstones);
+    const iAlive = filterMessagesAfterTombstone(tid, rawIncoming, tombstones);
     if (dAlive.length === 0 && iAlive.length === 0) continue;
     const merged = mergeAndSortThreadMessages(dAlive, iAlive);
     if (merged.length > 0) {

@@ -151,7 +151,10 @@ import {
   saveChatThreads,
   serializeChatThreadsCanonical,
 } from './utils/chatStorage';
-import { readChatTombstonesSync } from './utils/chatTombstones';
+import {
+  readChatTombstonesSync,
+  resetInMemoryChatTombstonesForGeneration,
+} from './utils/chatTombstones';
 import {
   TUTOR_OVERLAY_EVENT,
   TutorOverlayChangedDetail,
@@ -987,6 +990,7 @@ export default function App() {
   const skipAutosaveDataRef = useRef<ScholarData | null>(null);
   const immediateAutosaveDataRef = useRef<ScholarData | null>(null);
   const replaceAllAutosaveDataRef = useRef<ScholarData | null>(null);
+  const preserveSettingsReplaceDataRef = useRef<ScholarData | null>(null);
   const autosaveCoordinatorRef = useRef<ProfileAutosaveCoordinator | null>(null);
   if (!autosaveCoordinatorRef.current) {
     autosaveCoordinatorRef.current = new ProfileAutosaveCoordinator({
@@ -1215,6 +1219,7 @@ export default function App() {
           autosaveCoordinatorRef.current?.resetForGenerationChange(nextGenKey);
           invalidatePendingChatThreadsPersist(nextGenKey);
           invalidatePendingTutorOverlayPersist(nextGenKey);
+          resetInMemoryChatTombstonesForGeneration(nextGenKey);
           setHasPendingDirtyData(false);
           setExternalRestoreBlocking(false);
           const freshProfile = idbSnap.data || loadLocalSyncFallback();
@@ -1340,6 +1345,14 @@ export default function App() {
         if (idbData && Array.isArray(idbData.notes)) {
           const normalized = normalizeScholarData(idbData);
           const bootBase = initialBootDataRef.current;
+          const idbMs = idbData.updatedAt ? Date.parse(idbData.updatedAt) || 0 : 0;
+          const lsMs = bootBase.updatedAt ? Date.parse(bootBase.updatedAt) || 0 : 0;
+          if (lsMs > idbMs) {
+            // localStorage survived a prior IndexedDB abort across reload and is strictly fresher -> heal IDB immediately!
+            autosaveCoordinatorRef.current?.setCommittedBase(normalized, durableWriteRev);
+            autosaveCoordinatorRef.current?.recordEdit(bootBase, { immediate: true });
+            return;
+          }
           const idbIsNewer =
             !bootBase.updatedAt || (idbData.updatedAt && idbData.updatedAt > bootBase.updatedAt);
           autosaveCoordinatorRef.current?.setCommittedBase(
@@ -1473,6 +1486,10 @@ export default function App() {
     if (replaceAll) {
       replaceAllAutosaveDataRef.current = null;
     }
+    const preserveDurableSettings = preserveSettingsReplaceDataRef.current === data;
+    if (preserveDurableSettings) {
+      preserveSettingsReplaceDataRef.current = null;
+    }
     if (!hydratedRef.current) {
       if (data !== initialBootDataRef.current) {
         preHydrationPendingDataRef.current = data;
@@ -1480,7 +1497,11 @@ export default function App() {
       }
       return;
     }
-    autosaveCoordinatorRef.current?.recordEdit(data, { immediate, replaceAll });
+    autosaveCoordinatorRef.current?.recordEdit(data, {
+      immediate,
+      replaceAll,
+      preserveDurableSettings,
+    });
   }, [data]);
 
   // Effect A: Stable external-restore listener (never tears down when externalRestoreBlocking flips)
@@ -2402,6 +2423,7 @@ export default function App() {
       const cleaned = buildCleanLearningSnapshot(prev, createSeedData());
       immediateAutosaveDataRef.current = cleaned;
       replaceAllAutosaveDataRef.current = cleaned;
+      preserveSettingsReplaceDataRef.current = cleaned;
       return cleaned;
     });
     setSelectedNoteId(null);
@@ -4518,7 +4540,13 @@ export default function App() {
             onResetDistraction={handleResetDistraction}
             onMarkTaskDone={handleMarkFocusTaskDone}
             onDismissLastCompleted={handleDismissLastCompleted}
-            onChangeScratchpad={(text) => setData((prev) => ({ ...prev, scratchpad: text }))}
+            onChangeScratchpad={(text) =>
+              setData((prev) => ({
+                ...prev,
+                scratchpad: text,
+                updatedAt: new Date().toISOString(),
+              }))
+            }
             onSaveScratchpadToNote={handleSaveScratchpadToNote}
             onLogManualSession={(mins, domain, note) => logSession(mins, domain, note, 'manual')}
           />
@@ -5653,7 +5681,13 @@ export default function App() {
               onResetDistraction={handleResetDistraction}
               onMarkTaskDone={handleMarkFocusTaskDone}
               onDismissLastCompleted={handleDismissLastCompleted}
-              onChangeScratchpad={(text) => setData((prev) => ({ ...prev, scratchpad: text }))}
+              onChangeScratchpad={(text) =>
+              setData((prev) => ({
+                ...prev,
+                scratchpad: text,
+                updatedAt: new Date().toISOString(),
+              }))
+            }
               onSaveScratchpadToNote={handleSaveScratchpadToNote}
               onLogManualSession={(mins, domain, note) => logSession(mins, domain, note, 'manual')}
             />
@@ -5919,7 +5953,13 @@ export default function App() {
           onTransitionPrimaryAction={handleTransitionPrimaryAction}
           onTransitionSecondaryAction={handleTransitionSecondaryAction}
           onTransitionStop={handleTransitionStop}
-          onChangeScratchpad={(text) => setData((prev) => ({ ...prev, scratchpad: text }))}
+          onChangeScratchpad={(text) =>
+              setData((prev) => ({
+                ...prev,
+                scratchpad: text,
+                updatedAt: new Date().toISOString(),
+              }))
+            }
           onSaveScratchpadToNote={handleSaveScratchpadToNote}
           onOpenFocusFullscreen={() => {
             handleNavigateTab('focus');
@@ -6381,6 +6421,7 @@ export default function App() {
               autosaveCoordinatorRef.current?.resetForGenerationChange();
               invalidatePendingChatThreadsPersist();
               invalidatePendingTutorOverlayPersist();
+              resetInMemoryChatTombstonesForGeneration();
               setHasPendingDirtyData(false);
               const normalized = normalizeScholarData(restoredData);
               skipAutosaveDataRef.current = normalized;

@@ -3,8 +3,8 @@ import { createId } from './helpers';
 import { canPersist } from '../storage/bootstrap';
 import {
   clearChatTombstonesForRestore,
-  getThreadLatestActivityMs,
-  isThreadTombstoned,
+  filterMessagesAfterTombstone,
+  getThreadTombstoneCutoffMs,
   loadChatTombstonesDurable,
   readChatTombstonesSync,
   recordDeletedChatThreadTombstone,
@@ -37,6 +37,25 @@ export function markChatThreadDeleted(threadId: string): void {
   recordDeletedChatThreadTombstone(threadId);
 }
 
+function filterThreadByTombstone(
+  t: ChatThread,
+  tombstones: ChatTombstoneState
+): ChatThread | null {
+  const cutoff = getThreadTombstoneCutoffMs(t.id, tombstones);
+  if (cutoff <= 0) return t;
+  const rawMsgs = Array.isArray(t.messages) ? t.messages : [];
+  if (rawMsgs.length > 0) {
+    const aliveMsgs = filterMessagesAfterTombstone(t.id, rawMsgs, tombstones);
+    if (aliveMsgs.length === 0) return null;
+    return aliveMsgs.length === rawMsgs.length ? t : { ...t, messages: aliveMsgs };
+  }
+  const latestMeta = Math.max(
+    Date.parse(t.createdAt || '') || 0,
+    Date.parse(t.updatedAt || '') || 0
+  );
+  return latestMeta > cutoff ? t : null;
+}
+
 export function mergeChatThreadsWithDurable(
   durable: ChatThread[] | null,
   incoming: ChatThread[],
@@ -45,31 +64,33 @@ export function mergeChatThreadsWithDurable(
   const byId = new Map<string, ChatThread>();
   for (const t of incoming) {
     if (!t || typeof t.id !== 'string') continue;
-    if (isThreadTombstoned(t.id, getThreadLatestActivityMs(t), tombstones)) continue;
-    byId.set(t.id, t);
+    const filtered = filterThreadByTombstone(t, tombstones);
+    if (!filtered) continue;
+    byId.set(filtered.id, filtered);
   }
   if (Array.isArray(durable)) {
     for (const d of durable) {
       if (!d || typeof d.id !== 'string') continue;
-      if (isThreadTombstoned(d.id, getThreadLatestActivityMs(d), tombstones)) continue;
-      const cur = byId.get(d.id);
+      const filteredD = filterThreadByTombstone(d, tombstones);
+      if (!filteredD) continue;
+      const cur = byId.get(filteredD.id);
       if (!cur) {
-        byId.set(d.id, d);
+        byId.set(filteredD.id, filteredD);
       } else {
-        const mergedMsgs = mergeAndSortThreadMessages(d.messages, cur.messages);
+        const mergedMsgs = mergeAndSortThreadMessages(filteredD.messages, cur.messages);
         const curTime = Date.parse(cur.updatedAt || '') || 0;
-        const dTime = Date.parse(d.updatedAt || '') || 0;
+        const dTime = Date.parse(filteredD.updatedAt || '') || 0;
         let nextTitle = cur.title;
-        if (isDefaultThreadTitle(cur.title) && !isDefaultThreadTitle(d.title)) {
-          nextTitle = d.title;
-        } else if (!isDefaultThreadTitle(cur.title) && isDefaultThreadTitle(d.title)) {
+        if (isDefaultThreadTitle(cur.title) && !isDefaultThreadTitle(filteredD.title)) {
+          nextTitle = filteredD.title;
+        } else if (!isDefaultThreadTitle(cur.title) && isDefaultThreadTitle(filteredD.title)) {
           nextTitle = cur.title;
         } else {
-          nextTitle = dTime > curTime ? d.title : cur.title;
+          nextTitle = dTime > curTime ? filteredD.title : cur.title;
         }
-        const nextUpdatedAt = dTime > curTime ? d.updatedAt : cur.updatedAt;
-        byId.set(d.id, {
-          ...d,
+        const nextUpdatedAt = dTime > curTime ? filteredD.updatedAt : cur.updatedAt;
+        byId.set(filteredD.id, {
+          ...filteredD,
           ...cur,
           title: nextTitle,
           updatedAt: nextUpdatedAt,
@@ -356,7 +377,10 @@ export function reconcileHydratedChatThreads(
       });
     }
   }
-  const nextList = Array.from(byId.values());
+  const tombstones = readChatTombstonesSync();
+  const nextList = Array.from(byId.values())
+    .map((t) => filterThreadByTombstone(t, tombstones))
+    .filter((t): t is ChatThread => t !== null);
   // Drop redundant empty starter thread if real threads were recovered from IndexedDB
   const hasNonEmpty = nextList.some((t) => t.messages.length > 0);
   const recoveredThreads =
@@ -366,7 +390,9 @@ export function reconcileHydratedChatThreads(
             t.messages.length > 0 ||
             (!t.title.startsWith('Cuộc trò chuyện mới') && !t.title.startsWith('Góc hỏi đáp'))
         )
-      : nextList;
+      : nextList.length > 0
+        ? nextList
+        : [createEmptyStarterThread()];
 
   const canonical = serializeChatThreadsCanonical(recoveredThreads);
   const matchesDurableIdb =
