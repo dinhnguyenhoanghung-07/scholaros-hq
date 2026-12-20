@@ -93,7 +93,10 @@ import {
   loadLocalSyncFallback,
   pushToSupabase,
 } from './utils/storage';
-import { ProfileAutosaveCoordinator } from './utils/profileAutosaveCoordinator';
+import {
+  ProfileAutosaveCoordinator,
+  reconcilePreHydrationEdit,
+} from './utils/profileAutosaveCoordinator';
 import {
   loadExams,
   resetExamsReadiness,
@@ -953,10 +956,14 @@ export default function App() {
     isExternalRestoreActive()
   );
   const [hasPendingDirtyData, setHasPendingDirtyData] = useState(false);
+  const [profileHydrated, setProfileHydrated] = useState(false);
 
   const isMountedRef = useRef(true);
   const appShellRef = useRef<HTMLDivElement | null>(null);
   const hydratedRef = useRef(false);
+  const initialBootDataRef = useRef<ScholarData>(data);
+  const preHydrationPendingDataRef = useRef<ScholarData | null>(null);
+  const preHydrationImmediateRef = useRef(false);
   const chatHydratedRef = useRef(false);
   const skipAutosaveDataRef = useRef<ScholarData | null>(null);
   const immediateAutosaveDataRef = useRef<ScholarData | null>(null);
@@ -1171,6 +1178,8 @@ export default function App() {
           }
           const nextGenKey =
             targetGen && typeof targetRev === 'number' ? `${targetGen}:${targetRev}` : undefined;
+          preHydrationPendingDataRef.current = null;
+          preHydrationImmediateRef.current = false;
           autosaveCoordinatorRef.current?.resetForGenerationChange(nextGenKey);
           invalidatePendingChatThreadsPersist(nextGenKey);
           invalidatePendingTutorOverlayPersist(nextGenKey);
@@ -1248,12 +1257,41 @@ export default function App() {
     setAiStatus(status);
   }, []);
 
-  // Hydrate from IndexedDB if newer than localStorage
+  // Hydrate from IndexedDB if newer than localStorage — preserving any edit made before hydration finished (P1-R17-02)
   useEffect(() => {
     let mounted = true;
     void loadFromIndexedDB().then((idbData) => {
       if (!mounted) return;
       hydratedRef.current = true;
+      setProfileHydrated(true);
+
+      const preEdit = preHydrationPendingDataRef.current;
+      const preImmediate = preHydrationImmediateRef.current;
+      preHydrationPendingDataRef.current = null;
+      preHydrationImmediateRef.current = false;
+
+      if (preEdit) {
+        if (idbData && Array.isArray(idbData.notes)) {
+          const bootBase = initialBootDataRef.current;
+          const idbIsNewer =
+            !bootBase.updatedAt || (idbData.updatedAt && idbData.updatedAt > bootBase.updatedAt);
+          if (idbIsNewer) {
+            const reconciled = reconcilePreHydrationEdit(
+              bootBase,
+              preEdit,
+              normalizeScholarData(idbData)
+            );
+            if (preImmediate) {
+              immediateAutosaveDataRef.current = reconciled;
+            }
+            setData(reconciled);
+            return;
+          }
+        }
+        autosaveCoordinatorRef.current?.recordEdit(preEdit, { immediate: preImmediate });
+        return;
+      }
+
       if (idbData && Array.isArray(idbData.notes)) {
         setData((current) => {
           if (!current.updatedAt || (idbData.updatedAt && idbData.updatedAt > current.updatedAt)) {
@@ -1365,7 +1403,6 @@ export default function App() {
 
   // Persist to IndexedDB + localStorage via monotonic revisioned coordinator (superseding stale edits & serializing retries)
   useEffect(() => {
-    if (!hydratedRef.current) return;
     if (skipAutosaveDataRef.current === data) {
       skipAutosaveDataRef.current = null;
       return;
@@ -1373,6 +1410,13 @@ export default function App() {
     const immediate = immediateAutosaveDataRef.current === data;
     if (immediate) {
       immediateAutosaveDataRef.current = null;
+    }
+    if (!hydratedRef.current) {
+      if (data !== initialBootDataRef.current) {
+        preHydrationPendingDataRef.current = data;
+        if (immediate) preHydrationImmediateRef.current = true;
+      }
+      return;
     }
     autosaveCoordinatorRef.current?.recordEdit(data, { immediate });
   }, [data]);
@@ -4370,7 +4414,11 @@ export default function App() {
   if (focusFullscreen && activeTab === 'focus') {
     return (
       <>
-        <div ref={appShellRef} className="min-h-screen bg-[#F7F6F2] dark:bg-[#121211] text-[#1C1917] dark:text-[#F2EFE9]">
+        <div
+          ref={appShellRef}
+          data-profile-hydrated={profileHydrated ? 'true' : 'false'}
+          className="min-h-screen bg-[#F7F6F2] dark:bg-[#121211] text-[#1C1917] dark:text-[#F2EFE9]"
+        >
         <Suspense fallback={<ViewLoadingFallback />}>
           <FocusModeView
             pomodoro={pomodoro}
@@ -4431,7 +4479,11 @@ export default function App() {
 
   return (
     <>
-    <div ref={appShellRef} className="h-[100dvh] md:h-screen overflow-hidden flex bg-[#F7F6F2] dark:bg-[#121211] text-[#1C1917] dark:text-[#F2EFE9]">
+    <div
+      ref={appShellRef}
+      data-profile-hydrated={profileHydrated ? 'true' : 'false'}
+      className="h-[100dvh] md:h-screen overflow-hidden flex bg-[#F7F6F2] dark:bg-[#121211] text-[#1C1917] dark:text-[#F2EFE9]"
+    >
       {/* Desktop Left Sidebar — Ultra Collapsible Rail (256px <-> 68px, Ctrl+B) */}
       <aside
         className={`hidden md:flex shrink-0 flex-col h-screen sticky top-0 border-r border-[#E5E2D9] dark:border-[#262623] bg-[#F1EFE9] dark:bg-[#161614] transition-[width] duration-200 ease-out relative z-20 ${
@@ -6250,6 +6302,8 @@ export default function App() {
               setSelectedNoteId(normalized.notes[0]?.id || null);
             }}
             onProfileRestored={(restoredData, restoredChatThreads) => {
+              preHydrationPendingDataRef.current = null;
+              preHydrationImmediateRef.current = false;
               autosaveCoordinatorRef.current?.resetForGenerationChange();
               invalidatePendingChatThreadsPersist();
               invalidatePendingTutorOverlayPersist();

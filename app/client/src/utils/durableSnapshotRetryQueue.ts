@@ -6,6 +6,12 @@ import {
   isStaleGenerationFenced,
   registerBootResetHookForTests,
 } from '../storage/bootstrap';
+import {
+  announceSharedMediaPending,
+  clearLocalSharedMediaPending,
+  markSharedMediaCommitted,
+  type MediaSyncScope,
+} from '../storage/mediaSyncState';
 import { withOrdinaryPersistLock } from '../storage/restoreJournal';
 
 type DurableWriteOutcome = 'saved' | 'superseded' | 'blocked' | 'discarded';
@@ -18,7 +24,9 @@ interface QueuedSnapshot<T> {
 }
 
 export interface DurableSnapshotRetryQueueOptions<T> {
+  scope: MediaSyncScope;
   writeDurable: (snapshot: T) => Promise<{ ok: boolean; error?: string }>;
+  detectHasMedia?: (snapshot: T) => boolean;
   retryDelayMs?: number;
 }
 
@@ -42,7 +50,9 @@ function readLiveGenerationKey(): string {
  *    can never wedge the queue.
  */
 export class DurableSnapshotRetryQueue<T> {
+  private readonly scope: MediaSyncScope;
   private readonly writeDurable: (snapshot: T) => Promise<{ ok: boolean; error?: string }>;
+  private readonly detectHasMedia?: (snapshot: T) => boolean;
   private readonly retryDelayMs: number;
 
   private epoch = 1;
@@ -59,7 +69,9 @@ export class DurableSnapshotRetryQueue<T> {
   private readonly onGenerationChangedEvent: (ev: Event) => void;
 
   constructor(options: DurableSnapshotRetryQueueOptions<T>) {
+    this.scope = options.scope;
     this.writeDurable = options.writeDurable;
+    this.detectHasMedia = options.detectHasMedia;
     this.retryDelayMs = typeof options.retryDelayMs === 'number' ? options.retryDelayMs : 100;
 
     this.onExternalRestoreEvent = (ev: Event) => {
@@ -161,6 +173,7 @@ export class DurableSnapshotRetryQueue<T> {
     this.latestSnapshot = null;
     this.persistedSeq = this.latestSeq;
     this.rerunAfterFlush = false;
+    clearLocalSharedMediaPending(this.scope);
   }
 
   hasPending(): boolean {
@@ -190,12 +203,21 @@ export class DurableSnapshotRetryQueue<T> {
 
     this.clearRetryTimer();
     this.latestSeq += 1;
+    const seq = this.latestSeq;
     this.latestSnapshot = {
       epoch: this.epoch,
       generationKey: genKey,
-      seq: this.latestSeq,
+      seq,
       payload,
     };
+
+    // Synchronously publish pending state in shared localStorage BEFORE caller writes compacted records
+    announceSharedMediaPending({
+      scope: this.scope,
+      generationKey: genKey,
+      seq,
+      hasMedia: this.detectHasMedia ? this.detectHasMedia(payload) : true,
+    });
 
     void this.flush();
   }
@@ -213,6 +235,7 @@ export class DurableSnapshotRetryQueue<T> {
     this.latestSeq = 0;
     this.persistedSeq = 0;
     this.latestSnapshot = null;
+    clearLocalSharedMediaPending(this.scope);
   }
 
   resetForTests(): void {
@@ -226,6 +249,7 @@ export class DurableSnapshotRetryQueue<T> {
     this.latestSeq = 0;
     this.persistedSeq = 0;
     this.latestSnapshot = null;
+    clearLocalSharedMediaPending(this.scope);
   }
 
   async flush(): Promise<boolean> {
@@ -336,6 +360,11 @@ export class DurableSnapshotRetryQueue<T> {
       const outcome: DurableWriteOutcome = lockOutcome ?? 'blocked';
 
       if (outcome === 'saved') {
+        markSharedMediaCommitted({
+          scope: this.scope,
+          generationKey: target.generationKey,
+          seq: target.seq,
+        });
         if (target.epoch === this.epoch && target.generationKey === this.generationKey) {
           this.persistedSeq = Math.max(this.persistedSeq, target.seq);
           if (this.persistedSeq >= this.latestSeq) {

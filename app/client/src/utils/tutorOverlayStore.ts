@@ -258,8 +258,30 @@ function persistLocalStorageOnly(next: OverlayMap): void {
   }
 }
 
+function overlayContainsMedia(map: OverlayMap): boolean {
+  for (const msgs of Object.values(map)) {
+    if (!Array.isArray(msgs)) continue;
+    for (const m of msgs) {
+      if (
+        Boolean(m.attachmentPreviewUrl) ||
+        Boolean(m.illustrationUrl) ||
+        Boolean(m.videoUrl) ||
+        (Array.isArray(m.pastedImages) && m.pastedImages.length > 0) ||
+        Boolean(m.illustrationData) ||
+        Boolean(m.videoData) ||
+        Boolean(m.musicData)
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 const overlayPersistQueue = new DurableSnapshotRetryQueue<OverlayMap>({
+  scope: 'overlay',
   retryDelayMs: 100,
+  detectHasMedia: overlayContainsMedia,
   writeDurable: async (next) => {
     const res = await writeOverlayToIDB(next);
     if (res.ok) {
@@ -295,9 +317,9 @@ export function invalidatePendingTutorOverlayPersist(nextGenerationKey?: string)
 
 function persistCache(next: OverlayMap): void {
   if (typeof window === 'undefined' || !canPersist()) return;
-  persistLocalStorageOnly(next);
-  // Retain full history (images/videos/music & pasted screenshots) & retry automatically on lock denial
+  // Announce pending cross-tab marker synchronously BEFORE publishing compacted records to localStorage
   overlayPersistQueue.enqueue(next);
+  persistLocalStorageOnly(next);
 }
 
 function emitOverlayChanged(detail?: TutorOverlayChangedDetail): void {
@@ -440,6 +462,7 @@ export function deleteTutorOverlayThread(threadId: string): OverlayMap {
 export function clearAllTutorOverlay(): void {
   if (!canPersist()) return;
   memoryCache = {};
+  overlayPersistQueue.enqueue({});
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.removeItem(TUTOR_OVERLAY_STORAGE_KEY);
@@ -447,7 +470,6 @@ export function clearAllTutorOverlay(): void {
       // ignore
     }
   }
-  overlayPersistQueue.enqueue({});
   emitOverlayChanged({ persisted: false });
 }
 

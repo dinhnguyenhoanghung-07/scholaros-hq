@@ -367,3 +367,35 @@ export class ProfileAutosaveCoordinator {
     }
   }
 }
+
+/**
+ * Reconciles user edits made before initial IndexedDB hydration completed against the
+ * hydrated IndexedDB profile so early edits are NEVER silently dropped.
+ *
+ * - If IndexedDB is older or at the same timestamp as `bootBase`, `preEdit` wins directly.
+ * - If IndexedDB is strictly newer, keeps `normalizedIdb` while applying every top-level
+ *   property the user modified relative to `bootBase`.
+ */
+export function reconcilePreHydrationEdit(
+  bootBase: ScholarData,
+  preEdit: ScholarData,
+  normalizedIdb: ScholarData
+): ScholarData {
+  const idbIsNewer =
+    !bootBase.updatedAt ||
+    (Boolean(normalizedIdb.updatedAt) && normalizedIdb.updatedAt > bootBase.updatedAt);
+  if (!idbIsNewer) {
+    return preEdit;
+  }
+
+  const merged: Record<string, unknown> = { ...(normalizedIdb as unknown as Record<string, unknown>) };
+  const baseRec = bootBase as unknown as Record<string, unknown>;
+  const editRec = preEdit as unknown as Record<string, unknown>;
+  for (const key of Object.keys(editRec)) {
+    if (key === 'updatedAt') continue;
+    if (editRec[key] !== baseRec[key]) {
+      merged[key] = editRec[key];
+    }
+  }
+  return merged as unknown as ScholarData;
+}

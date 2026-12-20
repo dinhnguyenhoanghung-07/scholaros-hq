@@ -19,6 +19,11 @@ import {
   syncGenerationState,
 } from '../storage/bootstrap';
 import {
+  getSharedMediaCommittedRevision,
+  inspectSharedMediaPendingForExport,
+  resetSharedMediaSyncStateForGeneration,
+} from '../storage/mediaSyncState';
+import {
   PENDING_RESTORE_JOURNAL_KEY,
   captureLocalStorageSnapshotStrict,
   deletePendingRestoreJournalStrict,
@@ -1259,10 +1264,18 @@ export function buildScholarOSBackupPayload(
   return assembleScholarOSBackupPayload(storageMap, mode);
 }
 
+const CRASHED_MEDIA_WRITER_ERROR =
+  'Phát hiện một tab ScholarOS trước đó đã đóng đột ngột khi dữ liệu trò chuyện hoặc media chưa kịp lưu hoàn tất xuống IndexedDB. Đã chặn tải bản sao lưu đầy đủ để tránh xuất tệp thiếu media.';
+
+function readCurrentGenerationKeyForExport(): string {
+  const { activeGeneration, activeRevision } = getGenerationState();
+  return `${activeGeneration}:${activeRevision}`;
+}
+
 async function ensureMediaQueuesFlushedForFullExport(
-  maxAttempts = 3,
+  maxAttempts = 4,
   retryDelayMs = 120
-): Promise<void> {
+): Promise<string> {
   if (isStaleGenerationFenced()) {
     throw new Error(
       'Phiên hiện tại đã cũ so với thế hệ dữ liệu mới nhất. Vui lòng tải lại trang trước khi sao lưu đầy đủ.'
@@ -1278,20 +1291,26 @@ async function ensureMediaQueuesFlushedForFullExport(
         'Phiên hiện tại đã cũ so với thế hệ dữ liệu mới nhất. Vui lòng tải lại trang trước khi sao lưu đầy đủ.'
       );
     }
+    const genKey = readCurrentGenerationKeyForExport();
+    const shared = await inspectSharedMediaPendingForExport(genKey);
+    if (shared.status === 'crashed_pending') {
+      throw new Error(CRASHED_MEDIA_WRITER_ERROR);
+    }
     if (
       chatFlushed &&
       overlayFlushed &&
       !hasPendingChatThreadsPersist() &&
-      !hasPendingTutorOverlayPersist()
+      !hasPendingTutorOverlayPersist() &&
+      shared.status === 'clean'
     ) {
-      return;
+      return genKey;
     }
     if (attempt < maxAttempts - 1) {
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
     }
   }
   throw new Error(
-    'Dữ liệu trò chuyện hoặc media chưa lưu hoàn tất xuống bộ nhớ bền vững. Vui lòng thử sao lưu lại sau giây lát.'
+    'Dữ liệu trò chuyện hoặc media (từ tab này hoặc một tab ScholarOS khác) chưa lưu hoàn tất xuống bộ nhớ bền vững. Vui lòng thử sao lưu lại sau giây lát.'
   );
 }
 
@@ -1299,9 +1318,10 @@ export async function buildFullScholarOSBackupPayloadAsync(
   liveData?: ScholarData
 ): Promise<ScholarOSBackupFile> {
   for (let consistencyAttempt = 0; consistencyAttempt < 2; consistencyAttempt++) {
-    await ensureMediaQueuesFlushedForFullExport();
+    const genKey = await ensureMediaQueuesFlushedForFullExport();
     const chatTokenBefore = getChatThreadsPersistVersionToken();
     const overlayTokenBefore = getTutorOverlayPersistVersionToken();
+    const sharedRevBefore = getSharedMediaCommittedRevision(genKey);
 
     const storageMap = collectLocalStorageBackupMap(liveData);
     const [chatSnap, overlaySnap] = await Promise.all([
@@ -1315,12 +1335,20 @@ export async function buildFullScholarOSBackupPayloadAsync(
       );
     }
 
+    const sharedAfterRead = await inspectSharedMediaPendingForExport(genKey);
+    if (sharedAfterRead.status === 'crashed_pending') {
+      throw new Error(CRASHED_MEDIA_WRITER_ERROR);
+    }
+
     const mutatedDuringRead =
       isStaleGenerationFenced() ||
+      readCurrentGenerationKeyForExport() !== genKey ||
       hasPendingChatThreadsPersist() ||
       hasPendingTutorOverlayPersist() ||
       getChatThreadsPersistVersionToken() !== chatTokenBefore ||
-      getTutorOverlayPersistVersionToken() !== overlayTokenBefore;
+      getTutorOverlayPersistVersionToken() !== overlayTokenBefore ||
+      sharedAfterRead.status !== 'clean' ||
+      getSharedMediaCommittedRevision(genKey) !== sharedRevBefore;
 
     if (mutatedDuringRead) {
       if (consistencyAttempt === 0 && !isStaleGenerationFenced()) {
@@ -1364,12 +1392,19 @@ export async function buildFullScholarOSBackupPayloadAsync(
       );
     }
 
+    const sharedFinal = await inspectSharedMediaPendingForExport(genKey);
+    if (sharedFinal.status === 'crashed_pending') {
+      throw new Error(CRASHED_MEDIA_WRITER_ERROR);
+    }
     if (
       isStaleGenerationFenced() ||
+      readCurrentGenerationKeyForExport() !== genKey ||
       hasPendingChatThreadsPersist() ||
       hasPendingTutorOverlayPersist() ||
       getChatThreadsPersistVersionToken() !== chatTokenBefore ||
-      getTutorOverlayPersistVersionToken() !== overlayTokenBefore
+      getTutorOverlayPersistVersionToken() !== overlayTokenBefore ||
+      sharedFinal.status !== 'clean' ||
+      getSharedMediaCommittedRevision(genKey) !== sharedRevBefore
     ) {
       throw new Error(
         'Dữ liệu trò chuyện hoặc media vừa có cập nhật mới chưa kịp đưa vào bản sao lưu. Vui lòng thử sao lưu lại sau giây lát.'
@@ -2182,11 +2217,14 @@ export async function restoreScholarOSBackup(
           }
 
           try {
-            await commitGenerationSnapshot({
+            const committedMeta = await commitGenerationSnapshot({
               expectedJournalOwnerTabId: ownerTabId,
               records: coreRecords,
               quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
             });
+            resetSharedMediaSyncStateForGeneration(
+              `${committedMeta.activeGeneration}:${committedMeta.revision}`
+            );
           } catch (err) {
             const msg = err instanceof Error ? err.message : 'lỗi giao dịch ScholarOSCore';
             await throwWithRollback(`Không thể hoàn tất giao dịch khôi phục nguyên tử: ${msg}.`);
@@ -2290,11 +2328,14 @@ export async function restoreScholarOSBackup(
           }
 
           try {
-            await commitGenerationSnapshot({
+            const committedMeta = await commitGenerationSnapshot({
               expectedJournalOwnerTabId: ownerTabId,
               records: [{ store: 'profile', key: LS_KEY, value: nextScholarData }],
               quarantineRecords: quarantineRecords.length > 0 ? quarantineRecords : undefined,
             });
+            resetSharedMediaSyncStateForGeneration(
+              `${committedMeta.activeGeneration}:${committedMeta.revision}`
+            );
           } catch (err) {
             const rollbackFailures = await rollbackLegacyAll();
             throw new Error(

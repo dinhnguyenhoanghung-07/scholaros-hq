@@ -214,8 +214,29 @@ function saveChatThreadsLocalStorageCompact(threads: ChatThread[]): void {
   }
 }
 
+function threadsContainMedia(threads: ChatThread[]): boolean {
+  for (const t of threads) {
+    for (const m of t.messages || []) {
+      if (
+        Boolean(m.attachmentPreviewUrl) ||
+        Boolean(m.illustrationUrl) ||
+        Boolean(m.videoUrl) ||
+        (Array.isArray(m.pastedImages) && m.pastedImages.length > 0) ||
+        Boolean(m.illustrationData) ||
+        Boolean(m.videoData) ||
+        Boolean(m.musicData)
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 const chatPersistQueue = new DurableSnapshotRetryQueue<ChatThread[]>({
+  scope: 'chat',
   retryDelayMs: 100,
+  detectHasMedia: threadsContainMedia,
   writeDurable: async (threads) => {
     const res = await writeThreadsToIDB(threads);
     if (res.ok) {
@@ -247,9 +268,9 @@ export function resetChatPersistStateForTests(): void {
 
 export function saveChatThreads(threads: ChatThread[]): void {
   if (typeof window === 'undefined' || !canPersist()) return;
-  saveChatThreadsLocalStorageCompact(threads);
-  // Retain full uncompacted threads & retry automatically if the shared restore lock is busy
+  // Announce pending cross-tab marker synchronously BEFORE publishing compacted records to localStorage
   chatPersistQueue.enqueue(threads);
+  saveChatThreadsLocalStorageCompact(threads);
 }
 
 export async function saveChatThreadsDurable(threads: ChatThread[]): Promise<void> {

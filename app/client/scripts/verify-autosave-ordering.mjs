@@ -462,12 +462,37 @@ async function releaseExclusiveLockInTab(cdp, sessionId) {
   );
 }
 
+async function waitForAppReady(cdp, sessionId, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const ready = await cdp.evalInTab(
+      sessionId,
+      `Boolean(document.querySelector('button[aria-label="Cài đặt"]') && document.querySelector('[data-profile-hydrated="true"]'))`
+    );
+    if (ready) return;
+    await sleep(60);
+  }
+  throw new Error('Timed out waiting for app shell & profile hydration ready');
+}
+
+async function waitForDurableScratchpad(cdp, sessionId, expected, timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await readDurableScratchpads(cdp, sessionId);
+    if (last.ui === expected && last.ls === expected && last.idb === expected) {
+      return last;
+    }
+    await sleep(80);
+  }
+  return last;
+}
+
 async function reloadAndOpenScratchpad(cdp, sessionId) {
   const loadPromise = cdp.waitForEvent('Page.loadEventFired', sessionId, 20000);
   await cdp.send('Page.reload', { ignoreCache: false }, sessionId);
   await loadPromise;
-  // Allow async IDB hydration to finish
-  await sleep(300);
+  await waitForAppReady(cdp, sessionId);
   await openScratchpad(cdp, sessionId);
 }
 
@@ -889,6 +914,7 @@ async function captureFullBackupViaSettings(cdp, sessionId) {
         lastBlobLen: window.__r16LastBlobLen || 0,
         fullBtnDisabled: fullBtn?.disabled,
         errors: window.__r16Errors || [],
+        mediaSyncState: localStorage.getItem('scholaros_media_sync_state_v1'),
         settingsText: (document.querySelector('[aria-label="Cài đặt ScholarOS"]')?.innerText || '').slice(-600),
       };
     })()`
@@ -913,13 +939,12 @@ async function main() {
     cdp = launched.cdp;
 
     const tabB = await openTab(cdp, baseUrl);
-    await sleep(400);
+    await waitForAppReady(cdp, tabB.sessionId);
     await openScratchpad(cdp, tabB.sessionId);
 
-    // Seed baseline ORIGINAL and verify reload persistence
+    // Seed baseline ORIGINAL and wait deterministically for both durable stores to commit
     await setScratchpadValueViaReact(cdp, tabB.sessionId, 'ORIGINAL');
-    await sleep(400);
-    const baseline = await readDurableScratchpads(cdp, tabB.sessionId);
+    const baseline = await waitForDurableScratchpad(cdp, tabB.sessionId, 'ORIGINAL', 3000);
     assert.deepEqual(baseline, { ui: 'ORIGINAL', ls: 'ORIGINAL', idb: 'ORIGINAL' });
 
     await reloadAndOpenScratchpad(cdp, tabB.sessionId);
@@ -928,8 +953,9 @@ async function main() {
 
     // Open Tab C on same origin to hold real Web Lock, then re-activate Tab B as foreground tab
     const tabC = await openTab(cdp, baseUrl);
+    await waitForAppReady(cdp, tabC.sessionId);
     await cdp.send('Target.activateTarget', { targetId: tabB.targetId });
-    await sleep(300);
+    await sleep(150);
 
     // Scenario 1: P1-R14-01 primary reproduction (FIRST EDIT blocked by lock -> SECOND EDIT -> delayed retry -> reload)
     await installIdbWriteRecorder(cdp, tabB.sessionId);
@@ -1476,7 +1502,7 @@ async function main() {
     try {
       const freshTab = await openTab(cdp, baseUrl, browserContextId);
       await cdp.send('Target.activateTarget', { targetId: freshTab.targetId });
-      await sleep(450);
+      await waitForAppReady(cdp, freshTab.sessionId);
 
       const beforeRestore = await readTutorChatIdbMedia(cdp, freshTab.sessionId, pngD2Url);
       assert.equal(beforeRestore.chatHasExact, false, 'D3: fresh context must start empty');
@@ -1555,16 +1581,21 @@ async function main() {
       const freshReload = cdp.waitForEvent('Page.loadEventFired', freshTab.sessionId, 20000);
       await cdp.send('Page.reload', { ignoreCache: false }, freshTab.sessionId);
       await freshReload;
-      await sleep(450);
+      await waitForAppReady(cdp, freshTab.sessionId);
       await openTutorDrawer(cdp, freshTab.sessionId);
-      await sleep(400);
-      const renderedDims = await cdp.evalInTab(
-        freshTab.sessionId,
-        `(() => {
-          const img = Array.from(document.querySelectorAll('img')).find((el) => el.src === ${JSON.stringify(pngD2Url)});
-          return img ? { w: img.naturalWidth, h: img.naturalHeight } : null;
-        })()`
-      );
+      const renderedDeadline = Date.now() + 5000;
+      let renderedDims = null;
+      while (Date.now() < renderedDeadline) {
+        renderedDims = await cdp.evalInTab(
+          freshTab.sessionId,
+          `(() => {
+            const img = Array.from(document.querySelectorAll('img')).find((el) => el.src === ${JSON.stringify(pngD2Url)});
+            return img && img.naturalWidth > 0 ? { w: img.naturalWidth, h: img.naturalHeight } : null;
+          })()`
+        );
+        if (renderedDims) break;
+        await sleep(100);
+      }
       assert.deepEqual(renderedDims, { w: 512, h: 512 }, 'D3: restored 512x512 PNG did not render after reload in fresh context');
     } finally {
       try {
@@ -1574,8 +1605,181 @@ async function main() {
       }
     }
 
+    // Part D4 (P1-R17-01): Cross-tab full backup barrier (boot lock, tx aborts, crashed writer tab)
+    const tabExport = await openTab(cdp, baseUrl);
+    await waitForAppReady(cdp, tabExport.sessionId);
+    await cdp.send('Target.activateTarget', { targetId: tabB.targetId });
+    await cdp.evalInTab(
+      tabB.sessionId,
+      `(() => {
+        const closeSettings = document.querySelector('button[aria-label="Đóng cài đặt"]');
+        if (closeSettings) closeSettings.click();
+      })()`
+    );
+    await sleep(120);
+
+    // D4a: Cross-tab boot recovery lock
+    const pngD4a = generateValidPng512(41);
+    const pngD4aUrl = `data:image/png;base64,${pngD4a.toString('base64')}`;
+    const pngD4aPath = path.join(userDataDir, 'r18-d4a-512.png');
+    fs.writeFileSync(pngD4aPath, pngD4a);
+
+    await holdExclusiveLockInTab(cdp, tabC.sessionId);
+    await attachAndSendPngInTutor(tabB.sessionId, pngD4aPath, 'R18 D4a cross-tab lock');
+    await sleep(200);
+    await cdp.send('Target.activateTarget', { targetId: tabExport.targetId });
+    const d4aBlocked = await attemptFullBackupViaSettings(tabExport.sessionId);
+    assert.equal(d4aBlocked.createCalls, 0, 'D4a: separate open tab MUST block full export while Tab B media is locked pending');
+    assert.match(d4aBlocked.text, /chưa lưu hoàn tất/i, 'D4a: expected Vietnamese pending-media message in other tab');
+
+    await releaseExclusiveLockInTab(cdp, tabC.sessionId);
+    let d4aMedia = await readTutorChatIdbMedia(cdp, tabExport.sessionId, pngD4aUrl);
+    const d4aDeadline = Date.now() + 4000;
+    while ((!d4aMedia.chatHasExact || !d4aMedia.overlayHasExact) && Date.now() < d4aDeadline) {
+      await sleep(100);
+      d4aMedia = await readTutorChatIdbMedia(cdp, tabExport.sessionId, pngD4aUrl);
+    }
+    assert.equal(d4aMedia.chatHasExact, true, 'D4a: chat_threads missing pngD4a after lock release');
+    assert.equal(d4aMedia.overlayHasExact, true, 'D4a: overlay_threads missing pngD4a after lock release');
+
+    const d4aAllowed = await attemptFullBackupViaSettings(tabExport.sessionId);
+    assert.ok(d4aAllowed.captured, 'D4a: other tab should export full backup after persistence completes');
+    assertBackupContainsExactPng(d4aAllowed.captured, pngD4a, 'D4a');
+
+    // D4b: Cross-tab transient tx aborts
+    const pngD4b = generateValidPng512(53);
+    const pngD4bUrl = `data:image/png;base64,${pngD4b.toString('base64')}`;
+    const pngD4bPath = path.join(userDataDir, 'r18-d4b-512.png');
+    fs.writeFileSync(pngD4bPath, pngD4b);
+
+    await cdp.send('Target.activateTarget', { targetId: tabB.targetId });
+    await cdp.evalInTab(tabB.sessionId, `window.__r17AbortMediaPuts = true;`);
+    await attachAndSendPngInTutor(tabB.sessionId, pngD4bPath, 'R18 D4b cross-tab abort');
+    await sleep(220);
+
+    await cdp.send('Target.activateTarget', { targetId: tabExport.targetId });
+    const d4bBlocked = await attemptFullBackupViaSettings(tabExport.sessionId);
+    assert.equal(d4bBlocked.createCalls, 0, 'D4b: separate open tab MUST block full export while Tab B hits tx aborts');
+    assert.match(d4bBlocked.text, /chưa lưu hoàn tất/i, 'D4b: expected Vietnamese pending-media message in other tab');
+
+    await cdp.evalInTab(tabB.sessionId, `window.__r17AbortMediaPuts = false;`);
+    let d4bMedia = await readTutorChatIdbMedia(cdp, tabExport.sessionId, pngD4bUrl);
+    const d4bDeadline = Date.now() + 4000;
+    while ((!d4bMedia.chatHasExact || !d4bMedia.overlayHasExact) && Date.now() < d4bDeadline) {
+      await sleep(100);
+      d4bMedia = await readTutorChatIdbMedia(cdp, tabExport.sessionId, pngD4bUrl);
+    }
+    assert.equal(d4bMedia.chatHasExact, true, 'D4b: chat_threads missing pngD4b after abort recovery');
+    assert.equal(d4bMedia.overlayHasExact, true, 'D4b: overlay_threads missing pngD4b after abort recovery');
+
+    const d4bAllowed = await attemptFullBackupViaSettings(tabExport.sessionId);
+    assert.ok(d4bAllowed.captured, 'D4b: other tab should export full backup after tx recovery');
+    assertBackupContainsExactPng(d4bAllowed.captured, pngD4b, 'D4b');
+
+    // D4c: Crashed writer tab leaves unresolved marker -> MUST stay fail-closed (never authorize incomplete export!)
+    const tabCrash = await openTab(cdp, baseUrl);
+    await waitForAppReady(cdp, tabCrash.sessionId);
+    const pngD4c = generateValidPng512(67);
+    const pngD4cPath = path.join(userDataDir, 'r18-d4c-512.png');
+    fs.writeFileSync(pngD4cPath, pngD4c);
+    await cdp.evalInTab(
+      tabCrash.sessionId,
+      `(() => {
+        window.__r18AbortCrashTab = true;
+        const origPut = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function () {
+          if (window.__r18AbortCrashTab && (this.name === 'chat_threads' || this.name === 'overlay_threads')) {
+            const req = origPut.apply(this, arguments);
+            try { this.transaction.abort(); } catch {}
+            return req;
+          }
+          return origPut.apply(this, arguments);
+        };
+      })()`
+    );
+    await attachAndSendPngInTutor(tabCrash.sessionId, pngD4cPath, 'R18 D4c crashed writer');
+    await sleep(220);
+    await cdp.send('Target.closeTarget', { targetId: tabCrash.targetId });
+    await sleep(450);
+
+    await cdp.send('Target.activateTarget', { targetId: tabExport.targetId });
+    const d4cBlocked = await attemptFullBackupViaSettings(tabExport.sessionId);
+    assert.equal(d4cBlocked.createCalls, 0, 'D4c: crashed writer marker MUST block incomplete full export');
+    assert.match(d4cBlocked.text, /đóng đột ngột|chưa kịp lưu hoàn tất/i, 'D4c: expected crashed-writer Vietnamese error message');
+
+    // Part E (P1-R17-02): Early edit during startup IndexedDB hydration survives hydration & reload
+    const { browserContextId: eCtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabE1 = await openTab(cdp, baseUrl, eCtxId);
+      await waitForAppReady(cdp, tabE1.sessionId);
+      await openScratchpad(cdp, tabE1.sessionId);
+      await setScratchpadValueViaReact(cdp, tabE1.sessionId, 'ORIGINAL');
+      const eBase = await waitForDurableScratchpad(cdp, tabE1.sessionId, 'ORIGINAL', 3000);
+      assert.deepEqual(eBase, { ui: 'ORIGINAL', ls: 'ORIGINAL', idb: 'ORIGINAL' });
+
+      // Hold a REAL readwrite transaction open on ScholarOSDB/snapshots so Tab E2's initial IDB hydration stalls
+      await cdp.evalInTab(
+        tabE1.sessionId,
+        `new Promise((resolve, reject) => {
+          window.__eReleaseTx = false;
+          const openReq = indexedDB.open('ScholarOSDB', 1);
+          openReq.onerror = () => reject(new Error('Tab E1 failed to open ScholarOSDB'));
+          openReq.onsuccess = () => {
+            const db = openReq.result;
+            const tx = db.transaction('snapshots', 'readwrite');
+            const store = tx.objectStore('snapshots');
+            const pump = () => {
+              if (window.__eReleaseTx) return;
+              const req = store.get('primary');
+              req.onsuccess = pump;
+            };
+            pump();
+            resolve(true);
+          };
+        })`
+      );
+
+      // Open Tab E2 while Tab E1 holds the readwrite tx -> enter EARLY EDIT before hydration completes!
+      const tabE2 = await openTab(cdp, baseUrl, eCtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabE2.targetId });
+      await openScratchpad(cdp, tabE2.sessionId);
+
+      const preHydrationState = await cdp.evalInTab(
+        tabE2.sessionId,
+        `document.querySelector('[data-profile-hydrated]')?.getAttribute('data-profile-hydrated')`
+      );
+      assert.equal(preHydrationState, 'false', 'E: expected Tab E2 hydration to still be blocked by competing IDB tx');
+
+      await setScratchpadValueViaReact(cdp, tabE2.sessionId, 'EARLY EDIT');
+      await sleep(150);
+
+      // Release Tab E1's readwrite transaction -> Tab E2 finishes hydration and MUST persist EARLY EDIT!
+      await cdp.evalInTab(tabE1.sessionId, `window.__eReleaseTx = true;`);
+      await waitForAppReady(cdp, tabE2.sessionId, 10000);
+      const eAfterHydration = await waitForDurableScratchpad(cdp, tabE2.sessionId, 'EARLY EDIT', 4000);
+      assert.deepEqual(
+        eAfterHydration,
+        { ui: 'EARLY EDIT', ls: 'EARLY EDIT', idb: 'EARLY EDIT' },
+        `E: EARLY EDIT was lost after hydration finished: ${JSON.stringify(eAfterHydration)}`
+      );
+
+      await reloadAndOpenScratchpad(cdp, tabE2.sessionId);
+      const eAfterReload = await readDurableScratchpads(cdp, tabE2.sessionId);
+      assert.deepEqual(
+        eAfterReload,
+        { ui: 'EARLY EDIT', ls: 'EARLY EDIT', idb: 'EARLY EDIT' },
+        `E: EARLY EDIT did not survive reload: ${JSON.stringify(eAfterReload)}`
+      );
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: eCtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
     console.log(
-      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), and Part D (P1-R16-01 fail-closed full export during lock/tx aborts + fresh-context restore).'
+      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), and Part E (P1-R17-02 early pre-hydration edit persistence across reload).'
     );
   } finally {
     if (cdp) {
