@@ -25,6 +25,8 @@ const NO_LOCKS_HEARTBEAT_TTL_MS = 4000;
 const CLEANUP_FAST_ATTEMPTS = 12;
 const CLEANUP_FAST_RETRY_MS = 50;
 const CLEANUP_SLOW_RETRY_MS = 500;
+const MEDIA_SYNC_IDB_BLOCKED_GRACE_MS = 300;
+const MEDIA_SYNC_IDB_OPEN_TIMEOUT_MS = 1800;
 
 export type MediaSyncScope = 'chat' | 'overlay';
 
@@ -63,11 +65,13 @@ export type SharedMediaInspectionStatus =
   | 'clean'
   | 'live_pending'
   | 'crashed_pending'
-  | 'coordination_unavailable';
+  | 'coordination_unavailable'
+  | 'upgrade_blocked';
 
 export interface MediaSyncPersistenceStatus {
   pendingCount: number;
   unconfirmedCount: number;
+  cleaningCount: number;
   state: 'clean' | 'pending' | 'unconfirmed';
 }
 
@@ -113,6 +117,7 @@ let mediaSyncIdbPromise: Promise<IDBDatabase | null> | null = null;
 let mediaSyncIdbFactoryRef: IDBFactory | null = null;
 let mediaSyncIdbSupported: boolean | null = null;
 let mediaSyncIdbOpenFailed = false;
+let mediaSyncIdbUpgradeBlocked = false;
 let idbMarkerOpChain: Promise<void> = Promise.resolve();
 
 let mediaSyncCacheHandle: Cache | null = null;
@@ -210,6 +215,7 @@ export function getMediaSyncPersistenceStatus(): MediaSyncPersistenceStatus {
   return {
     pendingCount,
     unconfirmedCount,
+    cleaningCount: pendingCleanupCount,
     state: unconfirmedCount > 0 ? 'unconfirmed' : pendingCount > 0 ? 'pending' : 'clean',
   };
 }
@@ -270,14 +276,77 @@ function openMediaSyncIDB(): Promise<IDBDatabase | null> {
   }
   mediaSyncIdbSupported = null;
   mediaSyncIdbOpenFailed = false;
+  mediaSyncIdbUpgradeBlocked = false;
   mediaSyncIdbFactoryRef = currentFactory;
   const opEpoch = mediaSyncEpoch;
 
-  mediaSyncIdbPromise = new Promise((resolve) => {
+  let thisPromise: Promise<IDBDatabase | null> | null = null;
+  thisPromise = new Promise<IDBDatabase | null>((resolve) => {
+    let settled = false;
+    let blockedGraceTimer: ReturnType<typeof setTimeout> | null = null;
+    let openTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearTimers = () => {
+      if (blockedGraceTimer !== null) {
+        clearTimeout(blockedGraceTimer);
+        blockedGraceTimer = null;
+      }
+      if (openTimer !== null) {
+        clearTimeout(openTimer);
+        openTimer = null;
+      }
+    };
+
+    const settleBlocked = () => {
+      if (opEpoch !== mediaSyncEpoch) {
+        if (!settled) {
+          settled = true;
+          clearTimers();
+          resolve(null);
+        }
+        return;
+      }
+      mediaSyncIdbUpgradeBlocked = true;
+      mediaSyncIdbOpenFailed = true;
+      if (mediaSyncIdbPromise === thisPromise) {
+        mediaSyncIdbPromise = null;
+      }
+      if (!settled) {
+        settled = true;
+        clearTimers();
+        resolve(null);
+      }
+    };
+
+    openTimer = setTimeout(() => {
+      openTimer = null;
+      settleBlocked();
+    }, MEDIA_SYNC_IDB_OPEN_TIMEOUT_MS);
+    if (typeof (openTimer as unknown as { unref?: () => void }).unref === 'function') {
+      (openTimer as unknown as { unref: () => void }).unref();
+    }
+
     try {
       const req = currentFactory.open(MEDIA_SYNC_IDB_NAME, MEDIA_SYNC_IDB_VERSION);
-      req.onupgradeneeded = () => {
+      req.onblocked = () => {
         if (opEpoch !== mediaSyncEpoch) return;
+        mediaSyncIdbUpgradeBlocked = true;
+        if (settled || blockedGraceTimer !== null) return;
+        blockedGraceTimer = setTimeout(() => {
+          blockedGraceTimer = null;
+          settleBlocked();
+        }, MEDIA_SYNC_IDB_BLOCKED_GRACE_MS);
+        if (typeof (blockedGraceTimer as unknown as { unref?: () => void }).unref === 'function') {
+          (blockedGraceTimer as unknown as { unref: () => void }).unref();
+        }
+      };
+      req.onupgradeneeded = () => {
+        if (blockedGraceTimer !== null) {
+          clearTimeout(blockedGraceTimer);
+          blockedGraceTimer = null;
+        }
+        if (opEpoch !== mediaSyncEpoch) return;
+        mediaSyncIdbUpgradeBlocked = false;
         try {
           const db = req.result;
           if (!db.objectStoreNames.contains(MEDIA_SYNC_IDB_STORE)) {
@@ -291,11 +360,34 @@ function openMediaSyncIDB(): Promise<IDBDatabase | null> {
         }
       };
       req.onsuccess = () => {
+        clearTimers();
+        const db = req.result;
         if (opEpoch !== mediaSyncEpoch) {
-          resolve(null);
+          try {
+            db?.close?.();
+          } catch {
+            // ignore close errors
+          }
+          if (!settled) {
+            settled = true;
+            resolve(null);
+          }
           return;
         }
-        const db = req.result;
+        if (settled) {
+          // Late unblock after earlier blocked/timeout settlement: release handle cleanly so next open acquires v2
+          try {
+            db?.close?.();
+          } catch {
+            // ignore close errors
+          }
+          mediaSyncIdbUpgradeBlocked = false;
+          mediaSyncIdbOpenFailed = false;
+          if (mediaSyncIdbPromise === thisPromise) {
+            mediaSyncIdbPromise = null;
+          }
+          return;
+        }
         if (
           !db ||
           !db.objectStoreNames ||
@@ -303,6 +395,8 @@ function openMediaSyncIDB(): Promise<IDBDatabase | null> {
           !db.objectStoreNames.contains(MEDIA_SYNC_COMPLETED_IDB_STORE)
         ) {
           mediaSyncIdbSupported = false;
+          mediaSyncIdbUpgradeBlocked = false;
+          settled = true;
           resolve(null);
           return;
         }
@@ -311,29 +405,67 @@ function openMediaSyncIDB(): Promise<IDBDatabase | null> {
           const probeStore = probeTx.objectStore(MEDIA_SYNC_IDB_STORE);
           if (!probeStore || typeof probeStore.getAll !== 'function') {
             mediaSyncIdbSupported = false;
+            mediaSyncIdbUpgradeBlocked = false;
+            settled = true;
             resolve(null);
             return;
           }
         } catch {
           mediaSyncIdbSupported = false;
+          mediaSyncIdbUpgradeBlocked = false;
+          settled = true;
           resolve(null);
           return;
         }
+        db.onversionchange = () => {
+          try {
+            db.close();
+          } catch {
+            // ignore close errors
+          }
+          if (mediaSyncIdbHandle === db) {
+            mediaSyncIdbHandle = null;
+          }
+          if (mediaSyncIdbPromise === thisPromise) {
+            mediaSyncIdbPromise = null;
+          }
+        };
         mediaSyncIdbSupported = true;
         mediaSyncIdbHandle = db;
         mediaSyncIdbOpenFailed = false;
+        mediaSyncIdbUpgradeBlocked = false;
+        settled = true;
         resolve(db);
       };
       req.onerror = () => {
-        mediaSyncIdbOpenFailed = true;
-        resolve(null);
+        clearTimers();
+        if (opEpoch === mediaSyncEpoch) {
+          mediaSyncIdbOpenFailed = true;
+          if (mediaSyncIdbPromise === thisPromise) {
+            mediaSyncIdbPromise = null;
+          }
+        }
+        if (!settled) {
+          settled = true;
+          resolve(null);
+        }
       };
     } catch {
-      mediaSyncIdbOpenFailed = true;
-      resolve(null);
+      clearTimers();
+      if (opEpoch === mediaSyncEpoch) {
+        mediaSyncIdbOpenFailed = true;
+        if (mediaSyncIdbPromise === thisPromise) {
+          mediaSyncIdbPromise = null;
+        }
+      }
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
     }
   });
-  return mediaSyncIdbPromise;
+  mediaSyncIdbPromise = thisPromise;
+  return thisPromise;
 }
 
 function openMediaSyncCache(): Promise<Cache | null> {
@@ -589,23 +721,31 @@ async function clearAllMarkersInIDB(): Promise<boolean> {
 
 async function readAllMarkersFromIDBStrict(): Promise<{
   ok: boolean;
+  blocked: boolean;
   supported: boolean;
   pending: Array<{ key: string; entry: SharedMediaPendingEntry }>;
   completed: Array<{ key: string; entry: SharedMediaCompletedEntry }>;
 }> {
   if (!hasBrowserIndexedDB()) {
-    return { ok: true, supported: false, pending: [], completed: [] };
+    return { ok: true, blocked: false, supported: false, pending: [], completed: [] };
   }
   const db = await openMediaSyncIDB();
   if (!db) {
     if (
       mediaSyncIdbSupported === false &&
       mediaSyncIdbFactoryRef === window.indexedDB &&
-      !mediaSyncIdbOpenFailed
+      !mediaSyncIdbOpenFailed &&
+      !mediaSyncIdbUpgradeBlocked
     ) {
-      return { ok: true, supported: false, pending: [], completed: [] };
+      return { ok: true, blocked: false, supported: false, pending: [], completed: [] };
     }
-    return { ok: false, supported: true, pending: [], completed: [] };
+    return {
+      ok: false,
+      blocked: mediaSyncIdbUpgradeBlocked,
+      supported: true,
+      pending: [],
+      completed: [],
+    };
   }
   return new Promise((resolve) => {
     try {
@@ -619,7 +759,7 @@ async function readAllMarkersFromIDBStrict(): Promise<{
       const fail = () => {
         if (settled) return;
         settled = true;
-        resolve({ ok: false, supported: true, pending: [], completed: [] });
+        resolve({ ok: false, blocked: false, supported: true, pending: [], completed: [] });
       };
 
       const finishIfReady = () => {
@@ -641,7 +781,7 @@ async function readAllMarkersFromIDBStrict(): Promise<{
           completed.push({ key: `${item.tabId}:${item.scope}`, entry: { ...item } });
         }
         settled = true;
-        resolve({ ok: true, supported: true, pending, completed });
+        resolve({ ok: true, blocked: false, supported: true, pending, completed });
       };
 
       const pReq = pendingStore.getAll();
@@ -669,7 +809,7 @@ async function readAllMarkersFromIDBStrict(): Promise<{
       tx.onabort = fail;
       tx.onerror = fail;
     } catch {
-      resolve({ ok: false, supported: true, pending: [], completed: [] });
+      resolve({ ok: false, blocked: false, supported: true, pending: [], completed: [] });
     }
   });
 }
@@ -1771,6 +1911,9 @@ export async function inspectSharedMediaPendingForExport(
     readAllMarkersFromIDBStrict(),
     readAllMarkersFromCacheStrict(),
   ]);
+  if (idbRes.blocked) {
+    return { status: 'upgrade_blocked', pendingEntries: [] };
+  }
   if (!idbRes.ok || !cacheRes.ok) {
     return { status: 'coordination_unavailable', pendingEntries: [] };
   }
@@ -1995,6 +2138,7 @@ registerBootResetHookForTests(() => {
   mediaSyncIdbFactoryRef = null;
   mediaSyncIdbSupported = null;
   mediaSyncIdbOpenFailed = false;
+  mediaSyncIdbUpgradeBlocked = false;
   mediaSyncCacheHandle = null;
   mediaSyncCachePromise = null;
   mediaSyncCacheFactoryRef = null;

@@ -273,6 +273,23 @@ async function openTab(cdp, url, browserContextId) {
   return { targetId, sessionId };
 }
 
+async function openTabWithInitScript(cdp, url, initScript, browserContextId) {
+  const createParams = { url: 'about:blank' };
+  if (browserContextId) createParams.browserContextId = browserContextId;
+  const { targetId } = await cdp.send('Target.createTarget', createParams);
+  const { sessionId } = await cdp.send('Target.attachToTarget', {
+    targetId,
+    flatten: true,
+  });
+  await cdp.send('Page.enable', {}, sessionId);
+  await cdp.send('Runtime.enable', {}, sessionId);
+  await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: initScript }, sessionId);
+  const loadPromise = cdp.waitForEvent('Page.loadEventFired', sessionId, 20000);
+  await cdp.send('Page.navigate', { url }, sessionId);
+  await loadPromise;
+  return { targetId, sessionId };
+}
+
 async function waitForSelector(cdp, sessionId, selector, timeoutMs = 15000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -467,12 +484,12 @@ async function waitForAppReady(cdp, sessionId, timeoutMs = 15000) {
   while (Date.now() < deadline) {
     const ready = await cdp.evalInTab(
       sessionId,
-      `Boolean(document.querySelector('button[aria-label="Cài đặt"]') && document.querySelector('[data-profile-hydrated="true"]'))`
+      `Boolean(document.querySelector('button[aria-label="Cài đặt"]') && document.querySelector('[data-profile-hydrated="true"][data-chat-hydrated="true"][data-media-sync-settled="true"]'))`
     );
     if (ready) return;
     await sleep(60);
   }
-  throw new Error('Timed out waiting for app shell & profile hydration ready');
+  throw new Error('Timed out waiting for app shell, profile/chat hydration & settled media sync');
 }
 
 async function waitForDurableScratchpad(cdp, sessionId, expected, timeoutMs = 3000) {
@@ -2533,8 +2550,264 @@ async function main() {
       }
     }
 
+    // Part H (R22: P1-R21-01 SW cache preservation, P1-R21-02 redundant startup chat write, P2-R21-02 blocked v1->v2 upgrade)
+    // H1 (P1-R21-01): Shipped /sw.js activate MUST delete obsolete scholaros-shell-v0 while preserving scholaros-media-sync-wal-v1
+    const { browserContextId: h1CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabH1 = await openTab(cdp, baseUrl, h1CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabH1.targetId });
+      await waitForAppReady(cdp, tabH1.sessionId);
+
+      await cdp.evalInTab(
+        tabH1.sessionId,
+        `new Promise((resolve, reject) => {
+          window.__h1ReleaseMarkerTx = false;
+          window.__h1AbortMedia = true;
+          const origPut = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function () {
+            if (window.__h1AbortMedia && (this.name === 'chat_threads' || this.name === 'overlay_threads')) {
+              const req = origPut.apply(this, arguments);
+              try { this.transaction.abort(); } catch {}
+              return req;
+            }
+            return origPut.apply(this, arguments);
+          };
+          const req = indexedDB.open('scholaros_media_sync_db');
+          req.onerror = () => reject(new Error('H1 failed to open media sync db'));
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction('pending_markers', 'readwrite');
+            const store = tx.objectStore('pending_markers');
+            const pump = () => {
+              if (window.__h1ReleaseMarkerTx) return;
+              const r = store.get('__h1_hold');
+              r.onsuccess = pump;
+            };
+            pump();
+            resolve(true);
+          };
+        })`
+      );
+      await fillLocalStorageToRealQuota(tabH1.sessionId);
+      const pngH1Path = path.join(userDataDir, 'r22-h1-512.png');
+      fs.writeFileSync(pngH1Path, generateValidPng512(131));
+      await attachAndSendPngInTutor(tabH1.sessionId, pngH1Path, 'R22 H1 SW WAL test');
+      await sleep(300);
+
+      await cdp.send('Target.closeTarget', { targetId: tabH1.targetId });
+      await sleep(450);
+
+      const tabH1Reopen = await openTab(cdp, baseUrl, h1CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabH1Reopen.targetId });
+      await waitForAppReady(cdp, tabH1Reopen.sessionId);
+
+      const swResult = await cdp.evalInTab(
+        tabH1Reopen.sessionId,
+        `(async () => {
+          if (!('serviceWorker' in navigator)) return { supported: false };
+          await caches.open('scholaros-shell-v0');
+          const beforeKeys = await caches.keys();
+          const reg = await navigator.serviceWorker.register('/sw.js');
+          const deadline = Date.now() + 8000;
+          while (Date.now() < deadline) {
+            if (reg.active && reg.active.state === 'activated') break;
+            await new Promise((r) => setTimeout(r, 80));
+          }
+          await new Promise((r) => setTimeout(r, 250));
+          const afterKeys = await caches.keys();
+          return {
+            supported: true,
+            activeState: reg.active ? reg.active.state : null,
+            beforeKeys,
+            afterKeys,
+          };
+        })()`
+      );
+      assert.equal(swResult.supported, true, 'H1: serviceWorker must be available in Chromium context');
+      assert.equal(swResult.activeState, 'activated', 'H1: shipped /sw.js must activate');
+      assert.equal(swResult.beforeKeys.includes('scholaros-shell-v0'), true, 'H1: expected seeded scholaros-shell-v0');
+      assert.equal(swResult.afterKeys.includes('scholaros-shell-v0'), false, 'H1: SW activate must delete obsolete scholaros-shell-v0');
+      assert.equal(swResult.afterKeys.includes('scholaros-media-sync-wal-v1'), true, 'H1: SW activate MUST preserve scholaros-media-sync-wal-v1');
+
+      const h1Blocked = await attemptFullBackupViaSettings(tabH1Reopen.sessionId);
+      assert.equal(h1Blocked.createCalls, 0, 'H1: solo writer crash marker in Cache WAL MUST survive SW activation and block full export');
+      assert.match(h1Blocked.text, /đóng đột ngột|chưa kịp lưu hoàn tất/i, 'H1: expected crashed-writer Vietnamese error');
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: h1CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // H2 (P1-R21-02): Opening a tab with existing durable media chat and making ZERO edits MUST NOT trigger startup chat_threads put
+    const { browserContextId: h2CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabH2A = await openTab(cdp, baseUrl, h2CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabH2A.targetId });
+      await waitForAppReady(cdp, tabH2A.sessionId);
+
+      const pngH2 = generateValidPng512(137);
+      const pngH2Url = `data:image/png;base64,${pngH2.toString('base64')}`;
+      const pngH2Path = path.join(userDataDir, 'r22-h2-512.png');
+      fs.writeFileSync(pngH2Path, pngH2);
+      await attachAndSendPngInTutor(tabH2A.sessionId, pngH2Path, 'R22 H2 durable startup test');
+
+      let h2Media = await readTutorChatIdbMedia(cdp, tabH2A.sessionId, pngH2Url);
+      const h2Dl = Date.now() + 5000;
+      while ((!h2Media.chatHasExact || !h2Media.overlayHasExact) && Date.now() < h2Dl) {
+        await sleep(100);
+        h2Media = await readTutorChatIdbMedia(cdp, tabH2A.sessionId, pngH2Url);
+      }
+      assert.equal(h2Media.chatHasExact, true, 'H2: chat_threads missing pngH2');
+      assert.equal(h2Media.overlayHasExact, true, 'H2: overlay_threads missing pngH2');
+
+      let h2Counts = await readDurableMediaSyncPendingCounts(tabH2A.sessionId);
+      const h2CleanDl = Date.now() + 4000;
+      while ((h2Counts.idbPending !== 0 || h2Counts.cachePending !== 0) && Date.now() < h2CleanDl) {
+        await sleep(100);
+        h2Counts = await readDurableMediaSyncPendingCounts(tabH2A.sessionId);
+      }
+      assert.deepEqual(h2Counts, { idbPending: 0, cachePending: 0 }, 'H2: initial markers did not settle');
+
+      const h2InitExport = await attemptFullBackupViaSettings(tabH2A.sessionId);
+      assert.ok(h2InitExport.captured, 'H2: initial full backup must succeed');
+      await assertFullBackupContainsExactBuffer(h2InitExport.captured, pngH2, 'H2-init');
+      await cdp.send('Target.closeTarget', { targetId: tabH2A.targetId });
+
+      // Open passive second tab that counts & aborts any startup chat_threads put
+      const tabH2B = await openTabWithInitScript(
+        cdp,
+        baseUrl,
+        `(() => {
+          window.__h2StartupChatPutCount = 0;
+          const origPut = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function () {
+            if (this.name === 'chat_threads') {
+              window.__h2StartupChatPutCount += 1;
+              const req = origPut.apply(this, arguments);
+              try { this.transaction.abort(); } catch {}
+              return req;
+            }
+            return origPut.apply(this, arguments);
+          };
+        })();`,
+        h2CtxId
+      );
+      await cdp.send('Target.activateTarget', { targetId: tabH2B.targetId });
+      await waitForAppReady(cdp, tabH2B.sessionId);
+      await sleep(300);
+
+      const h2StartupPuts = await cdp.evalInTab(tabH2B.sessionId, `window.__h2StartupChatPutCount`);
+      const h2PassiveLsPending = await readMediaSyncPendingCount(tabH2B.sessionId);
+      const h2PassiveCounts = await readDurableMediaSyncPendingCounts(tabH2B.sessionId);
+      assert.equal(h2StartupPuts, 0, 'H2: passive startup hydration MUST NOT issue redundant chat_threads put');
+      assert.equal(h2PassiveLsPending, 0, 'H2: passive tab must not create LS pending marker');
+      assert.deepEqual(h2PassiveCounts, { idbPending: 0, cachePending: 0 }, 'H2: passive tab must not create durable pending markers');
+
+      await cdp.send('Target.closeTarget', { targetId: tabH2B.targetId });
+      await sleep(450);
+
+      const tabH2C = await openTab(cdp, baseUrl, h2CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabH2C.targetId });
+      for (const pass of [1, 2]) {
+        if (pass === 2) {
+          const reloadP = cdp.waitForEvent('Page.loadEventFired', tabH2C.sessionId, 20000);
+          await cdp.send('Page.reload', { ignoreCache: false }, tabH2C.sessionId);
+          await reloadP;
+        }
+        await waitForAppReady(cdp, tabH2C.sessionId);
+        const cCounts = await readDurableMediaSyncPendingCounts(tabH2C.sessionId);
+        assert.deepEqual(cCounts, { idbPending: 0, cachePending: 0 }, `H2 pass ${pass}: unexpected pending marker`);
+        const h2Export = await attemptFullBackupViaSettings(tabH2C.sessionId);
+        assert.ok(h2Export.captured, `H2 pass ${pass}: full backup MUST succeed cleanly`);
+        await assertFullBackupContainsExactBuffer(h2Export.captured, pngH2, `H2-pass-${pass}`);
+      }
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: h2CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // H3 (P2-R21-02): Open legacy v1 scholaros_media_sync_db connection -> v2 upgrade blocked MUST fail fast with actionable warning and recover once v1 closes
+    const { browserContextId: h3CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabH3Old = await openTab(cdp, `${baseUrl}/manifest.json`, h3CtxId);
+      await cdp.evalInTab(
+        tabH3Old.sessionId,
+        `new Promise((resolve, reject) => {
+          const req = indexedDB.open('scholaros_media_sync_db', 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains('pending_markers')) {
+              db.createObjectStore('pending_markers');
+            }
+          };
+          req.onerror = () => reject(new Error('H3 failed to open legacy v1 db'));
+          req.onsuccess = () => {
+            window.__h3OldV1Db = req.result;
+            resolve(req.result.version);
+          };
+        })`
+      );
+
+      const tabH3New = await openTab(cdp, baseUrl, h3CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabH3New.targetId });
+      await waitForAppReady(cdp, tabH3New.sessionId);
+
+      const h3Start = Date.now();
+      const h3Blocked = await attemptFullBackupViaSettings(tabH3New.sessionId);
+      const h3Elapsed = Date.now() - h3Start;
+      assert.ok(h3Elapsed < 6000, `H3: blocked v1->v2 upgrade must fail fast (<6s), took ${h3Elapsed}ms`);
+      assert.equal(h3Blocked.createCalls, 0, 'H3: blocked v1->v2 upgrade MUST block export');
+      assert.match(
+        h3Blocked.text,
+        /phiên bản cũ|nâng cấp cơ sở dữ liệu|đóng hoặc tải lại/i,
+        'H3: expected actionable Vietnamese v1->v2 upgrade-blocked warning'
+      );
+
+      // Close legacy v1 connection & tab -> v2 upgrade completes cleanly and full backup succeeds!
+      await cdp.evalInTab(
+        tabH3Old.sessionId,
+        `(() => {
+          if (window.__h3OldV1Db) {
+            window.__h3OldV1Db.close();
+            window.__h3OldV1Db = null;
+          }
+        })()`
+      );
+      await cdp.send('Target.closeTarget', { targetId: tabH3Old.targetId });
+      await sleep(350);
+
+      const h3Recovered = await attemptFullBackupViaSettings(tabH3New.sessionId);
+      assert.ok(h3Recovered.captured, 'H3: full backup MUST recover cleanly after closing legacy v1 tab');
+      const parsedH3 = JSON.parse(h3Recovered.captured);
+      assert.equal(parsedH3.backupMode, 'full', 'H3: recovered export must be full mode');
+      const upgradedVer = await cdp.evalInTab(
+        tabH3New.sessionId,
+        `new Promise((resolve, reject) => {
+          const req = indexedDB.open('scholaros_media_sync_db');
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => {
+            const v = req.result.version;
+            req.result.close();
+            resolve(v);
+          };
+        })`
+      );
+      assert.equal(upgradedVer, 2, 'H3: scholaros_media_sync_db must upgrade to version 2 after legacy tab closes');
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: h3CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
     console.log(
-      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), Part E (P1-R17-02 early pre-hydration edit persistence across reload), Part F (P1-R18-01/P1-R19-01/P2-R19-01 real localStorage quota exhaustion cross-tab protection, durable IDB crash marker across direct reload & new tab, and strict boolean hasMedia validation), and Part G (P1-R20-01/P1-R20-02 Cache Storage WAL solo crash with stalled pending_markers tx, delayed observer completed watermark reconciliation, and single chat/overlay cleanup tx abort retry).'
+      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), Part E (P1-R17-02 early pre-hydration edit persistence across reload), Part F (P1-R18-01/P1-R19-01/P2-R19-01 real localStorage quota exhaustion cross-tab protection, durable IDB crash marker across direct reload & new tab, and strict boolean hasMedia validation), Part G (P1-R20-01/P1-R20-02 Cache Storage WAL solo crash with stalled pending_markers tx, delayed observer completed watermark reconciliation, and single chat/overlay cleanup tx abort retry), and Part H (P1-R21-01 shipped /sw.js preserves WAL cache, P1-R21-02 zero redundant startup chat_threads puts, P2-R21-01 deterministic hydration/settled readiness, and P2-R21-02 bounded v1->v2 upgrade-blocked warning & recovery).'
     );
   } finally {
     if (cdp) {

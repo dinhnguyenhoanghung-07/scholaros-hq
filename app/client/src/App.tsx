@@ -80,7 +80,12 @@ import {
   markRecoveryRequired,
   reconcileExternalRestoreState,
 } from './storage/bootstrap';
-import { initMediaSyncCoordination } from './storage/mediaSyncState';
+import {
+  getMediaSyncPersistenceStatus,
+  initMediaSyncCoordination,
+  subscribeMediaSyncPersistenceStatus,
+  type MediaSyncPersistenceStatus,
+} from './storage/mediaSyncState';
 import {
   hasAnyMeaningfulScholarData,
   sanitizeScholarData,
@@ -135,9 +140,11 @@ import {
   invalidatePendingChatThreadsPersist,
   loadActiveThreadId,
   loadChatThreads,
+  reconcileHydratedChatThreads,
   resetChatThreadsStorage,
   saveActiveThreadId,
   saveChatThreads,
+  serializeChatThreadsCanonical,
 } from './utils/chatStorage';
 import {
   TUTOR_OVERLAY_EVENT,
@@ -958,6 +965,10 @@ export default function App() {
   );
   const [hasPendingDirtyData, setHasPendingDirtyData] = useState(false);
   const [profileHydrated, setProfileHydrated] = useState(false);
+  const [chatHydrated, setChatHydrated] = useState(false);
+  const [mediaSyncStatus, setMediaSyncStatus] = useState<MediaSyncPersistenceStatus>(() =>
+    getMediaSyncPersistenceStatus()
+  );
 
   const isMountedRef = useRef(true);
   const appShellRef = useRef<HTMLDivElement | null>(null);
@@ -966,6 +977,7 @@ export default function App() {
   const preHydrationPendingDataRef = useRef<ScholarData | null>(null);
   const preHydrationImmediateRef = useRef(false);
   const chatHydratedRef = useRef(false);
+  const skipRedundantChatCanonicalRef = useRef<string | null>(null);
   const skipAutosaveDataRef = useRef<ScholarData | null>(null);
   const immediateAutosaveDataRef = useRef<ScholarData | null>(null);
   const autosaveCoordinatorRef = useRef<ProfileAutosaveCoordinator | null>(null);
@@ -1005,7 +1017,19 @@ export default function App() {
   }, [chatThreads, activeThreadId]);
 
   useEffect(() => {
+    setMediaSyncStatus(getMediaSyncPersistenceStatus());
+    return subscribeMediaSyncPersistenceStatus(setMediaSyncStatus);
+  }, []);
+
+  useEffect(() => {
     if (!chatHydratedRef.current || !canPersist()) return;
+    const skipCanonical = skipRedundantChatCanonicalRef.current;
+    if (skipCanonical !== null) {
+      skipRedundantChatCanonicalRef.current = null;
+      if (serializeChatThreadsCanonical(chatThreads) === skipCanonical) {
+        return;
+      }
+    }
     saveChatThreads(chatThreads);
   }, [chatThreads]);
 
@@ -1035,47 +1059,11 @@ export default function App() {
         chatHydratedRef.current = true;
         let recoveredThreads: ChatThread[] = [];
         setChatThreads((prev) => {
-          const byId = new Map<string, ChatThread>();
-          for (const t of prev) byId.set(t.id, t);
-          if (idbThreads) {
-            for (const t of idbThreads) {
-              const cur = byId.get(t.id);
-              if (!cur) {
-                byId.set(t.id, t);
-              } else {
-                const mergedMsgs = mergeAndSortThreadMessages(cur.messages, t.messages);
-                const useIdbMeta = t.updatedAt > cur.updatedAt;
-                byId.set(t.id, {
-                  ...cur,
-                  title: useIdbMeta ? t.title : cur.title,
-                  updatedAt: useIdbMeta ? t.updatedAt : cur.updatedAt,
-                  messages: mergedMsgs,
-                });
-              }
-            }
-          }
-          // Also merge persisted overlay messages into matching threads
-          for (const [tid, oMsgs] of Object.entries(overlayMap)) {
-            const cur = byId.get(tid);
-            if (cur && Array.isArray(oMsgs) && oMsgs.length > 0) {
-              const mergedMsgs = mergeAndSortThreadMessages(cur.messages, oMsgs);
-              byId.set(tid, {
-                ...cur,
-                messages: mergedMsgs,
-              });
-            }
-          }
-          const nextList = Array.from(byId.values());
-          // Drop redundant empty starter thread if real threads were recovered from IndexedDB
-          const hasNonEmpty = nextList.some((t) => t.messages.length > 0);
-          recoveredThreads =
-            hasNonEmpty && nextList.length > 1
-              ? nextList.filter(
-                  (t) =>
-                    t.messages.length > 0 ||
-                    (!t.title.startsWith('Cuộc trò chuyện mới') && !t.title.startsWith('Góc hỏi đáp'))
-                )
-              : nextList;
+          const reconciled = reconcileHydratedChatThreads(prev, idbThreads, overlayMap);
+          recoveredThreads = reconciled.threads;
+          skipRedundantChatCanonicalRef.current = reconciled.needsPersist
+            ? null
+            : reconciled.canonical;
           return recoveredThreads;
         });
 
@@ -1085,6 +1073,7 @@ export default function App() {
           if (savedActive && recoveredThreads.some((t) => t.id === savedActive)) return savedActive;
           return recoveredThreads[0]?.id || cur;
         });
+        setChatHydrated(true);
       }
     );
     return () => {
@@ -1211,6 +1200,13 @@ export default function App() {
               messages: mergeAndSortThreadMessages(t.messages, oMsgs),
             };
           });
+          const nextCanonical = serializeChatThreadsCanonical(nextThreads);
+          const nextMatchesIdb =
+            (idbThreads &&
+              idbThreads.length > 0 &&
+              nextCanonical === serializeChatThreadsCanonical(idbThreads)) ||
+            nextThreads.every((t) => (t.messages?.length || 0) === 0);
+          skipRedundantChatCanonicalRef.current = nextMatchesIdb ? nextCanonical : null;
           setChatThreads(nextThreads);
           const restoredActive = loadActiveThreadId();
           setActiveThreadId(
@@ -1223,6 +1219,7 @@ export default function App() {
           window.setTimeout(() => {
             if (!active) return;
             chatHydratedRef.current = true;
+            setChatHydrated(true);
             if (targetGen && typeof targetRev === 'number') {
               markGenerationHydrated(targetGen, targetRev);
             }
@@ -4419,6 +4416,12 @@ export default function App() {
         <div
           ref={appShellRef}
           data-profile-hydrated={profileHydrated ? 'true' : 'false'}
+          data-chat-hydrated={chatHydrated ? 'true' : 'false'}
+          data-media-sync-settled={
+            mediaSyncStatus.state === 'clean' && mediaSyncStatus.cleaningCount === 0
+              ? 'true'
+              : 'false'
+          }
           className="min-h-screen bg-[#F7F6F2] dark:bg-[#121211] text-[#1C1917] dark:text-[#F2EFE9]"
         >
         <Suspense fallback={<ViewLoadingFallback />}>
@@ -4484,6 +4487,10 @@ export default function App() {
     <div
       ref={appShellRef}
       data-profile-hydrated={profileHydrated ? 'true' : 'false'}
+      data-chat-hydrated={chatHydrated ? 'true' : 'false'}
+      data-media-sync-settled={
+        mediaSyncStatus.state === 'clean' && mediaSyncStatus.cleaningCount === 0 ? 'true' : 'false'
+      }
       className="h-[100dvh] md:h-screen overflow-hidden flex bg-[#F7F6F2] dark:bg-[#121211] text-[#1C1917] dark:text-[#F2EFE9]"
     >
       {/* Desktop Left Sidebar — Ultra Collapsible Rail (256px <-> 68px, Ctrl+B) */}
@@ -6318,6 +6325,7 @@ export default function App() {
               setCompletedCurriculumIds(loadCompletedCurriculumIds());
               setExams(loadExams());
               const applyRestoredThreads = (nextThreads: ChatThread[]) => {
+                skipRedundantChatCanonicalRef.current = serializeChatThreadsCanonical(nextThreads);
                 setChatThreads(nextThreads);
                 const restoredActive = loadActiveThreadId();
                 setActiveThreadId(
@@ -6325,6 +6333,7 @@ export default function App() {
                     ? restoredActive
                     : nextThreads[0]?.id || ''
                 );
+                setChatHydrated(true);
               };
               if (Array.isArray(restoredChatThreads) && restoredChatThreads.length > 0) {
                 applyRestoredThreads(restoredChatThreads);

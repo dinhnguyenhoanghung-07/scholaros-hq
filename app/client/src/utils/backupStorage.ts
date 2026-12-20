@@ -1265,6 +1265,9 @@ export function buildScholarOSBackupPayload(
   return assembleScholarOSBackupPayload(storageMap, mode);
 }
 
+const UPGRADE_BLOCKED_MEDIA_ERROR =
+  'Có một tab ScholarOS phiên bản cũ đang chặn nâng cấp cơ sở dữ liệu đồng bộ media (v1 -> v2). Vui lòng đóng hoặc tải lại các tab ScholarOS cũ rồi thử sao lưu lại.';
+
 const CRASHED_MEDIA_WRITER_ERROR =
   'Phát hiện một tab ScholarOS trước đó đã đóng đột ngột khi dữ liệu trò chuyện hoặc media chưa kịp lưu hoàn tất xuống IndexedDB. Đã chặn tải bản sao lưu đầy đủ để tránh xuất tệp thiếu media.';
 
@@ -1300,6 +1303,9 @@ async function ensureMediaQueuesFlushedForFullExport(
     }
     const genKey = readCurrentGenerationKeyForExport();
     const shared = await inspectSharedMediaPendingForExport(genKey);
+    if (shared.status === 'upgrade_blocked') {
+      throw new Error(UPGRADE_BLOCKED_MEDIA_ERROR);
+    }
     if (shared.status === 'crashed_pending') {
       throw new Error(CRASHED_MEDIA_WRITER_ERROR);
     }
@@ -1348,6 +1354,9 @@ export async function buildFullScholarOSBackupPayloadAsync(
         const sharedAfterRead = await inspectSharedMediaPendingForExport(genKey, {
           skipOriginLockProbe: true,
         });
+        if (sharedAfterRead.status === 'upgrade_blocked') {
+          throw new Error(UPGRADE_BLOCKED_MEDIA_ERROR);
+        }
         if (sharedAfterRead.status === 'crashed_pending') {
           throw new Error(CRASHED_MEDIA_WRITER_ERROR);
         }
@@ -1379,6 +1388,9 @@ export async function buildFullScholarOSBackupPayloadAsync(
     );
 
     if (!barrierResult.ok) {
+      if (barrierResult.status === 'upgrade_blocked') {
+        throw new Error(UPGRADE_BLOCKED_MEDIA_ERROR);
+      }
       if (barrierResult.status === 'crashed_pending') {
         throw new Error(CRASHED_MEDIA_WRITER_ERROR);
       }
@@ -1436,6 +1448,9 @@ export async function buildFullScholarOSBackupPayloadAsync(
     }
 
     const sharedFinal = await inspectSharedMediaPendingForExport(genKey);
+    if (sharedFinal.status === 'upgrade_blocked') {
+      throw new Error(UPGRADE_BLOCKED_MEDIA_ERROR);
+    }
     if (sharedFinal.status === 'crashed_pending') {
       throw new Error(CRASHED_MEDIA_WRITER_ERROR);
     }

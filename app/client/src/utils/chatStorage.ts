@@ -1,4 +1,4 @@
-import { ChatSubjectFilter, ChatThread, normalizeGeminiModelId } from '../types';
+import { ChatSubjectFilter, ChatThread, ChatThreadMessage, normalizeGeminiModelId } from '../types';
 import { createId } from './helpers';
 import { canPersist } from '../storage/bootstrap';
 import { DurableSnapshotRetryQueue } from './durableSnapshotRetryQueue';
@@ -6,6 +6,7 @@ import {
   CHAT_THREADS_IDB_STORE,
   clearAllTutorOverlay,
   compactMessagesForChatThread,
+  mergeAndSortThreadMessages,
   openChatHistoryIDB,
 } from './tutorOverlayStore';
 
@@ -176,6 +177,90 @@ export async function restoreChatThreadsIdbSnapshot(snapshot: unknown): Promise<
       resolve(false);
     }
   });
+}
+
+function canonicalizeForJson(value: unknown): unknown {
+  if (value === null || value === undefined || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => (item === undefined ? null : canonicalizeForJson(item)));
+  }
+  const src = value as Record<string, unknown>;
+  const sorted: Record<string, unknown> = {};
+  for (const key of Object.keys(src).sort()) {
+    const val = src[key];
+    if (val === undefined || typeof val === 'function' || typeof val === 'symbol') continue;
+    sorted[key] = canonicalizeForJson(val);
+  }
+  return sorted;
+}
+
+export function serializeChatThreadsCanonical(threads: ChatThread[]): string {
+  return JSON.stringify(canonicalizeForJson(threads));
+}
+
+export function reconcileHydratedChatThreads(
+  prev: ChatThread[],
+  idbThreads: ChatThread[] | null,
+  overlayMap: Record<string, ChatThreadMessage[]>
+): { threads: ChatThread[]; canonical: string; needsPersist: boolean } {
+  const byId = new Map<string, ChatThread>();
+  for (const t of prev) byId.set(t.id, t);
+  if (idbThreads) {
+    for (const t of idbThreads) {
+      const cur = byId.get(t.id);
+      if (!cur) {
+        byId.set(t.id, t);
+      } else {
+        const mergedMsgs = mergeAndSortThreadMessages(cur.messages, t.messages);
+        const useIdbMeta = t.updatedAt > cur.updatedAt;
+        byId.set(t.id, {
+          ...cur,
+          title: useIdbMeta ? t.title : cur.title,
+          updatedAt: useIdbMeta ? t.updatedAt : cur.updatedAt,
+          messages: mergedMsgs,
+        });
+      }
+    }
+  }
+  // Also merge persisted overlay messages into matching threads
+  for (const [tid, oMsgs] of Object.entries(overlayMap)) {
+    const cur = byId.get(tid);
+    if (cur && Array.isArray(oMsgs) && oMsgs.length > 0) {
+      const mergedMsgs = mergeAndSortThreadMessages(cur.messages, oMsgs);
+      byId.set(tid, {
+        ...cur,
+        messages: mergedMsgs,
+      });
+    }
+  }
+  const nextList = Array.from(byId.values());
+  // Drop redundant empty starter thread if real threads were recovered from IndexedDB
+  const hasNonEmpty = nextList.some((t) => t.messages.length > 0);
+  const recoveredThreads =
+    hasNonEmpty && nextList.length > 1
+      ? nextList.filter(
+          (t) =>
+            t.messages.length > 0 ||
+            (!t.title.startsWith('Cuộc trò chuyện mới') && !t.title.startsWith('Góc hỏi đáp'))
+        )
+      : nextList;
+
+  const canonical = serializeChatThreadsCanonical(recoveredThreads);
+  const matchesDurableIdb =
+    idbThreads !== null &&
+    idbThreads.length > 0 &&
+    canonical === serializeChatThreadsCanonical(idbThreads);
+  const untouchedEmptyStarter =
+    (!idbThreads || idbThreads.length === 0) &&
+    recoveredThreads.every((t) => (t.messages?.length || 0) === 0);
+
+  return {
+    threads: recoveredThreads,
+    canonical,
+    needsPersist: !matchesDurableIdb && !untouchedEmptyStarter,
+  };
 }
 
 export function resetChatThreadsStorage(): ChatThread[] {
