@@ -2188,8 +2188,353 @@ async function main() {
       }
     }
 
+    // Part G (P1-R20-01 & P1-R20-02): Cache Storage WAL solo crash, delayed observer resurrection, and cleanup abort retry
+    async function readDurableMediaSyncPendingCounts(sessionId) {
+      return cdp.evalInTab(
+        sessionId,
+        `(async () => {
+          let idbPending = 0;
+          try {
+            const db = await new Promise((resolve, reject) => {
+              const req = indexedDB.open('scholaros_media_sync_db');
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => reject(req.error);
+            });
+            const tx = db.transaction('pending_markers', 'readonly');
+            idbPending = await new Promise((resolve, reject) => {
+              const req = tx.objectStore('pending_markers').getAll();
+              req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result.length : 0);
+              req.onerror = () => reject(req.error);
+            });
+            db.close();
+          } catch {
+            idbPending = -1;
+          }
+          let cachePending = 0;
+          try {
+            if (window.caches && typeof window.caches.open === 'function') {
+              const cache = await window.caches.open('scholaros-media-sync-wal-v1');
+              const keys = await cache.keys();
+              cachePending = keys.filter((k) => new URL(k.url).pathname.includes('/pending/')).length;
+            }
+          } catch {
+            cachePending = -1;
+          }
+          return { idbPending, cachePending };
+        })()`
+      );
+    }
+
+    async function assertFullBackupContainsExactBuffer(backupText, expectedBuf, label) {
+      const parsed = JSON.parse(backupText);
+      assert.equal(parsed.backupMode, 'full', `${label}: backupMode must be full`);
+      const manifest = Array.isArray(parsed.mediaManifest) ? parsed.mediaManifest : [];
+      const omitted = manifest.filter((m) => m && m.omitted === true).length;
+      assert.equal(omitted, 0, `${label}: expected 0 omitted media, got ${omitted}`);
+      const payloads = parsed.mediaPayloads ? Object.values(parsed.mediaPayloads) : [];
+      assert.ok(payloads.length >= 1, `${label}: expected >= 1 mediaPayloads`);
+      const matched = payloads.some((entry) => {
+        if (!entry || typeof entry.dataUrl !== 'string') return false;
+        const comma = entry.dataUrl.indexOf(',');
+        if (comma === -1) return false;
+        return Buffer.compare(Buffer.from(entry.dataUrl.slice(comma + 1), 'base64'), expectedBuf) === 0;
+      });
+      assert.equal(matched, true, `${label}: full backup missing byte-for-byte PNG`);
+    }
+
+    // G1a (P1-R20-01): Solo writer crash while competing readwrite tx holds pending_markers + real localStorage quota full
+    const { browserContextId: g1CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabG1 = await openTab(cdp, baseUrl, g1CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabG1.targetId });
+      await waitForAppReady(cdp, tabG1.sessionId);
+
+      // Verify exactly 1 tab in g1CtxId and warm competing readwrite tx on pending_markers
+      await cdp.evalInTab(
+        tabG1.sessionId,
+        `new Promise((resolve, reject) => {
+          window.__g1ReleaseMarkerTx = false;
+          window.__g1AbortMedia = true;
+          const origPut = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function () {
+            if (window.__g1AbortMedia && (this.name === 'chat_threads' || this.name === 'overlay_threads')) {
+              const req = origPut.apply(this, arguments);
+              try { this.transaction.abort(); } catch {}
+              return req;
+            }
+            return origPut.apply(this, arguments);
+          };
+          const req = indexedDB.open('scholaros_media_sync_db');
+          req.onerror = () => reject(new Error('G1 failed to open media sync db'));
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction('pending_markers', 'readwrite');
+            const store = tx.objectStore('pending_markers');
+            const pump = () => {
+              if (window.__g1ReleaseMarkerTx) return;
+              const r = store.get('__g1_hold');
+              r.onsuccess = pump;
+            };
+            pump();
+            resolve(true);
+          };
+        })`
+      );
+      await fillLocalStorageToRealQuota(tabG1.sessionId);
+      const pngG1 = generateValidPng512(101);
+      const pngG1Path = path.join(userDataDir, 'r21-g1-512.png');
+      fs.writeFileSync(pngG1Path, pngG1);
+      await attachAndSendPngInTutor(tabG1.sessionId, pngG1Path, 'R21 G1 solo stalled marker');
+      await sleep(300); // competing pending_markers tx is STILL active
+
+      const g1LsPending = await readMediaSyncPendingCount(tabG1.sessionId);
+      assert.equal(g1LsPending, 0, 'G1a: localStorage quota must block LS pending marker');
+
+      await cdp.send('Target.closeTarget', { targetId: tabG1.targetId });
+      await sleep(450);
+
+      const tabG1Reopen = await openTab(cdp, baseUrl, g1CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabG1Reopen.targetId });
+      await waitForAppReady(cdp, tabG1Reopen.sessionId);
+      const g1Blocked = await attemptFullBackupViaSettings(tabG1Reopen.sessionId);
+      assert.equal(g1Blocked.createCalls, 0, 'G1a: solo writer crash with stalled pending_markers tx MUST block incomplete full export via Cache Storage WAL');
+      assert.match(g1Blocked.text, /đóng đột ngột|chưa kịp lưu hoàn tất/i, 'G1a: expected crashed-writer Vietnamese error');
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: g1CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // G1b (P1-R20-01 control): Release competing pending_markers tx before closing solo writer
+    const { browserContextId: g1CtrlCtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabG1Ctrl = await openTab(cdp, baseUrl, g1CtrlCtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabG1Ctrl.targetId });
+      await waitForAppReady(cdp, tabG1Ctrl.sessionId);
+      await cdp.evalInTab(
+        tabG1Ctrl.sessionId,
+        `new Promise((resolve, reject) => {
+          window.__g1CtrlRelease = false;
+          window.__g1CtrlAbort = true;
+          const origPut = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function () {
+            if (window.__g1CtrlAbort && (this.name === 'chat_threads' || this.name === 'overlay_threads')) {
+              const req = origPut.apply(this, arguments);
+              try { this.transaction.abort(); } catch {}
+              return req;
+            }
+            return origPut.apply(this, arguments);
+          };
+          const req = indexedDB.open('scholaros_media_sync_db');
+          req.onerror = () => reject(new Error('G1b open failed'));
+          req.onsuccess = () => {
+            const tx = req.result.transaction('pending_markers', 'readwrite');
+            const store = tx.objectStore('pending_markers');
+            const pump = () => {
+              if (window.__g1CtrlRelease) return;
+              const r = store.get('__g1_hold');
+              r.onsuccess = pump;
+            };
+            pump();
+            resolve(true);
+          };
+        })`
+      );
+      await fillLocalStorageToRealQuota(tabG1Ctrl.sessionId);
+      const pngG1CtrlPath = path.join(userDataDir, 'r21-g1-ctrl-512.png');
+      fs.writeFileSync(pngG1CtrlPath, generateValidPng512(102));
+      await attachAndSendPngInTutor(tabG1Ctrl.sessionId, pngG1CtrlPath, 'R21 G1b control');
+      await sleep(250);
+      await cdp.evalInTab(tabG1Ctrl.sessionId, `window.__g1CtrlRelease = true;`);
+      await sleep(300);
+      await cdp.send('Target.closeTarget', { targetId: tabG1Ctrl.targetId });
+      await sleep(450);
+
+      const tabG1CtrlReopen = await openTab(cdp, baseUrl, g1CtrlCtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabG1CtrlReopen.targetId });
+      await waitForAppReady(cdp, tabG1CtrlReopen.sessionId);
+      const g1CtrlBlocked = await attemptFullBackupViaSettings(tabG1CtrlReopen.sessionId);
+      assert.equal(g1CtrlBlocked.createCalls, 0, 'G1b control: released marker tx MUST block incomplete full export');
+      assert.match(g1CtrlBlocked.text, /đóng đột ngột|chưa kịp lưu hoàn tất/i, 'G1b control: expected crashed-writer Vietnamese error');
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: g1CtrlCtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // G2 (P1-R20-02 Repro A): Delayed observer receives obsolete media-pending after writer commit
+    const { browserContextId: g2CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabG2A = await openTab(cdp, baseUrl, g2CtxId);
+      await waitForAppReady(cdp, tabG2A.sessionId);
+
+      const tabG2B = await openTab(cdp, baseUrl, g2CtxId);
+      await cdp.send('Page.enable', {}, tabG2B.sessionId);
+      await cdp.send(
+        'Page.addScriptToEvaluateOnNewDocument',
+        {
+          source: `(() => {
+            const origAdd = BroadcastChannel.prototype.addEventListener;
+            BroadcastChannel.prototype.addEventListener = function (type, listener, options) {
+              if (type === 'message' && this.name === 'scholaros_media_sync_channel_v1' && typeof listener === 'function') {
+                const wrapped = function (ev) {
+                  if (ev && ev.data && ev.data.type === 'media-pending') {
+                    setTimeout(() => listener.call(this, ev), 1400);
+                    return;
+                  }
+                  return listener.call(this, ev);
+                };
+                return origAdd.call(this, type, wrapped, options);
+              }
+              return origAdd.call(this, type, listener, options);
+            };
+          })();`,
+        },
+        tabG2B.sessionId
+      );
+      const g2bInitReload = cdp.waitForEvent('Page.loadEventFired', tabG2B.sessionId, 20000);
+      await cdp.send('Page.reload', { ignoreCache: false }, tabG2B.sessionId);
+      await g2bInitReload;
+      await waitForAppReady(cdp, tabG2B.sessionId);
+
+      await cdp.send('Target.activateTarget', { targetId: tabG2A.targetId });
+      await fillLocalStorageToRealQuota(tabG2A.sessionId);
+      const pngG2 = generateValidPng512(103);
+      const pngG2Url = `data:image/png;base64,${pngG2.toString('base64')}`;
+      const pngG2Path = path.join(userDataDir, 'r21-g2-512.png');
+      fs.writeFileSync(pngG2Path, pngG2);
+      await attachAndSendPngInTutor(tabG2A.sessionId, pngG2Path, 'R21 G2 delayed observer');
+
+      // Wait for writer to commit both IDB stores and clear durable markers
+      let g2Media = await readTutorChatIdbMedia(cdp, tabG2A.sessionId, pngG2Url);
+      const g2Deadline = Date.now() + 5000;
+      while ((!g2Media.chatHasExact || !g2Media.overlayHasExact) && Date.now() < g2Deadline) {
+        await sleep(100);
+        g2Media = await readTutorChatIdbMedia(cdp, tabG2A.sessionId, pngG2Url);
+      }
+      assert.equal(g2Media.chatHasExact, true, 'G2: chat_threads missing pngG2');
+      assert.equal(g2Media.overlayHasExact, true, 'G2: overlay_threads missing pngG2');
+
+      // Wait past 1.4s delayed media-pending firing in Tab G2B
+      await sleep(1800);
+      await freeLocalStorageQuotaFiller(tabG2B.sessionId);
+      await cdp.send('Target.closeTarget', { targetId: tabG2A.targetId });
+
+      await cdp.send('Target.activateTarget', { targetId: tabG2B.targetId });
+      for (const reloadNum of [1, 2]) {
+        const reloadP = cdp.waitForEvent('Page.loadEventFired', tabG2B.sessionId, 20000);
+        await cdp.send('Page.reload', { ignoreCache: false }, tabG2B.sessionId);
+        await reloadP;
+        await waitForAppReady(cdp, tabG2B.sessionId);
+
+        const counts = await readDurableMediaSyncPendingCounts(tabG2B.sessionId);
+        assert.deepEqual(counts, { idbPending: 0, cachePending: 0 }, `G2 reload ${reloadNum}: obsolete marker survived`);
+
+        const g2Export = await attemptFullBackupViaSettings(tabG2B.sessionId);
+        assert.ok(g2Export.captured, `G2 reload ${reloadNum}: valid full backup MUST succeed`);
+        await assertFullBackupContainsExactBuffer(g2Export.captured, pngG2, `G2-r${reloadNum}`);
+      }
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: g2CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
+    // G3 (P1-R20-02 Repro B): Single marker-deletion tx abort for BOTH chat and overlay retries automatically
+    const { browserContextId: g3CtxId } = await cdp.send('Target.createBrowserContext');
+    try {
+      const tabG3 = await openTab(cdp, baseUrl, g3CtxId);
+      await cdp.send('Target.activateTarget', { targetId: tabG3.targetId });
+      await waitForAppReady(cdp, tabG3.sessionId);
+      await cdp.evalInTab(
+        tabG3.sessionId,
+        `(() => {
+          window.__g3AbortChatOnce = false;
+          window.__g3AbortOverlayOnce = false;
+          const origDel = IDBObjectStore.prototype.delete;
+          IDBObjectStore.prototype.delete = function (key) {
+            if (this.name === 'pending_markers') {
+              const k = String(key || '');
+              if (window.__g3AbortChatOnce && k.endsWith(':chat')) {
+                window.__g3AbortChatOnce = false;
+                const req = origDel.apply(this, arguments);
+                try { this.transaction.abort(); } catch {}
+                return req;
+              }
+              if (window.__g3AbortOverlayOnce && k.endsWith(':overlay')) {
+                window.__g3AbortOverlayOnce = false;
+                const req = origDel.apply(this, arguments);
+                try { this.transaction.abort(); } catch {}
+                return req;
+              }
+            }
+            return origDel.apply(this, arguments);
+          };
+        })()`
+      );
+
+      for (const caseCfg of [
+        { label: 'G3-chat', flag: '__g3AbortChatOnce', seed: 107 },
+        { label: 'G3-overlay', flag: '__g3AbortOverlayOnce', seed: 109 },
+      ]) {
+        const pngG3 = generateValidPng512(caseCfg.seed);
+        const pngG3Url = `data:image/png;base64,${pngG3.toString('base64')}`;
+        const pngG3Path = path.join(userDataDir, `r21-${caseCfg.label}.png`);
+        fs.writeFileSync(pngG3Path, pngG3);
+
+        await cdp.evalInTab(
+          tabG3.sessionId,
+          `(() => {
+            window.${caseCfg.flag} = true;
+            const closeSettings = document.querySelector('button[aria-label="Đóng cài đặt"]');
+            if (closeSettings) closeSettings.click();
+          })()`
+        );
+        await attachAndSendPngInTutor(tabG3.sessionId, pngG3Path, `R21 ${caseCfg.label}`);
+
+        let g3Media = await readTutorChatIdbMedia(cdp, tabG3.sessionId, pngG3Url);
+        const g3Deadline = Date.now() + 5000;
+        while ((!g3Media.chatHasExact || !g3Media.overlayHasExact) && Date.now() < g3Deadline) {
+          await sleep(100);
+          g3Media = await readTutorChatIdbMedia(cdp, tabG3.sessionId, pngG3Url);
+        }
+        assert.equal(g3Media.chatHasExact, true, `${caseCfg.label}: chat_threads missing PNG`);
+        assert.equal(g3Media.overlayHasExact, true, `${caseCfg.label}: overlay_threads missing PNG`);
+
+        // Wait for automatic cleanup retry loop to clear stale marker
+        let counts = await readDurableMediaSyncPendingCounts(tabG3.sessionId);
+        const cleanDl = Date.now() + 3000;
+        while ((counts.idbPending !== 0 || counts.cachePending !== 0) && Date.now() < cleanDl) {
+          await sleep(100);
+          counts = await readDurableMediaSyncPendingCounts(tabG3.sessionId);
+        }
+        assert.deepEqual(counts, { idbPending: 0, cachePending: 0 }, `${caseCfg.label}: cleanup retry did not clear marker`);
+
+        const g3Reload = cdp.waitForEvent('Page.loadEventFired', tabG3.sessionId, 20000);
+        await cdp.send('Page.reload', { ignoreCache: false }, tabG3.sessionId);
+        await g3Reload;
+        await waitForAppReady(cdp, tabG3.sessionId);
+
+        const g3Export = await attemptFullBackupViaSettings(tabG3.sessionId);
+        assert.ok(g3Export.captured, `${caseCfg.label}: valid full backup MUST succeed after reload`);
+        await assertFullBackupContainsExactBuffer(g3Export.captured, pngG3, caseCfg.label);
+      }
+    } finally {
+      try {
+        await cdp.send('Target.disposeBrowserContext', { browserContextId: g3CtxId });
+      } catch {
+        // ignore dispose error
+      }
+    }
+
     console.log(
-      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), Part E (P1-R17-02 early pre-hydration edit persistence across reload), and Part F (P1-R18-01/P1-R19-01/P2-R19-01 real localStorage quota exhaustion cross-tab protection, durable IDB crash marker across direct reload & new tab, and strict boolean hasMedia validation).'
+      '[test:chromium-autosave] PASS — Mounted Chromium verified Part A (P1-R14-01 ordering + 3/3 stress cycles), Part B (P1-R15-01 blocked-debounce rollback w/ & w/o unlock event + G1->G2 switch), Part C (P1-R15-02 512x512 PNG upload under boot lock, reload, and byte-for-byte full backup), Part D (P1-R16-01/P1-R17-01 same-tab & cross-tab fail-closed full export, crashed writer rejection, and fresh-context restore), Part E (P1-R17-02 early pre-hydration edit persistence across reload), Part F (P1-R18-01/P1-R19-01/P2-R19-01 real localStorage quota exhaustion cross-tab protection, durable IDB crash marker across direct reload & new tab, and strict boolean hasMedia validation), and Part G (P1-R20-01/P1-R20-02 Cache Storage WAL solo crash with stalled pending_markers tx, delayed observer completed watermark reconciliation, and single chat/overlay cleanup tx abort retry).'
     );
   } finally {
     if (cdp) {

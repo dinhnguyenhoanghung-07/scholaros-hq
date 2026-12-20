@@ -9,6 +9,7 @@ import {
 } from '../storage/bootstrap';
 import { MemoryStorageDriver } from '../storage/drivers';
 import {
+  MEDIA_SYNC_COMPLETED_IDB_STORE,
   MEDIA_SYNC_IDB_NAME,
   MEDIA_SYNC_IDB_STORE,
   MEDIA_SYNC_STATE_LS_KEY,
@@ -38,12 +39,19 @@ async function withR20Env<T>(
 ): Promise<T> {
   const store = new Map<string, string>();
   const pendingMarkers = new Map<string, unknown>();
+  const completedMarkers = new Map<string, unknown>();
   const heldOtherLocks = new Set<string>();
   let quotaExceeded = false;
 
   const g = globalThis as Record<string, unknown>;
   const prevWindow = g.window;
   const prevNavigator = g.navigator;
+
+  const bucketFor = (name: string): Map<string, unknown> | null => {
+    if (name === MEDIA_SYNC_IDB_STORE) return pendingMarkers;
+    if (name === MEDIA_SYNC_COMPLETED_IDB_STORE) return completedMarkers;
+    return null;
+  };
 
   const mockIndexedDB = {
     open: (dbName: string) => {
@@ -52,75 +60,91 @@ async function withR20Env<T>(
         objectStoreNames: {
           contains: (name: string) =>
             isMediaSyncDb
-              ? name === MEDIA_SYNC_IDB_STORE
+              ? name === MEDIA_SYNC_IDB_STORE || name === MEDIA_SYNC_COMPLETED_IDB_STORE
               : name === CHAT_THREADS_IDB_STORE || name === OVERLAY_IDB_STORE,
         },
         createObjectStore: () => undefined,
         close: () => undefined,
-        transaction: (storeName: string) => {
+        transaction: (storeNames: string | string[]) => {
+          const names = Array.isArray(storeNames) ? storeNames : [storeNames];
+          let pendingOps = 0;
+          let completedQueued = false;
+          const maybeComplete = () => {
+            if (completedQueued) return;
+            if (pendingOps === 0) {
+              completedQueued = true;
+              queueMicrotask(() => {
+                tx.oncomplete?.();
+              });
+            }
+          };
           const tx = {
             error: null as { message: string } | null,
             oncomplete: null as (() => void) | null,
             onerror: null as (() => void) | null,
             onabort: null as (() => void) | null,
-            objectStore: () => ({
-              get: (key: string) => {
-                const req = {
-                  result: undefined as unknown,
-                  error: null,
-                  onsuccess: null as (() => void) | null,
-                  onerror: null as (() => void) | null,
-                };
-                queueMicrotask(() => {
-                  if (storeName === MEDIA_SYNC_IDB_STORE) {
-                    req.result = pendingMarkers.has(key) ? pendingMarkers.get(key) : undefined;
-                  } else {
-                    req.result = null;
-                  }
-                  req.onsuccess?.();
-                });
-                return req;
-              },
-              getAll: () => {
-                const req = {
-                  result: [] as unknown[],
-                  error: null,
-                  onsuccess: null as (() => void) | null,
-                  onerror: null as (() => void) | null,
-                };
-                queueMicrotask(() => {
-                  if (storeName === MEDIA_SYNC_IDB_STORE) {
-                    req.result = Array.from(pendingMarkers.values());
-                  }
-                  req.onsuccess?.();
-                });
-                return req;
-              },
-              put: (value: unknown, key: string) => {
-                queueMicrotask(() => {
-                  if (storeName === MEDIA_SYNC_IDB_STORE) {
-                    pendingMarkers.set(key, value);
-                  }
-                  tx.oncomplete?.();
-                });
-              },
-              delete: (key: string) => {
-                queueMicrotask(() => {
-                  if (storeName === MEDIA_SYNC_IDB_STORE) {
-                    pendingMarkers.delete(key);
-                  }
-                  tx.oncomplete?.();
-                });
-              },
-              clear: () => {
-                queueMicrotask(() => {
-                  if (storeName === MEDIA_SYNC_IDB_STORE) {
-                    pendingMarkers.clear();
-                  }
-                  tx.oncomplete?.();
-                });
-              },
-            }),
+            objectStore: (requestedName: string) => {
+              const targetStore = requestedName || names[0];
+              const bucket = bucketFor(targetStore);
+              return {
+                get: (key: string) => {
+                  pendingOps += 1;
+                  const req = {
+                    result: undefined as unknown,
+                    error: null,
+                    onsuccess: null as (() => void) | null,
+                    onerror: null as (() => void) | null,
+                  };
+                  queueMicrotask(() => {
+                    req.result = bucket && bucket.has(key) ? bucket.get(key) : undefined;
+                    req.onsuccess?.();
+                    pendingOps -= 1;
+                    maybeComplete();
+                  });
+                  return req;
+                },
+                getAll: () => {
+                  pendingOps += 1;
+                  const req = {
+                    result: [] as unknown[],
+                    error: null,
+                    onsuccess: null as (() => void) | null,
+                    onerror: null as (() => void) | null,
+                  };
+                  queueMicrotask(() => {
+                    req.result = bucket ? Array.from(bucket.values()) : [];
+                    req.onsuccess?.();
+                    pendingOps -= 1;
+                    maybeComplete();
+                  });
+                  return req;
+                },
+                put: (value: unknown, key: string) => {
+                  pendingOps += 1;
+                  queueMicrotask(() => {
+                    if (bucket) bucket.set(key, value);
+                    pendingOps -= 1;
+                    maybeComplete();
+                  });
+                },
+                delete: (key: string) => {
+                  pendingOps += 1;
+                  queueMicrotask(() => {
+                    if (bucket) bucket.delete(key);
+                    pendingOps -= 1;
+                    maybeComplete();
+                  });
+                },
+                clear: () => {
+                  pendingOps += 1;
+                  queueMicrotask(() => {
+                    if (bucket) bucket.clear();
+                    pendingOps -= 1;
+                    maybeComplete();
+                  });
+                },
+              };
+            },
           };
           return tx;
         },

@@ -106,6 +106,11 @@ import {
   nextMonotonicIso,
   updateTutorOverlayThread,
 } from '../utils/tutorOverlayStore';
+import {
+  getMediaSyncPersistenceStatus,
+  subscribeMediaSyncPersistenceStatus,
+  type MediaSyncPersistenceStatus,
+} from '../storage/mediaSyncState';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -398,6 +403,13 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
   pastedImagesCountRef.current = pastedImages.length;
   const appendClipboardImagesRef = useRef<(files: File[]) => Promise<void>>(async () => {});
   const [attachError, setAttachError] = useState<string | null>(null);
+  const [mediaSyncStatus, setMediaSyncStatus] = useState<MediaSyncPersistenceStatus>(() =>
+    getMediaSyncPersistenceStatus()
+  );
+  useEffect(() => {
+    setMediaSyncStatus(getMediaSyncPersistenceStatus());
+    return subscribeMediaSyncPersistenceStatus(setMediaSyncStatus);
+  }, []);
   const [codePopoverOpen, setCodePopoverOpen] = useState(false);
   const [codeLang, setCodeLang] = useState('cpp');
   const [codeSnippet, setCodeSnippet] = useState('');
@@ -1871,6 +1883,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`Hỏi ${em} mọi lúc`}
+      data-media-sync-state={mediaSyncStatus.state}
     >
       {/* Backdrop */}
       <div
@@ -2691,6 +2704,22 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
             </button>
           )}
         </div>
+
+        {/* Media sync durability status */}
+        {mediaSyncStatus.state !== 'clean' && (
+          <div
+            role="status"
+            className={`mx-4 mb-2 px-3 py-1.5 rounded-lg border text-[11px] leading-snug ${
+              mediaSyncStatus.state === 'unconfirmed'
+                ? 'border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200'
+                : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#F5F2EC] dark:bg-[#1E1D1A] text-[#57534E] dark:text-[#A8A29E]'
+            }`}
+          >
+            {mediaSyncStatus.state === 'unconfirmed'
+              ? 'Chưa xác nhận ghi dấu lưu bền vững (bộ nhớ đầy hoặc đang bận) — vui lòng chưa đóng tab.'
+              : 'Đang đồng bộ ảnh và lịch sử trò chuyện xuống bộ nhớ bền vững...'}
+          </div>
+        )}
 
         {/* Errors */}
         {(errorMsg || localError || attachError || voiceNote || illustrateError || videoError || musicError) && (

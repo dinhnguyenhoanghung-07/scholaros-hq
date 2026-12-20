@@ -10,6 +10,7 @@ import {
   announceSharedMediaPending,
   clearLocalSharedMediaPending,
   markSharedMediaCommitted,
+  resetLocalMediaSyncScopeForTests,
   waitForLocalMediaWriterLock,
   type MediaSyncScope,
   type SharedMediaAnnounceResult,
@@ -263,7 +264,7 @@ export class DurableSnapshotRetryQueue<T> {
     this.latestSeq = 0;
     this.persistedSeq = 0;
     this.latestSnapshot = null;
-    clearLocalSharedMediaPending(this.scope);
+    resetLocalMediaSyncScopeForTests(this.scope);
   }
 
   async flush(): Promise<boolean> {
