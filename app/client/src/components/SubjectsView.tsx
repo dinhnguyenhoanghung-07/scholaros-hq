@@ -702,7 +702,7 @@ interface LessonMindMapData {
 function cleanMarkdownSnippet(raw: string): string {
   return raw
     .replace(/^#{1,6}\s*/, '')
-    .replace(/^\d+[.)]\s*/, '')
+    .replace(/^\d+[.)]\s+/, '')
     .replace(/\*\*(.*?)\*\*/g, '$1')
     .replace(/__(.*?)__/g, '$1')
     .replace(/`([^`]+)`/g, '$1')

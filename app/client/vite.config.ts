@@ -64,6 +64,9 @@ export default defineConfig(() => {
             ) {
               return 'curriculum-data';
             }
+            if (normalized.includes('/src/data/calculus')) {
+              return 'calculus-data';
+            }
             if (normalized.includes('/src/data/cppPracticeArenaData')) {
               return 'cpp-arena-data';
             }

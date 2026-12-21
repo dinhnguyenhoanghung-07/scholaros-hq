@@ -18,6 +18,7 @@ import {
   SELF01_CURRICULUM_LESSONS,
   WEB202_CURRICULUM_LESSONS,
 } from './otherSubjectsRoadmapData';
+import { CALCULUS_CURRICULUM_LESSONS } from './calculusCurriculumData';
 
 export type CurriculumTrackId =
   | 'cpp'
@@ -140,12 +141,12 @@ export const CURRICULUM_TRACKS: CurriculumTrack[] = [
   },
   {
     id: 'calculus',
-    label: 'Toán Cao Cấp',
+    label: 'Toán Cao Cấp (6 chương C01–C06 · Mục tiêu 9+)',
     shortLabel: 'Toán Cao Cấp',
     icon: '∫',
     domain: 'exam',
     description:
-      'Không gian giáo trình mở — để trống sẵn sàng để anh tự nhập PDF / Slide / Đề cương AI theo đúng chương trình học trên lớp.',
+      '16 bài cốt lõi phủ đủ 38 mục sách (C01 Lượng giác → C02 1 biến → C03 2 biến → C04 TP kép → C05 PTVP & Newton [GV bổ sung] → C06 Ma trận & 6.9.6), kèm 64 quiz bẫy, barem tự luận 2đ & mẹo Casio fx-880BTG PLUS.',
   },
   {
     id: 'discrete',
@@ -219,6 +220,9 @@ export const CURRICULUM_LESSONS: CurriculumLesson[] = [
   // ==================== TRACK 4: SELF01 · ĐỌC SÁCH & PHƯƠNG PHÁP HỌC SÂU (5 BÀI — 3 CHẶNG) ====================
   ...SELF01_CURRICULUM_LESSONS,
 
-  // ==================== MATH101 (calculus) & MATH201 (discrete): 0 BÀI MẶC ĐỊNH ====================
-  // Giữ trống có chủ đích để người dùng tự nạp bài học bằng "📄 Nhập PDF / Đề cương AI" hoặc thêm thủ công.
+  // ==================== TRACK 5: MATH101 · TOÁN CAO CẤP (16 BÀI — 6 CHƯƠNG C01–C06 · 38 MỤC) ====================
+  ...CALCULUS_CURRICULUM_LESSONS,
+
+  // ==================== MATH201 (discrete): 0 BÀI MẶC ĐỊNH ====================
+  // Giữ trống có chủ đích để người dùng tự nạp bài học bằng "Nhập PDF / Đề cương AI" hoặc thêm thủ công.
 ];

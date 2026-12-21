@@ -20,13 +20,14 @@ import {
 function main() {
   const curriculumIds = new Set(CURRICULUM_LESSONS.map((l) => l.id));
   assert.equal(curriculumIds.size, CURRICULUM_LESSONS.length, 'Curriculum lesson IDs must be unique');
-  assert.equal(CURRICULUM_LESSONS.length, 58, `Expected 58 total lessons, got ${CURRICULUM_LESSONS.length}`);
+  assert.equal(CURRICULUM_LESSONS.length, 74, `Expected 74 total lessons, got ${CURRICULUM_LESSONS.length}`);
 
   const byTrack = (id: string) => CURRICULUM_LESSONS.filter((l) => l.trackId === id).length;
   assert.equal(byTrack('cpp'), 22, 'Expected 22 C++ lessons');
   assert.equal(byTrack('toeic'), 23, 'Expected 23 TOEIC lessons');
   assert.equal(byTrack('web'), 8, 'Expected 8 Web lessons');
   assert.equal(byTrack('self'), 5, 'Expected 5 Self lessons');
+  assert.equal(byTrack('calculus'), 16, 'Expected 16 Calculus lessons');
 
   for (let i = 1; i <= 12; i++) {
     assert.equal(curriculumIds.has(`cpp-${i}`), true, `Missing legacy V2 ID cpp-${i}`);

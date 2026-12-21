@@ -2,6 +2,7 @@ export type AssessmentSource =
   | 'holistic_quiz'
   | 'holistic_transfer'
   | 'cpp_mcq'
+  | 'calculus_mcq'
   | 'toeic_mcq'
   | 'toeic_reading'
   | 'toeic_listening'

@@ -62,33 +62,44 @@ int main() {
     },
     {
       id: 'subj-calculus',
-      name: 'Toán Cao Cấp & Xác suất',
+      name: 'Toán Cao Cấp',
       code: 'MATH101',
       credits: 3,
-      targetGrade: 'A (8.5+)',
-      instructorOrDesc: 'Giới hạn, Đạo hàm, Tích phân, Ma trận & Xác suất Bayes',
+      targetGrade: '9.0+ (A)',
+      instructorOrDesc: '6 chương C01–C06 (38 mục): Lượng giác, 1 biến, 2 biến, TP kép, PTVP & Ma trận',
       domain: 'exam',
       colorToken: 'amber',
       icon: '📐',
       curriculumTrackId: 'calculus',
-      matchKeywords: ['toán cao cấp', 'giải tích', 'đạo hàm', 'tích phân', 'ma trận', 'giới hạn', 'bayes', 'xác suất', 'thống kê'],
+      matchKeywords: ['toán cao cấp', 'giải tích', 'lượng giác', 'đạo hàm', 'vi phân', 'nguyên hàm', 'tích phân kép', 'phương trình vi phân', 'newton', 'ma trận', 'định thức', 'cramer', 'gauss', 'casio'],
       customLessons: [],
-      cheatSheetMarkdown: `# Công thức cốt lõi Toán Cao Cấp & Xác suất
+      cheatSheetMarkdown: `# Công thức cốt lõi Toán Cao Cấp (6 chương C01–C06)
 
-## 1. Giới hạn, Chuỗi & Đạo hàm quan trọng
-- $\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1$, $\\quad \\lim_{x \\to 0} \\frac{e^x - 1}{x} = 1$, $\\quad \\lim_{x \\to \\infty} \\left(1 + \\frac{1}{x}\\right)^x = e$
-- $(u \\cdot v)' = u'v + uv'$, $\\quad \\left(\\frac{u}{v}\\right)' = \\frac{u'v - uv'}{v^2}$
-- Quy tắc dây chuyền: $(f(g(x)))' = f'(g(x)) \\cdot g'(x)$
-- Khai triển Taylor tại $a$: $f(x) = \\sum_{n=0}^{\\infty} \\frac{f^{(n)}(a)}{n!}(x - a)^n$
+## C01 · Lượng giác (bỏ tổng 2π; nhân ba chỉ sin, cos)
+- $a + k\\pi$: $\\sin(a+k\\pi)=(-1)^k\\sin a$, $\\cos(a+k\\pi)=(-1)^k\\cos a$, $\\tan(a+k\\pi)=\\tan a$ ($\\cos a\\neq 0$).
+- $\\cos 2a = \\cos^2 a - \\sin^2 a = 2\\cos^2 a - 1 = 1 - 2\\sin^2 a$.
+- $\\sin^2 a = \\frac{1-\\cos 2a}{2}$, $\\cos^2 a = \\frac{1+\\cos 2a}{2}$, $\\sin^3 a = \\frac{3\\sin a - \\sin 3a}{4}$, $\\cos^3 a = \\frac{3\\cos a + \\cos 3a}{4}$.
+- $\\sin a \\sin b = \\frac{1}{2}[\\cos(a-b) - \\cos(a+b)]$ (chú ý thứ tự $a - b$!).
 
-## 2. Tích phân từng phần (LIATE) & Ma trận nghịch đảo
-$$\\int u \\, dv = uv - \\int v \\, du$$
-Thứ tự ưu tiên đặt $u$: **L**ogarit -> **I**nverse trig -> **A**lgebraic (đa thức) -> **T**rig -> **E**xponential.
+## C02 · Hàm số một biến
+- $\\int \\frac{dx}{x} = \\ln|x| + C$, $\\int u\\,dv = uv - \\int v\\,du$ (LIATE), đổi biến nhớ **đổi cận**.
+- Xấp xỉ: $f(x_0+\\Delta x) \\approx f(x_0) + f'(x_0)\\Delta x$; Thể tích quanh $Ox$: $V = \\pi\\int_a^b |f^2 - g^2|\\,dx$.
 
-$$A = \\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix} \\implies A^{-1} = \\frac{1}{ad - bc} \\begin{pmatrix} d & -b \\\\ -c & a \\end{pmatrix} \\; (\\det A \\neq 0)$$
+## C03 · Hàm số hai biến (không đặt tích phân kép ở đây)
+- Biên nét liền ($\\le, \\ge$) vs nét đứt ($<, >$); Schwarz ($z''_{xy}, z''_{yx}$ liên tục): $z''_{xy} = z''_{yx}$.
 
-## 3. Định lý Bayes (Xác suất có điều kiện)
-$$P(H \\mid E) = \\frac{P(E \\mid H) \\cdot P(H)}{P(E)}$$`,
+## C04 · Tích phân kép
+- Cực: $dA = r\\,dr\\,d\\theta$; tròn lệch $x^2+y^2\\le 2ax$: $\\theta\\in[-\\frac{\\pi}{2},\\frac{\\pi}{2}]$; $\\le 2ay$: $\\theta\\in[0,\\pi]$.
+
+## C05 · Phương trình vi phân
+- **9.2.2 (Phân ly):** Xét $f(y)=0$ trước khi chia!
+- **9.2.3 (Tuyến tính):** Chia $a(x)$, $P'=p$, $A=e^{-P}$ ($A'=-pA$), $B=\\int q/A\\,dx$, $y=[B+C]A$.
+- **9.2.4 (Toàn phần):** $M_y=N_x$ ($M,N\\in C^1$ đơn liên), $F=\\int Mdx+\\varphi(y)$, chốt $F(x,y)=C$.
+- **9.3 [GV bổ sung]:** $T'=-k(T-T_m)\\implies T(t)=T_m+(T_0-T_m)e^{-kt}$.
+
+## C06 · Ma trận (gồm 6.9.6 ứng dụng)
+- $(AB)^T=B^TA^T$, $(AB)^{-1}=B^{-1}A^{-1}$, $\\det(kA)=k^n\\det(A)$; $AX=B\\Rightarrow A^{-1}B$, $XA=B\\Rightarrow BA^{-1}$.
+- Chỉ dùng BĐSC **theo hàng** trên $[A\\mid B]$ và $[A\\mid I]$.`,
       createdAt: today,
     },
     {

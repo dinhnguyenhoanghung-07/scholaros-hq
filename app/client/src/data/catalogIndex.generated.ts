@@ -475,10 +475,138 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "title": "Bài 5: Đọc sách Phân tích (4 Cấp độ) & Hệ thống Thói quen 1% (Atomic Habits)",
     "chapterTitle": "Chặng 3 — Đọc sách Phân tích & Kỷ luật Bền bỉ 1%",
     "estimatedMinutes": 25
+  },
+  {
+    "id": "calc-01-trig-foundations",
+    "trackId": "calculus",
+    "order": 1,
+    "title": "Hệ thức lượng giác cơ bản & Cung liên quan đặc biệt",
+    "chapterTitle": "C01 · Lượng giác (Phụ lục 10, tr. 224+)",
+    "estimatedMinutes": 25
+  },
+  {
+    "id": "calc-02-trig-formulas-apps",
+    "trackId": "calculus",
+    "order": 2,
+    "title": "Công thức biến đổi lượng giác & Ứng dụng thực tế",
+    "chapterTitle": "C01 · Lượng giác (Phụ lục 10, tr. 224+)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "calc-03-single-diff",
+    "trackId": "calculus",
+    "order": 3,
+    "title": "3.1–3.2 · Đạo hàm (Cơ bản ↔ Hàm hợp, Cấp cao) & Vi phân",
+    "chapterTitle": "C02 · Hàm số một biến (Chương 3, tr. 43)",
+    "estimatedMinutes": 30
+  },
+  {
+    "id": "calc-04-integrals",
+    "trackId": "calculus",
+    "order": 4,
+    "title": "3.3–3.4 · Nguyên hàm & Tích phân xác định (Đổi biến, Từng phần)",
+    "chapterTitle": "C02 · Hàm số một biến (Chương 3, tr. 43)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "calc-05-single-apps",
+    "trackId": "calculus",
+    "order": 5,
+    "title": "3.5–3.6 · Ứng dụng đạo hàm, vi phân, tích phân & Tổng ôn",
+    "chapterTitle": "C02 · Hàm số một biến (Chương 3, tr. 43)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "calc-06-bivariate-domain-graph",
+    "trackId": "calculus",
+    "order": 6,
+    "title": "7.1–7.2 · Định nghĩa, Miền xác định & Đồ thị mặt cong",
+    "chapterTitle": "C03 · Hàm số hai biến (Chương 7, tr. 167)",
+    "estimatedMinutes": 25
+  },
+  {
+    "id": "calc-07-partial-derivatives",
+    "trackId": "calculus",
+    "order": 7,
+    "title": "7.3–7.4 · Đạo hàm riêng cấp 1–2 (Định lý Schwarz) & Bài tập",
+    "chapterTitle": "C03 · Hàm số hai biến (Chương 7, tr. 167)",
+    "estimatedMinutes": 30
+  },
+  {
+    "id": "calc-08-double-integral-cartesian",
+    "trackId": "calculus",
+    "order": 8,
+    "title": "8.1–8.4 · Thể tích trụ cong, Định nghĩa & Hệ tọa độ Descartes",
+    "chapterTitle": "C04 · Tích phân kép (Chương 8, tr. 175)",
+    "estimatedMinutes": 30
+  },
+  {
+    "id": "calc-09-change-order",
+    "trackId": "calculus",
+    "order": 9,
+    "title": "8.6 (nhóm 1–2) · Đổi thứ tự tích phân & Bài tập Descartes",
+    "chapterTitle": "C04 · Tích phân kép (Chương 8, tr. 175)",
+    "estimatedMinutes": 30
+  },
+  {
+    "id": "calc-10-polar-double-integral",
+    "trackId": "calculus",
+    "order": 10,
+    "title": "8.5 & 8.6 (nhóm 3) · Tích phân kép trong tọa độ cực",
+    "chapterTitle": "C04 · Tích phân kép (Chương 8, tr. 175)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "calc-11-ode-separable-linear",
+    "trackId": "calculus",
+    "order": 11,
+    "title": "9.1, 9.2.1–9.2.3 · Đại cương, PT Phân ly & Tuyến tính cấp 1",
+    "chapterTitle": "C05 · Phương trình vi phân (Chương 9, tr. 202)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "calc-12-ode-exact",
+    "trackId": "calculus",
+    "order": 12,
+    "title": "9.2.4 & 9.4 · PT vi phân toàn phần & Ma trận nhận dạng 4 dạng PTVP",
+    "chapterTitle": "C05 · Phương trình vi phân (Chương 9, tr. 202)",
+    "estimatedMinutes": 30
+  },
+  {
+    "id": "calc-13-ode-apps-newton",
+    "trackId": "calculus",
+    "order": 13,
+    "title": "9.3–9.4 · Ứng dụng PTVP & Nguội dần Newton (Giảng viên bổ sung)",
+    "chapterTitle": "C05 · Phương trình vi phân (Chương 9, tr. 202)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "calc-14-matrix-det-rank",
+    "trackId": "calculus",
+    "order": 14,
+    "title": "6.1–6.5 & 6.9.1–6.9.3 · Phép toán, Chuyển vị, Định thức & Hạng",
+    "chapterTitle": "C06 · Ma trận (Chương 6, tr. 104)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "calc-15-linear-systems",
+    "trackId": "calculus",
+    "order": 15,
+    "title": "6.6.1–6.6.7 & 6.9.4 · Hệ PT tuyến tính: Cramer, Gauss & Thuần nhất",
+    "chapterTitle": "C06 · Ma trận (Chương 6, tr. 104)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "calc-16-matrix-inverse-apps",
+    "trackId": "calculus",
+    "order": 16,
+    "title": "6.7–6.8 & 6.9.5–6.9.6 · Ma trận nghịch đảo & Bài tập ứng dụng",
+    "chapterTitle": "C06 · Ma trận (Chương 6, tr. 104)",
+    "estimatedMinutes": 35
   }
 ];
 
-export const CATALOG_LESSON_COUNT = 58;
+export const CATALOG_LESSON_COUNT = 74;
 
 export const CATALOG_ARENA_PROBLEM_IDS: readonly string[] = [
   "cpp-s1-01",
