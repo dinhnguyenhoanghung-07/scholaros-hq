@@ -18,7 +18,7 @@ export const CALCULUS_CURRICULUM_LESSONS: CurriculumLesson[] = [
 ].sort((a, b) => a.order - b.order);
 
 export const CALCULUS_SPEC_SUMMARY = {
-  version: 'v1.0-r27',
+  version: 'v1.0-r28-k26-001',
   chapters: 6,
   textbookMajorSections: 38,
   mvpLessons: CALCULUS_CURRICULUM_LESSONS.length,

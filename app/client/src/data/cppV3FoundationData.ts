@@ -160,6 +160,161 @@ export const CPP_TRACE_SAMPLES: Record<string, TraceLessonSample> = {
       },
     ],
   },
+  'cpp-5': {
+    id: 'cpp-5',
+    practiceProblemId: 'cpp-s2-01',
+    title: 'for vs do-while khi điều kiện sai ngay từ đầu (CP03)',
+    codeLines: [
+      'int x = 10, cFor = 0, cDo = 0;',
+      'for (int i = x; i < 5; ++i) cFor++;',
+      'do { cDo++; } while (x < 5);',
+    ],
+    steps: [
+      {
+        lineNumber: 1,
+        variables: { x: '10', cFor: '0', cDo: '0' },
+        explanation: 'Khởi tạo x = 10 (điều kiện x < 5 đang SAI ngay từ đầu!).',
+      },
+      {
+        lineNumber: 2,
+        variables: { x: '10', cFor: '0', cDo: '0' },
+        explanation: 'for kiểm tra điều kiện TRƯỚC: 10 < 5 sai → thân KHÔNG chạy lần nào (cFor = 0).',
+        questionPrompt: 'Sau dòng 2, cFor bằng bao nhiêu?',
+        options: ['0', '1', '5'],
+        correctOptionIndex: 0,
+      },
+      {
+        lineNumber: 3,
+        variables: { x: '10', cFor: '0', cDo: '1' },
+        explanation: 'do-while chạy thân TRƯỚC rồi mới kiểm tra điều kiện: cDo tăng lên 1 dù 10 < 5 sai!',
+      },
+    ],
+  },
+  'cpp-6': {
+    id: 'cpp-6',
+    practiceProblemId: 'cpp-s2-04',
+    title: 'Truyền tham trị (bản sao) vs tham chiếu int& (N07)',
+    codeLines: [
+      'void doiSai(int a, int b) { int t = a; a = b; b = t; }',
+      'void doiDung(int& a, int& b) { int t = a; a = b; b = t; }',
+      'int x = 3, y = -2; doiSai(x, y); doiDung(x, y);',
+    ],
+    steps: [
+      {
+        lineNumber: 1,
+        variables: { x: '3', y: '-2', note: 'doiSai chỉ nhận bản sao' },
+        explanation: 'Không có dấu &, hàm doiSai chỉ hoán đổi hai bản sao cục bộ rồi hủy khi thoát hàm.',
+      },
+      {
+        lineNumber: 3,
+        variables: { x: '3', y: '-2', 'sau doiSai': 'x=3, y=-2' },
+        explanation: 'Gọi doiSai(x, y) xong, biến gốc x, y vẫn nguyên (3, -2)!',
+        questionPrompt: 'Sau khi gọi doiDung(x, y), giá trị x và y là?',
+        options: ['3 và -2', '-2 và 3', '0 và 0'],
+        correctOptionIndex: 1,
+      },
+      {
+        lineNumber: 3,
+        variables: { x: '-2', y: '3', 'sau doiDung': 'x=-2, y=3' },
+        explanation: 'Tham chiếu & trỏ thẳng vào ô nhớ gốc của x và y → đổi chỗ thành công!',
+      },
+    ],
+  },
+  'cpp-7': {
+    id: 'cpp-7',
+    practiceProblemId: 'cpp-s3-01',
+    title: 'Tìm Max trên mảng toàn âm & chỉ số đầu tiên (N09, N10 · CP05)',
+    codeLines: [
+      'int a[3] = {-8, -2, -9};',
+      'int mx = a[0], pos = 0;',
+      'for (int i = 1; i < 3; ++i)',
+      '    if (a[i] > mx) { mx = a[i]; pos = i; }',
+    ],
+    steps: [
+      {
+        lineNumber: 1,
+        variables: { 'a[0..2]': '[-8, -2, -9]' },
+        explanation: 'Mảng toàn số âm! Nếu khởi tạo mx = 0 sẽ trả sai thành 0.',
+      },
+      {
+        lineNumber: 2,
+        variables: { mx: '-8', pos: '0' },
+        explanation: 'Khởi tạo chuẩn: mx = a[0] = -8 (bắt buộc kiểm n > 0 trước).',
+      },
+      {
+        lineNumber: 4,
+        variables: { i: '1', 'a[1]': '-2', mx: '-2', pos: '1' },
+        explanation: '-2 > -8 nên cập nhật mx = -2, pos = 1 (dùng > giữ vị trí đầu tiên nếu trùng).',
+        questionPrompt: 'Nếu i = 2 có a[2] = -9, mx và pos có đổi không?',
+        options: ['Không đổi (-2, pos=1)', 'Đổi thành (-9, pos=2)', 'Đổi thành 0'],
+        correctOptionIndex: 0,
+      },
+    ],
+  },
+  'cpp-8': {
+    id: 'cpp-8',
+    practiceProblemId: 'cpp-s4-01',
+    title: 'Tổng từng hàng ma trận 2×3 — reset tổng đúng chỗ (N15 · CP06)',
+    codeLines: [
+      'int a[2][3] = {{1, 2, 3}, {4, 5, 6}};',
+      'for (int i = 0; i < 2; ++i) {',
+      '    long long tong = 0;',
+      '    for (int j = 0; j < 3; ++j) tong += a[i][j];',
+      '    cout << tong << "\\n";',
+      '}',
+    ],
+    steps: [
+      {
+        lineNumber: 2,
+        variables: { i: '0', tong: '0' },
+        explanation: 'Bắt đầu hàng 0: đặt tong = 0 BÊN TRONG vòng i (quên dòng này sẽ ra 6 và 21!).',
+      },
+      {
+        lineNumber: 4,
+        variables: { i: '0', 'j=0..2': '1→3→6', output: '6' },
+        explanation: 'Cộng 1 + 2 + 3 = 6 rồi in dòng đầu tiên.',
+        questionPrompt: 'Vào hàng i = 1, tong bắt đầu từ số mấy?',
+        options: ['6', '0', '4'],
+        correctOptionIndex: 1,
+      },
+      {
+        lineNumber: 5,
+        variables: { i: '1', 'j=0..2': '4→9→15', output: '6\\n15' },
+        explanation: 'Đặt lại tong = 0, cộng 4 + 5 + 6 = 15. Muốn tổng từng cột (N16) thì đảo j ra ngoài, i vào trong!',
+      },
+    ],
+  },
+  'cpp-9': {
+    id: 'cpp-9',
+    practiceProblemId: 'cpp-s4-03',
+    title: 'Bẫy getline sau cin >> (dùng numeric_limits) & lọc chữ số P02 (CP08)',
+    codeLines: [
+      'int n; cin >> n;',
+      'cin.ignore(numeric_limits<streamsize>::max(), \'\\n\');',
+      'string s; getline(cin, s);',
+      '// Với s = "A7 z7B!" => chữ số: 7 7 | đổi hoa: "a7 z7b!"',
+    ],
+    steps: [
+      {
+        lineNumber: 1,
+        variables: { input: '"3\\r\\nA7 z7B!"', n: '3' },
+        explanation: 'cin >> n đọc số 3 nhưng để sót khoảng trắng / ký tự \\r\\n trong bộ đệm!',
+      },
+      {
+        lineNumber: 2,
+        variables: { buffer: '"A7 z7B!"' },
+        explanation: 'Dùng cin.ignore(numeric_limits<streamsize>::max(), \'\\n\') sạch hơn cin.ignore() trần vì nuốt gọn cả khoảng trắng thừa và \\r\\n.',
+        questionPrompt: 'Nếu quên dòng 2, getline(cin, s) sẽ đọc được gì?',
+        options: ['"A7 z7B!"', 'Chuỗi rỗng ""', 'Số 3'],
+        correctOptionIndex: 1,
+      },
+      {
+        lineNumber: 3,
+        variables: { s: '"A7 z7B!"', digits: '"7 7"', lower: '"a7 z7b!"' },
+        explanation: 'Duyệt từng ký tự: giữ cả số lặp (7 7) và chỉ đổi A–Z ASCII thành a–z!',
+      },
+    ],
+  },
   ...CPP_B1_TRACE_SAMPLES,
 };
 

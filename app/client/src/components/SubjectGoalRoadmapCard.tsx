@@ -21,6 +21,8 @@ export interface SubjectGoalRoadmapCardProps {
   onJumpToNextStep: (step: SubjectNextStep) => void;
   onOpenStudyPackImporter?: () => void;
   onOpenCppArena?: () => void;
+  onOpenMathStudio?: () => void;
+  onOpenDiscreteStudio?: () => void;
 }
 
 export const SubjectGoalRoadmapCard: React.FC<SubjectGoalRoadmapCardProps> = ({
@@ -29,6 +31,8 @@ export const SubjectGoalRoadmapCard: React.FC<SubjectGoalRoadmapCardProps> = ({
   onJumpToNextStep,
   onOpenStudyPackImporter,
   onOpenCppArena,
+  onOpenMathStudio,
+  onOpenDiscreteStudio,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
   const anhLower = userName.trim().toLowerCase() || 'anh';
@@ -327,6 +331,24 @@ export const SubjectGoalRoadmapCard: React.FC<SubjectGoalRoadmapCardProps> = ({
                     >
                       <Code2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                       <span>Luyện C++ AC ({snapshot.cppSolvedCount}/{snapshot.cppTotalCount})</span>
+                    </button>
+                  )}
+                  {onOpenMathStudio && (
+                    <button
+                      type="button"
+                      onClick={onOpenMathStudio}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-amber-400/80 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/30 text-xs font-semibold text-amber-950 dark:text-amber-100 hover:bg-amber-100/80 dark:hover:bg-amber-950/50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>📐 Mở Math Lab 2D & Đề K26-001</span>
+                    </button>
+                  )}
+                  {onOpenDiscreteStudio && (
+                    <button
+                      type="button"
+                      onClick={onOpenDiscreteStudio}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-violet-400/80 dark:border-violet-700/70 bg-violet-50/70 dark:bg-violet-950/30 text-xs font-semibold text-violet-950 dark:text-violet-100 hover:bg-violet-100/80 dark:hover:bg-violet-950/50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>🕸️ Mở Logic, Đếm & Graph Lab</span>
                     </button>
                   )}
 

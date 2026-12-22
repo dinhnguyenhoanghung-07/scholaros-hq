@@ -178,6 +178,11 @@ import { HintLadder } from './cpp/HintLadder';
 import { CPP_TRACE_SAMPLES } from '../data/cppV3FoundationData';
 import { ToeicVocabFoundationItem } from '../data/toeicV3FoundationData';
 import {
+  CppRoadmapMode,
+  loadCppRoadmapMode,
+  saveCppRoadmapMode,
+} from '../utils/mathStudioStorage';
+import {
   LastActiveLessonPointer,
   MistakeRecordV3,
   PROGRESS_V3_UPDATED_EVENT,
@@ -201,10 +206,55 @@ const ToeicListeningStudio = React.lazy(() =>
   }))
 );
 
+const MathCalculusStudio = React.lazy(() =>
+  import('./math/MathCalculusStudio').then((m) => ({
+    default: m.MathCalculusStudio,
+  }))
+);
+
+const DiscreteMathStudio = React.lazy(() =>
+  import('./math/DiscreteMathStudio').then((m) => ({
+    default: m.DiscreteMathStudio,
+  }))
+);
+
+const CppSemesterBridgePanel = React.lazy(() =>
+  import('./cpp/CppSemesterBridgePanel').then((m) => ({
+    default: m.CppSemesterBridgePanel,
+  }))
+);
+
+const CPP_SEMESTER_REVIEW_ORDER: string[] = [
+  'cpp-0-01-setup-errors',
+  'cpp-1',
+  'cpp-2',
+  'cpp-b1-02-overflow-long-long',
+  'cpp-3',
+  'cpp-4',
+  'cpp-0-03-cli-mini-project',
+  'cpp-0-02-dry-run-trace',
+  'cpp-5',
+  'cpp-6',
+  'cpp-bridge-func-ref',
+  'cpp-bridge-loop-array',
+  'cpp-7',
+  'cpp-8',
+  'cpp-b1-03-getline-eof-whitespace',
+  'cpp-9',
+  'cpp-b1-01-big-o-practical',
+  'cpp-10',
+  'cpp-b1-04-struct-basics',
+  'cpp-b1-05-struct-mini-project',
+  'cpp-11',
+  'cpp-12',
+];
+
 type SubjectDetailSubTab =
   | 'lessons'
   | 'cpp_arena'
   | 'toeic_studio'
+  | 'math_studio'
+  | 'discrete_studio'
   | 'notes'
   | 'library'
   | 'practice'
@@ -449,6 +499,7 @@ interface ReaderLessonItem {
   treePointsRewarded?: boolean;
   commonPitfalls?: string[];
   exercises: CurriculumExercise[];
+  isSelfStudy?: boolean;
 }
 
 function isSafeHttpUrl(url?: string): boolean {
@@ -1136,6 +1187,8 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     () => initialLessonTarget?.subTab || 'lessons'
   );
   const [studioEntry, setStudioEntry] = useState<StudioTab>('learn');
+  const [cppRoadmapMode, setCppRoadmapMode] = useState<CppRoadmapMode>(() => loadCppRoadmapMode());
+  const [cppArenaMode, setCppArenaMode] = useState<'arena' | 'bridge'>('arena');
   const [pendingCppTarget, setPendingCppTarget] = useState<CppArenaJumpTarget | null>(() =>
     initialLessonTarget && (initialLessonTarget.cppTopicId || initialLessonTarget.cppProblemId)
       ? {
@@ -1941,6 +1994,25 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     playSuccessChime();
   };
 
+  const pushMathFormulaToSm2 = (card: { front: string; back: string; tags: string[] }) => {
+    if (!onAddFlashcardsDirect) return;
+    onAddFlashcardsDirect({
+      deckId: 'deck-math101-formulas-r28',
+      deckTitle: 'Công thức Toán Cao Cấp (C01–C06 + 6.8)',
+      deckDescription: 'Sổ tay công thức trọng tâm Toán Cao Cấp đồng bộ sang lịch ôn SM-2 riêng.',
+      domain: activeSubject?.domain || 'exam',
+      isLanguageDeck: false,
+      cards: [
+        {
+          front: card.front,
+          back: card.back,
+          tags: card.tags,
+        },
+      ],
+    });
+    playSuccessChime();
+  };
+
   const pushToeicVocabToSm2 = (item: ToeicVocabFoundationItem) => {
     if (onAddFlashcardsDirect) {
       onAddFlashcardsDirect({
@@ -2486,9 +2558,17 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   // Detail View Data when activeSubject is selected
   const subjectDetailData = useMemo(() => {
     if (!activeSubject) return null;
-    const curriculumLessons = activeSubject.curriculumTrackId
+    const curriculumLessonsRaw = activeSubject.curriculumTrackId
       ? CURRICULUM_LESSONS.filter((l) => l.trackId === activeSubject.curriculumTrackId)
       : [];
+    const curriculumLessons =
+      activeSubject.curriculumTrackId === 'cpp' && cppRoadmapMode === 'semester'
+        ? [...curriculumLessonsRaw].sort((a, b) => {
+            const ia = CPP_SEMESTER_REVIEW_ORDER.indexOf(a.id);
+            const ib = CPP_SEMESTER_REVIEW_ORDER.indexOf(b.id);
+            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+          })
+        : curriculumLessonsRaw;
     const subjNotes = filterNotesForSubject(notes, activeSubject, subjects);
     const subjLib = filterLibraryForSubject(library, activeSubject, subjects);
     const subjDecks = filterDecksForSubject(decks, activeSubject, subjects);
@@ -2528,6 +2608,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
         chapterAccent: lesson.chapterAccent || 'indigo',
         difficulty: lesson.difficulty || 'Cơ bản',
         completed: completedCurriculumIds.includes(lesson.id),
+        isSelfStudy: Boolean(lesson.isSelfStudy),
         theoryMarkdown: lesson.theoryMarkdown,
         comparisonTable: lesson.comparisonTable,
         diagramId: lesson.diagramId,
@@ -3670,6 +3751,14 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
       activeSubject.curriculumTrackId === 'toeic' ||
       activeSubject.code.trim().toUpperCase().includes('TOEIC');
 
+    const isCalculusSubject =
+      activeSubject.curriculumTrackId === 'calculus' ||
+      activeSubject.code.trim().toUpperCase() === 'MATH101';
+
+    const isDiscreteSubject =
+      activeSubject.curriculumTrackId === 'discrete' ||
+      activeSubject.code.trim().toUpperCase() === 'MATH201';
+
     const detailGoalSnapshot =
       subjectGoalMap[activeSubject.id] ??
       computeSubjectGoalSnapshot(activeSubject, {
@@ -3716,6 +3805,24 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
               id: 'toeic_studio' as const,
               label: '🎧 Listening Studio & Mini-Test',
               count: 14,
+              highlight: true,
+            },
+          ]
+        : []),
+      ...(isCalculusSubject
+        ? [
+            {
+              id: 'math_studio' as const,
+              label: '📐 Math Lab 2D & Đề K26-001',
+              highlight: true,
+            },
+          ]
+        : []),
+      ...(isDiscreteSubject
+        ? [
+            {
+              id: 'discrete_studio' as const,
+              label: '🕸️ Logic, Đếm & Graph Lab',
               highlight: true,
             },
           ]
@@ -3870,6 +3977,8 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             onOpenStudyPackImporter ? () => onOpenStudyPackImporter(activeSubject.id) : undefined
           }
           onOpenCppArena={isCppSubject ? () => setSubTab('cpp_arena') : undefined}
+          onOpenMathStudio={isCalculusSubject ? () => setSubTab('math_studio') : undefined}
+          onOpenDiscreteStudio={isDiscreteSubject ? () => setSubTab('discrete_studio') : undefined}
         />
 
         <LearningProgressHubCard
@@ -3927,26 +4036,64 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
           })}
         </div>
 
-        {(subTab === 'cpp_arena' || subTab === 'toeic_studio') && (
+        {(subTab === 'cpp_arena' || subTab === 'toeic_studio' || subTab === 'math_studio' || subTab === 'discrete_studio') && (
           <div id="subject-practice-start" className="scroll-mt-6" />
         )}
         {/* SUB-TAB EXTRA FOR CS101: Phòng luyện Code C++ Chuyên Sâu */}
         {subTab === 'cpp_arena' && isCppSubject && (
-          <CppPracticeArena
-            userName={anh}
-            companionName={em}
-            initialTarget={pendingCppTarget}
-            onConsumeInitialTarget={() => setPendingCppTarget(null)}
-            onAskTutorAboutProblem={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
-            onSaveMistake={
-              onSaveMistakesAndCreateFlashcards
-                ? (item) => {
-                    onSaveMistakesAndCreateFlashcards([item]);
-                  }
-                : undefined
-            }
-            onOpenMistakes={onOpenMistakes}
-          />
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setCppArenaMode('arena')}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                  cppArenaMode === 'arena'
+                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+                    : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C]'
+                }`}
+              >
+                💻 Phòng luyện 70 bài gốc (Arena)
+              </button>
+              <button
+                type="button"
+                onClick={() => setCppArenaMode('bridge')}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                  cppArenaMode === 'bridge'
+                    ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200'
+                    : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C]'
+                }`}
+              >
+                🎯 Cầu nối Ôn học kỳ (N01–N20 + Đề 60p P01/P02)
+              </button>
+            </div>
+            {cppArenaMode === 'bridge' ? (
+              <React.Suspense
+                fallback={
+                  <div className="p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs text-[#6B655E]">
+                    Đang mở bộ cầu nối N01–N20 &amp; đề luyện 60p...
+                  </div>
+                }
+              >
+                <CppSemesterBridgePanel />
+              </React.Suspense>
+            ) : (
+              <CppPracticeArena
+                userName={anh}
+                companionName={em}
+                initialTarget={pendingCppTarget}
+                onConsumeInitialTarget={() => setPendingCppTarget(null)}
+                onAskTutorAboutProblem={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
+                onSaveMistake={
+                  onSaveMistakesAndCreateFlashcards
+                    ? (item) => {
+                        onSaveMistakesAndCreateFlashcards([item]);
+                      }
+                    : undefined
+                }
+                onOpenMistakes={onOpenMistakes}
+              />
+            )}
+          </div>
         )}
 
         {/* SUB-TAB EXTRA FOR TOEIC: Listening Studio, Dictation & Mini-Test 25 phút */}
@@ -3964,6 +4111,35 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
               onPushVocabToSm2={pushToeicVocabToSm2}
               onPushVocabPackToSm2={pushToeicVocabPackToSm2}
             />
+          </React.Suspense>
+        )}
+
+        {/* SUB-TAB EXTRA FOR MATH101: Math Lab 2D & Đề mẫu K26-001 */}
+        {subTab === 'math_studio' && isCalculusSubject && (
+          <React.Suspense
+            fallback={
+              <div className="p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs text-[#6B655E]">
+                Đang mở Math Lab 2D &amp; Đề mẫu K26-001...
+              </div>
+            }
+          >
+            <MathCalculusStudio
+              onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
+              onPushFormulaToSm2={onAddFlashcardsDirect ? pushMathFormulaToSm2 : undefined}
+            />
+          </React.Suspense>
+        )}
+
+        {/* SUB-TAB EXTRA FOR MATH201: Logic, Đếm & Graph Lab */}
+        {subTab === 'discrete_studio' && isDiscreteSubject && (
+          <React.Suspense
+            fallback={
+              <div className="p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs text-[#6B655E]">
+                Đang mở Logic, Đếm &amp; Graph Lab...
+              </div>
+            }
+          >
+            <DiscreteMathStudio />
           </React.Suspense>
         )}
 
@@ -4000,17 +4176,49 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                   )}
                 </button>
                 {isCppSubject && (
-                  <button
-                    type="button"
-                    onClick={() => setSubTab('cpp_arena')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-400/80 dark:border-emerald-700/70 bg-emerald-50/85 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100/90 dark:hover:bg-emerald-950/55 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                  >
-                    <Code2 className="w-3.5 h-3.5" />
-                    <span className="sm:hidden">Phòng luyện C++ ({CPP_ARENA_PROBLEMS.length})</span>
-                    <span className="hidden sm:inline">
-                      Phòng luyện C++ ({CPP_ARENA_PROBLEMS.length} bài &amp; AI vô hạn)
-                    </span>
-                  </button>
+                  <>
+                    <div className="inline-flex rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#F2EFE9] dark:bg-[#141312] p-0.5 text-[11px] font-medium">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCppRoadmapMode('semester');
+                          saveCppRoadmapMode('semester');
+                        }}
+                        className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                          cppRoadmapMode === 'semester'
+                            ? 'bg-[#FFFFFF] dark:bg-[#2C2A26] text-[#1C1917] dark:text-[#F2EFE9] shadow-sm font-semibold'
+                            : 'text-[#6B655E] dark:text-[#9B958C]'
+                        }`}
+                      >
+                        🎯 Ôn học kỳ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCppRoadmapMode('all');
+                          saveCppRoadmapMode('all');
+                        }}
+                        className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                          cppRoadmapMode === 'all'
+                            ? 'bg-[#FFFFFF] dark:bg-[#2C2A26] text-[#1C1917] dark:text-[#F2EFE9] shadow-sm font-semibold'
+                            : 'text-[#6B655E] dark:text-[#9B958C]'
+                        }`}
+                      >
+                        Toàn bộ CS101
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSubTab('cpp_arena')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-400/80 dark:border-emerald-700/70 bg-emerald-50/85 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100/90 dark:hover:bg-emerald-950/55 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    >
+                      <Code2 className="w-3.5 h-3.5" />
+                      <span className="sm:hidden">Phòng luyện C++ ({CPP_ARENA_PROBLEMS.length})</span>
+                      <span className="hidden sm:inline">
+                        Phòng luyện C++ ({CPP_ARENA_PROBLEMS.length} bài &amp; AI vô hạn)
+                      </span>
+                    </button>
+                  </>
                 )}
                 {activeSubject.domain === 'it' && (
                   <button
@@ -4117,11 +4325,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
 
             {totalLessonsCount === 0 || !activeLesson ? (
               (() => {
-                const isOpenMathSubject =
-                  activeSubject.code.trim().toUpperCase() === 'MATH101' ||
-                  activeSubject.code.trim().toUpperCase() === 'MATH201' ||
-                  activeSubject.curriculumTrackId === 'calculus' ||
-                  activeSubject.curriculumTrackId === 'discrete';
+                const isOpenMathSubject = false;
                 return (
                   <div className="p-8 sm:p-10 rounded-2xl border border-dashed border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6]/60 dark:bg-[#181715]/60 text-center space-y-4">
                     <div className="w-11 h-11 mx-auto rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-center text-lg">
@@ -4342,7 +4546,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
 
                 {/* DESKTOP 2-COLUMN COURSE READER (Collapsible 350px/390px Roadmap + Fluid Reader) */}
                 <div
-                  className={`grid grid-cols-1 gap-6 items-start ${
+                  className={`grid grid-cols-[minmax(0,1fr)] gap-6 items-start ${
                     desktopRoadmapCollapsed
                       ? 'lg:max-w-[880px] lg:mx-auto'
                       : 'lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[372px_minmax(0,1fr)]'
@@ -4731,7 +4935,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
 
                       return (
                         <>
-                          <article id="subject-lesson-reader" className="scroll-mt-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
+                          <article id="subject-lesson-reader" className="scroll-mt-6 min-w-0 max-w-full rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
                             <div className={`h-1.5 w-full ${activeAccent.barFill}`} />
                             <div className="p-5 sm:p-7 space-y-5">
                               {/* Metadata Row (Clean Unboxed Editorial Typography) */}
@@ -5816,7 +6020,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
 
                           {/* KHỐI 2 — Bảng so sánh nhanh (if present) */}
                           {activeLesson.comparisonTable && (
-                            <section className="rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden">
+                            <section className="rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden min-w-0 max-w-full">
                               <div className="px-5 sm:px-6 py-3.5 border-b border-indigo-200/70 dark:border-indigo-900/50 bg-indigo-50/70 dark:bg-indigo-950/30 flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   <span className="w-7 h-7 rounded-lg bg-indigo-600/12 dark:bg-indigo-400/15 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
@@ -5833,7 +6037,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                 </div>
                               </div>
 
-                              <div className="p-4 sm:p-6 overflow-x-auto">
+                              <div className="p-4 sm:p-6 max-w-full overflow-x-auto">
                                 <table className="w-full min-w-[540px] border-collapse text-left text-xs sm:text-[13px]">
                                   <thead>
                                     <tr className="bg-indigo-50/80 dark:bg-indigo-950/40">
@@ -7492,7 +7696,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                   </p>
                                 </div>
                               </div>
-                              <span className="text-[11px] font-sans font-medium tabular-nums text-amber-900/85 dark:text-amber-300/90 shrink-0">
+                              <span className="text-[11px] font-sans font-medium tabular-nums text-amber-900/85 dark:text-amber-300/90 min-w-0 max-w-full truncate">
                                 {activeSubject.code} · {activeLesson.shortTitle}
                               </span>
                             </div>

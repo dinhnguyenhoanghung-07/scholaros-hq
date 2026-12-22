@@ -19,6 +19,7 @@ import {
   WEB202_CURRICULUM_LESSONS,
 } from './otherSubjectsRoadmapData';
 import { CALCULUS_CURRICULUM_LESSONS } from './calculusCurriculumData';
+import { DISCRETE_CURRICULUM_LESSONS } from './discreteCurriculumData';
 
 export type CurriculumTrackId =
   | 'cpp'
@@ -91,6 +92,7 @@ export interface CurriculumLesson {
   commonPitfalls?: string[];
   workedExamples?: WorkedExample[];
   mindmapNodes?: CurriculumMindmapNode[];
+  isSelfStudy?: boolean;
 }
 
 export interface CurriculumTrack {
@@ -146,16 +148,16 @@ export const CURRICULUM_TRACKS: CurriculumTrack[] = [
     icon: '∫',
     domain: 'exam',
     description:
-      '16 bài cốt lõi phủ đủ 38 mục sách (C01 Lượng giác → C02 1 biến → C03 2 biến → C04 TP kép → C05 PTVP & Newton [GV bổ sung] → C06 Ma trận & 6.9.6), kèm 64 quiz bẫy, barem tự luận 2đ & mẹo Casio fx-880BTG PLUS.',
+      '17 bài cốt lõi phủ đủ 38 mục sách + 6.8 Biến đổi 2D thuần nhất (GV bổ sung · K26-001) + 68 quiz bẫy, Phòng luyện Toán & Math Lab 2D, Đề mẫu K26-001 (75p) & Casio fx-880BTG PLUS.',
   },
   {
     id: 'discrete',
-    label: 'Toán Rời Rạc',
+    label: 'Toán Rời Rạc (3 chương C01–C03 · Mục tiêu 9+)',
     shortLabel: 'Toán Rời Rạc',
     icon: '🕸️',
     domain: 'exam',
     description:
-      'Không gian giáo trình mở — để trống sẵn sàng để anh tự nhập PDF / Slide / Đề cương AI theo đúng chương trình học trên lớp.',
+      '10 bài học phủ 16 mục lớn (C01 Logic · C02 Đếm & Dirichlet · C03 Đồ thị), 40 quiz cân bằng, tách riêng Tự học (3.1–3.2, 3.3.5) và Logic/Counting/Graph Lab.',
   },
 ];
 
@@ -220,9 +222,9 @@ export const CURRICULUM_LESSONS: CurriculumLesson[] = [
   // ==================== TRACK 4: SELF01 · ĐỌC SÁCH & PHƯƠNG PHÁP HỌC SÂU (5 BÀI — 3 CHẶNG) ====================
   ...SELF01_CURRICULUM_LESSONS,
 
-  // ==================== TRACK 5: MATH101 · TOÁN CAO CẤP (16 BÀI — 6 CHƯƠNG C01–C06 · 38 MỤC) ====================
+  // ==================== TRACK 5: MATH101 · TOÁN CAO CẤP (17 BÀI — 6 CHƯƠNG C01–C06 + 6.8) ====================
   ...CALCULUS_CURRICULUM_LESSONS,
 
-  // ==================== MATH201 (discrete): 0 BÀI MẶC ĐỊNH ====================
-  // Giữ trống có chủ đích để người dùng tự nạp bài học bằng "Nhập PDF / Đề cương AI" hoặc thêm thủ công.
+  // ==================== TRACK 6: MATH201 · TOÁN RỜI RẠC (10 BÀI — 3 CHƯƠNG C01–C03 · 16 MỤC) ====================
+  ...DISCRETE_CURRICULUM_LESSONS,
 ];

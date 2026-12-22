@@ -1,0 +1,1137 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  BookOpen,
+  Calculator,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Compass,
+  Flag,
+  Lightbulb,
+  Lock,
+  RotateCcw,
+  Search,
+  Sparkles,
+} from 'lucide-react';
+import {
+  CALCULUS_FORMULA_CARDS,
+  CASIO_FX880_GUIDE_ITEMS,
+  CalculusChapterCode,
+  K26_001_MCQS,
+  MATH101_ESSAY_PROBLEMS,
+  searchFormulaCards,
+} from '../../data/calculusStudioData';
+import {
+  analyzeMatrix2x2,
+  computeHomogeneous2D,
+  computeNewtonCooling,
+  evaluateTrigPoint,
+  fmtNum,
+  parseLocalizedNumber,
+} from '../../utils/mathLabEngine';
+import {
+  MATH101_STUDIO_LS_KEY,
+  MathExamSession,
+  MathStudioState,
+  finalizeExamSessionOnce,
+  loadMathStudioState,
+  recordEssayAttemptImmutable,
+  saveMathStudioState,
+} from '../../utils/mathStudioStorage';
+import { MarkdownRenderer, InlineMathText } from '../MarkdownRenderer';
+
+export type MathStudioTab = 'lab' | 'k26_exam' | 'essays' | 'formulas' | 'casio';
+
+export interface MathCalculusStudioProps {
+  onAskTutor?: (prompt: string) => void;
+  onPushFormulaToSm2?: (card: { front: string; back: string; tags: string[] }) => void;
+}
+
+function formatTimer(msLeft: number): string {
+  const sec = Math.max(0, Math.floor(msLeft / 1000));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
+  onAskTutor,
+  onPushFormulaToSm2,
+}) => {
+  const [tab, setTab] = useState<MathStudioTab>('lab');
+  const [studioState, setStudioState] = useState<MathStudioState>(() =>
+    loadMathStudioState(MATH101_STUDIO_LS_KEY)
+  );
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Persist changes safely
+  useEffect(() => {
+    saveMathStudioState(studioState, MATH101_STUDIO_LS_KEY);
+  }, [studioState]);
+
+  // Live exam timer + auto-submit once when deadline passes
+  useEffect(() => {
+    if (!studioState.activeExam || studioState.activeExam.submitted) return;
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNowMs(t);
+      if (t >= studioState.activeExam!.deadlineMs) {
+        setStudioState((prev) =>
+          prev.activeExam ? finalizeExamSessionOnce(prev, prev.activeExam) : prev
+        );
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [studioState.activeExam]);
+
+  const examLocked = Boolean(studioState.activeExam && !studioState.activeExam.submitted);
+
+  // ---- Lab 2D State (6.8 + C01 + C05 + C06) ----
+  const [labSection, setLabSection] = useState<'transform68' | 'trig' | 'newton' | 'matrix'>(
+    'transform68'
+  );
+  const [px, setPx] = useState('1');
+  const [py, setPy] = useState('2');
+  const [tx, setTx] = useState('3');
+  const [ty, setTy] = useState('2');
+  const [angleStr, setAngleStr] = useState('90');
+  const [angleUnit, setAngleUnit] = useState<'DEG' | 'RAD'>('DEG');
+  const [txOrder, setTxOrder] = useState<'translate_then_rotate' | 'rotate_then_translate'>(
+    'translate_then_rotate'
+  );
+
+  const transformResult = useMemo(() => {
+    const x = parseLocalizedNumber(px) ?? 0;
+    const y = parseLocalizedNumber(py) ?? 0;
+    const vx = parseLocalizedNumber(tx) ?? 0;
+    const vy = parseLocalizedNumber(ty) ?? 0;
+    const ang = parseLocalizedNumber(angleStr) ?? 0;
+    return computeHomogeneous2D({ x, y, tx: vx, ty: vy, angle: ang, unit: angleUnit, order: txOrder });
+  }, [px, py, tx, ty, angleStr, angleUnit, txOrder]);
+
+  // C01 Trig Lab
+  const [trigAngle, setTrigAngle] = useState(90);
+  const [trigUnit, setTrigUnit] = useState<'DEG' | 'RAD'>('DEG');
+  const trigPoint = useMemo(() => evaluateTrigPoint(trigAngle, trigUnit), [trigAngle, trigUnit]);
+
+  // C05 Newton Lab
+  const [newtonTm, setNewtonTm] = useState(25);
+  const [newtonT0, setNewtonT0] = useState(90);
+  const [newtonK, setNewtonK] = useState(Math.log(13 / 8) / 10);
+  const [newtonTime, setNewtonTime] = useState(20);
+
+  // C06 Matrix 2x2 Lab (T06 preset default)
+  const [m00, setM00] = useState('1');
+  const [m01, setM01] = useState('2');
+  const [m10, setM10] = useState('2');
+  const [m11, setM11] = useState('4');
+  const matResult = useMemo(
+    () =>
+      analyzeMatrix2x2([
+        [parseLocalizedNumber(m00) ?? 0, parseLocalizedNumber(m01) ?? 0],
+        [parseLocalizedNumber(m10) ?? 0, parseLocalizedNumber(m11) ?? 0],
+      ]),
+    [m00, m01, m10, m11]
+  );
+
+  // ---- K26-001 Exam Config ----
+  const [examMode, setExamMode] = useState<'k26_001' | 'custom_10_5'>('k26_001');
+  const [customMinutes, setCustomMinutes] = useState(75);
+  const [lastSubmitted, setLastSubmitted] = useState<MathExamSession | null>(null);
+
+  // ---- Essay 5-step Hint Ladder ----
+  const [selectedEssayId, setSelectedEssayId] = useState(MATH101_ESSAY_PROBLEMS[0].id);
+  const [revealedHintsByEssay, setRevealedHintsByEssay] = useState<Record<string, number>>({});
+  const [essayChecksById, setEssayChecksById] = useState<Record<string, boolean[]>>({});
+  const [essayNote, setEssayNote] = useState('');
+
+  // ---- Formulas & Flashcard ----
+  const [formulaQuery, setFormulaQuery] = useState('');
+  const [formulaChapter, setFormulaChapter] = useState<'ALL' | CalculusChapterCode>('ALL');
+  const [flippedFormulaIds, setFlippedFormulaIds] = useState<Record<string, boolean>>({});
+  const [pushedToast, setPushedToast] = useState<string | null>(null);
+
+  const filteredFormulas = useMemo(
+    () => searchFormulaCards(CALCULUS_FORMULA_CARDS, formulaQuery, formulaChapter),
+    [formulaQuery, formulaChapter]
+  );
+
+  // Helper SVG coords for 2D Transform Lab (Oy UP, CCW positive angle)
+  const svgTransform = useMemo(() => {
+    const pts = [
+      { x: 0, y: 0 },
+      transformResult.start,
+      transformResult.mid,
+      transformResult.end,
+    ];
+    const maxAbs = Math.max(
+      5,
+      ...pts.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y)))
+    );
+    const span = maxAbs * 1.25;
+    const size = 280;
+    const toSvg = (p: { x: number; y: number }) => ({
+      sx: size / 2 + (p.x / span) * (size / 2 - 20),
+      sy: size / 2 - (p.y / span) * (size / 2 - 20), // Oy UP!
+    });
+    const rPx =
+      Math.hypot(
+        txOrder === 'translate_then_rotate' ? transformResult.mid.x : transformResult.start.x,
+        txOrder === 'translate_then_rotate' ? transformResult.mid.y : transformResult.start.y
+      ) /
+      span *
+      (size / 2 - 20);
+    return { size, span, toSvg, rPx };
+  }, [transformResult, txOrder]);
+
+  function startK26Exam() {
+    const dur = examMode === 'k26_001' ? 75 : Math.max(15, Math.min(180, customMinutes));
+    const started = Date.now();
+    const session: MathExamSession = {
+      examId: examMode === 'k26_001' ? 'k26-001' : 'custom-10-5',
+      startedAt: new Date(started).toISOString(),
+      deadlineMs: started + dur * 60 * 1000,
+      durationMinutes: dur,
+      mcqResponses: {},
+      essayNotes: {},
+      essayRubricChecks: {},
+      flaggedIds: [],
+      submitted: false,
+    };
+    setLastSubmitted(null);
+    setNowMs(started);
+    setStudioState((prev) => ({ ...prev, activeExam: session }));
+  }
+
+  function submitActiveExam() {
+    if (!studioState.activeExam) return;
+    const sealed = {
+      ...studioState.activeExam,
+      submitted: true,
+      submittedAt: new Date().toISOString(),
+      submissionId: `sub-${studioState.activeExam.examId}-${studioState.activeExam.startedAt}`,
+    };
+    setLastSubmitted(sealed);
+    setStudioState((prev) => finalizeExamSessionOnce(prev, sealed));
+  }
+
+  const activeEssay =
+    MATH101_ESSAY_PROBLEMS.find((e) => e.id === selectedEssayId) || MATH101_ESSAY_PROBLEMS[0];
+  const curHintsShown = revealedHintsByEssay[activeEssay.id] ?? 0;
+  const curRubricChecks =
+    essayChecksById[activeEssay.id] ?? activeEssay.rubric.map(() => false);
+  const essayScore = activeEssay.rubric.reduce(
+    (sum, step, idx) => sum + (curRubricChecks[idx] ? step.points : 0),
+    0
+  );
+  const essayHistory = studioState.essayAttemptsByProblem[activeEssay.id] ?? [];
+
+  const STUDIO_TABS: Array<{ id: MathStudioTab; label: string; icon: React.ReactNode }> = [
+    { id: 'lab', label: 'Math Lab 2D', icon: <Compass className="w-3.5 h-3.5" /> },
+    { id: 'k26_exam', label: 'Đề mẫu K26-001', icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
+    { id: 'essays', label: 'Tự luận 5 nấc gợi ý', icon: <Lightbulb className="w-3.5 h-3.5" /> },
+    { id: 'formulas', label: 'Sổ tay công thức', icon: <BookOpen className="w-3.5 h-3.5" /> },
+    { id: 'casio', label: 'Casio fx-880BTG PLUS', icon: <Calculator className="w-3.5 h-3.5" /> },
+  ];
+
+  const renderExamReview = (session: MathExamSession) => {
+    const gradable = K26_001_MCQS.filter((q) => !q.pendingVerification);
+    const correctCount = gradable.filter(
+      (q) => session.mcqResponses[q.id] === q.correctIndex
+    ).length;
+    return (
+      <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
+              Đã nộp bài thi thử ({session.durationMinutes} phút)
+            </p>
+            <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80">
+              Trắc nghiệm đã chấm tự động: <strong>{correctCount}/{gradable.length}</strong> câu (Câu 9 chờ đối chiếu bản in, <strong>không tính 0 điểm</strong>).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLastSubmitted(null)}
+            className="px-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 text-xs font-medium text-emerald-900 dark:text-emerald-200 cursor-pointer"
+          >
+            Quay lại phòng chờ
+          </button>
+        </div>
+        <div className="space-y-2 pt-2 border-t border-emerald-200/70 dark:border-emerald-800/50">
+          {K26_001_MCQS.map((q) => {
+            const picked = session.mcqResponses[q.id];
+            const ok = !q.pendingVerification && picked === q.correctIndex;
+            return (
+              <div
+                key={q.id}
+                className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-3 text-xs space-y-1"
+              >
+                <p className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                  Câu {q.number} ({q.chapter}) ·{' '}
+                  {q.pendingVerification
+                    ? '⏳ Chờ xác minh bản in (không chấm 0)'
+                    : ok
+                      ? '✅ Đúng'
+                      : '❌ Chưa đúng'}
+                </p>
+                <div className="text-[#57534E] dark:text-[#C7C2BA]">
+                  <InlineMathText text={q.explanation} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <section
+      aria-label="Phòng luyện Toán Cao Cấp & Math Lab 2D"
+      className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 sm:p-6 space-y-5 min-w-0 max-w-full"
+    >
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1 min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+            MATH101 · Phòng luyện Toán & Math Lab 2D (Ngoại tuyến 100%)
+          </p>
+          <h2 className="text-base sm:text-lg font-editorial font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+            Luyện sâu 6 chương C01–C06, Biến đổi 2D (6.8) & Đề mẫu K26-001
+          </h2>
+        </div>
+        {examLocked && studioState.activeExam && (
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-100 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-900 dark:text-rose-200 tabular-nums">
+            <Lock className="w-3.5 h-3.5" />
+            <span>Đang thi · Còn {formatTimer(studioState.activeExam.deadlineMs - nowMs)}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Inner navigation (locked to exam tab while exam active!) */}
+      <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-[#F2EFE9] dark:bg-[#141312] border border-[#E6E2DA] dark:border-[#2D2B28]">
+        {STUDIO_TABS.map((t) => {
+          const disabled = examLocked && t.id !== 'k26_exam';
+          const active = (examLocked ? 'k26_exam' : tab) === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              disabled={disabled}
+              onClick={() => !disabled && setTab(t.id)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                active
+                  ? 'bg-[#FFFFFF] dark:bg-[#2C2A26] text-[#1C1917] dark:text-[#F2EFE9] shadow-sm ring-1 ring-[#E6E2DA] dark:ring-[#3A3732]'
+                  : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+              }`}
+            >
+              {t.icon}
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {examLocked && (
+        <div className="rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-2.5 text-xs text-amber-950 dark:text-amber-100 flex items-center gap-2">
+          <Lock className="w-4 h-4 shrink-0" />
+          <span>
+            <strong>Chế độ thi nghiêm túc đang bật:</strong> Đã khóa sổ tay công thức, gợi ý, đáp án và trợ lý AI trong ứng dụng. Máy Casio cá nhân vẫn được phép dùng.
+          </span>
+        </div>
+      )}
+
+      {/* ==================== TAB 1: MATH LAB 2D ==================== */}
+      {!examLocked && tab === 'lab' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { id: 'transform68', label: '6.8 Biến đổi 2D thuần nhất' },
+                { id: 'trig', label: 'C01 Lượng giác DEG/RAD' },
+                { id: 'newton', label: 'C05 Nguội dần Newton' },
+                { id: 'matrix', label: 'C06 Ma trận 2×2 (det/rank/A⁻¹)' },
+              ] as const
+            ).map((sub) => (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => setLabSection(sub.id)}
+                className={`px-3 py-1.5 rounded-full border text-xs font-medium cursor-pointer transition-colors ${
+                  labSection === sub.id
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100'
+                    : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C]'
+                }`}
+              >
+                {sub.label}
+              </button>
+            ))}
+          </div>
+
+          {labSection === 'transform68' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-6 space-y-3 min-w-0">
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPx('1'); setPy('2'); setTx('3'); setTy('2'); setAngleStr('90'); setAngleUnit('DEG'); setTxOrder('translate_then_rotate');
+                    }}
+                    className="px-2.5 py-1 rounded-md border border-[#D8D3C8] dark:border-[#34322E] text-[11px] font-medium cursor-pointer hover:bg-[#FAF9F6] dark:hover:bg-[#24221F]"
+                  >
+                    Preset T15: M(1;2) v(3;2) 90°
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPx('2'); setPy('4'); setTx('2'); setTy('5'); setAngleStr('106'); setAngleUnit('DEG'); setTxOrder('translate_then_rotate');
+                    }}
+                    className="px-2.5 py-1 rounded-md border border-amber-400/80 bg-amber-50/70 dark:bg-amber-950/30 text-[11px] font-medium cursor-pointer"
+                  >
+                    K26-001 Câu 2: M(2;4) v(2;5) 106°
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPx('-2'); setPy('5'); setTx('2'); setTy('-1'); setAngleStr('-90'); setAngleUnit('DEG'); setTxOrder('translate_then_rotate');
+                    }}
+                    className="px-2.5 py-1 rounded-md border border-[#D8D3C8] dark:border-[#34322E] text-[11px] font-medium cursor-pointer hover:bg-[#FAF9F6] dark:hover:bg-[#24221F]"
+                  >
+                    Tự luyện: M(−2;5) v(2;−1) −90°
+                  </button>
+                </div>
+
+                <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">
+                  Quy ước chuẩn: <strong>vector cột M = (x, y, 1)ᵀ · nhân bên TRÁI · Oy hướng lên · góc dương ngược chiều KĐH</strong>.
+                </p>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <label className="text-[11px] space-y-1">
+                    <span className="text-[#6B655E]">x</span>
+                    <input value={px} onChange={(e) => setPx(e.target.value)} className="w-full px-2 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-mono" />
+                  </label>
+                  <label className="text-[11px] space-y-1">
+                    <span className="text-[#6B655E]">y</span>
+                    <input value={py} onChange={(e) => setPy(e.target.value)} className="w-full px-2 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-mono" />
+                  </label>
+                  <label className="text-[11px] space-y-1">
+                    <span className="text-[#6B655E]">tₓ</span>
+                    <input value={tx} onChange={(e) => setTx(e.target.value)} className="w-full px-2 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-mono" />
+                  </label>
+                  <label className="text-[11px] space-y-1">
+                    <span className="text-[#6B655E]">tᵧ</span>
+                    <input value={ty} onChange={(e) => setTy(e.target.value)} className="w-full px-2 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-mono" />
+                  </label>
+                  <label className="text-[11px] space-y-1">
+                    <span className="text-[#6B655E]">Góc α ({angleUnit})</span>
+                    <input value={angleStr} onChange={(e) => setAngleStr(e.target.value)} className="w-full px-2 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-mono" />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTxOrder((o) =>
+                        o === 'translate_then_rotate' ? 'rotate_then_translate' : 'translate_then_rotate'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium cursor-pointer"
+                  >
+                    <ArrowLeftRight className="w-3.5 h-3.5" />
+                    <span>
+                      Đổi thứ tự: {txOrder === 'translate_then_rotate' ? 'Tịnh tiến → Quay (R_α·T)' : 'Quay → Tịnh tiến (T·R_α)'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAngleUnit((u) => (u === 'DEG' ? 'RAD' : 'DEG'))}
+                    className="px-3 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] text-xs font-mono cursor-pointer"
+                  >
+                    Đơn vị: {angleUnit}
+                  </button>
+                </div>
+
+                <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-3.5 space-y-2 text-xs">
+                  <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
+                    <div>
+                      <span className="text-[10px] text-[#6B655E] block">Điểm đầu M</span>
+                      <strong>({fmtNum(transformResult.start.x)}; {fmtNum(transformResult.start.y)})</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[#6B655E] block">Trung gian M′</span>
+                      <strong>({fmtNum(transformResult.mid.x)}; {fmtNum(transformResult.mid.y)})</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-amber-700 dark:text-amber-400 block">Điểm cuối N</span>
+                      <strong className="text-amber-800 dark:text-amber-300">
+                        ({fmtNum(transformResult.end.x)}; {fmtNum(transformResult.end.y)})
+                      </strong>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-[#57534E] dark:text-[#C7C2BA] pt-1 border-t border-[#E6E2DA] dark:border-[#2D2B28]">
+                    Bất biến quay quanh O: <code>x²+y²</code> ngay trước quay ={' '}
+                    <strong>{fmtNum(transformResult.distSqBeforeRotation)}</strong> · sau quay ={' '}
+                    <strong>{fmtNum(transformResult.distSqAfterRotation)}</strong>{' '}
+                    {transformResult.rotationInvariantOk ? '✓' : '≠'}
+                  </p>
+                  <div className="font-mono text-[11px] overflow-x-auto pt-1">
+                    <p className="font-sans text-[10px] text-[#6B655E] mb-1">
+                      Ma trận kết hợp A = {txOrder === 'translate_then_rotate' ? 'R_α · T' : 'T · R_α'} (chú ý cột thứ 3!):
+                    </p>
+                    <table className="border-collapse">
+                      <tbody>
+                        {transformResult.combined.map((row, ri) => (
+                          <tr key={ri}>
+                            {row.map((val, ci) => (
+                              <td
+                                key={ci}
+                                className={`px-2.5 py-1 border border-[#E6E2DA] dark:border-[#2D2B28] text-right tabular-nums ${
+                                  ci === 2 && ri < 2 ? 'bg-amber-100/70 dark:bg-amber-950/40 font-semibold' : ''
+                                }`}
+                              >
+                                {fmtNum(val)}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              {/* SVG Plane (Oy UP, CCW positive) */}
+              <div className="lg:col-span-6 flex flex-col items-center justify-center rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-3">
+                <svg
+                  viewBox={`0 0 ${svgTransform.size} ${svgTransform.size}`}
+                  className="w-full max-w-[300px] h-auto"
+                  aria-label="Mặt phẳng Oxy biểu diễn phép tịnh tiến và quay 2D"
+                >
+                  {/* Axes */}
+                  <line x1={0} y1={svgTransform.size / 2} x2={svgTransform.size} y2={svgTransform.size / 2} stroke="currentColor" strokeOpacity="0.25" />
+                  <line x1={svgTransform.size / 2} y1={0} x2={svgTransform.size / 2} y2={svgTransform.size} stroke="currentColor" strokeOpacity="0.25" />
+                  <text x={svgTransform.size - 12} y={svgTransform.size / 2 - 6} fontSize="10" fill="currentColor" opacity="0.6">x</text>
+                  <text x={svgTransform.size / 2 + 6} y={12} fontSize="10" fill="currentColor" opacity="0.6">y</text>
+
+                  {/* Rotation circle guide around origin O */}
+                  {svgTransform.rPx > 4 && (
+                    <circle
+                      cx={svgTransform.size / 2}
+                      cy={svgTransform.size / 2}
+                      r={svgTransform.rPx}
+                      fill="none"
+                      stroke="#6366f1"
+                      strokeDasharray="3 3"
+                      strokeOpacity="0.45"
+                    />
+                  )}
+
+                  {(() => {
+                    const pStart = svgTransform.toSvg(transformResult.start);
+                    const pMid = svgTransform.toSvg(transformResult.mid);
+                    const pEnd = svgTransform.toSvg(transformResult.end);
+                    return (
+                      <>
+                        <line x1={pStart.sx} y1={pStart.sy} x2={pMid.sx} y2={pMid.sy} stroke="#0f766e" strokeWidth="2" strokeDasharray={txOrder === 'translate_then_rotate' ? '5 3' : undefined} />
+                        <line x1={pMid.sx} y1={pMid.sy} x2={pEnd.sx} y2={pEnd.sy} stroke="#d97706" strokeWidth="2" strokeDasharray={txOrder === 'rotate_then_translate' ? '5 3' : undefined} />
+                        <circle cx={pStart.sx} cy={pStart.sy} r={5} fill="#0f766e" />
+                        <text x={pStart.sx + 7} y={pStart.sy - 6} fontSize="10" fill="#0f766e" fontWeight="600">M</text>
+                        <circle cx={pMid.sx} cy={pMid.sy} r={4.5} fill="#6366f1" />
+                        <text x={pMid.sx + 7} y={pMid.sy + 12} fontSize="10" fill="#6366f1" fontWeight="600">M′</text>
+                        <circle cx={pEnd.sx} cy={pEnd.sy} r={5.5} fill="#d97706" />
+                        <text x={pEnd.sx + 7} y={pEnd.sy - 6} fontSize="11" fill="#d97706" fontWeight="700">N</text>
+                      </>
+                    );
+                  })()}
+                </svg>
+                <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] mt-1">
+                  Nét đứt = tịnh tiến · Đường tròn nét mảnh = quỹ đạo quay quanh O (góc dương ngược chiều KĐH)
+                </p>
+              </div>
+            </div>
+          )}
+
+          {labSection === 'trig' && (
+            <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => { setTrigUnit('DEG'); setTrigAngle(90); }} className="px-2.5 py-1 rounded-md border border-[#D8D3C8] dark:border-[#34322E] text-[11px] font-medium cursor-pointer">
+                    Preset T04: 90° → π/2
+                  </button>
+                  <button type="button" onClick={() => setTrigUnit((u) => {
+                    const next = u === 'DEG' ? 'RAD' : 'DEG';
+                    setTrigAngle(next === 'RAD' ? Number(((trigAngle * Math.PI) / 180).toFixed(4)) : Number(((trigAngle * 180) / Math.PI).toFixed(2)));
+                    return next;
+                  })} className="px-2.5 py-1 rounded-md bg-[#1C1917] text-white dark:bg-[#F2EFE9] dark:text-[#141312] text-[11px] font-mono cursor-pointer">
+                    Đổi sang {trigUnit === 'DEG' ? 'RAD' : 'DEG'}
+                  </button>
+                </div>
+                <label className="block text-xs space-y-1">
+                  <span>Góc α ({trigUnit}): <strong>{trigAngle}</strong></span>
+                  <input
+                    type="range"
+                    min={trigUnit === 'DEG' ? -180 : -3.1416}
+                    max={trigUnit === 'DEG' ? 360 : 6.2832}
+                    step={trigUnit === 'DEG' ? 15 : 0.05}
+                    value={trigAngle}
+                    onChange={(e) => setTrigAngle(Number(e.target.value))}
+                    className="w-full"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-2 text-xs font-mono tabular-nums">
+                  <div className="p-2 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1B19] border border-[#E6E2DA] dark:border-[#2D2B28]">sin α = <strong>{fmtNum(trigPoint.sin)}</strong></div>
+                  <div className="p-2 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1B19] border border-[#E6E2DA] dark:border-[#2D2B28]">cos α = <strong>{fmtNum(trigPoint.cos)}</strong></div>
+                  <div className="p-2 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1B19] border border-[#E6E2DA] dark:border-[#2D2B28]">tan α = <strong>{trigPoint.tan === null ? 'KXĐ' : fmtNum(trigPoint.tan)}</strong></div>
+                  <div className="p-2 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1B19] border border-[#E6E2DA] dark:border-[#2D2B28]">cot α = <strong>{trigPoint.cot === null ? 'KXĐ' : fmtNum(trigPoint.cot)}</strong></div>
+                </div>
+                <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] font-mono">
+                  {fmtNum(trigPoint.deg, 2)}° = {Math.abs(trigPoint.rad - Math.PI / 2) < 1e-3 ? 'π/2 rad' : `${fmtNum(trigPoint.rad, 4)} rad`}
+                </p>
+              </div>
+              <div className="flex justify-center">
+                <svg viewBox="0 0 180 180" className="w-40 h-40" aria-label="Đường tròn lượng giác đơn vị">
+                  <line x1={10} y1={90} x2={170} y2={90} stroke="currentColor" strokeOpacity="0.25" />
+                  <line x1={90} y1={10} x2={90} y2={170} stroke="currentColor" strokeOpacity="0.25" />
+                  <circle cx={90} cy={90} r={65} fill="none" stroke="currentColor" strokeOpacity="0.4" />
+                  <line x1={90} y1={90} x2={90 + trigPoint.cos * 65} y2={90 - trigPoint.sin * 65} stroke="#d97706" strokeWidth="2.5" />
+                  <circle cx={90 + trigPoint.cos * 65} cy={90 - trigPoint.sin * 65} r={5} fill="#d97706" />
+                </svg>
+              </div>
+            </div>
+          )}
+
+          {labSection === 'newton' && (
+            <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+              <div className="space-y-2.5 text-xs">
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" onClick={() => { setNewtonTm(25); setNewtonT0(90); setNewtonK(Math.log(13 / 8) / 10); setNewtonTime(20); }} className="px-2.5 py-1 rounded-md border border-[#D8D3C8] dark:border-[#34322E] text-[11px] font-medium cursor-pointer">
+                    Mẫu 2: 90°C → 65°C (10p)
+                  </button>
+                  <button type="button" onClick={() => { setNewtonTm(24); setNewtonT0(280); setNewtonK(Math.log(128 / 111) / 2); setNewtonTime(35.78); }} className="px-2.5 py-1 rounded-md border border-amber-400/80 bg-amber-50/70 dark:bg-amber-950/30 text-[11px] font-medium cursor-pointer">
+                    K26-001 Câu 4: 280°C → 44°C
+                  </button>
+                </div>
+                <p className="text-[11px] text-amber-800 dark:text-amber-300 font-medium">Nhãn nguồn: Giảng viên bổ sung · T(t) = T_m + (T₀ − T_m)e^(−kt)</p>
+                <label className="block">Môi trường T_m = {newtonTm}°C <input type="range" min={0} max={50} value={newtonTm} onChange={(e) => setNewtonTm(Number(e.target.value))} className="w-full" /></label>
+                <label className="block">Ban đầu T₀ = {newtonT0}°C <input type="range" min={40} max={300} value={newtonT0} onChange={(e) => setNewtonT0(Number(e.target.value))} className="w-full" /></label>
+                <label className="block">Thời điểm t = {newtonTime.toFixed(2)} phút <input type="range" min={0} max={60} step={0.5} value={newtonTime} onChange={(e) => setNewtonTime(Number(e.target.value))} className="w-full" /></label>
+                <p className="p-2 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1B19] border border-[#E6E2DA] dark:border-[#2D2B28] font-mono">
+                  T({fmtNum(newtonTime, 2)}) = <strong>{fmtNum(computeNewtonCooling({ Tm: newtonTm, T0: newtonT0, k: newtonK, t: newtonTime }), 2)} °C</strong> (k ≈ {fmtNum(newtonK, 5)} p⁻¹)
+                </p>
+              </div>
+              <svg viewBox="0 0 260 140" className="w-full h-36 bg-[#FFFFFF] dark:bg-[#1C1B19] rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28]" aria-label="Đồ thị nguội dần Newton">
+                {(() => {
+                  const maxT = Math.max(newtonT0, newtonTm + 10) * 1.05;
+                  const yTm = 125 - (newtonTm / maxT) * 110;
+                  const pts = Array.from({ length: 41 }, (_, i) => {
+                    const tt = (i / 40) * 60;
+                    const tv = computeNewtonCooling({ Tm: newtonTm, T0: newtonT0, k: newtonK, t: tt });
+                    return `${15 + (tt / 60) * 230},${125 - (tv / maxT) * 110}`;
+                  }).join(' ');
+                  const cx = 15 + (Math.min(60, newtonTime) / 60) * 230;
+                  const cy = 125 - (computeNewtonCooling({ Tm: newtonTm, T0: newtonT0, k: newtonK, t: newtonTime }) / maxT) * 110;
+                  return (
+                    <>
+                      <line x1={15} y1={yTm} x2={245} y2={yTm} stroke="#0f766e" strokeDasharray="4 3" />
+                      <text x={18} y={Math.max(12, yTm - 4)} fontSize="9" fill="#0f766e">T_m = {newtonTm}°C</text>
+                      <polyline fill="none" stroke="#d97706" strokeWidth="2.5" points={pts} />
+                      <circle cx={cx} cy={cy} r={4.5} fill="#b45309" />
+                    </>
+                  );
+                })()}
+              </svg>
+            </div>
+          )}
+
+          {labSection === 'matrix' && (
+            <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-3 text-xs">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => { setM00('1'); setM01('2'); setM10('2'); setM11('4'); }} className="px-2.5 py-1 rounded-md border border-[#D8D3C8] dark:border-[#34322E] text-[11px] font-medium cursor-pointer">
+                  Preset T06: [[1,2],[2,4]] (suy biến)
+                </button>
+                <button type="button" onClick={() => { setM00('-1'); setM01('2'); setM10('-6'); setM11('13'); }} className="px-2.5 py-1 rounded-md border border-[#D8D3C8] dark:border-[#34322E] text-[11px] font-medium cursor-pointer">
+                  K26 TN7: [[-1,2],[-6,13]]
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-5">
+                <div className="grid grid-cols-2 gap-1.5 w-36">
+                  {[
+                    [m00, setM00],
+                    [m01, setM01],
+                    [m10, setM10],
+                    [m11, setM11],
+                  ].map(([v, setV], i) => (
+                    <input
+                      key={i}
+                      value={v as string}
+                      onChange={(e) => (setV as (x: string) => void)(e.target.value)}
+                      className="w-full px-2 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-center font-mono"
+                    />
+                  ))}
+                </div>
+                <div className="space-y-1 font-mono">
+                  <p>det(A) = <strong>{fmtNum(matResult.det)}</strong> · rank(A) = <strong>{matResult.rank}</strong></p>
+                  {matResult.invertible && matResult.inverse ? (
+                    <p className="text-emerald-700 dark:text-emerald-400">
+                      Khả nghịch! A⁻¹ = [[{fmtNum(matResult.inverse[0][0])}, {fmtNum(matResult.inverse[0][1])}], [{fmtNum(matResult.inverse[1][0])}, {fmtNum(matResult.inverse[1][1])}]]
+                    </p>
+                  ) : (
+                    <p className="text-rose-700 dark:text-rose-400 font-sans">
+                      Không tồn tại ma trận nghịch đảo A⁻¹ vì det(A) = 0 (hai hàng phụ thuộc tuyến tính).
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ==================== TAB 2: K26-001 EXAM ==================== */}
+      {tab === 'k26_exam' && (
+        <div className="space-y-4">
+          {lastSubmitted ? (
+            renderExamReview(lastSubmitted)
+          ) : !studioState.activeExam ? (
+            <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-5 space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                  Đề mẫu K26 số 1 (Cao Thắng 2026–2027) & Thi thử tùy chỉnh
+                </h3>
+                <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
+                  Lưu ý: đây là <strong>cấu hình mô phỏng</strong> theo file <code>ScholarOS-ToanCaoCap-K26-001.md</code> (75p · 10 TN + 4 TL). Chưa phải cơ cấu chính thức cuối kỳ. Khi bắt đầu thi, hệ thống khóa gợi ý/sổ tay/AI trong ứng dụng; máy Casio cá nhân được phép.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setExamMode('k26_001')} className={`px-3 py-2 rounded-lg border text-xs font-medium cursor-pointer ${examMode === 'k26_001' ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40' : 'border-[#D8D3C8] dark:border-[#34322E]'}`}>
+                  Mẫu K26-001 · 75 phút (10 TN + 4 TL)
+                </button>
+                <button type="button" onClick={() => setExamMode('custom_10_5')} className={`px-3 py-2 rounded-lg border text-xs font-medium cursor-pointer ${examMode === 'custom_10_5' ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40' : 'border-[#D8D3C8] dark:border-[#34322E]'}`}>
+                  Tùy chỉnh (10 TN + 5 TL)
+                </button>
+                {examMode === 'custom_10_5' && (
+                  <label className="inline-flex items-center gap-1.5 text-xs">
+                    <span>Phút:</span>
+                    <input type="number" min={15} max={180} value={customMinutes} onChange={(e) => setCustomMinutes(Number(e.target.value))} className="w-16 px-2 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19]" />
+                  </label>
+                )}
+              </div>
+              <button type="button" onClick={startK26Exam} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold cursor-pointer">
+                <Clock className="w-4 h-4" />
+                <span>Bắt đầu làm bài (khóa trợ giúp trong app)</span>
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="space-y-3">
+                {K26_001_MCQS.map((q) => {
+                  const picked = studioState.activeExam!.mcqResponses[q.id];
+                  const flagged = studioState.activeExam!.flaggedIds.includes(q.id);
+                  return (
+                    <div key={q.id} className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">Câu {q.number}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#F2EFE9] dark:bg-[#2A2824] text-[10px] font-medium">{q.chapter} · {q.topic}</span>
+                          {q.mode && q.mode !== 'NONE' && (
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 text-[10px] font-semibold">
+                              Casio {q.mode}
+                            </span>
+                          )}
+                          {q.pendingVerification && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 text-[10px] font-semibold inline-flex items-center gap-1">
+                              <AlertTriangle className="w-3 h-3" /> Chờ đối chiếu bản in (không chấm 0)
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStudioState((prev) => {
+                              if (!prev.activeExam) return prev;
+                              const set = new Set(prev.activeExam.flaggedIds);
+                              if (set.has(q.id)) set.delete(q.id);
+                              else set.add(q.id);
+                              return { ...prev, activeExam: { ...prev.activeExam, flaggedIds: [...set] } };
+                            })
+                          }
+                          className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border cursor-pointer ${
+                            flagged ? 'border-amber-500 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200' : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E]'
+                          }`}
+                        >
+                          <Flag className="w-3 h-3" /> {flagged ? 'Đã gắn cờ' : 'Đánh dấu'}
+                        </button>
+                      </div>
+                      <div className="text-xs sm:text-sm text-[#1C1917] dark:text-[#F2EFE9]">
+                        <InlineMathText text={q.prompt} />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {q.options.map((opt, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() =>
+                              setStudioState((prev) =>
+                                prev.activeExam
+                                  ? {
+                                      ...prev,
+                                      activeExam: {
+                                        ...prev.activeExam,
+                                        mcqResponses: { ...prev.activeExam.mcqResponses, [q.id]: idx },
+                                      },
+                                    }
+                                  : prev
+                              )
+                            }
+                            className={`text-left px-3 py-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                              picked === idx
+                                ? 'border-amber-600 bg-amber-50 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100 font-medium'
+                                : 'border-[#E6E2DA] dark:border-[#2D2B28] hover:bg-[#FAF9F6] dark:hover:bg-[#24221F]'
+                            }`}
+                          >
+                            <span className="font-semibold mr-1.5">{String.fromCharCode(65 + idx)}.</span>
+                            <InlineMathText text={opt} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E6E2DA] dark:border-[#2D2B28]">
+                <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
+                  Tự luận TL1–TL4 làm ra giấy song song (bấm Nộp bài để mở barem tự chấm).
+                </p>
+                <button
+                  type="button"
+                  onClick={submitActiveExam}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+                >
+                  Nộp bài & Xem lời giải
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ==================== TAB 3: ESSAYS (5-STEP HINT LADDER) ==================== */}
+      {!examLocked && tab === 'essays' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-1.5">
+            {MATH101_ESSAY_PROBLEMS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setSelectedEssayId(p.id)}
+                className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                  activeEssay.id === p.id
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100'
+                    : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C]'
+                }`}
+              >
+                {p.code}
+              </button>
+            ))}
+          </div>
+
+          <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="font-semibold text-amber-800 dark:text-amber-300">{activeEssay.bookRef}</span>
+              <span className="px-2 py-0.5 rounded-full bg-[#E6E2DA]/70 dark:bg-[#2A2824]">{activeEssay.sourceLabel}</span>
+              {activeEssay.inK26Sample && (
+                <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 font-semibold">
+                  Có trong đề mẫu 001
+                </span>
+              )}
+              {activeEssay.angleMode && (
+                <span className="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 font-semibold">
+                  Casio {activeEssay.angleMode}
+                </span>
+              )}
+            </div>
+            <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">{activeEssay.title}</h3>
+            {activeEssay.pendingFigureNote && (
+              <p className="text-[11px] text-amber-800 dark:text-amber-300">⚠️ {activeEssay.pendingFigureNote}</p>
+            )}
+            <div className="text-xs sm:text-sm text-[#1C1917] dark:text-[#F2EFE9]">
+              <InlineMathText text={activeEssay.prompt} />
+            </div>
+
+            {/* 5-step Hint Ladder */}
+            <div className="space-y-2 pt-2 border-t border-[#E6E2DA] dark:border-[#2D2B28]">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={curHintsShown >= 5}
+                  onClick={() =>
+                    setRevealedHintsByEssay((prev) => ({
+                      ...prev,
+                      [activeEssay.id]: Math.min(5, (prev[activeEssay.id] ?? 0) + 1),
+                    }))
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/30 text-xs font-medium text-indigo-900 dark:text-indigo-200 cursor-pointer disabled:opacity-40"
+                >
+                  <Lightbulb className="w-3.5 h-3.5" />
+                  <span>Mở gợi ý nấc {Math.min(5, curHintsShown + 1)}/5</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRevealedHintsByEssay((prev) => ({ ...prev, [activeEssay.id]: 0 }))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] text-xs cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" /> Làm lại sạch
+                </button>
+                <span className="text-[11px] text-[#6B655E]">
+                  {curHintsShown === 0 ? 'Trạng thái: Tự giải độc lập (chưa mở gợi ý)' : `Đã mở ${curHintsShown}/5 nấc gợi ý (tính là có hỗ trợ)`}
+                </span>
+              </div>
+              {curHintsShown > 0 && (
+                <ol className="space-y-1.5 pl-4 list-decimal text-xs text-[#292524] dark:text-[#E5E0D8]">
+                  {activeEssay.hints.slice(0, curHintsShown).map((h, i) => (
+                    <li key={i}><InlineMathText text={h} /></li>
+                  ))}
+                </ol>
+              )}
+              {curHintsShown >= 5 && (
+                <div className="p-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1B19] border border-[#E6E2DA] dark:border-[#2D2B28] text-xs space-y-1">
+                  <MarkdownRenderer content={activeEssay.solutionMarkdown} compact />
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                    ✓ Cách giải tương đương: {activeEssay.equivalentNote}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Barem self-check */}
+            <div className="space-y-2 pt-2 border-t border-[#E6E2DA] dark:border-[#2D2B28]">
+              <p className="text-xs font-semibold">
+                Barem tự chấm: {essayScore.toFixed(2).replace('.', ',')} / {activeEssay.maxPoints.toFixed(2).replace('.', ',')} điểm
+              </p>
+              <div className="space-y-1">
+                {activeEssay.rubric.map((step, i) => (
+                  <label key={i} className="flex items-center gap-2 text-xs cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(curRubricChecks[i])}
+                      onChange={(e) => {
+                        const next = [...curRubricChecks];
+                        next[i] = e.target.checked;
+                        setEssayChecksById((prev) => ({ ...prev, [activeEssay.id]: next }));
+                      }}
+                    />
+                    <span>{step.label}</span>
+                    <span className="ml-auto font-mono text-[11px] text-[#6B655E]">
+                      +{step.points.toFixed(2).replace('.', ',')}đ
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <textarea
+                value={essayNote}
+                onChange={(e) => setEssayNote(e.target.value)}
+                rows={2}
+                placeholder="Ghi chú ngắn bước làm trên giấy hoặc lỗi sai đầu tiên (tùy chọn)..."
+                className="w-full px-3 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs"
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioState((prev) =>
+                      recordEssayAttemptImmutable(prev, activeEssay.id, {
+                        maxHintLevel: curHintsShown,
+                        rubricChecks: curRubricChecks,
+                        score: essayScore,
+                        maxScore: activeEssay.maxPoints,
+                        note: essayNote.trim() || undefined,
+                      })
+                    );
+                    setEssayNote('');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Lưu lượt chấm (không ghi đè lượt trước)
+                </button>
+                {onAskTutor && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskTutor(
+                        `Nhờ em kiểm tra bài tự luận Toán Cao Cấp **${activeEssay.code} (${activeEssay.bookRef})**: ${activeEssay.prompt}\nNháp của anh: ${essayNote || '(anh muốn em gợi mở từng bước trước khi xem đáp án)'}`
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] text-xs font-medium cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Hỏi Em chữa bài
+                  </button>
+                )}
+              </div>
+              {essayHistory.length > 0 && (
+                <div className="pt-2 text-[11px] text-[#6B655E] space-y-1">
+                  <p className="font-semibold">Lịch sử nộp ({essayHistory.length} lượt — giữ nguyên lượt đầu):</p>
+                  {essayHistory.map((h, i) => (
+                    <p key={h.attemptId}>
+                      Lượt {i + 1}: <strong>{h.score.toFixed(2).replace('.', ',')}/{h.maxScore.toFixed(2).replace('.', ',')}đ</strong> ·{' '}
+                      {h.assisted ? `Có hỗ trợ (gợi ý ${h.maxHintLevel}/5)` : 'Tự giải độc lập ✓'}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 4: FORMULA HANDBOOK ==================== */}
+      {!examLocked && tab === 'formulas' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A837A]" />
+              <input
+                value={formulaQuery}
+                onChange={(e) => setFormulaQuery(e.target.value)}
+                placeholder="Tìm không dấu: cos2a, cong thuc nhan doi, tinh tien, newton..."
+                className="w-full pl-8 pr-3 py-2 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-xs"
+              />
+            </div>
+            {(['ALL', 'C01', 'C02', 'C03', 'C04', 'C05', 'C06'] as const).map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setFormulaChapter(c)}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                  formulaChapter === c
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40'
+                    : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E]'
+                }`}
+              >
+                {c === 'ALL' ? 'Tất cả' : c}
+              </button>
+            ))}
+          </div>
+          {pushedToast && (
+            <p className="text-xs text-emerald-700 dark:text-emerald-400">✓ {pushedToast}</p>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {filteredFormulas.map((card) => {
+              const flipped = Boolean(flippedFormulaIds[card.id]);
+              return (
+                <div
+                  key={card.id}
+                  className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-3.5 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                        {card.bookRef} · {card.sourceLabel} {card.inK26Sample ? '· K26-001' : ''}
+                      </p>
+                      <h4 className="text-xs sm:text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                        {card.title}
+                      </h4>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFlippedFormulaIds((prev) => ({ ...prev, [card.id]: !prev[card.id] }))
+                      }
+                      className="px-2 py-1 rounded border border-[#D8D3C8] dark:border-[#34322E] text-[10px] font-medium shrink-0 cursor-pointer"
+                    >
+                      {flipped ? 'Hiện công thức' : 'Lật thẻ'}
+                    </button>
+                  </div>
+                  {!flipped ? (
+                    <div className="overflow-x-auto py-1">
+                      <InlineMathText text={`$$${card.latex}$$`} />
+                    </div>
+                  ) : (
+                    <div className="text-xs space-y-1 text-[#292524] dark:text-[#E5E0D8]">
+                      <p><strong>Điều kiện:</strong> <InlineMathText text={`$${card.conditions}$`} /></p>
+                      <p className="text-rose-700 dark:text-rose-400"><strong>Bẫy:</strong> {card.trap}</p>
+                      <p className="text-emerald-700 dark:text-emerald-400"><strong>Mẹo:</strong> {card.memoryTip}</p>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[#E6E2DA] dark:border-[#2D2B28]">
+                    <div className="flex gap-1">
+                      {(['again', 'hard', 'good', 'easy'] as const).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() =>
+                            setStudioState((prev) => ({
+                              ...prev,
+                              formulaMastery: { ...prev.formulaMastery, [card.id]: r },
+                            }))
+                          }
+                          className={`px-2 py-0.5 rounded text-[10px] cursor-pointer border ${
+                            studioState.formulaMastery[card.id] === r
+                              ? 'border-amber-600 bg-amber-100 dark:bg-amber-950/50 font-semibold'
+                              : 'border-[#E6E2DA] dark:border-[#2D2B28]'
+                          }`}
+                        >
+                          {r === 'again' ? 'Quên' : r === 'hard' ? 'Khó' : r === 'good' ? 'Tốt' : 'Dễ'}
+                        </button>
+                      ))}
+                    </div>
+                    {onPushFormulaToSm2 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPushFormulaToSm2({
+                            front: `${card.title} (${card.bookRef})`,
+                            back: `$${card.latex}$\n\nĐiều kiện: $${card.conditions}$\nBẫy: ${card.trap}`,
+                            tags: ['math101', card.chapter.toLowerCase()],
+                          });
+                          setPushedToast(`Đã đẩy "${card.title}" vào Flashcard SM-2!`);
+                          window.setTimeout(() => setPushedToast(null), 2500);
+                        }}
+                        className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 cursor-pointer"
+                      >
+                        + Đẩy SM-2
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 5: CASIO GUIDE ==================== */}
+      {!examLocked && tab === 'casio' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {CASIO_FX880_GUIDE_ITEMS.map((item) => (
+            <div key={item.id} className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">{item.title}</h4>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                  item.verificationStatus.startsWith('Đã kiểm')
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                    : 'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200'
+                }`}>
+                  {item.verificationStatus}
+                </span>
+              </div>
+              <p className="text-[#6B655E] dark:text-[#9B958C]">{item.purpose}</p>
+              <ol className="list-decimal pl-4 space-y-1 text-[#292524] dark:text-[#E5E0D8]">
+                {item.steps.map((s, i) => (
+                  <li key={i}><InlineMathText text={s} /></li>
+                ))}
+              </ol>
+              <p className="text-rose-700 dark:text-rose-400"><strong>Bẫy:</strong> {item.trap}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};

@@ -603,10 +603,98 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "title": "6.7–6.8 & 6.9.5–6.9.6 · Ma trận nghịch đảo & Bài tập ứng dụng",
     "chapterTitle": "C06 · Ma trận (Chương 6, tr. 104)",
     "estimatedMinutes": 35
+  },
+  {
+    "id": "calc-17-homogeneous-2d-transforms",
+    "trackId": "calculus",
+    "order": 17,
+    "title": "6.8 & 6.9.6 · Biến đổi hình học 2D tọa độ thuần nhất (Giảng viên bổ sung)",
+    "chapterTitle": "C06 · Ma trận (Chương 6, tr. 104)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "disc-01-propositions-connectives",
+    "trackId": "discrete",
+    "order": 1,
+    "title": "2.1–2.4 · Mệnh đề, Phép toán logic, Dạng mệnh đề & Tương đương",
+    "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
+    "estimatedMinutes": 30
+  },
+  {
+    "id": "disc-02-logical-laws",
+    "trackId": "discrete",
+    "order": 2,
+    "title": "2.5 (2.5.1–2.5.13) · 13 Luật tương đương logic theo thứ tự giáo trình",
+    "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "disc-03-inference-rules",
+    "trackId": "discrete",
+    "order": 3,
+    "title": "2.6 (2.6.1–2.6.8) · 8 Quy tắc suy diễn & Bẫy ngụy biện khẳng định hệ quả",
+    "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
+    "estimatedMinutes": 30
+  },
+  {
+    "id": "disc-04-proof-methods",
+    "trackId": "discrete",
+    "order": 4,
+    "title": "2.7 (2.7.1–2.7.5) · 5 Phương pháp chứng minh & Quy nạp toán học",
+    "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
+    "estimatedMinutes": 30
+  },
+  {
+    "id": "disc-05-sets-mappings-self",
+    "trackId": "discrete",
+    "order": 5,
+    "title": "3.1–3.2 · Tập hợp & Ánh xạ [Tự học — không cộng tiến độ chính khóa]",
+    "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
+    "estimatedMinutes": 25
+  },
+  {
+    "id": "disc-06-counting-inclusion-exclusion",
+    "trackId": "discrete",
+    "order": 6,
+    "title": "3.3.1–3.3.4 · Nguyên lý cộng/nhân, Bù trừ & Hoán vị–Chỉnh hợp–Tổ hợp",
+    "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "disc-07-lexicographic-gen-self",
+    "trackId": "discrete",
+    "order": 7,
+    "title": "3.3.5 · Sinh hoán vị & tổ hợp theo thứ tự từ điển [Tự học · C++]",
+    "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
+    "estimatedMinutes": 20
+  },
+  {
+    "id": "disc-08-dirichlet-pigeonhole",
+    "trackId": "discrete",
+    "order": 8,
+    "title": "3.3.6 · Nguyên lý Dirichlet cơ bản & tổng quát [Chính khóa]",
+    "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
+    "estimatedMinutes": 30
+  },
+  {
+    "id": "disc-09-graph-basics-representations",
+    "trackId": "discrete",
+    "order": 9,
+    "title": "4.1–4.3 · Định nghĩa, Biểu diễn, Bậc đỉnh & Liên thông",
+    "chapterTitle": "C03 · Cơ bản về đồ thị (Chương 4, tr. 82–111 · Dự kiến)",
+    "estimatedMinutes": 30
+  },
+  {
+    "id": "disc-10-dfs-bfs-euler-hamilton-dijkstra",
+    "trackId": "discrete",
+    "order": 10,
+    "title": "4.4–4.6 · Duyệt DFS/BFS, Euler/Hamilton & Dijkstra",
+    "chapterTitle": "C03 · Cơ bản về đồ thị (Chương 4, tr. 82–111 · Dự kiến)",
+    "estimatedMinutes": 40
   }
 ];
 
-export const CATALOG_LESSON_COUNT = 74;
+export const CATALOG_LESSON_COUNT = 85;
 
 export const CATALOG_ARENA_PROBLEM_IDS: readonly string[] = [
   "cpp-s1-01",

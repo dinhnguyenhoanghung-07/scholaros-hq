@@ -41,15 +41,17 @@ const holisticQuestions: AssessmentQuestion[] = HOLISTIC_LESSONS.flatMap((lesson
 const cppMcqQuestions: AssessmentQuestion[] = [];
 const toeicCurriculumMcqQuestions: AssessmentQuestion[] = [];
 const calculusMcqQuestions: AssessmentQuestion[] = [];
+const discreteMcqQuestions: AssessmentQuestion[] = [];
 
 for (const lesson of CURRICULUM_LESSONS) {
   for (const ex of lesson.exercises) {
     if (!ex.mcqExercise) continue;
     const isToeic = lesson.trackId === 'toeic';
     const isCalc = lesson.trackId === 'calculus';
+    const isDisc = lesson.trackId === 'discrete';
     const q = normalizeLegacyQuestion({
       id: `${lesson.id}::${ex.id}`,
-      source: isToeic ? 'toeic_mcq' : isCalc ? 'calculus_mcq' : 'cpp_mcq',
+      source: isToeic ? 'toeic_mcq' : isCalc ? 'calculus_mcq' : isDisc ? 'discrete_mcq' : 'cpp_mcq',
       prompt: ex.prompt,
       options: ex.mcqExercise.options,
       correctIndex: ex.mcqExercise.correctIndex,
@@ -63,6 +65,8 @@ for (const lesson of CURRICULUM_LESSONS) {
       cppMcqQuestions.push(q);
     } else if (isCalc) {
       calculusMcqQuestions.push(q);
+    } else if (isDisc) {
+      discreteMcqQuestions.push(q);
     }
   }
 }
@@ -118,6 +122,7 @@ const reports = [
   analyzeQuestionBankIntegrity(holisticQuestions, { datasetName: 'holistic-all' }),
   analyzeQuestionBankIntegrity(cppMcqQuestions, { datasetName: 'cpp-curriculum-mcq' }),
   analyzeQuestionBankIntegrity(calculusMcqQuestions, { datasetName: 'calculus-mcq' }),
+  analyzeQuestionBankIntegrity(discreteMcqQuestions, { datasetName: 'discrete-mcq' }),
   analyzeQuestionBankIntegrity(toeicCurriculumMcqQuestions, {
     datasetName: 'toeic-curriculum-mcq',
   }),
@@ -137,6 +142,7 @@ const shuffleSample = [
   ...holisticQuestions.slice(0, 10),
   ...cppMcqQuestions.slice(0, 10),
   ...calculusMcqQuestions.slice(0, 10),
+  ...discreteMcqQuestions.slice(0, 10),
   ...toeicCatalogTestsQuestions.slice(0, 10),
 ];
 let shuffleFailures = 0;

@@ -1163,4 +1163,13 @@ kbd {
   }
 }
 
+/* Mobile-safe horizontal scroll for wide KaTeX equations and matrices */
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+}
+
+
 

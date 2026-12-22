@@ -3,7 +3,7 @@ import test from 'node:test';
 import { CALCULUS_CURRICULUM_LESSONS } from '../data/calculusCurriculumData';
 
 test('R27: Toán Cao Cấp covers all 6 chapters C01–C06 with exact agreed hard rules', () => {
-  assert.equal(CALCULUS_CURRICULUM_LESSONS.length, 16);
+  assert.equal(CALCULUS_CURRICULUM_LESSONS.length, 17);
   const chapters = new Set(CALCULUS_CURRICULUM_LESSONS.map((l) => l.chapterId));
   assert.deepEqual(
     [...chapters].sort(),
@@ -48,7 +48,7 @@ test('R27: Toán Cao Cấp covers all 6 chapters C01–C06 with exact agreed har
       counts[ex.mcqExercise.correctIndex] += 1;
     }
   }
-  assert.deepEqual(counts, [16, 16, 16, 16], `Expected perfectly balanced 16/16/16/16 MCQ keys, got ${counts}`);
+  assert.deepEqual(counts, [17, 17, 17, 17], `Expected perfectly balanced 17/17/17/17 MCQ keys, got ${counts}`);
 });
 
 test('R27: Mathematical spot-check of core sample problems (Mục 5 & T05 & T06)', () => {

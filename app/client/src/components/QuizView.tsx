@@ -75,10 +75,10 @@ const MOCK_EXAM_SUBJECTS: MockExamSubjectDef[] = [
   {
     id: 'MATH101',
     shortLabel: 'MATH101',
-    label: 'MATH101 · Giải tích 1',
-    subtitle: 'Giới hạn dạng vô định, L’Hôpital, đạo hàm, Taylor, tích phân đổi biến/từng phần & suy rộng.',
+    label: 'MATH101 · Toán Cao Cấp (6 chương C01–C06)',
+    subtitle: 'Lượng giác, Hàm 1 biến, Hàm 2 biến, Tích phân kép, PTVP & Newton (GV bổ sung), Ma trận & Biến đổi 2D (6.8 / 6.9.6).',
     domain: 'exam',
-    icon: '∫',
+    icon: '📐',
   },
   {
     id: 'MATH201',
@@ -722,277 +722,37 @@ const STANDARD_MOCK_BANK: BankQuestion[] = [
     'Tự chạy tay Trace Table và tự chẩn đoán lỗi giúp rèn tư duy thuật toán thật; tối đa 1 bài Medium mới/ngày theo nhịp Focus 25↔5.'
   ),
 
-  // ==================== MATH101: Giải tích 1 (30 câu) ====================
-  mkBankQ(
-    'mock-m1-01',
-    'MATH101',
-    'Tính giới hạn $L = \\lim_{x \\to 0} \\frac{\\sin(5x)}{2x}$.',
-    ['$0$', '$1$', '$\\frac{5}{2}$', '$\\frac{2}{5}$'],
-    2,
-    'Khi $x \\to 0$, $\\sin(5x) \\sim 5x$, suy ra $L = \\lim_{x \\to 0} \\frac{5x}{2x} = \\frac{5}{2}$.'
-  ),
-  mkBankQ(
-    'mock-m1-02',
-    'MATH101',
-    'Tính giới hạn $L = \\lim_{x \\to 0} \\frac{1 - \\cos(4x)}{x \\sin(2x)}$.',
-    ['$2$', '$4$', '$8$', '$1$'],
-    1,
-    'Áp dụng vô cùng bé tương đương: $1 - \\cos(4x) \\sim \\frac{(4x)^2}{2} = 8x^2$ và $x\\sin(2x) \\sim 2x^2$, nên $L = \\frac{8}{2} = 4$.'
-  ),
-  mkBankQ(
-    'mock-m1-03',
-    'MATH101',
-    'Giới hạn $L = \\lim_{x \\to \\infty} \\left(1 + \\frac{3}{x}\\right)^{2x}$ bằng bao nhiêu?',
-    ['$e^3$', '$e^5$', '$e^6$', '$1$'],
-    2,
-    'Dạng vô định $1^\\infty$: $L = e^{\\lim_{x \\to \\infty} \\frac{3}{x} \\cdot 2x} = e^6$.'
-  ),
-  mkBankQ(
-    'mock-m1-04',
-    'MATH101',
-    'Tính giới hạn $L = \\lim_{x \\to +\\infty} \\left(\\sqrt{x^2 + 4x} - x\\right)$.',
-    ['$0$', '$2$', '$4$', '$+\\infty$'],
-    1,
-    'Nhân lượng liên hợp: $\\frac{4x}{\\sqrt{x^2 + 4x} + x} = \\frac{4}{\\sqrt{1 + 4/x} + 1} \\to \\frac{4}{2} = 2$.'
-  ),
-  mkBankQ(
-    'mock-m1-05',
-    'MATH101',
-    'Khi $u \\to 0$, vô cùng bé tương đương nào sau đây là SAI?',
-    ['$\\tan u \\sim u$', '$e^u - 1 \\sim u$', '$\\ln(1 + u) \\sim u$', '$1 - \\cos u \\sim u^2$'],
-    3,
-    'Công thức đúng là $1 - \\cos u \\sim \\frac{u^2}{2}$ (thiếu mẫu số $2$ là bẫy kinh điển trong bài thi Giải tích 1!).'
-  ),
-  mkBankQ(
-    'mock-m1-06',
-    'MATH101',
-    'Quy tắc L’Hôpital $\\lim_{x \\to a} \\frac{f(x)}{g(x)} = \\lim_{x \\to a} \\frac{f\'(x)}{g\'(x)}$ được áp dụng trực tiếp cho dạng vô định nào?',
-    ['Chỉ dạng $\\frac{0}{0}$ và $\\frac{\\infty}{\\infty}$', 'Mọi phân thức bất kỳ kể cả không vô định', 'Chỉ dạng $1^\\infty$', 'Chỉ dạng $\\infty - \\infty$'],
-    0,
-    'L’Hôpital chỉ áp dụng trực tiếp khi giới hạn có dạng vô định $\\frac{0}{0}$ hoặc $\\frac{\\infty}{\\infty}$ (các dạng khác phải biến đổi về hai dạng này trước).'
-  ),
-  mkBankQ(
-    'mock-m1-07',
-    'MATH101',
-    'Tính giới hạn $L = \\lim_{x \\to 0^+} x \\ln x$.',
-    ['$-\\infty$', '$0$', '$1$', '$-1$'],
-    1,
-    'Viết lại $x \\ln x = \\frac{\\ln x}{1/x}$ (dạng $\\frac{-\\infty}{+\\infty}$), dùng L’Hôpital: $\\lim_{x \\to 0^+} \\frac{1/x}{-1/x^2} = \\lim_{x \\to 0^+} (-x) = 0$.'
-  ),
-  mkBankQ(
-    'mock-m1-08',
-    'MATH101',
-    'Điều kiện cần và đủ để hàm số $f(x)$ liên tục tại điểm $x_0$ là gì?',
-    [
-      '$f(x)$ khả vi tại $x_0$',
-      '$\\lim_{x \\to x_0} f(x)$ tồn tại hữu hạn',
-      '$\\lim_{x \\to x_0} f(x) = f(x_0)$',
-      '$f\'(x_0) = 0$',
-    ],
-    2,
-    'Hàm số liên tục tại $x_0$ khi và chỉ khi $f(x_0)$ xác định, tồn tại giới hạn hữu hạn khi $x \\to x_0$ và giới hạn đó đúng bằng $f(x_0)$.'
-  ),
-  mkBankQ(
-    'mock-m1-09',
-    'MATH101',
-    'Khẳng định nào đúng về mối quan hệ giữa tính liên tục và tính khả vi của hàm $f(x)$ tại $x_0$?',
-    [
-      'Liên tục tại $x_0$ thì chắc chắn khả vi tại $x_0$',
-      'Khả vi tại $x_0$ thì chắc chắn liên tục tại $x_0$, nhưng chiều ngược lại không luôn đúng (VD: $f(x)=|x|$ tại $0$)',
-      'Hai tính chất hoàn toàn độc lập nhau',
-      'Hàm không liên tục vẫn có thể khả vi tại $x_0$',
-    ],
-    1,
-    'Khả vi suy ra liên tục. Ngược lại $f(x)=|x|$ liên tục tại $x=0$ nhưng không có đạo hàm tại $x=0$.'
-  ),
-  mkBankQ(
-    'mock-m1-10',
-    'MATH101',
-    'Đạo hàm của hàm hợp $y = \\ln(x^2 + 1)$ là gì?',
-    ['$\\frac{1}{x^2 + 1}$', '$\\frac{2x}{x^2 + 1}$', '$\\frac{2x}{(x^2 + 1)^2}$', '$2x \\ln(x^2 + 1)$'],
-    1,
-    'Theo quy tắc đạo hàm hàm hợp: $(\\ln u)\' = \\frac{u\'}{u} = \\frac{2x}{x^2 + 1}$.'
-  ),
-  mkBankQ(
-    'mock-m1-11',
-    'MATH101',
-    'Đạo hàm của hàm số $y = \\arctan(x)$ bằng bao nhiêu?',
-    ['$\\frac{1}{\\sqrt{1 - x^2}}$', '$\\frac{1}{1 + x^2}$', '$-\\frac{1}{1 + x^2}$', '$\\frac{1}{1 - x^2}$'],
-    1,
-    'Công thức đạo hàm lượng giác ngược cơ bản: $(\\arctan x)\' = \\frac{1}{1 + x^2}$.'
-  ),
-  mkBankQ(
-    'mock-m1-12',
-    'MATH101',
-    'Vi phân cấp 1 của hàm $y = e^{3x}$ là gì?',
-    ['$dy = e^{3x}\\,dx$', '$dy = 3e^{3x}\\,dx$', '$dy = \\frac{1}{3}e^{3x}\\,dx$', '$dy = 3e^{2x}\\,dx$'],
-    1,
-    'Ta có $dy = y\'\\,dx = 3e^{3x}\\,dx$.'
-  ),
-  mkBankQ(
-    'mock-m1-13',
-    'MATH101',
-    'Theo Định lý giá trị trung bình Lagrange, nếu $f$ liên tục trên $[a, b]$ và khả vi trên $(a, b)$, thì tồn tại $c \\in (a, b)$ sao cho:',
-    [
-      '$f\'(c) = 0$',
-      '$f\'(c) = \\frac{f(b) - f(a)}{b - a}$',
-      '$f(c) = \\frac{f(a) + f(b)}{2}$',
-      '$f\'\'(c) = 0$',
-    ],
-    1,
-    'Định lý Lagrange khẳng định tồn tại tiếp tuyến tại $c$ song song với cát tuyến nối $(a, f(a))$ và $(b, f(b))$: $f\'(c) = \\frac{f(b)-f(a)}{b-a}$.'
-  ),
-  mkBankQ(
-    'mock-m1-14',
-    'MATH101',
-    'Khai triển Maclaurin đến bậc $x^3$ của hàm $e^x$ là gì?',
-    [
-      '$1 + x + x^2 + x^3 + o(x^3)$',
-      '$1 + x + \\frac{x^2}{2!} + \\frac{x^3}{3!} + o(x^3)$',
-      '$x - \\frac{x^3}{3!} + o(x^3)$',
-      '$1 - \\frac{x^2}{2!} + o(x^3)$',
-    ],
-    1,
-    'Khai triển Maclaurin chuẩn: $e^x = \\sum_{k=0}^n \\frac{x^k}{k!} + o(x^n) = 1 + x + \\frac{x^2}{2} + \\frac{x^3}{6} + o(x^3)$.'
-  ),
-  mkBankQ(
-    'mock-m1-15',
-    'MATH101',
-    'Nếu $f\'(x_0) = 0$ và $f\'\'(x_0) > 0$, thì điểm $x_0$ là điểm gì của hàm số $f$?',
-    ['Điểm cực đại địa phương', 'Điểm cực tiểu địa phương', 'Điểm uốn', 'Điểm gián đoạn'],
-    1,
-    'Tại điểm dừng $f\'(x_0) = 0$, nếu $f\'\'(x_0) > 0$ (đồ thị lõm hướng lên) thì $x_0$ là điểm cực tiểu địa phương.'
-  ),
-  mkBankQ(
-    'mock-m1-16',
-    'MATH101',
-    'Khi tính tích phân từng phần $\\int u\\,dv = uv - \\int v\\,du$, thứ tự ưu tiên chọn $u$ theo quy tắc kinh điển là gì?',
-    [
-      'Nhất Mũ – Nhì Lượng – Tam Đa – Tứ Lô',
-      'Nhất Lô ($\\ln$) – Nhì Đa thức – Tam Lượng giác – Tứ Mũ',
-      'Nhất Đa – Nhì Lô – Tam Mũ – Tứ Lượng',
-      'Chọn hàm nào dài hơn làm $u$',
-    ],
-    1,
-    'Thứ tự chuẩn là Nhất Lô ($\\ln$) – Nhì Đa ($x^n$) – Tam Lượng ($\\sin, \\cos$) – Tứ Mũ ($e^x$) để khi lấy vi phân $du$ biểu thức đơn giản đi.'
-  ),
-  mkBankQ(
-    'mock-m1-17',
-    'MATH101',
-    'Giá trị của tích phân xác định $I = \\int_0^1 x e^x\\,dx$ bằng bao nhiêu?',
-    ['$e$', '$e - 1$', '$1$', '$2$'],
-    2,
-    'Đặt $u=x, dv=e^x dx \\implies I = [xe^x]_0^1 - \\int_0^1 e^x dx = e - (e - 1) = 1$.'
-  ),
-  mkBankQ(
-    'mock-m1-18',
-    'MATH101',
-    'Nguyên hàm của hàm số $f(x) = \\frac{1}{1 + x^2}$ là gì?',
-    ['$\\ln(1 + x^2) + C$', '$\\arctan(x) + C$', '$\\arcsin(x) + C$', '$\\frac{-2x}{(1 + x^2)^2} + C$'],
-    1,
-    'Vì $(\\arctan x)\' = \\frac{1}{1 + x^2}$ nên $\\int \\frac{dx}{1 + x^2} = \\arctan(x) + C$.'
-  ),
-  mkBankQ(
-    'mock-m1-19',
-    'MATH101',
-    'Tính tích phân $I = \\int_1^e \\frac{\\ln x}{x}\\,dx$.',
-    ['$1$', '$\\frac{1}{2}$', '$e$', '$0$'],
-    1,
-    'Đổi biến $u = \\ln x \\implies du = \\frac{dx}{x}$; cận $x=1 \\to u=0, x=e \\to u=1$. Vậy $I = \\int_0^1 u\\,du = \\frac{1}{2}$.'
-  ),
-  mkBankQ(
-    'mock-m1-20',
-    'MATH101',
-    'Tích phân suy rộng loại 1: $\\int_1^{+\\infty} \\frac{dx}{x^p}$ hội tụ khi và chỉ khi nào?',
-    ['$p \\ge 1$', '$p > 1$', '$p < 1$', '$p > 0$'],
-    1,
-    'Với $p = 1$, nguyên hàm là $\\ln x \\to +\\infty$ (phân kỳ); chỉ hội tụ khi $p > 1$ với giá trị bằng $\\frac{1}{p - 1}$.'
-  ),
-  mkBankQ(
-    'mock-m1-21',
-    'MATH101',
-    'Tích phân suy rộng loại 2: $\\int_0^1 \\frac{dx}{x^p}$ hội tụ khi và chỉ khi nào?',
-    ['$p > 1$', '$p < 1$', '$p \\le 1$', '$p = 1$'],
-    1,
-    'Ngược với cận $+\\infty$: quanh điểm kỳ dị $x = 0$, $\\int_0^1 \\frac{dx}{x^p}$ hội tụ khi $p < 1$ và phân kỳ khi $p \\ge 1$.'
-  ),
-  mkBankQ(
-    'mock-m1-22',
-    'MATH101',
-    'Giá trị của tích phân suy rộng $\\int_0^{+\\infty} e^{-2x}\\,dx$ bằng bao nhiêu?',
-    ['$2$', '$1$', '$\\frac{1}{2}$', 'Phân kỳ'],
-    2,
-    '$\\lim_{b \\to +\\infty} \\left[-\\frac{1}{2}e^{-2x}\\right]_0^b = 0 - \\left(-\\frac{1}{2}\\right) = \\frac{1}{2}$.'
-  ),
-  mkBankQ(
-    'mock-m1-23',
-    'MATH101',
-    'Theo Định lý cơ bản của Giải tích (Newton–Leibniz), đạo hàm theo $x$ của hàm $F(x) = \\int_0^x \\cos(t^2)\\,dt$ là gì?',
-    ['$\\sin(x^2)$', '$\\cos(x^2)$', '$2x\\cos(x^2)$', '$-2x\\sin(x^2)$'],
-    1,
-    'Nếu $f$ liên tục thì $\\frac{d}{dx}\\int_a^x f(t)\\,dt = f(x)$, suy ra $F\'(x) = \\cos(x^2)$.'
-  ),
-  mkBankQ(
-    'mock-m1-24',
-    'MATH101',
-    'Chuỗi điều hòa $\\sum_{n=1}^{\\infty} \\frac{1}{n}$ có tính chất hội tụ nào?',
-    ['Hội tụ về $\\ln 2$', 'Hội tụ về $e$', 'Phân kỳ ra $+\\infty$', 'Dao động không có giới hạn'],
-    2,
-    'Dù số hạng tổng quát $\\frac{1}{n} \\to 0$, chuỗi điều hòa là chuỗi $p$-series với $p = 1 \\le 1$ nên phân kỳ.'
-  ),
-  mkBankQ(
-    'mock-m1-25',
-    'MATH101',
-    'Chuỗi hình học $\\sum_{n=0}^{\\infty} q^n$ hội tụ khi $|q| < 1$ và có tổng bằng bao nhiêu?',
-    ['$\\frac{1}{1 + q}$', '$\\frac{1}{1 - q}$', '$\\frac{q}{1 - q}$', '$\\frac{1}{q - 1}$'],
-    1,
-    'Với $|q| < 1$, tổng chuỗi hình học lùi vô hạn bằng $\\frac{u_0}{1 - q} = \\frac{1}{1 - q}$.'
-  ),
-  mkBankQ(
-    'mock-m1-26',
-    'MATH101',
-    'Theo tiêu chuẩn tỉ số D’Alembert cho chuỗi số dương $\\sum u_n$, đặt $D = \\lim_{n \\to \\infty} \\frac{u_{n+1}}{u_n}$. Chuỗi hội tụ chắc chắn khi nào?',
-    ['$D > 1$', '$D = 1$', '$D < 1$', '$D \\le 1$'],
-    2,
-    'D’Alembert: $D < 1$ chuỗi hội tụ, $D > 1$ chuỗi phân kỳ, còn $D = 1$ chưa thể kết luận.'
-  ),
-  mkBankQ(
-    'mock-m1-27',
-    'MATH101',
-    'Điều kiện CẦN để chuỗi số $\\sum_{n=1}^{\\infty} u_n$ hội tụ là gì?',
-    [
-      '$\\lim_{n \\to \\infty} u_n = 1$',
-      '$\\lim_{n \\to \\infty} u_n = 0$',
-      '$u_n > 0$ với mọi $n$',
-      '$\\frac{u_{n+1}}{u_n} = 1$',
-    ],
-    1,
-    'Nếu chuỗi hội tụ thì bắt buộc $\\lim_{n \\to \\infty} u_n = 0$ (nếu giới hạn khác 0 thì chuỗi chắc chắn phân kỳ).'
-  ),
-  mkBankQ(
-    'mock-m1-28',
-    'MATH101',
-    'Tích phân $I = \\int_{-2}^{2} (x^3 \\cos x + 5\\sin x)\\,dx$ bằng bao nhiêu?',
-    ['$10$', '$0$', '$4$', '$2\\cos 2$'],
-    1,
-    'Cả $x^3 \\cos x$ và $5\\sin x$ đều là hàm lẻ trên đoạn đối xứng $[-2, 2]$, nên tích phân bằng $0$.'
-  ),
-  mkBankQ(
-    'mock-m1-29',
-    'MATH101',
-    'Nghiệm tổng quát của phương trình vi phân tách biến $y\' = 2y$ là gì?',
-    ['$y = 2x + C$', '$y = C e^{2x}$', '$y = e^{2x} + C$', '$y = C x^2$'],
-    1,
-    'Ta có $\\frac{dy}{y} = 2\\,dx \\implies \\ln|y| = 2x + C_1 \\implies y = C e^{2x}$.'
-  ),
-  mkBankQ(
-    'mock-m1-30',
-    'MATH101',
-    'Tính $\\lim_{x \\to 0} \\frac{\\ln(1 + 3x)}{e^{2x} - 1}$.',
-    ['$\\frac{2}{3}$', '$\\frac{3}{2}$', '$6$', '$1$'],
-    1,
-    'Khi $x \\to 0$: $\\ln(1 + 3x) \\sim 3x$ và $e^{2x} - 1 \\sim 2x$, nên giới hạn bằng $\\frac{3}{2}$.'
-  ),
+  // ==================== MATH101: Toán Cao Cấp C01–C06 + 6.8 + K26-001 (30 câu) ====================
+  mkBankQ('mock-m1-01', 'MATH101', '*(C01 · Cung $a+k\\pi$)* Biểu thức $\\sin(a + k\\pi)$ với $k \\in \\mathbb{Z}$ bằng:', ['$\\sin a$', '$(-1)^k \\sin a$', '$(-1)^{k+1} \\sin a$', '$\\cos a$'], 1, 'Cung $a + k\\pi$ nhân $(-1)^k$ cho $\\sin$ và $\\cos$; riêng $\\tan/\\cot$ giữ nguyên tại nơi xác định.'),
+  mkBankQ('mock-m1-02', 'MATH101', '*(C01 · Nhân đôi)* Công thức nào **KHÔNG** đúng cho $\\cos 2a$?', ['$\\cos^2 a - \\sin^2 a$', '$2\\cos^2 a - 1$', '$1 - 2\\sin^2 a$', '$2\\sin^2 a - 1$'], 3, 'Ba dạng đúng là $\\cos^2 a - \\sin^2 a = 2\\cos^2 a - 1 = 1 - 2\\sin^2 a$.'),
+  mkBankQ('mock-m1-03', 'MATH101', '*(C01 · Nhân ba — chỉ sin, cos)* Công thức đúng của $\\sin 3a$ là:', ['$3\\sin a - 4\\sin^3 a$', '$4\\sin^3 a - 3\\sin a$', '$3\\sin a + 4\\sin^3 a$', '$4\\cos^3 a - 3\\cos a$'], 0, 'Nhớ mẹo: ba sin trừ bốn sin lập ($3\\sin a - 4\\sin^3 a$).'),
+  mkBankQ('mock-m1-04', 'MATH101', '*(C01 · Tích thành tổng)* $\\sin a \\sin b$ bằng:', ['$\\frac{1}{2}[\\cos(a+b) - \\cos(a-b)]$', '$\\frac{1}{2}[\\cos(a-b) + \\cos(a+b)]$', '$\\frac{1}{2}[\\cos(a-b) - \\cos(a+b)]$', '$\\frac{1}{2}[\\sin(a+b) + \\sin(a-b)]$'], 2, 'Chú ý thứ tự $a - b$ đứng trước: $\\frac{1}{2}[\\cos(a-b) - \\cos(a+b)]$.'),
+  mkBankQ('mock-m1-05', 'MATH101', '*(C01 · Góc nâng K26-001 · DEG)* Hai đảo cách nhau $24\\text{ km}$ nằm **khác phía** chân đường cao, góc nâng $55^\\circ$ và $38^\\circ$. Chiều cao $h$ xấp xỉ:', ['$12{,}1203\\text{ km}$', '$19{,}8015\\text{ km}$', '$8{,}4520\\text{ km}$', '$24{,}0000\\text{ km}$'], 0, 'Dùng **DEG**: $h(\\cot 55^\\circ + \\cot 38^\\circ) = 24 \\implies h \\approx 12{,}1203\\text{ km}$.'),
+  mkBankQ('mock-m1-06', 'MATH101', '*(C02 · 3.1 Hàm hợp)* Đạo hàm của $y = \\ln(x^2 + 1)$ là:', ['$\\frac{1}{x^2 + 1}$', '$\\frac{2x}{x^2 + 1}$', '$\\frac{2x}{(x^2 + 1)^2}$', '$2x \\ln(x^2 + 1)$'], 1, 'Đạo hàm hàm hợp: $(\\ln u)\' = \\frac{u\'}{u} = \\frac{2x}{x^2 + 1}$.'),
+  mkBankQ('mock-m1-07', 'MATH101', '*(C02 · 3.2 Vi phân)* Vi phân cấp $1$ của $y = e^{3x}$ là:', ['$dy = e^{3x}\\,dx$', '$dy = \\frac{1}{3}e^{3x}\\,dx$', '$dy = 3e^{3x}\\,dx$', '$dy = 3e^{2x}\\,dx$'], 2, 'Công thức $dy = y\'\\,dx = 3e^{3x}\\,dx$.'),
+  mkBankQ('mock-m1-08', 'MATH101', '*(C02 · 3.3 Nguyên hàm)* Nguyên hàm của $\\frac{1}{x}$ (với $x \\neq 0$) là:', ['$\\ln x + C$', '$\\ln|x| + C$', '$-\\frac{1}{x^2} + C$', '$\\ln|x|$'], 1, 'Bắt buộc có giá trị tuyệt đối $|x|$ và hằng số tích phân $+ C$!'),
+  mkBankQ('mock-m1-09', 'MATH101', '*(C02 · 3.4 Tích phân xác định)* Giá trị của $I = \\int_0^1 x e^x\\,dx$ bằng:', ['$e$', '$e - 1$', '$2$', '$1$'], 3, 'Từng phần $u=x, dv=e^x dx \\implies [xe^x]_0^1 - \\int_0^1 e^x dx = e - (e-1) = 1$.'),
+  mkBankQ('mock-m1-10', 'MATH101', '*(C02 · 3.5 Thể tích tròn xoay)* Thể tích quay miền giới hạn bởi $y = f(x)$ và $y = g(x)$ quanh $Ox$ trên $[a, b]$ là:', ['$\\pi\\int_a^b |f^2(x) - g^2(x)|\\,dx$', '$\\pi\\int_a^b (f(x) - g(x))^2\\,dx$', '$\\int_a^b |f^2(x) - g^2(x)|\\,dx$', '$2\\pi\\int_a^b (f(x) - g(x))\\,dx$'], 0, 'Nhớ nhân $\\pi$ và dùng hiệu bình phương $|f^2 - g^2|$.'),
+  mkBankQ('mock-m1-11', 'MATH101', '*(C03 · 7.1 Miền xác định)* Miền xác định của $z = \\ln(4 - x^2 - y^2)$ là:', ['$x^2 + y^2 \\le 4$ (nét liền)', '$x^2 + y^2 > 4$ (ngoài đĩa)', '$x^2 + y^2 < 4$ (biên nét đứt)', '$\\mathbb{R}^2$'], 2, 'Biểu thức trong $\\ln$ phải dương chặt ($> 0$) nên đường biên vẽ **nét đứt**.'),
+  mkBankQ('mock-m1-12', 'MATH101', '*(C03 · 7.3 K26-001 TN8)* Đạo hàm riêng theo $x$ của $z = 6x^4 y^8$ là:', ['$24x^3 y^8$', '$48x^4 y^7$', '$24x^4 y^8$', '$6x^3 y^8$'], 0, 'Coi $y$ là hằng số: $z\'_x = 6\\cdot 4x^3 y^8 = 24x^3 y^8$.'),
+  mkBankQ('mock-m1-13', 'MATH101', '*(C03 · 7.3 Schwarz)* Điều kiện đủ để $z\'\'_{xy} = z\'\'_{yx}$ tại $(x_0, y_0)$ là:', ['Chỉ cần $z\'_x = z\'_y$', 'Các đạo hàm riêng cấp 2 hỗn hợp liên tục', 'Hàm $z$ phải tuyến tính', '$z$ chỉ phụ thuộc $x$'], 1, 'Định lý Schwarz khẳng định $z\'\'_{xy} = z\'\'_{yx}$ khi chúng liên tục quanh điểm xét.'),
+  mkBankQ('mock-m1-14', 'MATH101', '*(C03 · Phạm vi C03)* Khẳng định nào đúng về nội dung chương **C03 (Hàm hai biến)**?', ['Gồm tích phân kép trong hệ cực', 'Chỉ gồm biến số phức', 'Không đặt tích phân kép tại C03', 'Chỉ xét đạo hàm cấp 1'], 2, 'Tích phân kép thuộc riêng chương **C04**, không đặt ở C03.'),
+  mkBankQ('mock-m1-15', 'MATH101', '*(C03 · 7.3 Cấp 1)* Với $z = x^2 y + 3y^3$, đạo hàm riêng $z\'_y$ là:', ['$2xy$', '$x^2 + 9y^2$', '$2xy + 9y^2$', '$x^2 + 3y^2$'], 1, 'Coi $x$ là hằng số: $(x^2 y)\'_y = x^2$, $(3y^3)\'_y = 9y^2$.'),
+  mkBankQ('mock-m1-16', 'MATH101', '*(C04 · 8.4 T05)* Giá trị của $\\int_0^1\\int_0^1 (x^2 + y^2)\\,dy\\,dx$ là:', ['$\\frac{1}{3}$', '$1$', '$\\frac{1}{2}$', '$\\frac{2}{3}$'], 3, 'Tách hai phần bằng nhau: $\\int_0^1 x^2 dx + \\int_0^1 y^2 dy = \\frac{1}{3} + \\frac{1}{3} = \\frac{2}{3}$.'),
+  mkBankQ('mock-m1-17', 'MATH101', '*(C04 · 8.5 Tọa độ cực)* Khi đổi sang tọa độ cực $(r, \\theta)$, vi phân diện tích $dA = dx\\,dy$ trở thành:', ['$dr\\,d\\theta$', '$r^2\\,dr\\,d\\theta$', '$r\\,dr\\,d\\theta$', '$\\cos\\theta\\,dr\\,d\\theta$'], 2, 'Luôn nhớ nhân hệ số Jacobian $r$: $dA = r\\,dr\\,d\\theta$.'),
+  mkBankQ('mock-m1-18', 'MATH101', '*(C04 · 8.5 Đĩa lệch tâm)* Đĩa tròn $x^2 + y^2 \\le 2x$ trong tọa độ cực có miền góc $\\theta$ và bán kính $r$ là:', ['$0 \\le \\theta \\le 2\\pi,\\; 0 \\le r \\le 2$', '$-\\frac{\\pi}{2} \\le \\theta \\le \\frac{\\pi}{2},\\; 0 \\le r \\le 2\\cos\\theta$', '$0 \\le \\theta \\le \\pi,\\; 0 \\le r \\le 2\\sin\\theta$', '$-\\frac{\\pi}{2} \\le \\theta \\le \\frac{\\pi}{2},\\; 0 \\le r \\le 2$'], 1, 'Thay $x = r\\cos\\theta$: $r^2 \\le 2r\\cos\\theta \\implies 0 \\le r \\le 2\\cos\\theta$ với $\\cos\\theta \\ge 0$.'),
+  mkBankQ('mock-m1-19', 'MATH101', '*(C04 · 8.1 Điều kiện thể tích)* Để gán $V = \\iint_D f(x, y)\\,dA$ là thể tích trụ cong trên $D$, cần điều kiện:', ['$f(x, y) \\ge 0$ trên $D$', '$f$ chỉ phụ thuộc $x$', '$D$ phải là hình tròn', '$f(x, y) < 0$ trên $D$'], 0, 'Nếu $f$ đổi dấu thì $\\iint_D f\\,dA$ là thể tích đại số (có dấu), không phải thể tích hình học.'),
+  mkBankQ('mock-m1-20', 'MATH101', '*(C04 · 8.6 Đổi thứ tự)* Miền $0 \\le x \\le 1,\\; x \\le y \\le 1$ khi đổi thứ tự sang $dx\\,dy$ là:', ['$0 \\le y \\le 1,\\; y \\le x \\le 1$', '$0 \\le y \\le 1,\\; 0 \\le x \\le y$', '$0 \\le y \\le x,\\; 0 \\le x \\le 1$', '$0 \\le y \\le 1,\\; 0 \\le x \\le 1$'], 1, 'Tam giác nằm phía trên đường chéo $y = x$, nên $x$ chạy từ $0$ tới $y$ với $y \\in [0, 1]$.'),
+  mkBankQ('mock-m1-21', 'MATH101', '*(C05 · 9.2.2 Phân ly)* Khi giải $y\' = xy$, vì sao **phải xét riêng $y = 0$** trước khi chia hai vế cho $y$?', ['Vì $y = 0$ luôn làm phương trình vô nghiệm', 'Vì chia cho $y$ có thể làm mất nghiệm hằng $y \\equiv 0$', 'Chỉ để đáp án dài hơn', 'Vì $x = 0$ không xác định'], 1, 'Xét mẫu $= 0$ trước khi chia để tránh mất nghiệm kỳ dị/nghiệm hằng (trừ $0{,}25$đ!).'),
+  mkBankQ('mock-m1-22', 'MATH101', '*(C05 · 9.2.3 Tuyến tính)* Nghiệm riêng của $y\' + 2y = 4,\\; y(0) = 1$ (Bài mẫu 1) là:', ['$y = 2 - e^{-2x}$', '$y = 2 + e^{-2x}$', '$y = 1 - e^{-2x}$', '$y = 2 - e^{2x}$'], 0, 'Thử lại: $y(0) = 2 - 1 = 1$ và $y\' + 2y = 2e^{-2x} + 4 - 2e^{-2x} = 4$ ✓.'),
+  mkBankQ('mock-m1-23', 'MATH101', '*(C05 · 9.2.4 Toàn phần)* Phương trình $M(x,y)\\,dx + N(x,y)\\,dy = 0$ ($M, N \\in C^1$, miền đơn liên) là toàn phần khi:', ['$M_x = N_y$', '$M + N = 0$', '$M_y = N_x$', '$M_x = -N_y$'], 2, 'Điều kiện toàn phần là $M_y = N_x$; nghiệm tổng quát phải viết đủ $F(x, y) = C$.'),
+  mkBankQ('mock-m1-24', 'MATH101', '*(C05 · 9.3 GV bổ sung · Newton)* Với $T\' = -k(T-25),\\; T(0)=90,\\; T(10)=65$, giá trị tối giản $T(20)$ là:', ['$40\\,^\\circ\\text{C}$', '$\\frac{320}{13}\\,^\\circ\\text{C}$', '$50{,}50\\,^\\circ\\text{C}$', '$\\frac{645}{13}\\,^\\circ\\text{C}$'], 3, '$e^{-10k} = 8/13 \\implies T(20) = 25 + 65(8/13)^2 = 25 + 320/13 = 645/13 \\approx 49{,}62\\,^\\circ\\text{C}$.'),
+  mkBankQ('mock-m1-25', 'MATH101', '*(C05 · 9.2.4 K26-001 TN10)* Nghiệm tổng quát của $(4x + 2y)dx + (2x + 6y)dy = 0$ là:', ['$2x^2 + 2xy + 3y^2 = C$', '$F(x, y) = 2x^2 + 2xy + 3y^2$', '$2x^2 + xy + 3y^2 = C$', '$4x^2 + 2xy + 6y^2 = C$'], 0, 'Nghiệm tổng quát phải viết dạng phương trình ẩn **$F(x, y) = C$**: $2x^2 + 2xy + 3y^2 = C$.'),
+  mkBankQ('mock-m1-26', 'MATH101', '*(C06 · 6.4 Định thức)* Với ma trận vuông $A$ cấp $3$ và $\\det(A) = 2$, giá trị $\\det(3A)$ bằng:', ['$6$', '$18$', '$54$', '$27$'], 2, '$\\det(kA) = k^n \\det(A) = 3^3 \\cdot 2 = 27 \\cdot 2 = 54$.'),
+  mkBankQ('mock-m1-27', 'MATH101', '*(C06 · 6.7 Nghịch đảo)* Với $A, B$ vuông khả nghịch, phương trình $XA = B$ có nghiệm:', ['$X = A^{-1}B$', '$X = BA^{-1}$', '$X = B^{-1}A$', '$X = AB^{-1}$'], 1, 'Nhân $A^{-1}$ vào **bên phải** cả hai vế: $X = BA^{-1}$.'),
+  mkBankQ('mock-m1-28', 'MATH101', '*(C06 · 6.5 T06)* Ma trận $A = \\begin{pmatrix} 1 & 2 \\\\ 2 & 4 \\end{pmatrix}$ có tính chất:', ['$\\text{rank}(A) = 2$, khả nghịch', '$\\det(A) = 4$, hạng $1$', '$\\det(A) = 0$, $\\text{rank}(A) = 1$, không có $A^{-1}$', '$\\text{rank}(A) = 0$'], 2, 'Hàng 2 gấp đôi hàng 1 nên $\\det(A) = 0$, $\\text{rank}(A) = 1$, không khả nghịch.'),
+  mkBankQ('mock-m1-29', 'MATH101', '*(C06 · 6.8 GV bổ sung · T15)* $M(1; 2)$ tịnh tiến $(3; 2)$ rồi quay $+90^\\circ$ quanh $O$ cho điểm cuối $N$:', ['$(1;\\; 3)$', '$(4;\\; -4)$', '$(-2;\\; 1)$', '$(-4;\\; 4)$'], 3, '$R_{90^\\circ}(TM)$: trung gian $(4; 4) \\xrightarrow{+90^\\circ} (-4; 4)$.'),
+  mkBankQ('mock-m1-30', 'MATH101', '*(C06 · 6.8 K26-001 TL2)* Khi tịnh tiến $M(2; 4)$ theo $(2; 5)$ rồi quay $+106^\\circ$ quanh $O$, bất biến $x_N^2 + y_N^2$ bằng:', ['$20$', '$97$', '$29$', '$13$'], 1, 'Bảo toàn qua phép quay quanh $O$ lấy từ điểm trung gian $M\'(4; 9)$: $4^2 + 9^2 = 97$!'),
 
   // ==================== MATH201: Toán rời rạc (30 câu) ====================
   mkBankQ(

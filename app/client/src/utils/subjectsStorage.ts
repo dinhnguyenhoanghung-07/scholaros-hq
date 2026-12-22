@@ -66,12 +66,12 @@ int main() {
       code: 'MATH101',
       credits: 3,
       targetGrade: '9.0+ (A)',
-      instructorOrDesc: '6 chương C01–C06 (38 mục): Lượng giác, 1 biến, 2 biến, TP kép, PTVP & Ma trận',
+      instructorOrDesc: '6 chương C01–C06 (38 mục + 6.8 GV bổ sung & K26-001): Lượng giác, 1 biến, 2 biến, TP kép, PTVP & Newton, Ma trận & Biến đổi 2D',
       domain: 'exam',
       colorToken: 'amber',
       icon: '📐',
       curriculumTrackId: 'calculus',
-      matchKeywords: ['toán cao cấp', 'giải tích', 'lượng giác', 'đạo hàm', 'vi phân', 'nguyên hàm', 'tích phân kép', 'phương trình vi phân', 'newton', 'ma trận', 'định thức', 'cramer', 'gauss', 'casio'],
+      matchKeywords: ['toán cao cấp', 'giải tích', 'lượng giác', 'đạo hàm', 'vi phân', 'nguyên hàm', 'tích phân kép', 'phương trình vi phân', 'newton', 'ma trận', 'định thức', 'cramer', 'gauss', 'casio', 'tọa độ thuần nhất', 'biến đổi 2d', 'k26-001'],
       customLessons: [],
       cheatSheetMarkdown: `# Công thức cốt lõi Toán Cao Cấp (6 chương C01–C06)
 
@@ -95,11 +95,12 @@ int main() {
 - **9.2.2 (Phân ly):** Xét $f(y)=0$ trước khi chia!
 - **9.2.3 (Tuyến tính):** Chia $a(x)$, $P'=p$, $A=e^{-P}$ ($A'=-pA$), $B=\\int q/A\\,dx$, $y=[B+C]A$.
 - **9.2.4 (Toàn phần):** $M_y=N_x$ ($M,N\\in C^1$ đơn liên), $F=\\int Mdx+\\varphi(y)$, chốt $F(x,y)=C$.
-- **9.3 [GV bổ sung]:** $T'=-k(T-T_m)\\implies T(t)=T_m+(T_0-T_m)e^{-kt}$.
+- **9.3 [GV bổ sung · K26-001]:** $T'=-k(T-T_m)\\implies T(t)=T_m+(T_0-T_m)e^{-kt}$.
 
-## C06 · Ma trận (gồm 6.9.6 ứng dụng)
+## C06 · Ma trận (gồm 6.8 [GV bổ sung · K26-001] & 6.9.6 ứng dụng)
 - $(AB)^T=B^TA^T$, $(AB)^{-1}=B^{-1}A^{-1}$, $\\det(kA)=k^n\\det(A)$; $AX=B\\Rightarrow A^{-1}B$, $XA=B\\Rightarrow BA^{-1}$.
-- Chỉ dùng BĐSC **theo hàng** trên $[A\\mid B]$ và $[A\\mid I]$.`,
+- Chỉ dùng BĐSC **theo hàng** trên $[A\\mid B]$ và $[A\\mid I]$.
+- **6.8 Biến đổi 2D thuần nhất (vector cột $M=(x,y,1)^T$):** $T=\\begin{pmatrix}1&0&t_x\\\\0&1&t_y\\\\0&0&1\\end{pmatrix}$, $R_\\alpha=\\begin{pmatrix}c&-s&0\\\\s&c&0\\\\0&0&1\\end{pmatrix}$ ($c=\\cos\\alpha, s=\\sin\\alpha$, $\\alpha>0$ ngược chiều KĐH). Tịnh tiến rồi quay: $R_\\alpha T$; quay rồi tịnh tiến: $TR_\\alpha$ (KHÔNG giao hoán!). Bất biến $x^2+y^2$ chỉ giữ qua bước quay quanh $O$.`,
       createdAt: today,
     },
     {
@@ -107,35 +108,30 @@ int main() {
       name: 'Toán Rời Rạc & Đồ thị',
       code: 'MATH201',
       credits: 3,
-      targetGrade: 'A (8.5+)',
-      instructorOrDesc: 'Logic mệnh đề, Tổ hợp, Quy nạp & Thuật toán BFS / DFS / Dijkstra',
+      targetGrade: '9.0+ (A)',
+      instructorOrDesc: '3 chương C01–C03 (16 mục): Logic & Chứng minh, Phép đếm & Dirichlet, Đồ thị (BFS/DFS/Euler/Hamilton/Dijkstra)',
       domain: 'exam',
       colorToken: 'violet',
       icon: '🕸️',
       curriculumTrackId: 'discrete',
-      matchKeywords: ['toán rời rạc', 'đồ thị', 'graph', 'bfs', 'dfs', 'dijkstra', 'tổ hợp', 'logic', 'quy nạp', 'chỉnh hợp'],
+      matchKeywords: ['toán rời rạc', 'đồ thị', 'graph', 'bfs', 'dfs', 'dijkstra', 'tổ hợp', 'logic', 'quy nạp', 'chỉnh hợp', 'dirichlet', 'euler', 'hamilton', 'de morgan', 'ánh xạ'],
       customLessons: [],
-      cheatSheetMarkdown: `# Đề cương Toán Rời Rạc & Lý thuyết Đồ thị
+      cheatSheetMarkdown: `# Đề cương Toán Rời Rạc (3 chương C01–C03 · 16 mục)
 
-## 1. Logic & De Morgan
-- Phủ định kéo theo: $\\neg(P \\Rightarrow Q) \\equiv P \\land \\neg Q$
-- Đảo ngược đối lập (Contrapositive): $(P \\Rightarrow Q) \\equiv (\\neg Q \\Rightarrow \\neg P)$
-- De Morgan: $\\neg(P \\land Q) \\equiv \\neg P \\lor \\neg Q$
+## C01 · Cơ sở logic (2.1–2.7)
+- Phủ định kéo theo: $\\neg(p \\to q) \\equiv p \\land \\neg q$; Kéo theo: $p \\to q \\equiv \\neg p \\lor q \\equiv \\neg q \\to \\neg p$.
+- De Morgan: $\\neg(p \\land q) \\equiv \\neg p \\lor \\neg q$, $\\neg(p \\lor q) \\equiv \\neg p \\land \\neg q$.
+- Bẫy suy diễn: $p \\to q$ và $q$ **không** suy ra $p$ (phản ví dụ: $p=0, q=1$).
 
-## 2. Đếm tổ hợp & Nhị thức Newton
-$$(a + b)^n = \\sum_{k=0}^{n} \\binom{n}{k} a^{n-k} b^k$$
+## C02 · Phép đếm & Dirichlet (3.1–3.2, 3.3.5 Tự học · 3.3.1–3.3.4, 3.3.6 Chính khóa)
+- Không thứ tự: $C_n^k = \\binom{n}{k} = \\frac{n!}{k!(n-k)!}$ · Có thứ tự: $A_n^k = \\frac{n!}{(n-k)!}$.
+- Bù trừ 2 tập: $|A\\cup B|=|A|+|B|-|A\\cap B|$.
+- **Dirichlet tổng quát:** $k$ hộp, cần chắc chắn có hộp chứa $\\ge m$ vật $\\implies$ tối thiểu $k(m-1)+1$ vật (phải chỉ ra cách chia $k(m-1)$ vật chưa đạt!).
 
-| Dạng | Không lặp | Có lặp |
-| --- | --- | --- |
-| Hoán vị $n$ phần tử | $n!$ | $\\frac{n!}{n_1!n_2!\\dots}$ |
-| Chỉnh hợp $A_n^k$ | $\\frac{n!}{(n-k)!}$ | $n^k$ |
-| Tổ hợp $\\binom{n}{k}$ | $\\frac{n!}{k!(n-k)!}$ | $\\binom{n+k-1}{k}$ |
-
-## 3. Đồ thị & Định lý Bắt tay
-$$\\sum_{v \\in V} \\deg(v) = 2|E|$$
-- Đường đi ngắn nhất **không trọng số**: **BFS** — $O(|V| + |E|)$.
-- Kiểm tra chu trình / thành phần liên thông: **DFS** — $O(|V| + |E|)$.
-- Đường đi ngắn nhất **trọng số không âm**: **Dijkstra** — $O((|V| + |E|)\\log |V|)$.`,
+## C03 · Cơ bản về đồ thị (4.1–4.6)
+- Định lý bắt tay (vô hướng): $\\sum_{v\\in V}\\deg(v) = 2|E|$.
+- **BFS** (hàng đợi, theo tầng) ≠ **DFS** (ngăn xếp / quay lui, đi sâu); không cạnh âm mới dùng **Dijkstra**.
+- **Euler** xét **cạnh** (chu trình khi liên thông và mọi bậc chẵn); **Hamilton** xét **đỉnh** (2 tam giác chung 1 đỉnh có chu trình Euler, KHÔNG có chu trình Hamilton nhưng CÓ đường đi Hamilton).`,
       createdAt: today,
     },
     {
@@ -346,6 +342,85 @@ function migrateLoadedSubjects(rawSubjects: SubjectItem[]): {
           matchKeywords: mergedKeywords,
           customLessons: filteredCustom,
         };
+      }
+      return next;
+    }
+
+    // 4. Safe non-destructive migration for MATH101 (Giải tích 1 -> Toán Cao Cấp C01–C06 + 6.8 + K26-001)
+    if (code === 'MATH101' || subj.id === 'subj-calculus') {
+      const calcSeed = seedByCode.get('MATH101');
+      if (calcSeed) {
+        const isLegacyCalcName = /giải tích/i.test(subj.name || '');
+        const isLegacyCalcTarget = /^(A \(8\.5\+\)|8\.5\+ \(A\))$/i.test((subj.targetGrade || '').trim());
+        const isLegacyCalcDesc =
+          /giới hạn|chuỗi|chưa có giáo trình|l'hôpital|taylor/i.test(subj.instructorOrDesc || '') ||
+          !(subj.instructorOrDesc || '').includes('6.8');
+        const isLegacyCalcCheat =
+          !(subj.cheatSheetMarkdown || '').includes('C01') ||
+          !(subj.cheatSheetMarkdown || '').includes('6.8');
+        const mergedKeywords = Array.from(
+          new Set([
+            ...(Array.isArray(subj.matchKeywords) ? subj.matchKeywords : []),
+            ...calcSeed.matchKeywords,
+          ])
+        );
+        if (
+          subj.curriculumTrackId !== 'calculus' ||
+          isLegacyCalcName ||
+          isLegacyCalcTarget ||
+          isLegacyCalcDesc ||
+          isLegacyCalcCheat ||
+          mergedKeywords.length !== (subj.matchKeywords?.length || 0)
+        ) {
+          changed = true;
+          next = {
+            ...subj,
+            name: isLegacyCalcName ? calcSeed.name : subj.name,
+            targetGrade: isLegacyCalcTarget ? calcSeed.targetGrade : subj.targetGrade,
+            instructorOrDesc: isLegacyCalcDesc ? calcSeed.instructorOrDesc : subj.instructorOrDesc,
+            cheatSheetMarkdown: isLegacyCalcCheat ? calcSeed.cheatSheetMarkdown : subj.cheatSheetMarkdown,
+            curriculumTrackId: 'calculus',
+            matchKeywords: mergedKeywords,
+            customLessons: Array.isArray(subj.customLessons) ? subj.customLessons : [],
+          };
+        }
+      }
+      return next;
+    }
+
+    // 5. Safe non-destructive migration for MATH201 (Toán Rời Rạc C01–C03 · 16 mục)
+    if (code === 'MATH201' || subj.id === 'subj-discrete') {
+      const discSeed = seedByCode.get('MATH201');
+      if (discSeed) {
+        const isLegacyTarget = /^(A \(8\.5\+\)|8\.5\+ \(A\))$/i.test((subj.targetGrade || '').trim());
+        const isLegacyDesc = !(subj.instructorOrDesc || '').includes('Dirichlet');
+        const isLegacyCheat =
+          !(subj.cheatSheetMarkdown || '').includes('Dirichlet') ||
+          !(subj.cheatSheetMarkdown || '').includes('Hamilton');
+        const mergedKeywords = Array.from(
+          new Set([
+            ...(Array.isArray(subj.matchKeywords) ? subj.matchKeywords : []),
+            ...discSeed.matchKeywords,
+          ])
+        );
+        if (
+          subj.curriculumTrackId !== 'discrete' ||
+          isLegacyTarget ||
+          isLegacyDesc ||
+          isLegacyCheat ||
+          mergedKeywords.length !== (subj.matchKeywords?.length || 0)
+        ) {
+          changed = true;
+          next = {
+            ...subj,
+            targetGrade: isLegacyTarget ? discSeed.targetGrade : subj.targetGrade,
+            instructorOrDesc: isLegacyDesc ? discSeed.instructorOrDesc : subj.instructorOrDesc,
+            cheatSheetMarkdown: isLegacyCheat ? discSeed.cheatSheetMarkdown : subj.cheatSheetMarkdown,
+            curriculumTrackId: 'discrete',
+            matchKeywords: mergedKeywords,
+            customLessons: Array.isArray(subj.customLessons) ? subj.customLessons : [],
+          };
+        }
       }
       return next;
     }

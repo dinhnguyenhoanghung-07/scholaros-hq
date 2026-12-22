@@ -188,6 +188,7 @@ interface UnifiedLessonNode {
   fraction: number; // 0..1 granular real progress
   missingParts: MissingPartInfo[];
   mcqRatio: number | null;
+  isSelfStudy?: boolean;
 }
 
 function makeShortLessonTitle(title: string): string {
@@ -273,6 +274,7 @@ function buildCurriculumNodes(
         fraction: evalRes.fraction,
         missingParts: evalRes.missingParts,
         mcqRatio: evalRes.mcqRatio,
+        isSelfStudy: Boolean(l.isSelfStudy),
       };
     });
 }
@@ -922,9 +924,17 @@ export function computeSubjectGoalSnapshot(
     };
   }
 
+  // Exclude self-study lessons from official progress denominator (RR02!)
+  const requiredNodes = allLessonNodes.filter((n) => !n.isSelfStudy);
+  const selfStudyNodes = allLessonNodes.filter((n) => n.isSelfStudy);
+  const progressNodes = isMathSubject && trackId === 'discrete' ? requiredNodes : allLessonNodes;
+  const selfStudyDoneCount = selfStudyNodes.filter((n) => n.completed).length;
+  const completedLessonsCountCalc = progressNodes.filter((n) => n.completed).length;
+  const totalLessonsCountCalc = progressNodes.length;
+
   // Group dynamic lessons by chapterLabel
   const chapterMap = new Map<string, { id: string; label: string; nodes: UnifiedLessonNode[] }>();
-  for (const node of allLessonNodes) {
+  for (const node of progressNodes) {
     const key = node.chapterLabel || 'Chương chung';
     const existing = chapterMap.get(key);
     if (existing) {
@@ -962,10 +972,10 @@ export function computeSubjectGoalSnapshot(
   });
 
   const overallPercent = roundProgressPercent(
-    allLessonNodes.length > 0 ? fracSumAll / allLessonNodes.length : 0,
+    progressNodes.length > 0 ? fracSumAll / progressNodes.length : 0,
     hasAny
   );
-  const firstUnfinished = allLessonNodes.find((n) => !n.completed) || null;
+  const firstUnfinished = progressNodes.find((n) => !n.completed) || null;
   const nextStep = firstUnfinished
     ? makeNextStepFromNode(firstUnfinished, firstUnfinished.chapterLabel)
     : null;
@@ -975,6 +985,9 @@ export function computeSubjectGoalSnapshot(
     markers[markers.length - 1] = `Đích (${stages.length} ch.)`;
   }
 
+  const selfStudySuffix =
+    selfStudyNodes.length > 0 ? ` · Tự học: ${selfStudyDoneCount}/${selfStudyNodes.length}` : '';
+
   return {
     subjectId: subject.id,
     subjectCode: subject.code,
@@ -982,15 +995,15 @@ export function computeSubjectGoalSnapshot(
     goalTitle: defaultGoalTitle,
     shortGoalLabel: `Đích: ${cleanTarget}`,
     currentStatusLabel: hasAny
-      ? `${completedLessonsCount}/${totalLessonsCount} bài · ${overallPercent}% hoàn thành`
-      : `Đã nạp ${totalLessonsCount} bài · 0%`,
+      ? `${completedLessonsCountCalc}/${totalLessonsCountCalc} bài chính khóa · ${overallPercent}%${selfStudySuffix}`
+      : `Đã nạp ${totalLessonsCountCalc} bài chính khóa · 0%${selfStudySuffix}`,
     isAwaitingCurriculum: false,
     isMathSubject,
     isToeic: false,
     isCpp: false,
     overallPercent,
-    completedLessonsCount,
-    totalLessonsCount,
+    completedLessonsCount: completedLessonsCountCalc,
+    totalLessonsCount: totalLessonsCountCalc,
     cppSolvedCount: 0,
     cppTotalCount: 0,
     toeicScore: null,
@@ -999,7 +1012,7 @@ export function computeSubjectGoalSnapshot(
     stages,
     completedStagesCount: stages.filter((s) => s.status === 'completed').length,
     nextStep,
-    summaryLine: `${completedLessonsCount}/${totalLessonsCount} bài · ${overallPercent}%`,
+    summaryLine: `${completedLessonsCountCalc}/${totalLessonsCountCalc} bài · ${overallPercent}%${selfStudySuffix}`,
   };
 }
 

@@ -3,6 +3,7 @@ export type AssessmentSource =
   | 'holistic_transfer'
   | 'cpp_mcq'
   | 'calculus_mcq'
+  | 'discrete_mcq'
   | 'toeic_mcq'
   | 'toeic_reading'
   | 'toeic_listening'

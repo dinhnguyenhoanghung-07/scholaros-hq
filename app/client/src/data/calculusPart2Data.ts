@@ -857,7 +857,7 @@ Bước 4 (Kết luận dạng ẩn — 0,25đ):
     difficulty: 'Nâng cao',
     title: '9.3–9.4 · Ứng dụng PTVP & Nguội dần Newton (Giảng viên bổ sung)',
     summary:
-      'Phủ C05 mục 9.3–9.4 (tr. 213, 217, 220–222): bài toán vật lý/thực tế và Định luật nguội dần Newton (nhãn Giảng viên bổ sung), kèm Mẫu 2 rút gọn 320/13.',
+      'Phủ C05 mục 9.3–9.4 (tr. 213, 217, 220–222): bài toán vật lý/thực tế và Định luật nguội dần Newton (Giảng viên bổ sung · Có trong đề mẫu 001), kèm Mẫu 2 rút gọn 320/13 & Câu 4 K26-001.',
     quickSummary:
       'Giảng viên bổ sung: T′ = −k(T − T_m), k > 0 ⇒ T(t) = T_m + (T₀ − T_m)e^(−kt). Giải bằng e^(−10k) = 8/13 để tránh sai số làm tròn!',
     estimatedMinutes: 35,
@@ -876,7 +876,7 @@ $$T'(t) = -k(T - T_m) \\qquad (k > 0)$$
 - Khi đề cho thêm mốc $T(t_1)$ và hỏi $T(2t_1)$, **giữ nguyên $e^{-kt_1}$ dạng phân số chính xác** rồi bình phương $(e^{-kt_1})^2$ thay vì bấm gần đúng $k$ ở bước giữa!
 - Luôn **rút gọn tối giản phân số** (ví dụ $\\frac{1600}{65} = \\frac{320}{13}$) và ghi kèm **đơn vị** ($^\\circ\\text{C}$, phút, $\\text{phút}^{-1}$).
 
-> **Nguồn kiến thức:** Định luật nguội dần Newton gắn nhãn **Giảng viên bổ sung**; hai bài mẫu bên dưới có nguồn bài **Tự biên soạn**. Các dạng Bernoulli, cấp 2, hệ PTVP, Euler, Runge–Kutta tách ở phần mở rộng.`,
+> **Nguồn kiến thức:** Định luật nguội dần Newton gắn nhãn **Giảng viên bổ sung** (và **Có trong đề mẫu 001**); hai bài mẫu gồm Mẫu 2 (**Tự biên soạn**) và Câu 4 (**Đề mẫu K26-001**). Các dạng Bernoulli, cấp 2, hệ PTVP, Euler, Runge–Kutta tách ở phần mở rộng.`,
     comparisonTable: {
       title: 'Tóm tắt 3 dạng hỏi hay gặp trong bài toán Newton',
       headers: ['Đề hỏi gì?', 'Biến cần tìm', 'Đơn vị & Chú ý'],
@@ -915,6 +915,23 @@ Bước 4 (Kết luận & đối chiếu vật lý — 0,25đ):
         output: 'k = ln(13/8)/10 ≈ 0,04855 phút⁻¹; T(20) = 25 + 320/13 = 645/13 ≈ 49,62 °C',
         explanation:
           'Bằng cách giữ nguyên $e^{-10k} = \\frac{8}{13}$ rồi bình phương, đáp số hoàn toàn chính xác tuyệt đối mà không bị lệch do làm tròn $k$.',
+      },
+      {
+        title: 'Đề mẫu K26-001 Câu 4 · Có trong đề mẫu 001 [Giảng viên bổ sung]',
+        scenario:
+          'Vật đang ở $T(0) = 280\\,^\\circ\\text{C}$ trong môi trường $T_m = 24\\,^\\circ\\text{C}$; sau $2$ phút còn $T(2) = 246\\,^\\circ\\text{C}$. Tìm $k$ và thời điểm vật nguội xuống $44\\,^\\circ\\text{C}$.',
+        code: `Bước 1: T(t) = 24 + 256 e^(-kt) (vì T₀ - T_m = 280 - 24 = 256).
+Bước 2: T(2) = 246 => 256 e^(-2k) = 222
+        => e^(-2k) = 222/256 = 111/128
+        => k = (1/2) ln(128/111) ≈ 0,071250 phút⁻¹.
+Bước 3: T(t) = 44 => 256 e^(-kt) = 20
+        => e^(kt) = 256/20 = 64/5
+        => t = ln(64/5) / k ≈ 35,78 phút (kể từ lúc ngắt điện t = 0).
+Bước 4: Nếu hỏi thời gian kể từ lần đo thứ 2 (t = 2):
+        t - 2 ≈ 33,78 phút (đối chiếu kỹ câu hỏi gốc từ t=0 hay t=2!).`,
+        output: 'k = (1/2)ln(128/111) ≈ 0,071250 phút⁻¹; t ≈ 35,78 phút (từ t = 0) | 33,78 phút (từ t = 2)',
+        explanation:
+          'Đã rút gọn tối giản $\\frac{256}{222} = \\frac{128}{111}$ và $\\frac{256}{20} = \\frac{64}{5}$ theo góp ý kiểm toán của Gemini Pro. Luôn kiểm tra $T(0)=280$, $T(2)=246$ và $T(\\infty)=24\\,^\\circ\\text{C}$.',
       },
     ],
     mindmapNodes: [
@@ -1516,6 +1533,198 @@ Bước 3 (Kết luận kèm đơn vị — 0,5đ):
             'Sai: $4$ là số loại sản phẩm, không phải số ca.',
           ],
           takeaway: 'Khớp số cột $Q$ = số dòng $P$, kết quả giữ số hàng $Q$ và số cột $P$.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'calc-17-homogeneous-2d-transforms',
+    trackId: 'calculus',
+    order: 17,
+    chapterId: 'calc-c06',
+    chapterTitle: 'C06 · Ma trận (Chương 6, tr. 104)',
+    chapterLabel: 'C06 · Ma trận',
+    chapterAccent: 'teal',
+    difficulty: 'Nâng cao',
+    title: '6.8 & 6.9.6 · Biến đổi hình học 2D tọa độ thuần nhất (Giảng viên bổ sung)',
+    summary:
+      'Phủ C06 mục 6.8 (slide 1.4.1–1.4.2 & phép kết hợp · Giảng viên bổ sung · Có trong đề mẫu 001): tịnh tiến T, quay R_α, thứ tự R_α T ≠ T R_α và luyện tự luận Câu 2 K26-001.',
+    quickSummary:
+      'Vector cột M=(x,y,1)^T, nhân TRÁI: tịnh tiến rồi quay = R_α(TM); quay rồi tịnh tiến = T(R_αM). Bất biến x²+y² chỉ giữ qua bước quay quanh O!',
+    estimatedMinutes: 35,
+    theoryMarkdown: `## Phạm vi C06 · Mục 6.8 (Biến đổi hình học 2D) — Giảng viên bổ sung · Có trong đề mẫu 001
+
+> **Nguồn kiến thức:** Ba bài nhỏ thuộc mục ứng dụng **6.8** (tính vào tiến độ chính khóa C06, liên kết **6.9.6**). Gồm hai slide Chương 2 của bài giảng (**1.4.1** tịnh tiến, **1.4.2** quay quanh gốc $O$) và phần kết hợp theo **Câu 2 tự luận Đề mẫu K26 mã 001**. *Lưu ý: số slide không thay thế số mục giáo trình.*
+
+### Quy ước chuẩn (Vector cột, nhân bên TRÁI)
+Trong hệ $Oxy$ với $Oy$ hướng lên, biểu diễn điểm $M(x; y)$ bằng vector cột tọa độ thuần nhất:
+$$M = \\begin{pmatrix} x \\\\ y \\\\ 1 \\end{pmatrix}, \\qquad M' = AM$$
+Số $1$ ở cuối cột giúp đưa phép tịnh tiến (vốn là phép cộng) về **phép nhân ma trận** $3\\times 3$.
+
+### 1 · Tịnh tiến theo vector $\\vec{v} = (t_x; t_y)$ *(slide 1.4.1)*
+$$T = \\begin{pmatrix} 1 & 0 & t_x \\\\ 0 & 1 & t_y \\\\ 0 & 0 & 1 \\end{pmatrix}, \\qquad TM = \\begin{pmatrix} x + t_x \\\\ y + t_y \\\\ 1 \\end{pmatrix}$$
+*Ví dụ trên lớp:* $M(1; 2)$ tịnh tiến theo $(3; 2)$ cho $M'(4; 4)$. Tự kiểm nhanh: lấy điểm mới trừ điểm cũ $(4-1; 4-2) = (3; 2)$.
+
+### 2 · Quay quanh gốc $O$ theo góc $\\alpha$ *(slide 1.4.2)*
+Đặt $c = \\cos\\alpha$, $s = \\sin\\alpha$. Quy ước: góc dương **ngược chiều kim đồng hồ**; quay **thuận chiều** một góc dương thì thay $\\alpha$ bằng $-\\alpha$.
+$$R_\\alpha = \\begin{pmatrix} c & -s & 0 \\\\ s & c & 0 \\\\ 0 & 0 & 1 \\end{pmatrix}, \\qquad R_\\alpha M = \\begin{pmatrix} cx - sy \\\\ sx + cy \\\\ 1 \\end{pmatrix}$$
+*Ví dụ trên lớp:* $M(2; 3)$ quay $+90^\\circ$ có $c = 0, s = 1 \\implies M'(-3; 2)$. Kiểm tra bất biến quay: $2^2 + 3^2 = (-3)^2 + 2^2 = 13$.
+
+### 3 · Phép biến đổi kết hợp ($R_\\alpha T \\neq TR_\\alpha$)
+**Quy tắc vàng:** ma trận nằm **sát vector điểm $M$ nhất tác động trước**!
+- **Tịnh tiến rồi quay:** $N = R_\\alpha(TM) = (R_\\alpha T)M$:
+  $$R_\\alpha T = \\begin{pmatrix} c & -s & ct_x - st_y \\\\ s & c & st_x + ct_y \\\\ 0 & 0 & 1 \\end{pmatrix}$$
+- **Quay rồi tịnh tiến:** $N = T(R_\\alpha M) = (TR_\\alpha)M$:
+  $$TR_\\alpha = \\begin{pmatrix} c & -s & t_x \\\\ s & c & t_y \\\\ 0 & 0 & 1 \\end{pmatrix}$$
+- **Lưu ý bất biến (kiểm toán Gemini Pro):** đại lượng $x^2 + y^2$ chỉ bảo toàn qua **bước quay quanh gốc $O$** (áp lên điểm trung gian sau tịnh tiến $M' = TM$), **KHÔNG** bảo toàn từ điểm gốc $M$ vì phép tịnh tiến làm đổi khoảng cách tới $O$.
+- **Quay quanh tâm $I(x_0; y_0) \\neq O$ (bổ sung tránh nhầm):** phải ghép $T(I) R_\\alpha T(-I)$.`,
+    comparisonTable: {
+      title: 'So sánh thứ tự ghép phép biến đổi 2D thuần nhất (M(1;2), v=(3;2), α=90°)',
+      headers: ['Thứ tự thao tác', 'Ma trận kết hợp', 'Điểm trung gian', 'Điểm cuối $N$'],
+      rows: [
+        ['**Tịnh tiến trước → Quay sau**', '$R_{90^\\circ} T$', '$(4;\\; 4)$', '$(-4;\\; 4)$'],
+        ['**Quay trước → Tịnh tiến sau**', '$T R_{90^\\circ}$', '$(-2;\\; 1)$', '$(1;\\; 3)$'],
+      ],
+    },
+    commonPitfalls: [
+      'Nhân ngược thứ tự: đề nói "tịnh tiến rồi quay" nhưng lại viết $TR_\\alpha$ thay vì $R_\\alpha T$ (ma trận sát $M$ phải chạy trước!).',
+      'Quên đổi Casio sang chế độ **DEG** khi nhập góc theo độ (như $106^\\circ$ ở Câu 2 K26-001) sau khi vừa làm trắc nghiệm góc radian.',
+      'Quay **thuận chiều** kim đồng hồ góc $90^\\circ$ nhưng nhập $+90^\\circ$ thay vì $-90^\\circ$.',
+      'Nhầm bất biến: lấy $x_M^2 + y_M^2$ của điểm ban đầu $M(2;4)$ (= 20) để so với $N$ thay vì lấy điểm trung gian $M\'(4;9)$ (= 97).',
+    ],
+    workedExamples: [
+      {
+        title: 'Đề mẫu K26-001 Câu 2 · Tịnh tiến rồi quay 106° [Có trong đề mẫu 001 · DEG]',
+        scenario:
+          'Điểm $M(2; 4)$ được tịnh tiến theo $\\vec{v} = (2; 5)$, sau đó quay ngược chiều kim đồng hồ một góc $106^\\circ$ quanh gốc $O$. Lập ma trận kết hợp $A$ và tìm tọa độ điểm $N$.',
+        code: `Bước 1 (Nhận dạng & lập T, R — 0,5đ):
+  Dùng vector cột M = (2, 4, 1)ᵀ. Đặt c = cos 106°, s = sin 106° (chế độ DEG!).
+  T = [[1, 0, 2], [0, 1, 5], [0, 0, 1]]
+  R = [[c, -s, 0], [s, c, 0], [0, 0, 1]]
+
+Bước 2 (Chọn đúng thứ tự & nhân ma trận kết hợp — 0,75đ):
+  Tịnh tiến trước → quay sau ⇒ A = R · T:
+  A = [[c, -s, 2c - 5s],
+       [s,  c, 2s + 5c],
+       [0,  0,       1]]
+
+Bước 3 (Nhân A với M — 0,5đ):
+  A · M = (4c - 9s, 4s + 9c, 1)ᵀ.
+  (Kiểm tra trung gian: M' = T·M = (4; 9), |OM'|² = 4² + 9² = 97!)
+
+Bước 4 (Bấm Casio DEG & kiểm chứng bất biến quay — 0,25đ):
+  c = cos 106° ≈ -0,275637;  s = sin 106° ≈ 0,961262.
+  x_N ≈ -9,7539;  y_N ≈ 1,3643.
+  Kiểm tra: (-9,7539)² + (1,3643)² ≈ 97,00 ✓`,
+        output: 'A = R₁₀₆°T; trung gian M′(4; 9); N ≈ (−9,7539; 1,3643) (x² + y² = 97)',
+        explanation:
+          'Dùng nút **Thử trong Math Lab 2D** để kéo thử góc, đổi thứ tự $R_\\alpha T \\leftrightarrow TR_\\alpha$ và quan sát trực tiếp cột cuối của hai ma trận thay đổi thế nào!',
+      },
+      {
+        title: 'Bài tự luyện 6.8 · Tịnh tiến rồi quay thuận chiều 90°',
+        scenario:
+          'Tịnh tiến điểm $M(-2; 5)$ theo $\\vec{v} = (2; -1)$, sau đó quay **thuận chiều** kim đồng hồ $90^\\circ$ quanh gốc $O$.',
+        code: `Quay thuận chiều 90° ⇒ α = -90°, c = cos(-90°) = 0, s = sin(-90°) = -1.
+T = [[1, 0, 2], [0, 1, -1], [0, 0, 1]]
+R_{-90°} = [[0, 1, 0], [-1, 0, 0], [0, 0, 1]]
+A = R_{-90°} · T = [[0, 1, -1], [-1, 0, -2], [0, 0, 1]].
+Điểm trung gian: M' = T·M = (0; 4).
+Điểm cuối: A·M = (0(-2)+1(5)-1, -1(-2)+0(5)-2, 1)ᵀ = (4, 0, 1)ᵀ ⇒ N(4; 0).
+Kiểm tra quay: |OM'|² = 0² + 4² = 16 = 4² + 0² = |ON|² ✓`,
+        output: 'N(4; 0) · Ma trận R₋₉₀°T có 3 hàng (0, 1, −1), (−1, 0, −2), (0, 0, 1)',
+        explanation:
+          'Khi quay thuận chiều $90^\\circ$ ($\\alpha = -90^\\circ$), nhớ dấu $s = -1$ làm phần tử $(1,2)$ thành $-s = +1$ và $(2,1)$ thành $s = -1$.',
+      },
+    ],
+    mindmapNodes: [
+      { label: 'Tọa độ thuần nhất', children: ['M = (x, y, 1)ᵀ', 'T(tₓ, tᵧ) cột 3', 'R_α quay ngược KĐH'] },
+      { label: 'Thứ tự kết hợp', children: ['T rồi R => R_α · T', 'R rồi T => T · R_α', 'Không giao hoán!'] },
+      { label: 'Tự kiểm K26-001', children: ['Casio chế độ DEG', 'M′=(4;9), N≈(-9,7539;1,3643)', '|OM′|²=|ON|²=97'] },
+    ],
+    exercises: [
+      {
+        id: 'calc-17-q1',
+        difficulty: 'easy',
+        title: 'Thứ tự nhân ma trận khi tịnh tiến rồi quay',
+        prompt: 'Với quy ước vector cột $M = (x, y, 1)^T$, phép biến đổi **tịnh tiến theo $T$ rồi mới quay theo $R_\\alpha$** được biểu diễn bằng ma trận tích:',
+        hint: 'Ma trận sát vector điểm $M$ nhất tác động trước.',
+        solutionMarkdown:
+          '**Đáp án đúng:** $R_\\alpha T$.\n\nVì $N = R_\\alpha(TM) = (R_\\alpha T)M$: $T$ tác động lên $M$ trước, sau đó $R_\\alpha$ quay điểm trung gian.',
+        mcqExercise: {
+          options: ['$R_\\alpha T$', '$T R_\\alpha$', '$R_\\alpha + T$', '$(T R_\\alpha)^T$'],
+          correctIndex: 0,
+          optionExplanations: [
+            'Đúng: $T$ sát $M$ nên tịnh tiến trước rồi $R_\\alpha$ quay sau.',
+            'Sai: $TR_\\alpha$ là quay trước rồi mới tịnh tiến (kết quả khác hẳn!).',
+            'Sai: ghép hai phép biến đổi liên tiếp là nhân ma trận, không phải cộng.',
+            'Sai: chuyển vị làm sai cấu trúc tọa độ thuần nhất.',
+          ],
+          takeaway: 'Đọc từ **phải sang trái** khi nhân vector cột: ma trận gần $M$ chạy trước.',
+        },
+      },
+      {
+        id: 'calc-17-q2',
+        difficulty: 'medium',
+        title: 'Kiểm chứng T15: Tịnh tiến rồi quay +90°',
+        prompt: 'Điểm $M(1; 2)$ tịnh tiến theo $\\vec{v} = (3; 2)$ rồi quay **ngược chiều kim đồng hồ** $90^\\circ$ quanh gốc $O$. Tọa độ điểm cuối $N$ là:',
+        hint: 'Điểm trung gian là $(4; 4)$; quay $+90^\\circ$ biến $(x; y) \\mapsto (-y; x)$.',
+        solutionMarkdown:
+          '**Đáp án đúng:** $(-4;\\; 4)$.\n\nTrung gian $M\' = (1+3; 2+2) = (4; 4)$. Quay $+90^\\circ$ cho $(-y; x) = (-4; 4)$.',
+        mcqExercise: {
+          options: ['$(1;\\; 3)$', '$(-4;\\; 4)$', '$(4;\\; -4)$', '$(-2;\\; 1)$'],
+          correctIndex: 1,
+          optionExplanations: [
+            'Sai: $(1; 3)$ là kết quả khi **quay trước rồi mới tịnh tiến** ($TR_{90^\\circ}M$).',
+            'Đúng: $M\'(4;4) \\xrightarrow{R_{90^\\circ}} (-4; 4)$.',
+            'Sai: $(4; -4)$ là quay **thuận chiều** $-90^\\circ$.',
+            'Sai: $(-2; 1)$ chỉ là điểm trung gian sau khi quay $M$ chưa tịnh tiến.',
+          ],
+          takeaway: 'Tách rõ 2 thứ tự: $R_{90^\\circ}T \\to (-4;4)$ khác $TR_{90^\\circ} \\to (1;3)$.',
+        },
+      },
+      {
+        id: 'calc-17-q3',
+        difficulty: 'medium',
+        title: 'Bất biến khoảng cách trong bài K26-001 Câu 2',
+        prompt: 'Trong bài $M(2; 4) \\xrightarrow{T(2;5)} M\'(4; 9) \\xrightarrow{R_{106^\\circ}} N$, đẳng thức kiểm tra nào **luôn đúng** (trước khi làm tròn)?',
+        hint: 'Phép quay quanh $O$ bảo toàn khoảng cách đến $O$, còn phép tịnh tiến thì không.',
+        solutionMarkdown:
+          '**Đáp án đúng:** $x_N^2 + y_N^2 = 97$ (bằng $x_{M\'}^2 + y_{M\'}^2 = 4^2 + 9^2$).',
+        mcqExercise: {
+          options: [
+            '$x_N^2 + y_N^2 = 20$',
+            '$x_N^2 + y_N^2 = 29$',
+            '$x_N^2 + y_N^2 = 97$',
+            '$x_N + y_N = 13$',
+          ],
+          correctIndex: 2,
+          optionExplanations: [
+            'Sai: $20 = 2^2 + 4^2$ là khoảng cách bình phương của điểm gốc $M$ trước khi tịnh tiến.',
+            'Sai: $29 = 2^2 + 5^2$ là độ dài bình phương của vector tịnh tiến.',
+            'Đúng: phép quay $R_{106^\\circ}$ giữ nguyên bình phương khoảng cách từ $O$ tới $M\'(4;9)$ là $4^2 + 9^2 = 97$.',
+            'Sai: phép quay không bảo toàn tổng tọa độ $x + y$.',
+          ],
+          takeaway: 'Kiểm tra $x_N^2 + y_N^2 = |OM\'|^2$ (từ **điểm trung gian ngay trước phép quay**).',
+        },
+      },
+      {
+        id: 'calc-17-q4',
+        difficulty: 'hard',
+        title: 'Quay thuận chiều 90° (bài tự luyện 6.8)',
+        prompt: 'Điểm $M(-2; 5)$ tịnh tiến theo $\\vec{v} = (2; -1)$ rồi quay **thuận chiều kim đồng hồ** $90^\\circ$ quanh $O$. Tọa độ điểm cuối là:',
+        hint: 'Trung gian $(0; 4)$, góc $\\alpha = -90^\\circ \\implies (x; y) \\mapsto (y; -x)$.',
+        solutionMarkdown:
+          '**Đáp án đúng:** $(4;\\; 0)$.\n\n$M\' = (-2+2; 5-1) = (0; 4)$. Với $\\alpha = -90^\\circ$: $c = 0, s = -1 \\implies (cx - sy; sx + cy) = (4; 0)$.',
+        mcqExercise: {
+          options: ['$(-4;\\; 0)$', '$(0;\\; -4)$', '$(7;\\; 1)$', '$(4;\\; 0)$'],
+          correctIndex: 3,
+          optionExplanations: [
+            'Sai: $(-4; 0)$ là quay **ngược chiều** $+90^\\circ$ thay vì thuận chiều.',
+            'Sai: nhầm dấu biến đổi góc âm.',
+            'Sai: quay trước rồi mới tịnh tiến: $(5; 2) + (2; -1) = (7; 1)$.',
+            'Đúng: trung gian $(0;4)$, quay thuận chiều $90^\\circ$ cho $(4; 0)$.',
+          ],
+          takeaway: 'Mẹo: quay thuận chiều $90^\\circ$ đưa trục $+Oy$ (điểm $(0;4)$) về trục $+Ox$ (điểm $(4;0)$).',
         },
       },
     ],

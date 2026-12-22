@@ -67,6 +67,12 @@ export default defineConfig(() => {
             if (normalized.includes('/src/data/calculus')) {
               return 'calculus-data';
             }
+            if (normalized.includes('/src/data/discrete')) {
+              return 'discrete-data';
+            }
+            if (normalized.includes('/src/data/cppSemesterBridgeData')) {
+              return 'cpp-bridge-data';
+            }
             if (normalized.includes('/src/data/cppPracticeArenaData')) {
               return 'cpp-arena-data';
             }
