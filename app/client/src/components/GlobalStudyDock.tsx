@@ -12,6 +12,8 @@ import {
   Repeat,
   RotateCcw,
   Scissors,
+  SkipBack,
+  SkipForward,
   StickyNote,
   Volume2,
   VolumeX,
@@ -28,6 +30,7 @@ import { BoxBreathingWidget } from './BoxBreathingWidget';
 import {
   AudioPrefs,
   COMPLETION_CHIME_OPTIONS,
+  CUSTOM_AUDIO_ENDED_EVENT,
   CompletionChimeVoiceId,
   STUDY_MUSIC_TRACK_LABELS,
   StudyAudioState,
@@ -36,18 +39,29 @@ import {
   TickVoiceId,
   getAudioPrefs,
   getStudyAudioState,
+  loadCustomAudioFile,
   playCompletionChime,
   playSecondTick,
   playSoftTap,
   resumeAudioContext,
+  seekCustomAudio,
+  setCustomAudioLoop,
+  setCustomAudioVolume,
   setMusicVolume,
   startStudyMusic,
   stopStudyMusic,
   subscribeAudioPrefs,
   subscribeStudyAudio,
+  toggleCustomAudio,
   toggleStudyAudioPlayback,
   updateAudioPrefs,
 } from '../utils/audio';
+import {
+  audioBase64ToBlob,
+  listMusicTracks,
+  subscribeMusicLibrary,
+  type MusicTrackRecord,
+} from '../utils/musicHistoryStorage';
 import { formatSecondsTimer } from '../utils/helpers';
 
 const DOCK_COLLAPSE_STORAGE_KEY = 'scholaros_global_study_dock_v1';
@@ -160,7 +174,63 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
   const [openPopover, setOpenPopover] = useState<DockPopoverId>('none');
   const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>(() => getAudioPrefs());
   const [studyAudio, setStudyAudio] = useState<StudyAudioState>(() => getStudyAudioState());
+  const [libraryTracks, setLibraryTracks] = useState<MusicTrackRecord[]>([]);
+  const [activeLibraryTrackId, setActiveLibraryTrackId] = useState<string | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
+
+  // Load user-created Lyria music tracks from IndexedDB and keep in sync live
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      void listMusicTracks()
+        .then((rows) => {
+          if (alive) setLibraryTracks(rows);
+        })
+        .catch(() => {});
+    };
+    refresh();
+    const unsub = subscribeMusicLibrary(refresh);
+    return () => {
+      alive = false;
+      unsub();
+    };
+  }, []);
+
+  const playLibraryTrack = (track: MusicTrackRecord) => {
+    try {
+      const blob = audioBase64ToBlob(track.audioBase64, track.mimeType || 'audio/mpeg');
+      const file = new File([blob], track.title, { type: track.mimeType || 'audio/mpeg' });
+      const ok = loadCustomAudioFile(file, true);
+      if (ok) {
+        setActiveLibraryTrackId(track.id);
+      }
+    } catch {
+      // ignore invalid audio payload
+    }
+  };
+
+  const stepLibraryTrack = (delta: 1 | -1) => {
+    if (libraryTracks.length === 0) return;
+    const curIdx = libraryTracks.findIndex(
+      (t) => t.id === activeLibraryTrackId || t.title === studyAudio.customFileName
+    );
+    const nextIdx =
+      curIdx === -1
+        ? 0
+        : (curIdx + delta + libraryTracks.length) % libraryTracks.length;
+    playLibraryTrack(libraryTracks[nextIdx]);
+  };
+
+  // Auto-advance to the next Lyria track when current song ends and loop is OFF
+  useEffect(() => {
+    const onEnded = () => {
+      if (libraryTracks.length <= 1) return;
+      if (!activeLibraryTrackId && !studyAudio.customFileName) return;
+      stepLibraryTrack(1);
+    };
+    window.addEventListener(CUSTOM_AUDIO_ENDED_EVENT, onEnded);
+    return () => window.removeEventListener(CUSTOM_AUDIO_ENDED_EVENT, onEnded);
+  });
 
   // Auto-collapse GlobalStudyDock into compact corner pill whenever user opens study/quiz/tutor routes on mobile (< 768px)
   useEffect(() => {
@@ -726,7 +796,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
             </div>
           </div>
 
-          {/* Background Study Music Quick Selector & Volume */}
+          {/* Background Study Music Quick Selector & Volume (built-in + user-created Lyria tracks unified!) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] truncate">
@@ -764,6 +834,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
                       if (isPlayingThis) {
                         stopStudyMusic();
                       } else {
+                        setActiveLibraryTrackId(null);
                         startStudyMusic(trackId, studyAudio.musicVolume);
                       }
                     }}
@@ -777,7 +848,106 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
                   </button>
                 );
               })}
+
+              {libraryTracks.map((track) => {
+                const isActiveTrack =
+                  activeLibraryTrackId === track.id ||
+                  studyAudio.customFileName === track.title;
+                const isPlayingThis = isActiveTrack && studyAudio.isCustomPlaying;
+                return (
+                  <button
+                    key={track.id}
+                    type="button"
+                    title={`${track.title} (${track.mode === 'clip' ? '30s' : 'Full'}) — bấm để ${isPlayingThis ? 'tạm dừng' : 'phát nền'}`}
+                    onClick={() => {
+                      playSoftTap();
+                      if (isActiveTrack) {
+                        toggleCustomAudio();
+                      } else {
+                        playLibraryTrack(track);
+                      }
+                    }}
+                    className={`px-2.5 py-1.5 rounded-lg border text-left text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1 min-w-0 ${
+                      isPlayingThis
+                        ? 'border-amber-600 bg-amber-600 text-white dark:border-amber-400 dark:bg-amber-400 dark:text-[#141312]'
+                        : isActiveTrack
+                          ? 'border-amber-500/80 bg-amber-50/85 text-amber-950 dark:border-amber-500/70 dark:bg-amber-950/35 dark:text-amber-100'
+                          : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#57524C] dark:text-[#B5AFA5] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F]'
+                    }`}
+                  >
+                    <Music2 className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{track.title}</span>
+                  </button>
+                );
+              })}
             </div>
+
+            {libraryTracks.length > 0 && studyAudio.customFileName && (
+              <div className="space-y-1.5 pt-0.5">
+                {studyAudio.customDuration > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-mono tabular-nums text-[#6B655E] dark:text-[#9B958C] w-8">
+                      {formatSecondsTimer(Math.floor(studyAudio.customCurrentTime))}
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={Math.max(1, studyAudio.customDuration)}
+                      step={0.5}
+                      value={Math.min(studyAudio.customCurrentTime, studyAudio.customDuration)}
+                      onChange={(e) => seekCustomAudio(Number(e.target.value))}
+                      aria-label="Tua nhạc đang phát"
+                      className="flex-1 accent-amber-600 dark:accent-amber-400 cursor-pointer"
+                    />
+                    <span className="text-[10px] font-mono tabular-nums text-[#6B655E] dark:text-[#9B958C] w-8 text-right">
+                      {formatSecondsTimer(Math.floor(studyAudio.customDuration))}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-end gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSoftTap();
+                      stepLibraryTrack(-1);
+                    }}
+                    title="Bài trước"
+                    aria-label="Bài nhạc trước"
+                    className="p-1 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] text-[#57524C] dark:text-[#B5AFA5] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] cursor-pointer"
+                  >
+                    <SkipBack className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSoftTap();
+                      setCustomAudioLoop(!studyAudio.customLoop);
+                    }}
+                    aria-pressed={studyAudio.customLoop}
+                    title={studyAudio.customLoop ? 'Lặp lại 1 bài: BẬT' : 'Tự chuyển bài tiếp theo'}
+                    className={`p-1 rounded-md border text-[10px] cursor-pointer ${
+                      studyAudio.customLoop
+                        ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                        : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C]'
+                    }`}
+                  >
+                    <Repeat className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSoftTap();
+                      stepLibraryTrack(1);
+                    }}
+                    title="Bài tiếp theo"
+                    aria-label="Bài nhạc tiếp theo"
+                    className="p-1 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] text-[#57524C] dark:text-[#B5AFA5] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] cursor-pointer"
+                  >
+                    <SkipForward className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center gap-2.5 pt-0.5">
               <Headphones className="w-3.5 h-3.5 text-[#6B655E] dark:text-[#A6A096] shrink-0" />
@@ -786,13 +956,21 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
                 min={0}
                 max={1}
                 step={0.02}
-                value={studyAudio.musicVolume}
-                onChange={(e) => setMusicVolume(Number(e.target.value))}
+                value={studyAudio.customFileName && studyAudio.isCustomPlaying ? studyAudio.customVolume : studyAudio.musicVolume}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setMusicVolume(v);
+                  setCustomAudioVolume(v);
+                }}
                 aria-label="Âm lượng nhạc nền"
                 className="flex-1 accent-[#1C1917] dark:accent-[#F2EFE9] cursor-pointer"
               />
               <span className="text-xs font-sans tabular-nums text-[#1C1917] dark:text-[#F2EFE9] w-9 text-right">
-                {Math.round(studyAudio.musicVolume * 100)}%
+                {Math.round(
+                  (studyAudio.customFileName && studyAudio.isCustomPlaying
+                    ? studyAudio.customVolume
+                    : studyAudio.musicVolume) * 100
+                )}%
               </span>
             </div>
 

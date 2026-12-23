@@ -7,6 +7,7 @@ import {
   Library,
   Loader2,
   Music2,
+  Play,
   Repeat,
   Sparkles,
   Trash2,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { generateAIMusic, type AIMusicMode } from '../services/aiClient';
 import {
+  audioBase64ToBlob,
   createAudioBlobUrl,
   deleteMusicTrack,
   downloadMusicTrack,
@@ -25,7 +27,7 @@ import {
   subscribeMusicLibrary,
   type MusicTrackRecord,
 } from '../utils/musicHistoryStorage';
-import { playSoftTap } from '../utils/audio';
+import { loadCustomAudioFile, playSoftTap } from '../utils/audio';
 
 export interface MusicPresetItem {
   id: string;
@@ -280,19 +282,40 @@ const LibraryTrackRow: React.FC<LibraryTrackRowProps> = ({
           )}
         </div>
 
-        {onPlayInFocus && (
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
               playSoftTap();
-              onPlayInFocus(track);
+              try {
+                const blob = audioBase64ToBlob(track.audioBase64, track.mimeType || 'audio/mpeg');
+                const file = new File([blob], track.title, { type: track.mimeType || 'audio/mpeg' });
+                loadCustomAudioFile(file, true);
+              } catch {
+                // ignore
+              }
             }}
-            className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-[11px] font-medium hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
+            className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg bg-amber-600 text-white hover:bg-amber-700 text-[11px] font-medium active:scale-[0.98] transition-all cursor-pointer"
+            title="Phát nền liên tục ngay cả khi anh chuyển sang Học / Ôn tập / Luyện tập"
           >
-            <Headphones className="w-3 h-3" />
-            <span>{focusButtonLabel}</span>
+            <Play className="w-3 h-3 fill-current" />
+            <span>Phát nền khi học</span>
           </button>
-        )}
+
+          {onPlayInFocus && (
+            <button
+              type="button"
+              onClick={() => {
+                playSoftTap();
+                onPlayInFocus(track);
+              }}
+              className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-[11px] font-medium hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
+            >
+              <Headphones className="w-3 h-3" />
+              <span>{focusButtonLabel}</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -985,25 +1008,46 @@ export const InteractiveGeneratedMusic: React.FC<InteractiveGeneratedMusicProps>
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              playSoftTap();
-              if (onOpenInFocus) {
-                onOpenInFocus(track);
-              } else {
-                requestOpenFocusMusic(track.id);
-              }
-            }}
-            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
-          >
-            <Headphones className="w-3.5 h-3.5" />
-            <span>Nghe trong Focus 🎧</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                playSoftTap();
+                try {
+                  const blob = audioBase64ToBlob(track.audioBase64, track.mimeType || 'audio/mpeg');
+                  const file = new File([blob], track.title, { type: track.mimeType || 'audio/mpeg' });
+                  loadCustomAudioFile(file, true);
+                } catch {
+                  // ignore
+                }
+              }}
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-amber-600 text-white hover:bg-amber-700 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer"
+              title="Phát nền liên tục ngay cả khi chuyển sang Học / Ôn tập"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Phát nền khi học</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSoftTap();
+                if (onOpenInFocus) {
+                  onOpenInFocus(track);
+                } else {
+                  requestOpenFocusMusic(track.id);
+                }
+              }}
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
+            >
+              <Headphones className="w-3.5 h-3.5" />
+              <span>Nghe trong Focus 🎧</span>
+            </button>
+          </div>
         </div>
 
         <p className="text-[10px] text-[#8A837A] dark:text-[#7E786F]">
-          Đã lưu tự động vào thư viện nhạc AI (IndexedDB) — đồng bộ tức thì sang phòng Focus.
+          Đã lưu tự động vào thư viện nhạc AI (IndexedDB) — chọn ngay trong biểu tượng loa ở thanh dưới khi đang Học / Ôn tập!
         </p>
       </div>
     </div>

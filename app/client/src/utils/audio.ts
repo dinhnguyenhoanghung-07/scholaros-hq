@@ -1947,7 +1947,16 @@ class ZenAudioEngine {
   private attachCustomAudioEvents(el: HTMLAudioElement): void {
     el.onplay = () => this.emitStudyAudioState();
     el.onpause = () => this.emitStudyAudioState();
-    el.onended = () => this.emitStudyAudioState();
+    el.onended = () => {
+      this.emitStudyAudioState();
+      if (!el.loop && typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(new CustomEvent('scholaros:custom-audio-ended'));
+        } catch {
+          // ignore
+        }
+      }
+    };
     el.onloadedmetadata = () => this.emitStudyAudioState();
     el.ontimeupdate = () => this.emitStudyAudioState();
   }
@@ -1959,7 +1968,7 @@ class ZenAudioEngine {
       const url = URL.createObjectURL(file);
       const el = new Audio(url);
       el.loop = this.customLoop;
-      el.volume = this.customVolume;
+      el.volume = Math.max(0, Math.min(1, this.customVolume * this.duckMultiplier));
       el.preload = 'auto';
       this.attachCustomAudioEvents(el);
 
@@ -3297,6 +3306,15 @@ export const getStudyAudioState = (): StudyAudioState => zenAudio.getStudyAudioS
 export const subscribeStudyAudio = (listener: (state: StudyAudioState) => void): (() => void) =>
   zenAudio.subscribeStudyAudio(listener);
 export const toggleStudyAudioPlayback = (): boolean => zenAudio.toggleStudyAudioPlayback();
+export const loadCustomAudioFile = (file: File, autoPlay = true): boolean =>
+  zenAudio.loadCustomAudioFile(file, autoPlay);
+export const toggleCustomAudio = (): void => zenAudio.toggleCustomAudio();
+export const pauseCustomAudio = (): void => zenAudio.pauseCustomAudio();
+export const setCustomAudioVolume = (v: number): void => zenAudio.setCustomAudioVolume(v);
+export const setCustomAudioLoop = (loop: boolean): void => zenAudio.setCustomAudioLoop(loop);
+export const seekCustomAudio = (seconds: number): void => zenAudio.seekCustomAudio(seconds);
+export const clearCustomAudio = (): void => zenAudio.clearCustomAudio();
+export const CUSTOM_AUDIO_ENDED_EVENT = 'scholaros:custom-audio-ended';
 
 // Existing UI audio preference & SFX exports (100% preserved)
 export const getAudioPrefs = (): AudioPrefs => zenAudio.getAudioPrefs();
