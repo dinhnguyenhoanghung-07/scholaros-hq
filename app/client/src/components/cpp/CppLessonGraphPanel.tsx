@@ -95,7 +95,7 @@ export const CppLessonGraphPanel: React.FC<CppLessonGraphPanelProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums">
               <CheckCircle2 className="w-3.5 h-3.5" />
               {totalDone}/{totalCount} bài xong
