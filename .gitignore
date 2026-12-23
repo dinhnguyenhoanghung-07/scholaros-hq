@@ -21,3 +21,7 @@ app/local-judge/tmp/
 .wrangler/
 scholaros.zip
 *.log
+
+# Local standalone Windows desktop runtime snapshot
+app/client/.desktop-runtime/
+desktop-app/ScholarOS.ico

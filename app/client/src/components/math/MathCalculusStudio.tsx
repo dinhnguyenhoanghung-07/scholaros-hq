@@ -1127,7 +1127,7 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
                   <li key={i}><InlineMathText text={s} /></li>
                 ))}
               </ol>
-              <p className="text-rose-700 dark:text-rose-400"><strong>Bẫy:</strong> {item.trap}</p>
+              <p className="text-rose-700 dark:text-rose-400"><strong>Bẫy:</strong> <InlineMathText text={item.trap} /></p>
             </div>
           ))}
         </div>

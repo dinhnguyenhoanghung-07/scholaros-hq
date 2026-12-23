@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Circle,
   Flame,
   Layers,
@@ -26,6 +28,26 @@ import { AskTrapButton } from './AskTrapButton';
 import { getVietnamDateKey } from '../../utils/vietnamDate';
 import { playSoftTap, playSuccessChime } from '../../utils/audio';
 
+const RESUME_HUB_COLLAPSED_KEY = 'scholaros_learn_resume_hub_collapsed_v1';
+
+function loadResumeHubCollapsed(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(RESUME_HUB_COLLAPSED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveResumeHubCollapsed(collapsed: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(RESUME_HUB_COLLAPSED_KEY, String(collapsed));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export interface LearningProgressHubCardProps {
   completionPercent: number;
   masteryPercent: number;
@@ -34,6 +56,8 @@ export interface LearningProgressHubCardProps {
   onResumeLesson?: (pointer: LastActiveLessonPointer) => void;
   onPushMistakesToSm2?: (mistakes: MistakeRecordV3[]) => void;
   compact?: boolean;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
 export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = ({
@@ -44,8 +68,26 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
   onResumeLesson,
   onPushMistakesToSm2,
   compact = false,
+  collapsed,
+  onToggleCollapsed,
 }) => {
   const [bankOpen, setBankOpen] = useState(false);
+  const [internalCollapsed, setInternalCollapsed] = useState<boolean>(() =>
+    loadResumeHubCollapsed()
+  );
+  const isCollapsed = collapsed ?? internalCollapsed;
+  const handleToggleCollapse = () => {
+    playSoftTap();
+    if (onToggleCollapsed) {
+      onToggleCollapsed();
+    } else {
+      setInternalCollapsed((prev) => {
+        const next = !prev;
+        saveResumeHubCollapsed(next);
+        return next;
+      });
+    }
+  };
   const [v3, setV3] = useState<ProgressV3State>(() => loadProgressV3State());
 
   useEffect(() => {
@@ -133,11 +175,92 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
     setV3(next);
   };
 
+  if (isCollapsed) {
+    return (
+      <section
+        aria-label="Trung tâm nhịp học & tiến độ V3 (đang thu gọn)"
+        className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] px-4 py-3 shadow-[0_2px_10px_rgba(28,25,23,0.03)] flex flex-wrap items-center justify-between gap-2.5"
+      >
+        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B655E] dark:text-[#9B958C] shrink-0">
+            Tiếp tục
+          </span>
+          <span className="text-xs sm:text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9] truncate min-w-0 max-w-full sm:max-w-[340px]">
+            {v3.lastActive
+              ? `${v3.lastActive.subjectCode} · ${v3.lastActive.lessonTitle}`
+              : 'Sẵn sàng bắt đầu phiên học 5 phút'}
+          </span>
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[11px] font-medium text-[#6B655E] dark:text-[#9B958C] tabular-nums shrink-0">
+            Nhiệm vụ {completedCount}/{modeCfg.tasks.length}
+          </span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/30 text-[11px] font-semibold text-amber-900 dark:text-amber-200 tabular-nums shrink-0">
+            <Flame className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+            <span>{v3.streak.current} ngày</span>
+          </span>
+          {v3.mistakeBank.length > 0 && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/25 text-[11px] font-medium text-rose-800 dark:text-rose-200 tabular-nums shrink-0">
+              Lỗi: {v3.mistakeBank.length}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {v3.lastActive && onResumeLesson && (
+            <button
+              type="button"
+              onClick={() => {
+                playSoftTap();
+                if (v3.lastActive) onResumeLesson(v3.lastActive);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-[11.5px] font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap"
+            >
+              <Play className="w-3 h-3 fill-current" />
+              <span>Học tiếp</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleToggleCollapse}
+            aria-expanded={false}
+            aria-controls="resume-hub-body"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#141312] text-[11.5px] font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#A8A29E] cursor-pointer whitespace-nowrap"
+          >
+            <span>Mở rộng</span>
+            <ChevronDown className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label="Trung tâm nhịp học & tiến độ V3"
       className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 sm:p-5 space-y-4 shadow-[0_2px_10px_rgba(28,25,23,0.04)]"
     >
+      {/* Header Row with Collapse Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#EFECE6] dark:border-[#262422]">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+            Tiếp tục ngay chỗ đang dở &amp; Nhiệm vụ hôm nay
+          </p>
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[11px] font-medium text-[#6B655E] dark:text-[#9B958C] tabular-nums">
+            {completedCount}/{modeCfg.tasks.length} việc · {v3.streak.current} ngày
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleToggleCollapse}
+          aria-expanded={true}
+          aria-controls="resume-hub-body"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#141312] text-[11.5px] font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#A8A29E] cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <span>Thu gọn</span>
+          <ChevronUp className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      <div id="resume-hub-body" className="space-y-4">
       {/* Recovery Mode Calm Banner (Anti-Burnout) */}
       {recoveryNeeded && (
         <div className="px-3 py-2.5 rounded-xl border border-emerald-300/80 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/25 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -338,6 +461,7 @@ export const LearningProgressHubCard: React.FC<LearningProgressHubCardProps> = (
           ))}
         </ul>
       </details>
+      </div>
     </section>
   );
 };

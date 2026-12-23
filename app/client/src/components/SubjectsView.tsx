@@ -17,6 +17,7 @@ import {
   Clock,
   Code2,
   Copy,
+  Download,
   Edit3,
   ExternalLink,
   Eye,
@@ -28,6 +29,8 @@ import {
   History,
   Image as ImageIcon,
   Layers,
+  LayoutGrid,
+  LayoutList,
   Lightbulb,
   ListChecks,
   ListTodo,
@@ -36,14 +39,17 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PenLine,
+  Pin,
   Play,
   Plus,
   RefreshCw,
   RotateCcw,
+  Rows3,
   Save,
   Search,
   ShieldAlert,
   Sigma,
+  SlidersHorizontal,
   Sparkles,
   Table2,
   Target,
@@ -308,6 +314,89 @@ type LessonProgressMap = Record<string, LessonProgressEntry>;
 
 const LESSON_PROGRESS_STORAGE_KEY = 'scholaros_lesson_progress_v1';
 const LEARN_ROADMAP_COLLAPSED_KEY = 'scholaros_learn_roadmap_collapsed_v1';
+const LEARN_OVERVIEW_PREFS_KEY = 'scholaros_learn_overview_prefs_v1';
+
+type SubjectSortMode =
+  | 'default'
+  | 'exam_soon'
+  | 'due_cards'
+  | 'progress_asc'
+  | 'progress_desc'
+  | 'name_asc';
+type SubjectStatusFilter =
+  | 'all'
+  | 'pinned'
+  | 'due_cards'
+  | 'has_exam'
+  | 'in_progress'
+  | 'awaiting';
+type SubjectViewMode = 'cards' | 'compact' | 'list';
+
+interface LearnOverviewPrefs {
+  resumeHubCollapsed: boolean;
+  journeyCollapsed: boolean;
+  advancedOpen: boolean;
+  pinnedIds: string[];
+  sortMode: SubjectSortMode;
+  statusFilter: SubjectStatusFilter;
+  viewMode: SubjectViewMode;
+}
+
+const DEFAULT_LEARN_OVERVIEW_PREFS: LearnOverviewPrefs = {
+  resumeHubCollapsed: false,
+  journeyCollapsed: false,
+  advancedOpen: false,
+  pinnedIds: [],
+  sortMode: 'default',
+  statusFilter: 'all',
+  viewMode: 'cards',
+};
+
+function loadLearnOverviewPrefs(): LearnOverviewPrefs {
+  if (typeof window === 'undefined') return DEFAULT_LEARN_OVERVIEW_PREFS;
+  try {
+    const raw = window.localStorage.getItem(LEARN_OVERVIEW_PREFS_KEY);
+    if (!raw) return DEFAULT_LEARN_OVERVIEW_PREFS;
+    const parsed = JSON.parse(raw) as Partial<LearnOverviewPrefs>;
+    return {
+      resumeHubCollapsed: Boolean(parsed.resumeHubCollapsed),
+      journeyCollapsed: Boolean(parsed.journeyCollapsed),
+      advancedOpen: Boolean(parsed.advancedOpen),
+      pinnedIds: Array.isArray(parsed.pinnedIds)
+        ? parsed.pinnedIds.filter((id): id is string => typeof id === 'string')
+        : [],
+      sortMode:
+        parsed.sortMode &&
+        ['default', 'exam_soon', 'due_cards', 'progress_asc', 'progress_desc', 'name_asc'].includes(
+          parsed.sortMode
+        )
+          ? parsed.sortMode
+          : 'default',
+      statusFilter:
+        parsed.statusFilter &&
+        ['all', 'pinned', 'due_cards', 'has_exam', 'in_progress', 'awaiting'].includes(
+          parsed.statusFilter
+        )
+          ? parsed.statusFilter
+          : 'all',
+      viewMode:
+        parsed.viewMode && ['cards', 'compact', 'list'].includes(parsed.viewMode)
+          ? parsed.viewMode
+          : 'cards',
+    };
+  } catch {
+    return DEFAULT_LEARN_OVERVIEW_PREFS;
+  }
+}
+
+function saveLearnOverviewPrefs(prefs: LearnOverviewPrefs): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LEARN_OVERVIEW_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function loadLearnRoadmapCollapsed(): boolean {
   if (typeof window === 'undefined') return false;
@@ -1201,6 +1290,27 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [domainFilter, setDomainFilter] = useState<DomainId | 'all'>('all');
   const [algoVisualizerOpen, setAlgoVisualizerOpen] = useState(false);
+  const [learnPrefs, setLearnPrefs] = useState<LearnOverviewPrefs>(() => loadLearnOverviewPrefs());
+
+  const updateLearnPrefs = (patch: Partial<LearnOverviewPrefs> | ((prev: LearnOverviewPrefs) => LearnOverviewPrefs)) => {
+    setLearnPrefs((prev) => {
+      const next = typeof patch === 'function' ? patch(prev) : { ...prev, ...patch };
+      saveLearnOverviewPrefs(next);
+      return next;
+    });
+  };
+
+  const togglePinSubject = (subjectId: string) => {
+    updateLearnPrefs((prev) => {
+      const exists = prev.pinnedIds.includes(subjectId);
+      return {
+        ...prev,
+        pinnedIds: exists
+          ? prev.pinnedIds.filter((id) => id !== subjectId)
+          : [...prev.pinnedIds, subjectId],
+      };
+    });
+  };
 
   // Create / Edit Subject modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -8785,19 +8895,69 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         masteryPercent={overviewMasteryPercent}
         onResumeLesson={handleResumeV3Lesson}
         onPushMistakesToSm2={pushV3MistakesToSm2}
+        collapsed={learnPrefs.resumeHubCollapsed}
+        onToggleCollapsed={() =>
+          updateLearnPrefs((prev) => ({ ...prev, resumeHubCollapsed: !prev.resumeHubCollapsed }))
+        }
       />
 
-      {/* Compact Semester Goal Journey Summary Bar (100% Real Data) */}
+      {/* Compact Semester Goal Journey Summary Bar (100% Real Data, Collapsible) */}
       <section
         aria-label="Hành trình chinh phục học kỳ"
-        className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 sm:p-5 space-y-3"
+        className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] px-4 sm:px-5 py-3.5 sm:py-4 space-y-3"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] inline-flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0 flex-1">
+            <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] inline-flex items-center gap-1.5 shrink-0">
               <Target className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>Hành trình chinh phục học kỳ</span>
             </p>
+            {learnPrefs.journeyCollapsed && (
+              <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[220px]">
+                <div className="h-1.5 flex-1 rounded-full bg-[#EFECE6] dark:bg-[#262422] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+                    style={{ width: `${semesterGoalSummary.averagePercent}%` }}
+                  />
+                </div>
+                <span className="text-xs font-semibold tabular-nums text-[#1C1917] dark:text-[#F2EFE9] shrink-0">
+                  {semesterGoalSummary.averagePercent}%
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {!learnPrefs.journeyCollapsed && (
+              <div className="flex items-baseline gap-1.5 shrink-0">
+                <span className="text-xl sm:text-2xl font-sans font-semibold tabular-nums text-[#1C1917] dark:text-[#F2EFE9]">
+                  {semesterGoalSummary.averagePercent}%
+                </span>
+                <span className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">
+                  tiến độ thật
+                </span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                updateLearnPrefs((prev) => ({ ...prev, journeyCollapsed: !prev.journeyCollapsed }))
+              }
+              aria-expanded={!learnPrefs.journeyCollapsed}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#141312] text-[11.5px] font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#A8A29E] cursor-pointer whitespace-nowrap"
+            >
+              <span>{learnPrefs.journeyCollapsed ? 'Mở rộng' : 'Thu gọn'}</span>
+              {learnPrefs.journeyCollapsed ? (
+                <ChevronDown className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronUp className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {!learnPrefs.journeyCollapsed && (
+          <>
             <p className="text-xs text-[#6B655E] dark:text-[#9B958C] tabular-nums">
               {semesterGoalSummary.activeSubjectsCount} môn đang chạy lộ trình ·{' '}
               {semesterGoalSummary.completedLessonsTotal}/{semesterGoalSummary.totalLessonsTotal} bài hoàn thành
@@ -8815,403 +8975,850 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                 </>
               )}
             </p>
-          </div>
-
-          <div className="flex items-baseline gap-1.5 shrink-0">
-            <span className="text-xl sm:text-2xl font-sans font-semibold tabular-nums text-[#1C1917] dark:text-[#F2EFE9]">
-              {semesterGoalSummary.averagePercent}%
-            </span>
-            <span className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">
-              tiến độ thật
-            </span>
-          </div>
-        </div>
-
-        <div className="h-2 w-full rounded-full bg-[#EFECE6] dark:bg-[#262422] overflow-hidden">
-          <div
-            className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
-            style={{ width: `${semesterGoalSummary.averagePercent}%` }}
-          />
-        </div>
+            <div className="h-2 w-full rounded-full bg-[#EFECE6] dark:bg-[#262422] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+                style={{ width: `${semesterGoalSummary.averagePercent}%` }}
+              />
+            </div>
+          </>
+        )}
       </section>
 
       {algoVisualizerOpen && <AlgorithmVisualizer initialAlgo="binary-search" />}
 
-      {/* Filter & Search Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search className="w-3.5 h-3.5 text-[#8A837A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm tên môn, mã môn (VD: CS101)..."
-              className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] placeholder:text-[#8A837A] focus:outline-none focus:border-[#A8A29E] dark:focus:border-[#57534E] transition-colors"
-            />
-          </div>
+      {(() => {
+        const pinnedSet = new Set(learnPrefs.pinnedIds);
+        const enrichedAll = subjects.map((subj) => {
+          const baseProg = getSubjectLessonProgress(subj, completedCurriculumIds);
+          const subjImported = importedLessons.filter((l) => l.subjectId === subj.id);
+          const subjImportedDone = subjImported.filter((l) => l.completed).length;
+          const totalSubjLessons = baseProg.total + subjImported.length;
+          const doneSubjLessons = baseProg.done + subjImportedDone;
+          const prog = {
+            done: doneSubjLessons,
+            total: totalSubjLessons,
+            percent:
+              totalSubjLessons > 0
+                ? Math.round((doneSubjLessons / totalSubjLessons) * 100)
+                : 0,
+          };
+          const subjNotesCount = filterNotesForSubject(notes, subj, subjects).length;
+          const subjLibCount = filterLibraryForSubject(library, subj, subjects).length;
+          const subjDecks = filterDecksForSubject(decks, subj, subjects);
+          const subjQuizzesCount = filterQuizzesForSubject(quizzes, subj, subjects).length;
+          const subjDueCards = subjDecks.reduce(
+            (sum, d) =>
+              sum + cards.filter((c) => c.deckId === d.id && isCardDue(c, todayStr)).length,
+            0
+          );
+          const nextExam = filterExamsForSubject(exams, subj, subjects)
+            .filter((ex) => getDaysRemaining(ex.date) >= 0)
+            .sort((a, b) => a.date.localeCompare(b.date))[0];
+          const nextExamDays = nextExam ? getDaysRemaining(nextExam.date) : null;
+          const goalSnap =
+            subjectGoalMap[subj.id] ??
+            computeSubjectGoalSnapshot(subj, {
+              completedCurriculumIds,
+              lessonProgressMap,
+              importedLessons,
+              cppSolvedIds,
+            });
+          return {
+            subj,
+            prog,
+            subjNotesCount,
+            subjLibCount,
+            subjQuizzesCount,
+            subjDueCards,
+            nextExam,
+            nextExamDays,
+            goalSnap,
+            isPinned: pinnedSet.has(subj.id),
+          };
+        });
 
-          {(domainFilter === 'all' || domainFilter === 'it') && (
-            <button
-              type="button"
-              onClick={() => setAlgoVisualizerOpen((v) => !v)}
-              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                algoVisualizerOpen
-                  ? 'border-amber-600 bg-amber-50 text-amber-900 dark:border-amber-500 dark:bg-amber-950/40 dark:text-amber-200'
-                  : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#A8A29E]'
+        const counts = {
+          pinned: enrichedAll.filter((x) => x.isPinned).length,
+          dueCards: enrichedAll.filter((x) => x.subjDueCards > 0).length,
+          hasExam: enrichedAll.filter((x) => x.nextExam !== undefined).length,
+          inProgress: enrichedAll.filter((x) => x.prog.total > 0 && x.prog.percent < 100).length,
+          awaiting: enrichedAll.filter((x) => x.prog.total === 0).length,
+        };
+
+        const filteredIds = new Set(filteredSubjects.map((s) => s.id));
+        const advancedFiltered = enrichedAll.filter((item) => {
+          if (!filteredIds.has(item.subj.id)) return false;
+          switch (learnPrefs.statusFilter) {
+            case 'pinned':
+              return item.isPinned;
+            case 'due_cards':
+              return item.subjDueCards > 0;
+            case 'has_exam':
+              return item.nextExam !== undefined;
+            case 'in_progress':
+              return item.prog.total > 0 && item.prog.percent < 100;
+            case 'awaiting':
+              return item.prog.total === 0;
+            default:
+              return true;
+          }
+        });
+
+        const sortedItems = [...advancedFiltered].sort((a, b) => {
+          if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+          switch (learnPrefs.sortMode) {
+            case 'exam_soon': {
+              const da = a.nextExamDays ?? Number.POSITIVE_INFINITY;
+              const db = b.nextExamDays ?? Number.POSITIVE_INFINITY;
+              return da - db;
+            }
+            case 'due_cards':
+              return b.subjDueCards - a.subjDueCards;
+            case 'progress_asc':
+              return a.goalSnap.overallPercent - b.goalSnap.overallPercent;
+            case 'progress_desc':
+              return b.goalSnap.overallPercent - a.goalSnap.overallPercent;
+            case 'name_asc':
+              return a.subj.name.localeCompare(b.subj.name, 'vi');
+            default:
+              return 0;
+          }
+        });
+
+        const activeAdvancedCount =
+          (learnPrefs.sortMode !== 'default' ? 1 : 0) +
+          (learnPrefs.statusFilter !== 'all' ? 1 : 0) +
+          (learnPrefs.viewMode !== 'cards' ? 1 : 0);
+
+        const bothTopCollapsed = learnPrefs.resumeHubCollapsed && learnPrefs.journeyCollapsed;
+        const nearestExamItem = [...enrichedAll]
+          .filter((x) => x.nextExamDays !== null)
+          .sort((a, b) => (a.nextExamDays ?? 9999) - (b.nextExamDays ?? 9999))[0];
+
+        const handleExportOverviewMarkdown = () => {
+          const lines = [
+            `# Tổng quan các môn học — ScholarOS (${todayStr})`,
+            '',
+            `- Tiến độ trung bình: **${semesterGoalSummary.averagePercent}%**`,
+            `- Tổng bài hoàn thành: **${semesterGoalSummary.completedLessonsTotal}/${semesterGoalSummary.totalLessonsTotal}**`,
+            '',
+            '| Mã môn | Tên môn | TC | Tiến độ | Bài học | Thẻ đến hạn | Kỳ thi gần nhất |',
+            '| --- | --- | ---: | ---: | ---: | ---: | --- |',
+            ...enrichedAll.map((x) => {
+              const examText =
+                x.nextExam && x.nextExamDays !== null
+                  ? `${x.nextExam.title} (còn ${x.nextExamDays} ngày)`
+                  : 'Chưa đặt';
+              return `| ${x.subj.code} | ${x.subj.name} | ${x.subj.credits} | ${x.goalSnap.overallPercent}% | ${x.prog.done}/${x.prog.total} | ${x.subjDueCards} | ${examText} |`;
+            }),
+          ];
+          const blob = new Blob([lines.join('\n') + '\n'], {
+            type: 'text/markdown;charset=utf-8',
+          });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `scholaros-tong-quan-mon-hoc-${todayStr}.md`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+        };
+
+        const renderRichCard = (item: (typeof enrichedAll)[number]) => {
+          const {
+            subj,
+            prog,
+            subjNotesCount,
+            subjLibCount,
+            subjQuizzesCount,
+            subjDueCards,
+            nextExam,
+            nextExamDays,
+            goalSnap,
+            isPinned,
+          } = item;
+          const color = COLOR_STYLES[subj.colorToken] || COLOR_STYLES.slate;
+          const isCompact = learnPrefs.viewMode === 'compact';
+
+          return (
+            <article
+              key={subj.id}
+              className={`group h-full rounded-2xl border bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden flex flex-col justify-between transition-colors duration-150 ${
+                isPinned
+                  ? 'border-amber-400/90 dark:border-amber-600/80 shadow-[0_2px_10px_rgba(217,119,6,0.08)]'
+                  : 'border-[#E6E2DA] dark:border-[#2D2B28] hover:border-[#BDB6AA] dark:hover:border-[#45423D]'
               }`}
             >
-              <Play className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>{algoVisualizerOpen ? 'Ẩn mô phỏng' : 'Mô phỏng Thuật toán 🎬'}</span>
-            </button>
-          )}
-        </div>
-
-        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#F2EFE9] dark:bg-[#1E1C19] border border-[#E6E2DA] dark:border-[#2D2B28] overflow-x-auto no-scrollbar max-w-full">
-          {(
-            [
-              { id: 'all', label: 'Tất cả' },
-              ...DOMAINS.map((d) => ({ id: d.id, label: d.shortLabel })),
-            ] as const
-          ).map((tab) => {
-            const active = domainFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setDomainFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
-                  active
-                    ? 'bg-[#FFFFFF] dark:bg-[#2C2A26] text-[#1C1917] dark:text-[#F2EFE9] shadow-[0_1px_2px_rgba(28,25,23,0.08)]'
-                    : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Subjects Card Grid — Partitioned into Official Curriculums vs Self-Managed Subjects */}
-      {filteredSubjects.length === 0 ? (
-        <div className="p-12 rounded-2xl border border-dashed border-[#D8D3C8] dark:border-[#34322E] text-center space-y-3">
-          <p className="text-sm text-[#6B655E] dark:text-[#9B958C]">
-            Không tìm thấy giáo trình nào phù hợp với bộ lọc hiện tại.
-          </p>
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Thêm giáo trình mới</span>
-          </button>
-        </div>
-      ) : (
-        (() => {
-          const { officialSubjects, selfManagedSubjects } = partitionSubjectsByCurriculum(
-            filteredSubjects,
-            (subj) =>
-              getSubjectLessonProgress(subj, completedCurriculumIds).total +
-              importedLessons.filter((l) => l.subjectId === subj.id).length
-          );
-
-          const renderSubjectCard = (subj: SubjectItem) => {
-            const color = COLOR_STYLES[subj.colorToken] || COLOR_STYLES.slate;
-            const baseProg = getSubjectLessonProgress(subj, completedCurriculumIds);
-            const subjImported = importedLessons.filter((l) => l.subjectId === subj.id);
-            const subjImportedDone = subjImported.filter((l) => l.completed).length;
-            const totalSubjLessons = baseProg.total + subjImported.length;
-            const doneSubjLessons = baseProg.done + subjImportedDone;
-            const prog = {
-              done: doneSubjLessons,
-              total: totalSubjLessons,
-              percent:
-                totalSubjLessons > 0
-                  ? Math.round((doneSubjLessons / totalSubjLessons) * 100)
-                  : 0,
-            };
-            const subjNotesCount = filterNotesForSubject(notes, subj, subjects).length;
-            const subjLibCount = filterLibraryForSubject(library, subj, subjects).length;
-            const subjDecks = filterDecksForSubject(decks, subj, subjects);
-            const subjQuizzesCount = filterQuizzesForSubject(quizzes, subj, subjects).length;
-            const subjDueCards = subjDecks.reduce(
-              (sum, d) => sum + cards.filter((c) => c.deckId === d.id && isCardDue(c, todayStr)).length,
-              0
-            );
-            const nextExam = filterExamsForSubject(exams, subj, subjects)
-              .filter((ex) => getDaysRemaining(ex.date) >= 0)
-              .sort((a, b) => a.date.localeCompare(b.date))[0];
-            const nextExamDays = nextExam ? getDaysRemaining(nextExam.date) : null;
-
-            return (
-              <article
-                key={subj.id}
-                className="group h-full rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden flex flex-col justify-between transition-colors duration-150 hover:border-[#BDB6AA] dark:hover:border-[#45423D]"
-              >
-                <div className="flex-1 flex flex-col">
-                  <div className={`h-1 w-full ${color.topBar}`} />
-                  <div className="p-5 flex-1 flex flex-col gap-4">
-                    {/* Card Header — Top meta row + Edit/Delete, full-width subject title below */}
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveSubjectId(subj.id);
-                            setSubTab('lessons');
-                          }}
-                          className="flex items-center gap-2.5 text-left min-w-0 flex-1 cursor-pointer focus-visible:outline-none"
-                        >
-                          <span
-                            className={`w-9 h-9 rounded-xl border flex items-center justify-center text-base shrink-0 ${color.iconBox}`}
-                          >
-                            {subj.icon}
-                          </span>
-                          <p className="text-[11px] font-sans tabular-nums text-stone-600 dark:text-stone-300 truncate min-w-0">
-                            {subj.code} · {subj.credits} TC · {subj.targetGrade}
-                          </p>
-                        </button>
-
-                        <div className="flex items-center gap-0.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(subj)}
-                            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-[#1C1917] hover:bg-[#F3F1EC] dark:hover:text-[#F2EFE9] dark:hover:bg-[#262420] transition-colors cursor-pointer"
-                            aria-label={`Sửa ${subj.name}`}
-                            title="Sửa giáo trình"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          {confirmDeleteId === subj.id ? (
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onDeleteSubject(subj.id);
-                                  setConfirmDeleteId(null);
-                                }}
-                                className="px-2 py-1 rounded-md bg-[#B91C1C] text-white text-[10px] font-medium whitespace-nowrap cursor-pointer"
-                              >
-                                Xóa
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteId(null)}
-                                className="p-1 rounded-md text-stone-600 dark:text-stone-300 hover:text-[#1C1917] dark:hover:text-[#F2EFE9] cursor-pointer"
-                                aria-label="Hủy xóa"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(subj.id)}
-                              className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-[#B91C1C] hover:bg-[#FEF2F2] dark:hover:bg-[#2A1515] transition-colors cursor-pointer"
-                              aria-label={`Xóa ${subj.name}`}
-                              title="Xóa giáo trình"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
+              <div className="flex-1 flex flex-col">
+                <div className={`h-1 w-full ${color.topBar}`} />
+                <div className={`${isCompact ? 'p-3.5 gap-2.5' : 'p-5 gap-4'} flex-1 flex flex-col`}>
+                  {/* Card Header */}
+                  <div className={isCompact ? 'space-y-1.5' : 'space-y-2.5'}>
+                    <div className="flex items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => {
                           setActiveSubjectId(subj.id);
                           setSubTab('lessons');
                         }}
-                        className="block w-full text-left cursor-pointer focus-visible:outline-none"
+                        className="flex items-center gap-2.5 text-left min-w-0 flex-1 cursor-pointer focus-visible:outline-none"
                       >
-                        <h2 className="text-lg sm:text-xl font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9] leading-snug group-hover:text-black dark:group-hover:text-white transition-colors">
-                          {subj.name}
-                        </h2>
+                        <span
+                          className={`${
+                            isCompact ? 'w-8 h-8 text-sm' : 'w-9 h-9 text-base'
+                          } rounded-xl border flex items-center justify-center shrink-0 ${color.iconBox}`}
+                        >
+                          {subj.icon}
+                        </span>
+                        <p className="text-[11px] font-sans tabular-nums text-stone-600 dark:text-stone-300 truncate min-w-0">
+                          {subj.code} · {subj.credits} TC · {subj.targetGrade}
+                        </p>
                       </button>
+
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => togglePinSubject(subj.id)}
+                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                            isPinned
+                              ? 'text-amber-600 bg-amber-50 dark:text-amber-400 dark:bg-amber-950/40'
+                              : 'text-stone-400 hover:text-amber-600 hover:bg-[#F3F1EC] dark:hover:text-amber-400 dark:hover:bg-[#262420]'
+                          }`}
+                          aria-label={isPinned ? `Bỏ ghim ${subj.name}` : `Ghim ${subj.name}`}
+                          aria-pressed={isPinned}
+                          title={isPinned ? 'Bỏ ghim môn ưu tiên' : 'Ghim lên đầu danh sách'}
+                        >
+                          <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-current' : ''}`} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(subj)}
+                          className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-[#1C1917] hover:bg-[#F3F1EC] dark:hover:text-[#F2EFE9] dark:hover:bg-[#262420] transition-colors cursor-pointer"
+                          aria-label={`Sửa ${subj.name}`}
+                          title="Sửa giáo trình"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        {confirmDeleteId === subj.id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onDeleteSubject(subj.id);
+                                setConfirmDeleteId(null);
+                              }}
+                              className="px-2 py-1 rounded-md bg-[#B91C1C] text-white text-[10px] font-medium whitespace-nowrap cursor-pointer"
+                            >
+                              Xóa
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="p-1 rounded-md text-stone-600 dark:text-stone-300 hover:text-[#1C1917] dark:hover:text-[#F2EFE9] cursor-pointer"
+                              aria-label="Hủy xóa"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(subj.id)}
+                            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-[#B91C1C] hover:bg-[#FEF2F2] dark:hover:bg-[#2A1515] transition-colors cursor-pointer"
+                            aria-label={`Xóa ${subj.name}`}
+                            title="Xóa giáo trình"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    {/* Calm 2-line Summary */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSubjectId(subj.id);
+                        setSubTab('lessons');
+                      }}
+                      className="block w-full text-left cursor-pointer focus-visible:outline-none"
+                    >
+                      <h2
+                        className={`${
+                          isCompact ? 'text-base sm:text-lg' : 'text-lg sm:text-xl'
+                        } font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9] leading-snug group-hover:text-black dark:group-hover:text-white transition-colors`}
+                      >
+                        {subj.name}
+                      </h2>
+                    </button>
+                  </div>
+
+                  {!isCompact && (
                     <p className="text-xs leading-relaxed text-stone-600 dark:text-stone-300 line-clamp-2 min-h-[2.4rem]">
                       {subj.instructorOrDesc}
                     </p>
+                  )}
 
-                    {/* Goal Target + Real Live Progress + Next Step */}
-                    {(() => {
-                      const goalSnap =
-                        subjectGoalMap[subj.id] ??
-                        computeSubjectGoalSnapshot(subj, {
-                          completedCurriculumIds,
-                          lessonProgressMap,
-                          importedLessons,
-                          cppSolvedIds,
-                        });
-                      return (
-                        <div className="mt-auto space-y-3.5">
-                          {/* Final Goal & Live Real Progress Bar */}
-                          <div className="space-y-2">
-                            <div className="flex items-baseline justify-between gap-2 text-xs">
-                              <span className="font-semibold text-[#1C1917] dark:text-[#F2EFE9] leading-snug line-clamp-2">
-                                {goalSnap.shortGoalLabel}
+                  <div className={`mt-auto ${isCompact ? 'space-y-2' : 'space-y-3.5'}`}>
+                    <div className="space-y-1.5">
+                      <div className="flex items-baseline justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[#1C1917] dark:text-[#F2EFE9] leading-snug line-clamp-1">
+                          {goalSnap.shortGoalLabel}
+                        </span>
+                        <span className="font-sans tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9] shrink-0">
+                          {goalSnap.isAwaitingCurriculum
+                            ? 'Chờ cập nhật'
+                            : goalSnap.isToeic && goalSnap.toeicScoreLabel
+                              ? `${goalSnap.toeicScoreLabel} · ${goalSnap.overallPercent}%`
+                              : `${goalSnap.overallPercent}%`}
+                        </span>
+                      </div>
+
+                      <div className="h-2 w-full rounded-full bg-[#EFECE6] dark:bg-[#2A2825] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            goalSnap.isAwaitingCurriculum
+                              ? 'bg-[#D8D3C8] dark:bg-[#34322E]'
+                              : color.topBar
+                          }`}
+                          style={{ width: `${goalSnap.overallPercent}%` }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-sans tabular-nums text-[#6B655E] dark:text-[#9B958C]">
+                        <span className="leading-snug truncate">
+                          {goalSnap.isAwaitingCurriculum
+                            ? '0 bài · Sẵn sàng nạp PDF / AI'
+                            : goalSnap.isCpp
+                              ? `${goalSnap.completedLessonsCount}/${goalSnap.totalLessonsCount} bài · ${goalSnap.cppSolvedCount}/${goalSnap.cppTotalCount} AC`
+                              : `${prog.done}/${prog.total} bài · ${goalSnap.completedStagesCount}/${goalSnap.stages.length} chặng`}
+                        </span>
+                        {isCompact && subjDueCards > 0 && (
+                          <span className="text-amber-700 dark:text-amber-400 font-medium shrink-0">
+                            {subjDueCards} thẻ ôn
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {!isCompact && (
+                      <div className="pt-2.5 border-t border-[#EFECE6] dark:border-[#262422] space-y-2">
+                        <p className="text-[11.5px] text-[#1C1917] dark:text-[#E5E2D9] truncate">
+                          {goalSnap.isAwaitingCurriculum ? (
+                            <span className="text-[#6B655E] dark:text-[#9B958C]">
+                              Sẵn sàng nạp giáo trình PDF / Đề cương AI
+                            </span>
+                          ) : goalSnap.nextStep ? (
+                            <>
+                              <span className="font-medium text-[#6B655E] dark:text-[#9B958C]">
+                                Tiếp theo:{' '}
                               </span>
-                              <span className="font-sans tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9] shrink-0">
-                                {goalSnap.isAwaitingCurriculum
-                                  ? 'Chờ cập nhật'
-                                  : goalSnap.isToeic && goalSnap.toeicScoreLabel
-                                    ? `${goalSnap.toeicScoreLabel} · ${goalSnap.overallPercent}%`
-                                    : `${goalSnap.overallPercent}%`}
-                              </span>
-                            </div>
+                              <span className="font-medium">{goalSnap.nextStep.shortTitle}</span>
+                            </>
+                          ) : (
+                            <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                              ✓ Đã chinh phục trọn mục tiêu
+                            </span>
+                          )}
+                        </p>
 
-                            <div className="h-2 w-full rounded-full bg-[#EFECE6] dark:bg-[#2A2825] overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all duration-300 ${
-                                  goalSnap.isAwaitingCurriculum
-                                    ? 'bg-[#D8D3C8] dark:bg-[#34322E]'
-                                    : color.topBar
-                                }`}
-                                style={{ width: `${goalSnap.overallPercent}%` }}
-                              />
-                            </div>
+                        <p className="text-[11px] tabular-nums text-[#6B655E] dark:text-[#9B958C] truncate">
+                          {subjNotesCount} ghi chú ·{' '}
+                          <span
+                            className={
+                              subjDueCards > 0
+                                ? 'text-amber-700 dark:text-amber-400 font-medium'
+                                : ''
+                            }
+                          >
+                            {subjDueCards} thẻ ôn
+                          </span>{' '}
+                          · {subjLibCount} tài liệu · {subjQuizzesCount} quiz
+                        </p>
+                      </div>
+                    )}
 
-                            <div className="flex items-center justify-between gap-2 text-[11px] font-sans tabular-nums text-[#6B655E] dark:text-[#9B958C]">
-                              <span className="leading-snug">
-                                {goalSnap.isAwaitingCurriculum
-                                  ? '0 bài · Bấm Nhập PDF / Đề cương AI'
-                                  : goalSnap.isCpp
-                                    ? `${goalSnap.completedLessonsCount}/${goalSnap.totalLessonsCount} bài · ${goalSnap.cppSolvedCount}/${goalSnap.cppTotalCount} AC`
-                                    : `${prog.done}/${prog.total} bài · ${goalSnap.completedStagesCount}/${goalSnap.stages.length} chặng`}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Next Step Line (1-line actionable preview) */}
-                          <div className="pt-2.5 border-t border-[#EFECE6] dark:border-[#262422] space-y-2">
-                            <p className="text-[11.5px] text-[#1C1917] dark:text-[#E5E2D9] truncate">
-                              {goalSnap.isAwaitingCurriculum ? (
-                                <span className="text-[#6B655E] dark:text-[#9B958C]">
-                                  Sẵn sàng nạp giáo trình PDF / Đề cương AI
-                                </span>
-                              ) : goalSnap.nextStep ? (
-                                <>
-                                  <span className="font-medium text-[#6B655E] dark:text-[#9B958C]">
-                                    Tiếp theo:{' '}
-                                  </span>
-                                  <span className="font-medium">{goalSnap.nextStep.shortTitle}</span>
-                                </>
-                              ) : (
-                                <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                                  ✓ Đã chinh phục trọn mục tiêu
-                                </span>
-                              )}
-                            </p>
-
-                            {/* Clean Zero-Pill Metadata Strip */}
-                            <p className="text-[11px] tabular-nums text-[#6B655E] dark:text-[#9B958C] truncate">
-                              {subjNotesCount} ghi chú ·{' '}
-                              <span
-                                className={
-                                  subjDueCards > 0
-                                    ? 'text-amber-700 dark:text-amber-400 font-medium'
-                                    : ''
-                                }
-                              >
-                                {subjDueCards} thẻ ôn
-                              </span>{' '}
-                              · {subjLibCount} tài liệu · {subjQuizzesCount} quiz
-                            </p>
-                          </div>
-
-                          {/* Uniform Exam / Status Caption Slot */}
-                          <div className="min-h-[1.125rem]">
-                            {nextExam && nextExamDays !== null ? (
-                              <p className="text-[11px] text-[#B45309] dark:text-[#FBBF24] font-medium truncate">
-                                Kỳ thi gần nhất: {nextExam.title} · Còn {nextExamDays} ngày
-                              </p>
-                            ) : (
-                              <p className="text-[11px] text-[#8A837A] dark:text-[#78716C] truncate">
-                                {DOMAIN_MAP[subj.domain].shortLabel} · Chưa đặt lịch thi
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })()}
+                    <div className="min-h-[1.125rem]">
+                      {nextExam && nextExamDays !== null ? (
+                        <p className="text-[11px] text-[#B45309] dark:text-[#FBBF24] font-medium truncate">
+                          Kỳ thi gần nhất: {nextExam.title} · Còn {nextExamDays} ngày
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-[#8A837A] dark:text-[#78716C] truncate">
+                          {isPinned ? '★ Đã ghim · ' : ''}
+                          {DOMAIN_MAP[subj.domain].shortLabel} · Chưa đặt lịch thi
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
+              </div>
 
-                {/* Card Action Footer */}
-                <div className="px-5 py-3.5 border-t border-[#EFECE6] dark:border-[#262422] bg-[#FAF9F6]/80 dark:bg-[#181715] flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSubjectId(subj.id);
-                      setSubTab('lessons');
-                    }}
-                    className="text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
-                  >
-                    Mở không gian môn →
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onAskTutorAboutSubject(
-                        subj,
-                        `Chào ${emLower}, giúp ${anhLower} tóm tắt trọng tâm và đặt lộ trình ôn nhanh môn ${subj.name} (${subj.code}) nhé ✨`
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 text-xs text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] whitespace-nowrap transition-colors cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Hỏi {em}</span>
-                  </button>
-                </div>
-              </article>
-            );
-          };
-
-          return (
-            <div className="space-y-8">
-              {officialSubjects.length > 0 && (
-                <section aria-label="Giáo trình chính thức" className="space-y-3.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 className="text-base font-editorial font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                      Giáo trình chính thức
-                    </h2>
-                    <span className="text-xs text-[#6B655E] dark:text-[#9B958C] tabular-nums">
-                      {officialSubjects.length} lộ trình có bài học &amp; thực hành sẵn
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
-                    {officialSubjects.map(renderSubjectCard)}
-                  </div>
-                </section>
-              )}
-
-              {selfManagedSubjects.length > 0 && (
-                <section
-                  aria-label="Môn tự quản lý và tự nhập tài liệu"
-                  className="pt-6 border-t border-[#E6E2DA] dark:border-[#2D2B28] space-y-3.5"
+              <div className={`${isCompact ? 'px-3.5 py-2.5' : 'px-5 py-3.5'} border-t border-[#EFECE6] dark:border-[#262422] bg-[#FAF9F6]/80 dark:bg-[#181715] flex items-center justify-between gap-2`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveSubjectId(subj.id);
+                    setSubTab('lessons');
+                  }}
+                  className="text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
                 >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 className="text-base font-editorial font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                      Môn tự quản lý &amp; Tự nhập tài liệu
-                    </h2>
-                    <span className="text-xs text-[#6B655E] dark:text-[#9B958C] tabular-nums">
-                      {selfManagedSubjects.length} môn sẵn sàng nạp PDF / đề cương AI
-                    </span>
+                  Mở không gian môn →
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskTutorAboutSubject(
+                      subj,
+                      `Chào ${emLower}, giúp ${anhLower} tóm tắt trọng tâm và đặt lộ trình ôn nhanh môn ${subj.name} (${subj.code}) nhé ✨`
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 text-xs text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] whitespace-nowrap transition-colors cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Hỏi {em}</span>
+                </button>
+              </div>
+            </article>
+          );
+        };
+
+        const renderListRow = (item: (typeof enrichedAll)[number]) => {
+          const { subj, prog, subjDueCards, nextExam, nextExamDays, goalSnap, isPinned } = item;
+          const color = COLOR_STYLES[subj.colorToken] || COLOR_STYLES.slate;
+          return (
+            <div
+              key={subj.id}
+              className={`rounded-xl border px-3.5 py-3 flex flex-wrap sm:flex-nowrap items-center gap-3 transition-colors ${
+                isPinned
+                  ? 'border-amber-400/90 bg-amber-50/30 dark:border-amber-600/80 dark:bg-amber-950/15'
+                  : 'border-[#E6E2DA] bg-[#FFFFFF] dark:border-[#2D2B28] dark:bg-[#1C1B19] hover:border-[#BDB6AA] dark:hover:border-[#45423D]'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => togglePinSubject(subj.id)}
+                aria-label={isPinned ? `Bỏ ghim ${subj.name}` : `Ghim ${subj.name}`}
+                aria-pressed={isPinned}
+                className={`p-1.5 rounded-lg shrink-0 cursor-pointer transition-colors ${
+                  isPinned
+                    ? 'text-amber-600 bg-amber-100/70 dark:text-amber-400 dark:bg-amber-950/50'
+                    : 'text-stone-400 hover:text-amber-600 hover:bg-[#F3F1EC] dark:hover:bg-[#262420]'
+                }`}
+              >
+                <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-current' : ''}`} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSubjectId(subj.id);
+                  setSubTab('lessons');
+                }}
+                className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+              >
+                <span className={`w-8 h-8 rounded-lg border flex items-center justify-center text-sm shrink-0 ${color.iconBox}`}>
+                  {subj.icon}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9] truncate">
+                    {subj.name}
+                  </p>
+                  <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] truncate tabular-nums">
+                    {subj.code} · {subj.credits} TC · {prog.done}/{prog.total} bài
+                    {subjDueCards > 0 ? ` · ${subjDueCards} thẻ ôn` : ''}
+                    {nextExam && nextExamDays !== null ? ` · Thi còn ${nextExamDays} ngày` : ''}
+                  </p>
+                </div>
+              </button>
+
+              <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end shrink-0">
+                <div className="flex items-center gap-2 w-28 sm:w-32 shrink-0">
+                  <div className="h-1.5 flex-1 rounded-full bg-[#EFECE6] dark:bg-[#2A2825] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${goalSnap.isAwaitingCurriculum ? 'bg-[#D8D3C8] dark:bg-[#34322E]' : color.topBar}`}
+                      style={{ width: `${goalSnap.overallPercent}%` }}
+                    />
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
-                    {selfManagedSubjects.map(renderSubjectCard)}
-                  </div>
-                </section>
-              )}
+                  <span className="text-[11px] font-semibold tabular-nums text-[#1C1917] dark:text-[#F2EFE9] w-8 text-right">
+                    {goalSnap.isAwaitingCurriculum ? '—' : `${goalSnap.overallPercent}%`}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveSubjectId(subj.id);
+                    setSubTab('lessons');
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-[11px] font-medium whitespace-nowrap cursor-pointer hover:opacity-90"
+                >
+                  Mở →
+                </button>
+              </div>
             </div>
           );
-        })()
-      )}
+        };
+
+        const officialItems = sortedItems.filter((x) => x.prog.total > 0);
+        const selfManagedItems = sortedItems.filter((x) => x.prog.total === 0);
+
+        return (
+          <div className="space-y-5">
+            {/* Filter & Search Bar */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                <div className="relative flex-1 min-w-[200px] max-w-sm">
+                  <Search className="w-3.5 h-3.5 text-[#8A837A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Tìm tên môn, mã môn (VD: CS101)..."
+                    className="w-full pl-9 pr-8 py-2.5 text-xs rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] placeholder:text-[#8A837A] focus:outline-none focus:border-[#A8A29E] dark:focus:border-[#57534E] transition-colors"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Xóa từ khóa tìm kiếm"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-[#8A837A] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {(domainFilter === 'all' || domainFilter === 'it') && (
+                  <button
+                    type="button"
+                    onClick={() => setAlgoVisualizerOpen((v) => !v)}
+                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      algoVisualizerOpen
+                        ? 'border-amber-600 bg-amber-50 text-amber-900 dark:border-amber-500 dark:bg-amber-950/40 dark:text-amber-200'
+                        : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#A8A29E]'
+                    }`}
+                  >
+                    <Play className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>{algoVisualizerOpen ? 'Ẩn mô phỏng' : 'Mô phỏng Thuật toán 🎬'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateLearnPrefs((prev) => ({ ...prev, advancedOpen: !prev.advancedOpen }))
+                  }
+                  aria-expanded={learnPrefs.advancedOpen}
+                  aria-controls="learn-advanced-panel"
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    learnPrefs.advancedOpen || activeAdvancedCount > 0
+                      ? 'border-indigo-500/80 bg-indigo-50/90 text-indigo-900 dark:border-indigo-500/70 dark:bg-indigo-950/40 dark:text-indigo-200'
+                      : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#A8A29E]'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>
+                    Nâng cao{activeAdvancedCount > 0 ? ` · ${activeAdvancedCount}` : ''}
+                  </span>
+                  {learnPrefs.advancedOpen ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
+
+              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#F2EFE9] dark:bg-[#1E1C19] border border-[#E6E2DA] dark:border-[#2D2B28] overflow-x-auto no-scrollbar max-w-full">
+                {(
+                  [
+                    { id: 'all', label: 'Tất cả' },
+                    ...DOMAINS.map((d) => ({ id: d.id, label: d.shortLabel })),
+                  ] as const
+                ).map((tab) => {
+                  const active = domainFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setDomainFilter(tab.id)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
+                        active
+                          ? 'bg-[#FFFFFF] dark:bg-[#2C2A26] text-[#1C1917] dark:text-[#F2EFE9] shadow-[0_1px_2px_rgba(28,25,23,0.08)]'
+                          : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Collapsible Advanced Controls Panel */}
+            {learnPrefs.advancedOpen && (
+              <section
+                id="learn-advanced-panel"
+                aria-label="Công cụ nâng cao mục Học"
+                className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#161513] p-4 space-y-3.5"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {/* Sort */}
+                  <div className="space-y-1.5 min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B655E] dark:text-[#9B958C]">
+                      Sắp xếp môn học
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: 'default', label: 'Mặc định' },
+                          { id: 'exam_soon', label: 'Thi gần nhất' },
+                          { id: 'due_cards', label: 'Nhiều thẻ ôn' },
+                          { id: 'progress_asc', label: 'Tiến độ ↑' },
+                          { id: 'progress_desc', label: 'Tiến độ ↓' },
+                          { id: 'name_asc', label: 'Tên A–Z' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updateLearnPrefs({ sortMode: opt.id })}
+                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                            learnPrefs.sortMode === opt.id
+                              ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                              : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#57534E] dark:text-[#D6D3CD] hover:border-[#A8A29E]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Status Filter */}
+                  <div className="space-y-1.5 min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B655E] dark:text-[#9B958C]">
+                      Lọc theo trạng thái
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: 'all', label: `Tất cả (${enrichedAll.length})` },
+                          { id: 'pinned', label: `Đã ghim (${counts.pinned})` },
+                          { id: 'due_cards', label: `Cần ôn thẻ (${counts.dueCards})` },
+                          { id: 'has_exam', label: `Có lịch thi (${counts.hasExam})` },
+                          { id: 'in_progress', label: `Đang học dở (${counts.inProgress})` },
+                          { id: 'awaiting', label: `Chờ tài liệu (${counts.awaiting})` },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updateLearnPrefs({ statusFilter: opt.id })}
+                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                            learnPrefs.statusFilter === opt.id
+                              ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-400 dark:bg-indigo-500'
+                              : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#57534E] dark:text-[#D6D3CD] hover:border-[#A8A29E]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Layout Mode */}
+                  <div className="space-y-1.5 min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B655E] dark:text-[#9B958C]">
+                      Kiểu hiển thị
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: 'cards', label: 'Thẻ đầy đủ', Icon: LayoutGrid },
+                          { id: 'compact', label: 'Thẻ gọn', Icon: Rows3 },
+                          { id: 'list', label: 'Danh sách', Icon: LayoutList },
+                        ] as const
+                      ).map(({ id, label, Icon }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => updateLearnPrefs({ viewMode: id })}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                            learnPrefs.viewMode === id
+                              ? 'border-amber-600 bg-amber-50 text-amber-900 dark:border-amber-500 dark:bg-amber-950/45 dark:text-amber-200'
+                              : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#57534E] dark:text-[#D6D3CD] hover:border-[#A8A29E]'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          <span>{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Actions Row */}
+                <div className="pt-2.5 border-t border-[#E6E2DA] dark:border-[#2D2B28] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateLearnPrefs((prev) => ({
+                          ...prev,
+                          resumeHubCollapsed: !bothTopCollapsed,
+                          journeyCollapsed: !bothTopCollapsed,
+                        }))
+                      }
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[11px] font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#A8A29E] cursor-pointer"
+                    >
+                      {bothTopCollapsed ? (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {bothTopCollapsed ? 'Mở lại cả 2 bảng trên' : 'Thu gọn cả 2 bảng trên'}
+                      </span>
+                    </button>
+
+                    {nearestExamItem && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveSubjectId(nearestExamItem.subj.id);
+                          setSubTab('lessons');
+                        }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-300/90 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/30 text-[11px] font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100/80 cursor-pointer"
+                      >
+                        <CalendarClock className="w-3.5 h-3.5" />
+                        <span>
+                          Môn thi gần nhất: {nearestExamItem.subj.code} ({nearestExamItem.nextExamDays}n)
+                        </span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleExportOverviewMarkdown}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[11px] font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#A8A29E] cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Xuất tổng quan (.md)</span>
+                    </button>
+                  </div>
+
+                  {(searchQuery || domainFilter !== 'all' || activeAdvancedCount > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setDomainFilter('all');
+                        updateLearnPrefs({
+                          sortMode: 'default',
+                          statusFilter: 'all',
+                          viewMode: 'cards',
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Đặt lại bộ lọc</span>
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* Subjects Display */}
+            {sortedItems.length === 0 ? (
+              <div className="p-10 rounded-2xl border border-dashed border-[#D8D3C8] dark:border-[#34322E] text-center space-y-3">
+                <p className="text-sm text-[#6B655E] dark:text-[#9B958C]">
+                  Không tìm thấy giáo trình nào phù hợp với bộ lọc hiện tại.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {(searchQuery || domainFilter !== 'all' || learnPrefs.statusFilter !== 'all') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setDomainFilter('all');
+                        updateLearnPrefs({ statusFilter: 'all' });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#D8D3C8] dark:border-[#34322E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Xóa bộ lọc</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={openCreateModal}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Thêm giáo trình mới</span>
+                  </button>
+                </div>
+              </div>
+            ) : learnPrefs.viewMode === 'list' ? (
+              <section aria-label="Danh sách giáo trình" className="space-y-2">
+                {sortedItems.map(renderListRow)}
+              </section>
+            ) : (
+              <div className="space-y-8">
+                {officialItems.length > 0 && (
+                  <section aria-label="Giáo trình chính thức" className="space-y-3.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h2 className="text-base font-editorial font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                        Giáo trình chính thức
+                      </h2>
+                      <span className="text-xs text-[#6B655E] dark:text-[#9B958C] tabular-nums">
+                        {officialItems.length} lộ trình có bài học &amp; thực hành sẵn
+                      </span>
+                    </div>
+                    <div
+                      className={
+                        learnPrefs.viewMode === 'compact'
+                          ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 items-stretch'
+                          : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch'
+                      }
+                    >
+                      {officialItems.map(renderRichCard)}
+                    </div>
+                  </section>
+                )}
+
+                {selfManagedItems.length > 0 && (
+                  <section
+                    aria-label="Môn tự quản lý và tự nhập tài liệu"
+                    className="pt-6 border-t border-[#E6E2DA] dark:border-[#2D2B28] space-y-3.5"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h2 className="text-base font-editorial font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                        Môn tự quản lý &amp; Tự nhập tài liệu
+                      </h2>
+                      <span className="text-xs text-[#6B655E] dark:text-[#9B958C] tabular-nums">
+                        {selfManagedItems.length} môn sẵn sàng nạp PDF / đề cương AI
+                      </span>
+                    </div>
+                    <div
+                      className={
+                        learnPrefs.viewMode === 'compact'
+                          ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 items-stretch'
+                          : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch'
+                      }
+                    >
+                      {selfManagedItems.map(renderRichCard)}
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {subjectModal}
     </div>
