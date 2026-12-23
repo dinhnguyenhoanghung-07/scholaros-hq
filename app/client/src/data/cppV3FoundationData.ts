@@ -526,11 +526,11 @@ int main() {
   {
     id: 'cpp-bridge-loop-array',
     trackId: 'cpp',
-    order: 5.5,
-    chapterId: 'ch2',
-    chapterTitle: 'Chặng 2: Điều khiển luồng',
-    chapterLabel: 'Bài đệm · Vòng lặp → Mảng',
-    chapterAccent: 'indigo',
+    order: 6.8,
+    chapterId: 'ch4',
+    chapterTitle: 'Chặng 4: Mảng 1D & 2D Toàn tập',
+    chapterLabel: 'Bài đệm · Trước Mảng 1D',
+    chapterAccent: 'amber',
     difficulty: 'Cơ bản',
     title: 'Bài đệm 1: Mô phỏng Index mảng 0-based & Chống Off-by-One',
     summary:

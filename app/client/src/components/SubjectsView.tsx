@@ -232,21 +232,21 @@ const CppSemesterBridgePanel = React.lazy(() =>
 
 const CPP_SEMESTER_REVIEW_ORDER: string[] = [
   'cpp-0-01-setup-errors',
+  'cpp-0-02-dry-run-trace',
+  'cpp-0-03-cli-mini-project',
   'cpp-1',
   'cpp-2',
   'cpp-b1-02-overflow-long-long',
   'cpp-3',
   'cpp-4',
-  'cpp-0-03-cli-mini-project',
-  'cpp-0-02-dry-run-trace',
   'cpp-5',
   'cpp-6',
   'cpp-bridge-func-ref',
   'cpp-bridge-loop-array',
   'cpp-7',
   'cpp-8',
-  'cpp-b1-03-getline-eof-whitespace',
   'cpp-9',
+  'cpp-b1-03-getline-eof-whitespace',
   'cpp-b1-01-big-o-practical',
   'cpp-10',
   'cpp-b1-04-struct-basics',
@@ -1331,6 +1331,8 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     () => initialLessonTarget?.lessonId ?? null
   );
   const [lessonFilter, setLessonFilter] = useState<LessonFilterMode>('all');
+  const [roadmapSearchQuery, setRoadmapSearchQuery] = useState('');
+  const [chapterOpenMap, setChapterOpenMap] = useState<Record<string, boolean>>({});
   const [exerciseDifficultyFilter, setExerciseDifficultyFilter] =
     useState<ExerciseTierFilter>('all');
   const [mobileRoadmapOpen, setMobileRoadmapOpen] = useState(false);
@@ -3549,9 +3551,14 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
     const todoLessonsCount = readerLessons.filter((l) => !l.completed).length;
     const doneLessonsCount = readerLessons.filter((l) => l.completed).length;
 
+    const normalizedRoadmapSearch = roadmapSearchQuery.trim().toLowerCase();
     const filteredRoadmapLessons = readerLessons.filter((lesson) => {
-      if (lessonFilter === 'done') return lesson.completed;
-      if (lessonFilter === 'todo') return !lesson.completed;
+      if (lessonFilter === 'done' && !lesson.completed) return false;
+      if (lessonFilter === 'todo' && lesson.completed) return false;
+      if (normalizedRoadmapSearch) {
+        const hay = `${lesson.shortTitle} ${lesson.title} ${lesson.chapterTitle} ${lesson.chapterLabel || ''}`.toLowerCase();
+        if (!hay.includes(normalizedRoadmapSearch)) return false;
+      }
       return true;
     });
 
@@ -3593,6 +3600,39 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
       }
       return groups;
     })();
+
+    const isChapterExpanded = (chapterId: string): boolean => {
+      if (normalizedRoadmapSearch || lessonFilter !== 'all') return true;
+      const key = `${activeSubject.id}::${chapterId}`;
+      if (Object.prototype.hasOwnProperty.call(chapterOpenMap, key)) {
+        return chapterOpenMap[key];
+      }
+      // Smart default: when there are 3+ chapters, auto-open only the active lesson's chapter
+      // so all chapter names fit comfortably without endless scrolling!
+      if (chapterGroups.length >= 3 && activeLesson) {
+        return activeLesson.chapterId === chapterId;
+      }
+      return true;
+    };
+
+    const toggleChapterOpen = (chapterId: string) => {
+      const key = `${activeSubject.id}::${chapterId}`;
+      const currentlyOpen = isChapterExpanded(chapterId);
+      setChapterOpenMap((prev) => ({ ...prev, [key]: !currentlyOpen }));
+    };
+
+    const allChaptersExpanded =
+      chapterGroups.length > 0 && chapterGroups.every((g) => isChapterExpanded(g.chapterId));
+
+    const setAllChaptersExpanded = (open: boolean) => {
+      setChapterOpenMap((prev) => {
+        const next = { ...prev };
+        for (const g of chapterGroups) {
+          next[`${activeSubject.id}::${g.chapterId}`] = open;
+        }
+        return next;
+      });
+    };
 
     const getWarmEncouragement = (lesson: ReaderLessonItem): string => {
       if (progress.total > 0 && progress.done >= progress.total) {
@@ -3648,7 +3688,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
           <div
             role="group"
             aria-label="Lọc bài học theo trạng thái"
-            className="grid grid-cols-3 gap-1.5 p-1.5 rounded-xl bg-[#EFECE6] dark:bg-[#24221F]"
+            className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#EFECE6] dark:bg-[#24221F]"
           >
             {(
               [
@@ -3663,7 +3703,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                   key={opt.id}
                   type="button"
                   onClick={() => setLessonFilter(opt.id)}
-                  className={`px-2.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`px-2 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors whitespace-nowrap flex items-center justify-center gap-1 cursor-pointer ${
                     active
                       ? 'bg-[#FFFFFF] dark:bg-[#2F2D29] text-[#1C1917] dark:text-[#F2EFE9] shadow-[0_1px_2px_rgba(28,25,23,0.08)]'
                       : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
@@ -3675,24 +3715,62 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
               );
             })}
           </div>
+
+          {/* Quick Search + Expand/Collapse All Chapters */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-3.5 h-3.5 text-[#8A837A] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={roadmapSearchQuery}
+                onChange={(e) => setRoadmapSearchQuery(e.target.value)}
+                placeholder="Tìm nhanh bài (vd: hàm, mảng)..."
+                className="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[#1C1917] dark:text-[#F2EFE9] placeholder:text-[#8A837A] focus:outline-none focus:border-[#A8A29E]"
+              />
+              {roadmapSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setRoadmapSearchQuery('')}
+                  aria-label="Xóa tìm bài"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-[#8A837A] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+            {chapterGroups.length > 1 && !normalizedRoadmapSearch && lessonFilter === 'all' && (
+              <button
+                type="button"
+                onClick={() => setAllChaptersExpanded(!allChaptersExpanded)}
+                className="px-2.5 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[11px] font-medium text-[#57534E] dark:text-[#D6D3CD] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:border-[#BDB6AA] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {allChaptersExpanded ? 'Thu gọn' : 'Mở hết'}
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Chapter-Grouped Lesson List */}
+        {/* Collapsible Chapter-Grouped Lesson List (Scannable & Compact) */}
         <div
-          className={`p-3.5 sm:p-4 space-y-4 overflow-y-auto ${
+          className={`p-3 space-y-2 overflow-y-auto ${
             isMobileDrawer ? 'max-h-[68dvh]' : 'lg:flex-1 lg:min-h-0'
           }`}
         >
           {chapterGroups.length === 0 ? (
             <div className="py-8 px-4 text-center space-y-2.5">
               <p className="text-xs text-[#6B655E] dark:text-[#9B958C] leading-relaxed">
-                {lessonFilter === 'done'
-                  ? `Chưa có bài nào được đánh dấu hoàn thành. ${anh} chọn bài đầu tiên và bấm "Đánh dấu đã hiểu" sau khi học nhé ✨`
-                  : `Tuyệt vời! ${anh} đã hoàn thành tất cả các bài học trong danh sách rồi 🎉`}
+                {normalizedRoadmapSearch
+                  ? `Không thấy bài nào khớp "${roadmapSearchQuery.trim()}".`
+                  : lessonFilter === 'done'
+                    ? `Chưa có bài nào được đánh dấu hoàn thành. ${anh} chọn bài đầu tiên và bấm "Đánh dấu đã hiểu" sau khi học nhé ✨`
+                    : `Tuyệt vời! ${anh} đã hoàn thành tất cả các bài học trong danh sách rồi 🎉`}
               </p>
               <button
                 type="button"
-                onClick={() => setLessonFilter('all')}
+                onClick={() => {
+                  setLessonFilter('all');
+                  setRoadmapSearchQuery('');
+                }}
                 className="inline-flex items-center px-3 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F5F3EE] dark:hover:bg-[#24221F] cursor-pointer"
               >
                 Xem tất cả bài học
@@ -3701,150 +3779,189 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
           ) : (
             chapterGroups.map((group) => {
               const accent = CHAPTER_ACCENT_STYLES[group.chapterAccent] || CHAPTER_ACCENT_STYLES.indigo;
-              return (
-                <div key={group.chapterId} className="space-y-2.5">
-                  {/* Chapter Group Colored Header */}
-                  <div
-                    className={`px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-2.5 ${accent.headerBg}`}
-                  >
-                    <h3 className={`text-[13px] font-semibold leading-snug ${accent.headerText}`}>
-                      {group.chapterTitle}
-                    </h3>
-                    <span
-                      className={`text-xs font-sans tabular-nums font-semibold shrink-0 ${accent.headerText}`}
-                    >
-                      {group.doneInChapter}/{group.totalInChapter}
-                    </span>
-                  </div>
+              const isOpen = isChapterExpanded(group.chapterId);
+              const chapterDone =
+                group.totalInChapter > 0 && group.doneInChapter >= group.totalInChapter;
+              const hasActiveLesson = Boolean(
+                activeLesson && group.lessons.some((l) => l.id === activeLesson.id)
+              );
+              const chapterPct =
+                group.totalInChapter > 0
+                  ? Math.round((group.doneInChapter / group.totalInChapter) * 100)
+                  : 0;
 
-                  {/* Lessons inside Chapter */}
-                  <div className="space-y-2">
-                    {group.lessons.map((lesson) => {
-                      const isSelected = activeLesson?.id === lesson.id;
-                      const orderLabel = String(lesson.order).padStart(2, '0');
-                      const lp = computeLessonProgress(lesson, lessonProgressMap[lesson.id]);
-                      return (
-                        <div
-                          key={lesson.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => handleSelectLesson(lesson.id, isMobileDrawer)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              handleSelectLesson(lesson.id, isMobileDrawer);
-                            }
-                          }}
-                          className={`group w-full p-3.5 rounded-xl border text-left transition-all duration-150 flex items-start gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1C1917]/30 dark:focus-visible:ring-[#F2EFE9]/30 ${
-                            isSelected
-                              ? accent.activeCard
-                              : 'border-[#EFECE6] dark:border-[#262422] bg-[#FFFFFF] dark:bg-[#1C1B19] hover:border-[#D5CFC4] dark:hover:border-[#3A3732] hover:bg-[#FAF9F6] dark:hover:bg-[#22201D]'
+              return (
+                <div
+                  key={group.chapterId}
+                  className={`rounded-xl border overflow-hidden transition-colors ${
+                    hasActiveLesson && !isOpen
+                      ? 'border-amber-400/90 dark:border-amber-600/80'
+                      : 'border-[#E9E5DC] dark:border-[#2A2825]'
+                  }`}
+                >
+                  {/* Collapsible Chapter Header */}
+                  <button
+                    type="button"
+                    onClick={() => toggleChapterOpen(group.chapterId)}
+                    aria-expanded={isOpen}
+                    className={`w-full px-3 py-2.5 text-left flex items-center gap-2 transition-colors cursor-pointer ${
+                      isOpen
+                        ? `${accent.headerBg} border-b border-[#E6E2DA]/70 dark:border-[#2D2B28]/70`
+                        : 'bg-[#FAF9F6] dark:bg-[#181715] hover:bg-[#F3F0EA] dark:hover:bg-[#22201D]'
+                    }`}
+                  >
+                    {isOpen ? (
+                      <ChevronDown className={`w-3.5 h-3.5 shrink-0 ${accent.headerText}`} />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#8A837A]" />
+                    )}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[12.5px] font-semibold leading-snug truncate ${
+                            isOpen ? accent.headerText : 'text-[#1C1917] dark:text-[#F2EFE9]'
                           }`}
                         >
-                          {/* Order Number Badge (01..10) */}
-                          <span
-                            className={`w-8 h-8 rounded-lg font-sans tabular-nums text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
-                              isSelected ? accent.orderActive : accent.orderIdle
+                          {group.chapterTitle}
+                        </span>
+                        <span
+                          className={`text-[11px] font-sans tabular-nums font-semibold shrink-0 ${
+                            chapterDone
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : isOpen
+                                ? accent.headerText
+                                : 'text-[#6B655E] dark:text-[#9B958C]'
+                          }`}
+                        >
+                          {chapterDone ? '✓ ' : ''}
+                          {group.doneInChapter}/{group.totalInChapter}
+                        </span>
+                      </div>
+                      <div className="h-1 w-full rounded-full bg-[#E5E0D6] dark:bg-[#2C2A26] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            chapterDone ? 'bg-emerald-600 dark:bg-emerald-400' : accent.barFill
+                          }`}
+                          style={{ width: `${chapterPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </button>
+
+                  {/* Compact, Easy-to-Scan Lessons inside Chapter */}
+                  {isOpen && (
+                    <div className="divide-y divide-[#F0ECE4] dark:divide-[#24221F] bg-[#FFFFFF] dark:bg-[#1C1B19]">
+                      {group.lessons.map((lesson) => {
+                        const isSelected = activeLesson?.id === lesson.id;
+                        const orderLabel = String(lesson.order).padStart(2, '0');
+                        const lp = computeLessonProgress(lesson, lessonProgressMap[lesson.id]);
+                        return (
+                          <div
+                            key={lesson.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => handleSelectLesson(lesson.id, isMobileDrawer)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleSelectLesson(lesson.id, isMobileDrawer);
+                              }
+                            }}
+                            className={`group w-full px-3 py-2.5 text-left transition-colors flex items-center gap-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1C1917]/25 dark:focus-visible:ring-[#F2EFE9]/25 ${
+                              isSelected
+                                ? `border-l-[3px] border-l-amber-600 dark:border-l-amber-400 bg-amber-50/75 dark:bg-amber-950/25 pl-[9px]`
+                                : 'hover:bg-[#FAF9F6] dark:hover:bg-[#23211E]'
                             }`}
                           >
-                            {orderLabel}
-                          </span>
-
-                          {/* Title + Metadata + Per-Lesson Progress Bar */}
-                          <div className="min-w-0 flex-1 space-y-1.5">
-                            {lesson.kind === 'imported' && lesson.chapterLabel && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/50 border border-teal-200/80 dark:border-teal-800/60 text-[10px] font-semibold text-teal-800 dark:text-teal-300 truncate max-w-full">
-                                {lesson.chapterLabel}
-                              </span>
-                            )}
-                            <p
-                              className={`text-[14px] font-semibold leading-snug line-clamp-2 ${
+                            {/* Compact Order Number Badge */}
+                            <span
+                              className={`w-6 h-6 rounded-md font-sans tabular-nums text-[11px] font-semibold flex items-center justify-center shrink-0 transition-colors ${
                                 isSelected
-                                  ? 'text-[#1C1917] dark:text-[#F2EFE9]'
+                                  ? accent.orderActive
                                   : lesson.completed
-                                    ? 'text-stone-600 dark:text-stone-300'
-                                    : 'text-[#1C1917] dark:text-[#F2EFE9]'
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                    : accent.orderIdle
                               }`}
                             >
-                              {lesson.shortTitle}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-600 dark:text-stone-300">
-                              <span className={`font-medium ${getLessonDifficultyTone(lesson.difficulty)}`}>
-                                {lesson.difficulty}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-sans tabular-nums">
-                                {lesson.estimatedMinutes}p
-                              </span>
-                              {lp.totalExercises > 0 && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span
-                                    className={`font-sans tabular-nums font-medium ${
-                                      lp.passedCount >= lp.totalExercises
-                                        ? 'text-emerald-700 dark:text-emerald-400'
-                                        : lp.passedCount > 0
-                                          ? accent.labelText
-                                          : 'text-stone-600 dark:text-stone-300'
-                                    }`}
-                                  >
-                                    {lp.passedCount}/{lp.totalExercises} BT
-                                  </span>
-                                </>
-                              )}
-                            </div>
+                              {orderLabel}
+                            </span>
 
-                            {/* Compact Per-Lesson Progress Bar + % */}
-                            <div className="flex items-center gap-2.5 pt-0.5">
-                              <div className="h-1.5 flex-1 rounded-full bg-[#ECE8E0] dark:bg-[#2A2825] overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full transition-all duration-300 ${
-                                    lp.percent >= 100
-                                      ? 'bg-emerald-600 dark:bg-emerald-400'
-                                      : accent.barFill
-                                  }`}
-                                  style={{ width: `${lp.percent}%` }}
-                                />
-                              </div>
-                              <span
-                                className={`text-[11px] font-sans tabular-nums font-semibold shrink-0 ${
-                                  lp.percent >= 100
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : lp.percent > 0
-                                      ? 'text-[#1C1917] dark:text-[#F2EFE9]'
-                                      : 'text-stone-500 dark:text-stone-400'
+                            {/* Crisp Title + Single Calm Meta Line */}
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className={`text-[13px] leading-snug line-clamp-2 ${
+                                  isSelected
+                                    ? 'font-semibold text-[#1C1917] dark:text-[#F2EFE9]'
+                                    : lesson.completed
+                                      ? 'font-medium text-stone-500 dark:text-stone-400'
+                                      : 'font-medium text-[#1C1917] dark:text-[#F2EFE9]'
                                 }`}
                               >
-                                {lp.percent}%
-                              </span>
+                                {lesson.shortTitle}
+                              </p>
+                              <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] tabular-nums truncate mt-0.5">
+                                <span>{lesson.estimatedMinutes}p</span>
+                                {lp.totalExercises > 0 && (
+                                  <>
+                                    <span aria-hidden="true"> · </span>
+                                    <span
+                                      className={
+                                        lp.passedCount >= lp.totalExercises
+                                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                                          : lp.passedCount > 0
+                                            ? accent.labelText
+                                            : ''
+                                      }
+                                    >
+                                      {lp.passedCount}/{lp.totalExercises} BT
+                                    </span>
+                                  </>
+                                )}
+                                {lp.percent > 0 && lp.percent < 100 && (
+                                  <>
+                                    <span aria-hidden="true"> · </span>
+                                    <span className="font-medium text-[#1C1917] dark:text-[#F2EFE9]">
+                                      {lp.percent}%
+                                    </span>
+                                  </>
+                                )}
+                                {lesson.kind === 'imported' && lesson.chapterLabel && (
+                                  <>
+                                    <span aria-hidden="true"> · </span>
+                                    <span className="text-teal-700 dark:text-teal-300">
+                                      {lesson.chapterLabel}
+                                    </span>
+                                  </>
+                                )}
+                              </p>
                             </div>
-                          </div>
 
-                          {/* 1-Tap Completion Tick Button */}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleReaderLessonComplete(lesson);
-                            }}
-                            aria-label={
-                              lesson.completed
-                                ? `Bỏ đánh dấu hoàn thành ${lesson.title}`
-                                : `Đánh dấu hoàn thành ${lesson.title}`
-                            }
-                            title={lesson.completed ? 'Đã hoàn thành' : 'Đánh dấu hoàn thành'}
-                            className={`mt-0.5 w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                              lesson.completed
-                                ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-[#141312]'
-                                : 'border-[#D4CFC5] dark:border-[#44403B] bg-[#FAF9F6] dark:bg-[#141312] text-transparent hover:border-emerald-500 hover:text-emerald-600/60'
-                            }`}
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
+                            {/* 1-Tap Completion Tick Button */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleReaderLessonComplete(lesson);
+                              }}
+                              aria-label={
+                                lesson.completed
+                                  ? `Bỏ đánh dấu hoàn thành ${lesson.title}`
+                                  : `Đánh dấu hoàn thành ${lesson.title}`
+                              }
+                              title={lesson.completed ? 'Đã hoàn thành' : 'Đánh dấu hoàn thành'}
+                              className={`w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                                lesson.completed
+                                  ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-[#141312]'
+                                  : 'border-[#D4CFC5] dark:border-[#44403B] bg-[#FAF9F6] dark:bg-[#141312] text-transparent hover:border-emerald-500 hover:text-emerald-600/60'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })
@@ -4659,7 +4776,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                   className={`grid grid-cols-[minmax(0,1fr)] gap-6 items-start ${
                     desktopRoadmapCollapsed
                       ? 'lg:max-w-[880px] lg:mx-auto'
-                      : 'lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[372px_minmax(0,1fr)]'
+                      : 'lg:grid-cols-[316px_minmax(0,1fr)] xl:grid-cols-[348px_minmax(0,1fr)]'
                   }`}
                 >
                   {/* LEFT COLUMN — Sticky Color-Coded Roadmap */}

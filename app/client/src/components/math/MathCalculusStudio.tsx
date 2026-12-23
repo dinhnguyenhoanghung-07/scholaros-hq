@@ -1121,7 +1121,7 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
                   {item.verificationStatus}
                 </span>
               </div>
-              <p className="text-[#6B655E] dark:text-[#9B958C]">{item.purpose}</p>
+              <p className="text-[#6B655E] dark:text-[#9B958C]"><InlineMathText text={item.purpose} /></p>
               <ol className="list-decimal pl-4 space-y-1 text-[#292524] dark:text-[#E5E0D8]">
                 {item.steps.map((s, i) => (
                   <li key={i}><InlineMathText text={s} /></li>

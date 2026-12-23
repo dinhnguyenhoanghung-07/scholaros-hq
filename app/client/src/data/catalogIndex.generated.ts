@@ -45,14 +45,6 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "estimatedMinutes": 15
   },
   {
-    "id": "cpp-b1-02-overflow-long-long",
-    "trackId": "cpp",
-    "order": 1.5,
-    "title": "Bài đệm B1.1: Tràn số nguyên (int vs long long) & Bẫy chia nguyên",
-    "chapterTitle": "Chặng 1 — Làm quen C++, Biến & Kiểu dữ liệu",
-    "estimatedMinutes": 15
-  },
-  {
     "id": "cpp-2",
     "trackId": "cpp",
     "order": 2,
@@ -61,11 +53,11 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "estimatedMinutes": 20
   },
   {
-    "id": "cpp-b1-01-big-o-practical",
+    "id": "cpp-b1-02-overflow-long-long",
     "trackId": "cpp",
     "order": 2.5,
-    "title": "Bài đệm B1.2: Big-O thực chiến & Cách né TLE trong 1 giây",
-    "chapterTitle": "Chặng 2 — Điều kiện & Vòng lặp",
+    "title": "Bài đệm B1.1: Tràn số nguyên (int vs long long) & Bẫy chia nguyên",
+    "chapterTitle": "Chặng 1: Nền tảng C++",
     "estimatedMinutes": 15
   },
   {
@@ -85,44 +77,12 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "estimatedMinutes": 20
   },
   {
-    "id": "cpp-b1-03-getline-eof-whitespace",
-    "trackId": "cpp",
-    "order": 4.5,
-    "title": "Bài đệm B1.3: Bẫy getline() sau cin >>, đọc EOF & Khoảng trắng thừa",
-    "chapterTitle": "Chặng 4 — Mảng & Chuỗi ký tự",
-    "estimatedMinutes": 18
-  },
-  {
     "id": "cpp-5",
     "trackId": "cpp",
     "order": 5,
     "title": "Bài 5: Vòng lặp (for, while, do-while), break/continue & Vòng lặp lồng nhau",
     "chapterTitle": "Chặng 2: Điều khiển luồng",
     "estimatedMinutes": 25
-  },
-  {
-    "id": "cpp-b1-04-struct-basics",
-    "trackId": "cpp",
-    "order": 5.1,
-    "title": "Bài đệm B1.4: Struct cơ bản, Vector<Struct> & Sort theo nhiều tiêu chí",
-    "chapterTitle": "Chặng 5 — Struct, Sắp xếp & STL nền tảng",
-    "estimatedMinutes": 20
-  },
-  {
-    "id": "cpp-b1-05-struct-mini-project",
-    "trackId": "cpp",
-    "order": 5.2,
-    "title": "Bài đệm B1.5: Mini-Project — Bảng xếp hạng Sinh viên (Struct + Sort 3 tiêu chí)",
-    "chapterTitle": "Chặng 5 — Struct, Sắp xếp & STL nền tảng",
-    "estimatedMinutes": 25
-  },
-  {
-    "id": "cpp-bridge-loop-array",
-    "trackId": "cpp",
-    "order": 5.5,
-    "title": "Bài đệm 1: Mô phỏng Index mảng 0-based & Chống Off-by-One",
-    "chapterTitle": "Chặng 2: Điều khiển luồng",
-    "estimatedMinutes": 12
   },
   {
     "id": "cpp-6",
@@ -138,6 +98,14 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "order": 6.5,
     "title": "Bài đệm 2: Địa chỉ RAM, Bản sao vs Tham chiếu (&) trước khi học Con trỏ",
     "chapterTitle": "Chặng 3: Hàm & Đệ quy",
+    "estimatedMinutes": 12
+  },
+  {
+    "id": "cpp-bridge-loop-array",
+    "trackId": "cpp",
+    "order": 6.8,
+    "title": "Bài đệm 1: Mô phỏng Index mảng 0-based & Chống Off-by-One",
+    "chapterTitle": "Chặng 4: Mảng 1D & 2D Toàn tập",
     "estimatedMinutes": 12
   },
   {
@@ -161,16 +129,48 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 9,
     "title": "Bài 9: Chuỗi ký tự (std::string & char[])",
-    "chapterTitle": "Chặng 5: Mở rộng (Chuỗi & STL)",
+    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
     "estimatedMinutes": 25
+  },
+  {
+    "id": "cpp-b1-03-getline-eof-whitespace",
+    "trackId": "cpp",
+    "order": 9.2,
+    "title": "Bài đệm B1.3: Bẫy getline() sau cin >>, đọc EOF & Khoảng trắng thừa",
+    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
+    "estimatedMinutes": 18
+  },
+  {
+    "id": "cpp-b1-01-big-o-practical",
+    "trackId": "cpp",
+    "order": 9.5,
+    "title": "Bài đệm B1.2: Big-O thực chiến & Cách né TLE trong 1 giây",
+    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
+    "estimatedMinutes": 15
   },
   {
     "id": "cpp-10",
     "trackId": "cpp",
     "order": 10,
     "title": "Bài 10: Con trỏ & Thư viện STL (vector, set, map, sort)",
-    "chapterTitle": "Chặng 5: Mở rộng (Chuỗi & STL)",
+    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
     "estimatedMinutes": 30
+  },
+  {
+    "id": "cpp-b1-04-struct-basics",
+    "trackId": "cpp",
+    "order": 10.2,
+    "title": "Bài đệm B1.4: Struct cơ bản, Vector<Struct> & Sort theo nhiều tiêu chí",
+    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
+    "estimatedMinutes": 20
+  },
+  {
+    "id": "cpp-b1-05-struct-mini-project",
+    "trackId": "cpp",
+    "order": 10.4,
+    "title": "Bài đệm B1.5: Mini-Project — Bảng xếp hạng Sinh viên (Struct + Sort 3 tiêu chí)",
+    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
+    "estimatedMinutes": 25
   },
   {
     "id": "cpp-11",
