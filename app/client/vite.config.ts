@@ -73,6 +73,9 @@ export default defineConfig(() => {
             if (normalized.includes('/src/data/cppSemesterBridgeData')) {
               return 'cpp-bridge-data';
             }
+            if (normalized.includes('/src/data/cppLessonGraphData')) {
+              return 'cpp-graph-data';
+            }
             if (normalized.includes('/src/data/cppPracticeArenaData')) {
               return 'cpp-arena-data';
             }

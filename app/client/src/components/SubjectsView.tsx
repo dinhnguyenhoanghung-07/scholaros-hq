@@ -24,6 +24,7 @@ import {
   FilePlus2,
   FileUp,
   FlaskConical,
+  GitBranch,
   GraduationCap,
   HelpCircle,
   History,
@@ -224,9 +225,17 @@ const DiscreteMathStudio = React.lazy(() =>
   }))
 );
 
+import type { CppLessonLinkMeta } from '../data/cppLessonGraphData';
+
 const CppSemesterBridgePanel = React.lazy(() =>
   import('./cpp/CppSemesterBridgePanel').then((m) => ({
     default: m.CppSemesterBridgePanel,
+  }))
+);
+
+const CppLessonGraphPanel = React.lazy(() =>
+  import('./cpp/CppLessonGraphPanel').then((m) => ({
+    default: m.CppLessonGraphPanel,
   }))
 );
 
@@ -1306,6 +1315,11 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   const [studioEntry, setStudioEntry] = useState<StudioTab>('learn');
   const [cppRoadmapMode, setCppRoadmapMode] = useState<CppRoadmapMode>(() => loadCppRoadmapMode());
   const [cppArenaMode, setCppArenaMode] = useState<'arena' | 'bridge'>('arena');
+  const [pendingBridgeProblemId, setPendingBridgeProblemId] = useState<string | null>(null);
+  const [cppGraph, setCppGraph] = useState<Record<string, CppLessonLinkMeta> | null>(null);
+  const [cppGraphFailed, setCppGraphFailed] = useState(false);
+  const [cppGraphRetry, setCppGraphRetry] = useState(0);
+  const [cppMapOpen, setCppMapOpen] = useState(false);
   const [pendingCppTarget, setPendingCppTarget] = useState<CppArenaJumpTarget | null>(() =>
     initialLessonTarget && (initialLessonTarget.cppTopicId || initialLessonTarget.cppProblemId)
       ? {
@@ -2091,6 +2105,29 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     [subjects, activeSubjectId]
   );
 
+  const needCppGraph = activeSubject?.curriculumTrackId === 'cpp' && subTab === 'lessons';
+
+  useEffect(() => {
+    if (!needCppGraph || cppGraph) return;
+    let disposed = false;
+    setCppGraphFailed(false);
+    void import('../data/cppLessonGraphData').then(
+      (mod) => {
+        if (!disposed) setCppGraph(mod.CPP_LESSON_GRAPH);
+      },
+      () => {
+        if (!disposed) setCppGraphFailed(true);
+      }
+    );
+    return () => {
+      disposed = true;
+    };
+  }, [needCppGraph, cppGraph, cppGraphRetry]);
+
+  useEffect(() => {
+    setCppMapOpen(false);
+  }, [activeSubject?.id, subTab]);
+
   const askAboutMistake = (mistake: MistakeRecordV3) => {
     const track = mistake.subject === 'other'
       ? CURRICULUM_LESSONS.find((l) => l.exercises.some((ex) => ex.id === mistake.questionId))?.trackId
@@ -2848,6 +2885,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     mistakes,
     tasks,
     exams,
+    cppRoadmapMode,
   ]);
 
   // Jump directly to a targeted subject + Giáo trình / C++ Arena + activeLessonId / C++ stage or problem
@@ -3671,6 +3709,31 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
       });
     };
 
+    const activeCppMeta =
+      needCppGraph && activeLesson?.kind === 'curriculum' && cppGraph
+        ? cppGraph[activeLesson.id]
+        : undefined;
+    const nextCppLessonId = activeCppMeta?.unlocks[0]?.id ?? null;
+
+    const jumpCppLesson = (targetId: string) => {
+      const target = readerLessons.find(
+        (l) => l.kind === 'curriculum' && l.id === targetId
+      );
+      if (!target || !needCppGraph || !cppGraph?.[targetId]) return;
+      if (!filteredRoadmapLessons.some((l) => l.id === targetId)) {
+        setRoadmapSearchQuery('');
+        setLessonFilter('all');
+      }
+      const key = `${activeSubject.id}::${target.chapterId}`;
+      setChapterOpenMap((prev) => {
+        const next = { ...prev, [key]: true };
+        saveChapterOpenMap(next);
+        return next;
+      });
+      setCppMapOpen(false);
+      handleSelectLesson(targetId, true);
+    };
+
     const getWarmEncouragement = (lesson: ReaderLessonItem): string => {
       if (progress.total > 0 && progress.done >= progress.total) {
         return `Chúc mừng ${anhLower} đã chinh phục trọn vẹn 100% giáo trình môn ${activeSubject.code}! ${em} tự hào về sự bền bỉ của ${anhLower} lắm lắm 🎉`;
@@ -3944,8 +4007,13 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                               >
                                 {lesson.shortTitle}
                               </p>
-                              <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] tabular-nums truncate mt-0.5">
+                              <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] tabular-nums flex flex-wrap items-center gap-x-1 gap-y-0.5 mt-0.5">
                                 <span>{lesson.estimatedMinutes}p</span>
+                                {lesson.kind === 'curriculum' && lesson.id === nextCppLessonId && (
+                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 text-[10px] font-semibold">
+                                    Nối tiếp →
+                                  </span>
+                                )}
                                 {lp.totalExercises > 0 && (
                                   <>
                                     <span aria-hidden="true"> · </span>
@@ -4348,7 +4416,10 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                   </div>
                 }
               >
-                <CppSemesterBridgePanel />
+                <CppSemesterBridgePanel
+                  initialProblemId={pendingBridgeProblemId}
+                  onConsumeInitialProblemId={() => setPendingBridgeProblemId(null)}
+                />
               </React.Suspense>
             ) : (
               <CppPracticeArena
@@ -4481,6 +4552,20 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                         Toàn bộ CS101
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setCppMapOpen((v) => !v)}
+                      aria-pressed={cppMapOpen}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        cppMapOpen
+                          ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500'
+                          : 'border-indigo-300/80 dark:border-indigo-800/70 bg-indigo-50/75 dark:bg-indigo-950/30 text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100/80 dark:hover:bg-indigo-950/50'
+                      }`}
+                    >
+                      <GitBranch className="w-3.5 h-3.5" />
+                      <span className="sm:hidden">Bản đồ 22 bài</span>
+                      <span className="hidden sm:inline">Bản đồ liên kết 22 bài</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setSubTab('cpp_arena')}
@@ -4676,6 +4761,48 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                   </div>
                 );
               })()
+            ) : needCppGraph && cppMapOpen ? (
+              <React.Suspense
+                fallback={
+                  <div className="p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs text-[#6B655E] dark:text-[#9B958C]">
+                    Đang mở bản đồ liên kết 22 bài C++ (ScholarRank)...
+                  </div>
+                }
+              >
+                {cppGraph ? (
+                  <CppLessonGraphPanel
+                    lessons={readerLessons
+                      .filter((l) => l.kind === 'curriculum')
+                      .map((l) => ({
+                        id: l.id,
+                        order: l.order,
+                        title: l.title,
+                        shortTitle: l.shortTitle,
+                        chapterId: l.chapterId,
+                        chapterTitle: l.chapterTitle,
+                        completed: l.completed,
+                      }))}
+                    activeLessonId={activeLesson?.id ?? null}
+                    onJumpToLesson={jumpCppLesson}
+                    onClose={() => setCppMapOpen(false)}
+                  />
+                ) : cppGraphFailed ? (
+                  <div className="p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] flex flex-wrap items-center justify-between gap-3 text-xs text-[#6B655E] dark:text-[#9B958C]">
+                    <span>Chưa tải được bản đồ liên kết C++. {anh} thử tải lại nhé.</span>
+                    <button
+                      type="button"
+                      onClick={() => setCppGraphRetry((v) => v + 1)}
+                      className="px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] font-semibold cursor-pointer"
+                    >
+                      Thử lại
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs text-[#6B655E] dark:text-[#9B958C]">
+                    Đang tải dữ liệu liên kết 22 bài C++...
+                  </div>
+                )}
+              </React.Suspense>
             ) : (
               <div className="space-y-4">
                 {/* MOBILE / TABLET COMPACT LESSON SELECTOR BAR (< lg) */}
@@ -5244,7 +5371,14 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                       const openArenaPractice = (problemId: string) => {
                         const problem = CPP_ARENA_PROBLEMS.find((p) => p.id === problemId);
                         if (!problem) return;
+                        setCppArenaMode('arena');
                         setPendingCppTarget({ problemId, topicId: problem.topic, requestKey: Date.now() });
+                        setSubTab('cpp_arena');
+                        scrollToElementId('subject-practice-start');
+                      };
+                      const openBridgePractice = (problemId: string) => {
+                        setPendingBridgeProblemId(problemId);
+                        setCppArenaMode('bridge');
                         setSubTab('cpp_arena');
                         scrollToElementId('subject-practice-start');
                       };
@@ -5358,6 +5492,196 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                 <h2 className="text-lg sm:text-xl font-editorial font-semibold tracking-tight text-[#1C1917] dark:text-[#F2EFE9] leading-snug">
                                   {activeLesson.title}
                                 </h2>
+                                {activeCppMeta && cppGraph && (
+                                  <nav
+                                    aria-label="Mạch liên kết bài học C++ ScholarRank"
+                                    className="mt-3 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6]/85 dark:bg-[#161513] p-3 space-y-2.5"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-400">
+                                        <GitBranch className="w-3.5 h-3.5 shrink-0" />
+                                        <span>Mạch liên kết ScholarRank · {activeCppMeta.spineStep.stage.toUpperCase()}</span>
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => setCppMapOpen(true)}
+                                        className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer"
+                                      >
+                                        Xem bản đồ 22 bài →
+                                      </button>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                      {/* Prerequisite */}
+                                      <div className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-2.5 min-w-0">
+                                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#6B655E] dark:text-[#9B958C]">
+                                          Nền cần nắm
+                                        </p>
+                                        {activeCppMeta.prerequisites[0] ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => jumpCppLesson(activeCppMeta.prerequisites[0].id)}
+                                            className="mt-1 min-h-[36px] w-full text-left text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors cursor-pointer"
+                                          >
+                                            ← {cppGraph[activeCppMeta.prerequisites[0].id]?.spineStep.title ?? activeCppMeta.prerequisites[0].id}
+                                          </button>
+                                        ) : (
+                                          <p className="mt-1 text-xs text-[#6B655E] dark:text-[#9B958C]">
+                                            Khởi đầu lộ trình
+                                          </p>
+                                        )}
+                                      </div>
+
+                                      {/* Current spine step */}
+                                      <div
+                                        aria-current="step"
+                                        className="rounded-lg border border-indigo-400/70 dark:border-indigo-700/70 bg-indigo-50/70 dark:bg-indigo-950/30 p-2.5 min-w-0"
+                                      >
+                                        <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                                          Bài hiện tại
+                                        </p>
+                                        <p className="mt-1 text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                                          {activeCppMeta.spineStep.title}
+                                        </p>
+                                      </div>
+
+                                      {/* Next unlock */}
+                                      <div className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-2.5 min-w-0">
+                                        <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                                          Mở đường sang
+                                        </p>
+                                        {activeCppMeta.unlocks[0] ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => jumpCppLesson(activeCppMeta.unlocks[0].id)}
+                                            className="mt-1 min-h-[36px] w-full text-left text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] hover:text-amber-700 dark:hover:text-amber-300 transition-colors cursor-pointer"
+                                          >
+                                            {cppGraph[activeCppMeta.unlocks[0].id]?.spineStep.title ?? activeCppMeta.unlocks[0].id} →
+                                          </button>
+                                        ) : (
+                                          <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+                                            Hoàn tất dự án 🎉
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <p className="text-xs text-[#44403C] dark:text-[#D6D3CD] leading-relaxed">
+                                      <span className="font-semibold text-amber-800 dark:text-amber-300">Mẹo nối tiếp:</span>{' '}
+                                      {activeCppMeta.carryForwardTip}
+                                    </p>
+
+                                    <details className="group rounded-lg border border-[#EFECE6] dark:border-[#262422] bg-[#FFFFFF] dark:bg-[#1C1B19]">
+                                      <summary className="px-3 py-2 text-[11px] font-semibold text-[#1C1917] dark:text-[#F2EFE9] cursor-pointer select-none flex items-center justify-between gap-2 list-none">
+                                        <span>Tiến hóa dự án, bẫy chuyển tiếp &amp; bài luyện liên quan ({activeCppMeta.bridgeProblemIds.length + activeCppMeta.arenaProblemIds.length})</span>
+                                        <ChevronRight className="w-3.5 h-3.5 text-[#6B655E] transition-transform duration-200 group-open:rotate-90 shrink-0" />
+                                      </summary>
+                                      <div className="px-3 pb-3 pt-1 space-y-2.5 border-t border-[#EFECE6] dark:border-[#262422] text-xs">
+                                        <p className="text-[#44403C] dark:text-[#D6D3CD] leading-relaxed">
+                                          <strong className="text-indigo-700 dark:text-indigo-300">Bước dự án:</strong>{' '}
+                                          {activeCppMeta.spineStep.evolution}
+                                        </p>
+                                        <p className="text-[#44403C] dark:text-[#D6D3CD] leading-relaxed">
+                                          <strong className="text-rose-700 dark:text-rose-300">Bẫy dễ nhầm:</strong>{' '}
+                                          {activeCppMeta.commonLinkPitfall}
+                                        </p>
+
+                                        {(activeCppMeta.prerequisites.length > 0 || activeCppMeta.unlocks.length > 0) && (
+                                          <div className="space-y-1">
+                                            <p className="text-[11px] font-semibold text-[#6B655E] dark:text-[#9B958C]">
+                                              Vì sao các bài liên kết với nhau
+                                            </p>
+                                            <div className="space-y-1">
+                                              {activeCppMeta.prerequisites.map((edge) => (
+                                                <div key={`pre-${edge.id}`} className="flex flex-wrap items-baseline gap-1.5 text-[11px]">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => jumpCppLesson(edge.id)}
+                                                    className="font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                                                  >
+                                                    ← {cppGraph[edge.id]?.spineStep.title ?? edge.id}
+                                                  </button>
+                                                  <span className="text-[#6B655E] dark:text-[#9B958C]">· {edge.reason}</span>
+                                                </div>
+                                              ))}
+                                              {activeCppMeta.unlocks.map((edge) => (
+                                                <div key={`unl-${edge.id}`} className="flex flex-wrap items-baseline gap-1.5 text-[11px]">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => jumpCppLesson(edge.id)}
+                                                    className="font-semibold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer"
+                                                  >
+                                                    {cppGraph[edge.id]?.spineStep.title ?? edge.id} →
+                                                  </button>
+                                                  <span className="text-[#6B655E] dark:text-[#9B958C]">· {edge.reason}</span>
+                                                </div>
+                                              ))}
+                                            </div>
+                                          </div>
+                                        )}
+
+                                        {activeCppMeta.relatedIds.length > 0 && (
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="text-[11px] font-semibold text-[#6B655E] dark:text-[#9B958C] mr-1">
+                                              Ôn chéo:
+                                            </span>
+                                            {activeCppMeta.relatedIds.map((rid) => (
+                                              <button
+                                                key={`rel-${rid}`}
+                                                type="button"
+                                                onClick={() => jumpCppLesson(rid)}
+                                                className="px-2 py-1 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[11px] font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:border-indigo-400 cursor-pointer"
+                                              >
+                                                {cppGraph[rid]?.spineStep.title ?? rid}
+                                              </button>
+                                            ))}
+                                          </div>
+                                        )}
+
+                                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                          {activeCppMeta.bridgeProblemIds.length > 0 && (
+                                            <>
+                                              <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 mr-0.5">
+                                                Cầu nối Ôn học kỳ:
+                                              </span>
+                                              {activeCppMeta.bridgeProblemIds.map((bid) => (
+                                                <button
+                                                  key={bid}
+                                                  type="button"
+                                                  onClick={() => openBridgePractice(bid)}
+                                                  className="px-2 py-1 rounded-md border border-indigo-300/80 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/35 text-[11px] font-semibold text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-950/55 cursor-pointer"
+                                                >
+                                                  {bid.replace(/^cpp-/, '').toUpperCase()}
+                                                </button>
+                                              ))}
+                                            </>
+                                          )}
+                                          {activeCppMeta.arenaProblemIds.length > 0 && (
+                                            <>
+                                              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 ml-1 mr-0.5">
+                                                Arena:
+                                              </span>
+                                              {activeCppMeta.arenaProblemIds.map((aid) => {
+                                                const p = CPP_ARENA_PROBLEMS.find((item) => item.id === aid);
+                                                return (
+                                                  <button
+                                                    key={aid}
+                                                    type="button"
+                                                    onClick={() => openArenaPractice(aid)}
+                                                    title={p?.title ?? aid}
+                                                    className="px-2 py-1 rounded-md border border-emerald-300/80 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-950/55 cursor-pointer max-w-[260px] truncate"
+                                                  >
+                                                    {p ? p.title : aid}
+                                                  </button>
+                                                );
+                                              })}
+                                            </>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </details>
+                                  </nav>
+                                )}
                                 {activeLesson.kind === 'imported' && (
                                   <div className="text-[11px] text-teal-800 dark:text-teal-300 flex flex-wrap items-center gap-x-2 gap-y-1">
                                     <span>Nhập từ tài liệu bằng AI</span>
@@ -5548,7 +5872,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                     🎧 Mở {studioLink.label} trong Listening Studio →
                                   </button>
                                 )}
-                                {activeLesson.id === 'cpp-0-03-cli-mini-project' && (
+                                {activeLesson.id === 'cpp-0-03-cli-mini-project' && !activeCppMeta && (
                                   <button
                                     type="button"
                                     className="px-3 py-2 text-xs font-semibold rounded-lg bg-emerald-700 text-white cursor-pointer"

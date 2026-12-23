@@ -21,14 +21,34 @@ function fmtClock(msLeft: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export const CppSemesterBridgePanel: React.FC = () => {
-  const [selectedId, setSelectedId] = useState(CPP_SEMESTER_BRIDGE_PROBLEMS[0].id);
+export interface CppSemesterBridgePanelProps {
+  initialProblemId?: string | null;
+  onConsumeInitialProblemId?: () => void;
+}
+
+export const CppSemesterBridgePanel: React.FC<CppSemesterBridgePanelProps> = ({
+  initialProblemId,
+  onConsumeInitialProblemId,
+}) => {
+  const [selectedId, setSelectedId] = useState(
+    initialProblemId && CPP_SEMESTER_BRIDGE_PROBLEMS.some((p) => p.id === initialProblemId)
+      ? initialProblemId
+      : CPP_SEMESTER_BRIDGE_PROBLEMS[0].id
+  );
   const [hintCount, setHintCount] = useState<Record<string, number>>({});
   const [showSolution, setShowSolution] = useState<Record<string, boolean>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [exam, setExam] = useState<CppBridgeExamState | null>(() => loadCppBridgeExamState());
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [examPack, setExamPack] = useState<'p01_p02' | 'p01_n15_n16'>('p01_p02');
+
+  useEffect(() => {
+    if (!initialProblemId) return;
+    if (CPP_SEMESTER_BRIDGE_PROBLEMS.some((p) => p.id === initialProblemId)) {
+      setSelectedId(initialProblemId);
+    }
+    onConsumeInitialProblemId?.();
+  }, [initialProblemId, onConsumeInitialProblemId]);
 
   useEffect(() => {
     saveCppBridgeExamState(exam);
