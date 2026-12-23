@@ -220,6 +220,7 @@ const TUTOR_MODE_OPTIONS: Array<{ id: TutorMode; label: string; title: string }>
 
 const TUTOR_MODE_STORAGE_KEY = 'scholaros_tutor_mode_v1';
 const TUTOR_WEB_SEARCH_STORAGE_KEY = 'scholaros_tutor_web_search_v1';
+const TUTOR_EXPANDED_STORAGE_KEY = 'scholaros_tutor_expanded_v1';
 const TUTOR_PREFS_EVENT = 'scholaros:tutor-prefs-changed';
 const MAX_PASTED_IMAGES = 6;
 
@@ -290,6 +291,15 @@ function loadSavedWebSearch(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     return window.localStorage.getItem(TUTOR_WEB_SEARCH_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function loadSavedDrawerExpanded(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(TUTOR_EXPANDED_STORAGE_KEY) === 'true';
   } catch {
     return false;
   }
@@ -453,7 +463,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
   const [advisorOpen, setAdvisorOpen] = useState(false);
   const [advisorToast, setAdvisorToast] = useState<string | null>(null);
   const [typingSoundOn, setTypingSoundOn] = useState<boolean>(() => isTypingSoundEnabled());
-  const [drawerExpanded, setDrawerExpanded] = useState(false);
+  const [drawerExpanded, setDrawerExpanded] = useState<boolean>(() => loadSavedDrawerExpanded());
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const toolsMenuRef = useRef<HTMLDivElement | null>(null);
   const activeThreadIdRef = useRef(activeThread.id);
@@ -475,6 +485,7 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
     const syncPrefs = () => {
       setTutorMode(loadSavedTutorMode(hintMode));
       setEnableWebSearch(loadSavedWebSearch());
+      setDrawerExpanded(loadSavedDrawerExpanded());
     };
     window.addEventListener(TUTOR_OVERLAY_EVENT, syncOverlay);
     window.addEventListener(TUTOR_PREFS_EVENT, syncPrefs);
@@ -1956,7 +1967,16 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
               type="button"
               onClick={() => {
                 playSoftTap();
-                setDrawerExpanded((v) => !v);
+                setDrawerExpanded((prev) => {
+                  const next = !prev;
+                  try {
+                    window.localStorage.setItem(TUTOR_EXPANDED_STORAGE_KEY, String(next));
+                  } catch {
+                    // Ignore storage write errors
+                  }
+                  window.dispatchEvent(new CustomEvent(TUTOR_PREFS_EVENT));
+                  return next;
+                });
               }}
               aria-pressed={drawerExpanded}
               className={`hidden sm:inline-flex p-1.5 rounded-lg border transition-all cursor-pointer ${
@@ -1964,7 +1984,11 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
                   ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
                   : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#24221F]'
               }`}
-              title={drawerExpanded ? 'Thu gọn khung (520px)' : 'Mở rộng khung đọc code/toán (680px)'}
+              title={
+                drawerExpanded
+                  ? 'Thu gọn khung (520px · tự động lưu)'
+                  : 'Mở rộng khung đọc code/toán (680px · tự động lưu)'
+              }
               aria-label={drawerExpanded ? 'Thu gọn khung Hỏi Em' : 'Mở rộng khung Hỏi Em'}
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />

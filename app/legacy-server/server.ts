@@ -3844,7 +3844,9 @@ Hãy viết đúng 2 câu tiếng Việt thật ấm áp, tinh tế và hơi lã
   // 9. 3-Layer Code Compiler & Auto Test Case Grader (Native -> Wandbox Cloud -> Gemini AI Sandbox)
   const CODE_TIMEOUT_MS = 3500;
   const CODE_COMPILE_TIMEOUT_MS = 7000;
-  const WANDBOX_TIMEOUT_MS = 10000;
+  const WANDBOX_TIMEOUT_MS = 4000;
+  const WANDBOX_COOLDOWN_MS = 5 * 60 * 1000;
+  let wandboxDownUntil = 0;
   const WANDBOX_COMPILE_URL = 'https://wandbox.org/api/compile.json';
   const CODE_MAX_OUTPUT_BYTES = 64 * 1024;
   const ALLOWED_CODE_LANGUAGES = new Set(['cpp', 'python', 'javascript']);
@@ -4054,10 +4056,14 @@ Hãy viết đúng 2 câu tiếng Việt thật ấm áp, tinh tế và hơi lã
     code: string,
     stdinText: string
   ): Promise<WandboxRunResult> {
+    if (Date.now() < wandboxDownUntil) {
+      throw new Error('WANDBOX_CIRCUIT_OPEN');
+    }
+
     const compilerCandidates =
       language === 'cpp'
         ? ['gcc-head', 'gcc-13.2.0', 'gcc-12.3.0']
-        : ['cpython-3.11.18', 'cpython-3.10.22', 'cpython-3.12.16', 'cpython-head'];
+        : ['cpython-3.11.18', 'cpython-310.22', 'cpython-3.12.16', 'cpython-head'];
 
     let lastError: Error | null = null;
 
@@ -4090,6 +4096,10 @@ Hãy viết đúng 2 câu tiếng Việt thật ấm áp, tinh tế và hơi lã
 
         if (!resp.ok) {
           lastError = new Error(`WANDBOX_HTTP_${resp.status}`);
+          if (resp.status >= 500 || resp.status === 429) {
+            wandboxDownUntil = Date.now() + WANDBOX_COOLDOWN_MS;
+            break;
+          }
           continue;
         }
 
@@ -4116,6 +4126,8 @@ Hãy viết đúng 2 câu tiếng Việt thật ấm áp, tinh tế và hơi lã
           continue;
         }
 
+        wandboxDownUntil = 0;
+
         const isCompileError =
           language === 'cpp' &&
           exitCode !== 0 &&
@@ -4137,6 +4149,9 @@ Hãy viết đúng 2 câu tiếng Việt thật ấm áp, tinh tế và hơi lã
       } catch (err) {
         clearTimeout(timer);
         lastError = err instanceof Error ? err : new Error(String(err));
+        // Fail fast on network/timeout errors instead of hanging 30-40s across compiler versions
+        wandboxDownUntil = Date.now() + WANDBOX_COOLDOWN_MS;
+        break;
       }
     }
 

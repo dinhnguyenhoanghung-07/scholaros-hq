@@ -299,6 +299,7 @@ type ExtendedCodeCapabilities = CodeCapabilities & {
 type ExtendedCodeRunResponse = CodeRunResponse & {
   engine?: string;
   engineLabel?: string;
+  notice?: string;
 };
 
 interface LessonProgressEntry {
@@ -314,7 +315,33 @@ type LessonProgressMap = Record<string, LessonProgressEntry>;
 
 const LESSON_PROGRESS_STORAGE_KEY = 'scholaros_lesson_progress_v1';
 const LEARN_ROADMAP_COLLAPSED_KEY = 'scholaros_learn_roadmap_collapsed_v1';
+const LEARN_CHAPTER_OPEN_KEY = 'scholaros_learn_chapter_open_v1';
 const LEARN_OVERVIEW_PREFS_KEY = 'scholaros_learn_overview_prefs_v1';
+
+function loadChapterOpenMap(): Record<string, boolean> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LEARN_CHAPTER_OPEN_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'boolean') out[k] = v;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function saveChapterOpenMap(map: Record<string, boolean>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LEARN_CHAPTER_OPEN_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 type SubjectSortMode =
   | 'default'
@@ -552,6 +579,7 @@ interface ActiveCodeExercisePayload {
   sampleSolution?: string;
   testCases: CodeTestCase[];
   sourceKind: 'example' | 'exercise';
+  sourceAnchorId?: string;
 }
 
 interface ReaderLessonItem {
@@ -1332,7 +1360,9 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   );
   const [lessonFilter, setLessonFilter] = useState<LessonFilterMode>('all');
   const [roadmapSearchQuery, setRoadmapSearchQuery] = useState('');
-  const [chapterOpenMap, setChapterOpenMap] = useState<Record<string, boolean>>({});
+  const [chapterOpenMap, setChapterOpenMap] = useState<Record<string, boolean>>(() =>
+    loadChapterOpenMap()
+  );
   const [exerciseDifficultyFilter, setExerciseDifficultyFilter] =
     useState<ExerciseTierFilter>('all');
   const [mobileRoadmapOpen, setMobileRoadmapOpen] = useState(false);
@@ -2370,6 +2400,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       sampleSolution: ex.codeExercise.sampleSolution,
       testCases: ex.codeExercise.testCases,
       sourceKind: 'exercise',
+      sourceAnchorId: `lesson-exercise-${ex.id}`,
     });
     setRunnerLang(ex.codeExercise.language);
     setRunnerCode(ex.codeExercise.starterCode);
@@ -2405,6 +2436,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       sampleSolution: example.code,
       testCases: sampleTests,
       sourceKind: 'example',
+      sourceAnchorId: `worked-example-${lessonId}-${index}`,
     });
     setRunnerLang('cpp');
     setRunnerCode(example.code);
@@ -3618,7 +3650,11 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
     const toggleChapterOpen = (chapterId: string) => {
       const key = `${activeSubject.id}::${chapterId}`;
       const currentlyOpen = isChapterExpanded(chapterId);
-      setChapterOpenMap((prev) => ({ ...prev, [key]: !currentlyOpen }));
+      setChapterOpenMap((prev) => {
+        const next = { ...prev, [key]: !currentlyOpen };
+        saveChapterOpenMap(next);
+        return next;
+      });
     };
 
     const allChaptersExpanded =
@@ -3630,6 +3666,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         for (const g of chapterGroups) {
           next[`${activeSubject.id}::${g.chapterId}`] = open;
         }
+        saveChapterOpenMap(next);
         return next;
       });
     };
@@ -3648,9 +3685,11 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
 
     const renderRoadmapPanel = (isMobileDrawer: boolean) => (
       <div
-        className={`rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden shadow-[0_1px_3px_rgba(28,25,23,0.04)] ${
-          isMobileDrawer ? '' : 'lg:flex lg:flex-col lg:max-h-[calc(100dvh-10rem)]'
-        }`}
+        className={
+          isMobileDrawer
+            ? 'rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden shadow-[0_1px_3px_rgba(28,25,23,0.04)]'
+            : 'bg-[#FAF9F6]/70 dark:bg-[#171614] overflow-hidden lg:flex lg:flex-col lg:max-h-[calc(100dvh-7rem)]'
+        }
       >
         {/* Progress & 3-Button Filter Header */}
         <div className="shrink-0 p-4 sm:p-5 border-b border-[#EFECE6] dark:border-[#262422] space-y-3.5 bg-[#FAF9F6]/80 dark:bg-[#181715]">
@@ -4771,31 +4810,31 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                   </div>
                 )}
 
-                {/* DESKTOP 2-COLUMN COURSE READER (Collapsible 350px/390px Roadmap + Fluid Reader) */}
+                {/* UNIFIED CONNECTED COURSE READER (Roadmap + CodeLab + Theory + Examples + Exercises fused in one workspace) */}
                 <div
-                  className={`grid grid-cols-[minmax(0,1fr)] gap-6 items-start ${
+                  className={`grid grid-cols-[minmax(0,1fr)] items-stretch rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-[0_2px_12px_rgba(28,25,23,0.04)] overflow-x-clip ${
                     desktopRoadmapCollapsed
-                      ? 'lg:max-w-[880px] lg:mx-auto'
+                      ? 'lg:max-w-[900px] lg:mx-auto'
                       : 'lg:grid-cols-[316px_minmax(0,1fr)] xl:grid-cols-[348px_minmax(0,1fr)]'
                   }`}
                 >
-                  {/* LEFT COLUMN — Sticky Color-Coded Roadmap */}
+                  {/* LEFT COLUMN — Sticky Color-Coded Roadmap (docked seamlessly with hairline divider) */}
                   {!desktopRoadmapCollapsed && (
                     <aside
                       aria-label="Lộ trình bài học theo chặng"
-                      className="hidden lg:block lg:sticky lg:top-4 lg:self-start"
+                      className="hidden lg:block lg:sticky lg:top-4 lg:self-start lg:border-r lg:border-[#E6E2DA] dark:lg:border-[#2D2B28]"
                     >
                       {renderRoadmapPanel(false)}
                     </aside>
                   )}
 
-                  {/* RIGHT COLUMN — Structured 6-Block Lesson Reader */}
-                  <div ref={readerTopRef} className="min-w-0 space-y-6 scroll-mt-6">
-                    {/* INLINE CURRICULUM CODE LAB PANEL (Smooth-Scrolled Target) */}
+                  {/* RIGHT COLUMN — Connected Lesson Flow (Quick links + CodeLab + Theory + Exercises) */}
+                  <div ref={readerTopRef} className="min-w-0 p-3.5 sm:p-5 space-y-5 scroll-mt-6">
+                    {/* INLINE CURRICULUM CODE LAB PANEL (Smooth-Scrolled Target, Linked back to Source) */}
                     {activeCodeExercise && (
                       <section
                         ref={codeLabRef}
-                        className="scroll-mt-6 rounded-2xl border border-[#1C1917] dark:border-[#F2EFE9] bg-[#FFFFFF] dark:bg-[#1C1B19] overflow-hidden shadow-[0_6px_24px_rgba(28,25,23,0.08)]"
+                        className="scroll-mt-6 rounded-2xl border border-[#1C1917]/80 dark:border-[#F2EFE9]/80 bg-[#F7F4ED]/65 dark:bg-[#1A1816] overflow-hidden shadow-[0_4px_16px_rgba(28,25,23,0.06)]"
                       >
                         <div className="px-4 sm:px-5 py-3.5 border-b border-[#E6E2DA] dark:border-[#2D2B28] bg-[#F5F3EE] dark:bg-[#181715] flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -4814,15 +4853,33 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                               </h3>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setActiveCodeExercise(null)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] text-xs text-stone-600 dark:text-stone-300 hover:text-[#1C1917] dark:hover:text-[#F2EFE9] cursor-pointer"
-                            aria-label="Đóng trình biên dịch"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                            <span>Đóng</span>
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {activeCodeExercise.sourceAnchorId && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  scrollToElementId(activeCodeExercise.sourceAnchorId!)
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:border-[#A8A29E] cursor-pointer whitespace-nowrap"
+                              >
+                                <ArrowLeft className="w-3.5 h-3.5" />
+                                <span>
+                                  {activeCodeExercise.sourceKind === 'example'
+                                    ? 'Về ví dụ'
+                                    : 'Về đề bài'}
+                                </span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setActiveCodeExercise(null)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] text-xs text-stone-600 dark:text-stone-300 hover:text-[#1C1917] dark:hover:text-[#F2EFE9] cursor-pointer"
+                              aria-label="Đóng trình biên dịch"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              <span>Đóng</span>
+                            </button>
+                          </div>
                         </div>
 
                         <div className="p-4 sm:p-5 space-y-3.5">
@@ -5012,6 +5069,15 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                             />
                           </div>
 
+                          {runnerBusy && (
+                            <div className="p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/30 text-[11.5px] text-indigo-900 dark:text-indigo-200 flex items-center gap-2">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                              <span>
+                                Đang biên dịch &amp; chạy thử mã nguồn… (trên web nếu máy chủ Cloud bận sẽ tự chuyển sang AI Sandbox sau ~4s; trên App Desktop chạy g++ thật &lt; 0.5s).
+                              </span>
+                            </div>
+                          )}
+
                           {runnerErr && (
                             <div className="p-3 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] dark:bg-[#2A1515] text-xs text-[#B91C1C] dark:text-[#FCA5A5]">
                               {runnerErr}
@@ -5020,6 +5086,11 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
 
                           {runnerResult && (
                             <div className="p-3.5 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] space-y-2.5">
+                              {runnerResult.notice && (
+                                <p className="text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 rounded-lg px-2.5 py-1.5">
+                                  {runnerResult.notice}
+                                </p>
+                              )}
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span
