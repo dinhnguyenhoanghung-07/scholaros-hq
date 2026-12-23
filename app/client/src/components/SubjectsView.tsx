@@ -3849,11 +3849,11 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                         : 'bg-[#FAF9F6] dark:bg-[#181715] hover:bg-[#F3F0EA] dark:hover:bg-[#22201D]'
                     }`}
                   >
-                    {isOpen ? (
-                      <ChevronDown className={`w-3.5 h-3.5 shrink-0 ${accent.headerText}`} />
-                    ) : (
-                      <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#8A837A]" />
-                    )}
+                    <ChevronRight
+                      className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ease-out ${
+                        isOpen ? `rotate-90 ${accent.headerText}` : 'text-[#8A837A]'
+                      }`}
+                    />
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span
@@ -3887,8 +3887,14 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                     </div>
                   </button>
 
-                  {/* Compact, Easy-to-Scan Lessons inside Chapter */}
-                  {isOpen && (
+                  {/* Compact, Easy-to-Scan Lessons inside Chapter (Smooth CSS Accordion) */}
+                  <div
+                    aria-hidden={!isOpen}
+                    className={`grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
                     <div className="divide-y divide-[#F0ECE4] dark:divide-[#24221F] bg-[#FFFFFF] dark:bg-[#1C1B19]">
                       {group.lessons.map((lesson) => {
                         const isSelected = activeLesson?.id === lesson.id;
@@ -3898,7 +3904,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                           <div
                             key={lesson.id}
                             role="button"
-                            tabIndex={0}
+                            tabIndex={isOpen ? 0 : -1}
                             onClick={() => handleSelectLesson(lesson.id, isMobileDrawer)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter' || e.key === ' ') {
@@ -3978,6 +3984,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                             {/* 1-Tap Completion Tick Button */}
                             <button
                               type="button"
+                              tabIndex={isOpen ? 0 : -1}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleToggleReaderLessonComplete(lesson);
@@ -4000,7 +4007,8 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                         );
                       })}
                     </div>
-                  )}
+                    </div>
+                  </div>
                 </div>
               );
             })
@@ -4725,7 +4733,16 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                     </div>
                   </div>
 
-                  {mobileRoadmapOpen && renderRoadmapPanel(true)}
+                  <div
+                    aria-hidden={!mobileRoadmapOpen}
+                    className={`grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      mobileRoadmapOpen
+                        ? 'grid-rows-[1fr] opacity-100'
+                        : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                    }`}
+                  >
+                    <div className="overflow-hidden">{renderRoadmapPanel(true)}</div>
+                  </div>
                 </div>
 
                 {/* DESKTOP COLLAPSED FOCUS BAR (when lesson roadmap is closed — balanced reading width) */}
@@ -4812,21 +4829,31 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
 
                 {/* UNIFIED CONNECTED COURSE READER (Roadmap + CodeLab + Theory + Examples + Exercises fused in one workspace) */}
                 <div
-                  className={`grid grid-cols-[minmax(0,1fr)] items-stretch rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-[0_2px_12px_rgba(28,25,23,0.04)] overflow-x-clip ${
+                  className={`grid grid-cols-[minmax(0,1fr)] items-stretch rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-[0_2px_12px_rgba(28,25,23,0.04)] overflow-x-clip transition-[grid-template-columns,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     desktopRoadmapCollapsed
-                      ? 'lg:max-w-[900px] lg:mx-auto'
+                      ? 'lg:grid-cols-[0px_minmax(0,1fr)] lg:max-w-[900px] lg:mx-auto'
                       : 'lg:grid-cols-[316px_minmax(0,1fr)] xl:grid-cols-[348px_minmax(0,1fr)]'
                   }`}
                 >
-                  {/* LEFT COLUMN — Sticky Color-Coded Roadmap (docked seamlessly with hairline divider) */}
-                  {!desktopRoadmapCollapsed && (
-                    <aside
-                      aria-label="Lộ trình bài học theo chặng"
-                      className="hidden lg:block lg:sticky lg:top-4 lg:self-start lg:border-r lg:border-[#E6E2DA] dark:lg:border-[#2D2B28]"
+                  {/* LEFT COLUMN — Sticky Color-Coded Roadmap (smooth curtain glide, zero text reflow) */}
+                  <aside
+                    aria-label="Lộ trình bài học theo chặng"
+                    aria-hidden={desktopRoadmapCollapsed}
+                    inert={desktopRoadmapCollapsed}
+                    className={`hidden lg:block lg:sticky lg:top-4 lg:self-start min-w-0 overflow-hidden transition-[opacity,border-color] duration-250 ease-out ${
+                      desktopRoadmapCollapsed
+                        ? 'opacity-0 pointer-events-none lg:border-r-0'
+                        : 'opacity-100 lg:border-r lg:border-[#E6E2DA] dark:lg:border-[#2D2B28]'
+                    }`}
+                  >
+                    <div
+                      className={`lg:w-[316px] xl:w-[348px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        desktopRoadmapCollapsed ? '-translate-x-3' : 'translate-x-0'
+                      }`}
                     >
                       {renderRoadmapPanel(false)}
-                    </aside>
-                  )}
+                    </div>
+                  </aside>
 
                   {/* RIGHT COLUMN — Connected Lesson Flow (Quick links + CodeLab + Theory + Exercises) */}
                   <div ref={readerTopRef} className="min-w-0 p-3.5 sm:p-5 space-y-5 scroll-mt-6">
