@@ -58,6 +58,17 @@ test('R36 C++ graph keeps symmetric edges, sequential spine and zero cycles', ()
     const meta = CPP_LESSON_GRAPH[id];
     assert.equal(meta.lessonId, id);
     assert.equal(validStages.has(meta.spineStep.stage), true, `Invalid stage on ${id}`);
+    const plainTexts = [
+      meta.spineStep.title,
+      meta.spineStep.evolution,
+      meta.carryForwardTip,
+      meta.commonLinkPitfall,
+      ...meta.prerequisites.map((e) => e.reason),
+      ...meta.unlocks.map((e) => e.reason),
+    ];
+    for (const txt of plainTexts) {
+      assert.doesNotMatch(txt, /[`$]|\*\*/, `Raw markdown/LaTeX found in plain text on ${id}: ${txt}`);
+    }
     if (i > 0) {
       assert.equal(meta.prerequisites[0]?.id, CPP_LESSON_GRAPH_ORDER[i - 1], `Bad primary prereq on ${id}`);
     }
