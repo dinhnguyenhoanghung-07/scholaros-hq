@@ -6,27 +6,103 @@ export const CPP_B1_LESSONS: CurriculumLesson[] = [
   {
     id: 'cpp-b1-02-overflow-long-long',
     trackId: 'cpp',
-    order: 2.5,
+    order: 6,
     chapterId: 'ch1',
-    chapterTitle: 'Chặng 1: Nền tảng C++',
+    chapterTitle: 'Chặng 1: Nền tảng C++17',
     chapterLabel: 'Chặng 1 · Tràn số nguyên',
     chapterAccent: 'indigo',
     difficulty: 'Cơ bản',
-    title: 'Bài đệm B1.1: Tràn số nguyên (int vs long long) & Bẫy chia nguyên',
+    title: 'Bài 06: Tràn số nguyên (int vs long long) & Chia nguyên làm tròn lên',
     summary:
-      'Vì sao phép tính `a * b` với `a, b <= 10^9` dù gán vào `long long ans = a * b;` vẫn ra số âm sai hoàn toàn (WA), và mẹo sửa 1 giây bằng `1LL * a * b`.',
-    estimatedMinutes: 15,
-    quickSummary: 'Ép kiểu `1LL *` TRƯỚC khi nhân và dùng `(a + b - 1) / b` cho chia làm tròn lên.',
-    theoryMarkdown: `### 1. Bẫy "gán muộn" khi nhân hai số \`int\`
-- Giả sử \`int a = 100000, b = 100000;\`
-- Nếu viết \`long long ans = a * b;\`, C++ thực hiện \`a * b\` theo kiểu \`int * int\` **trước** (tràn $2.14 \\times 10^9$ thành số rác!) rồi **mới** gán vào \`long long ans\`.
-- **Cách chuẩn:** \`long long ans = 1LL * a * b;\` hoặc khai báo thẳng \`long long a, b;\`.
+      'Làm chủ giới hạn bit của số nguyên 32-bit vs 64-bit: hiểu tận gốc vì sao `long long ans = a * b;` vẫn tràn ra số âm, cách nhân an toàn bằng `1LL *`, và công thức chia làm tròn lên chính xác 100% ở $10^{18}$.',
+    estimatedMinutes: 18,
+    quickSummary:
+      'Luôn ước lượng giá trị TRUNG GIAN lớn nhất của biểu thức: vượt $2 \\times 10^9$ phải ép `1LL *` TRƯỚC phép nhân. Chia nguyên dương làm tròn lên dùng `(a + b - 1) / b` thay vì `ceil()`.',
+    theoryMarkdown: `# Tràn số nguyên (int vs long long) & Chia nguyên làm tròn lên
 
-### 2. Bẫy chia lấy phần nguyên & làm tròn lên
-- Phép chia \`5 / 2\` trong C++ cho \`2\`. Muốn chia hai số dương $A, B$ làm tròn **lên** $\\lceil A / B \\rceil$ mà không sợ sai số \`double\`: dùng \`(A + B - 1) / B\`.`,
+> **Mạch kiến thức:** Ở **Bài 05**, bạn đã học bảng kiểu dữ liệu \`int\` (32-bit, tối đa $\\approx 2.14 \\times 10^9$) và \`long long\` (64-bit, tối đa $\\approx 9.22 \\times 10^{18}$). Nhưng biết kích thước thôi chưa đủ — **80% lỗi WA ở Chặng 1–2** đến từ việc phép tính trung gian bị **tràn ngầm** trước khi kịp gán sang \`long long\`!
+
+## 1. Bẫy "gán muộn" khi nhân hai số \`int\`
+
+Xét bài toán: có $n = 10^5$ sinh viên, mỗi bạn đóng học phí $p = 10^5$ đồng. Tổng là $10^{10}$.
+
+\`\`\`cpp
+int n = 100000, p = 100000;
+long long sai  = n * p;        // SAI! n*p tính theo int -> tràn thành 1410065408!
+long long dung = 1LL * n * p;  // ĐÚNG! 1LL ép vế phải lên 64-bit NGAY TỪ ĐẦU -> 10000000000
+\`\`\`
+
+**Quy tắc cốt lõi:** C++ đánh giá biểu thức theo kiểu của **các toán hạng tham gia phép toán**, hoàn toàn **không nhìn** kiểu của biến bên trái dấu \`=\`!
+
+## 2. Công thức chia nguyên dương làm tròn lên không cần \`double\`
+
+Cần chở $A$ kiện hàng, mỗi xe chở tối đa $B$ kiện ($A, B > 0$). Cần ít nhất $\\lceil A / B \\rceil$ xe:
+- **Tránh dùng** \`(long long)ceil(1.0 * A / B)\` khi $A \\ge 10^{15}$, vì \`double\` chỉ giữ chính xác ~15–17 chữ số thập phân (dễ lệch 1 đơn vị!).
+- **Công thức số nguyên tuyệt đối chuẩn:**
+
+\`\`\`cpp
+long long soXe = (A + B - 1) / B;
+\`\`\`
+
+Kiểm chứng nhanh bằng Dry-Run:
+- Khi chia hết ($A = 9, B = 3$): \`(9 + 3 - 1) / 3 = 11 / 3 = 3\` (không bị dư lên 4!).
+- Khi có dư ($A = 10, B = 3$): \`(10 + 3 - 1) / 3 = 12 / 3 = 4\`.
+- *(Mẹo chống tràn cả \`A + B - 1\` khi $A \\approx 9 \\times 10^{18}$: viết \`A / B + (A % B != 0)\`!)*
+
+> **Mở đường sang Bài 07:** Đã nắm chắc kiểu dữ liệu và biên an toàn của phép nhân/chia, sang **Bài 07** bạn sẽ làm chủ toàn bộ **Toán tử, độ ưu tiên & biểu thức logic** để chuẩn bị viết câu lệnh rẽ nhánh ở Chặng 2.`,
+    comparisonTable: {
+      title: 'Ngưỡng an toàn khi chọn kiểu số nguyên C++17',
+      headers: ['Phạm vi kết quả trung gian', 'Kiểu bắt buộc', 'Ví dụ thực tế', 'Lưu ý quan trọng'],
+      rows: [
+        ['$|x| \\le 2 \\times 10^9$', '`int`', 'Điểm 0..100, chỉ số mảng $N \\le 10^6$', 'Nhanh, tiết kiệm RAM cho mảng lớn'],
+        ['$|x| \\le 9 \\times 10^{18}$', '`long long`', 'Tích $10^9 \\times 10^9$, tổng $N$ số $10^9$', 'Đặt `1LL *` trước phép nhân 2 biến `int`'],
+        ['Chia làm tròn lên $10^{12}..10^{18}$', '`long long` (nguyên)', 'Số xe, số trang, số ca thi', 'Dùng `(a + b - 1) / b` hoặc `a / b + (a % b != 0)`'],
+      ],
+    },
+    workedExamples: [
+      {
+        title: 'Ví dụ 1: Tích hai số 10^9 — So sánh `a * b` vs `1LL * a * b`',
+        scenario: 'Tính diện tích hình chữ nhật kích thước $a \\times b$ với $a, b \\le 10^9$.',
+        code: `#include <iostream>
+using namespace std;
+
+int main() {
+    int a, b;
+    if (!(cin >> a >> b)) return 0;
+
+    long long area = 1LL * a * b; // Ép sang 64-bit trước khi nhân
+    cout << area << "\\n";
+    return 0;
+}`,
+        input: '1000000 1000000',
+        output: '1000000000000',
+        explanation:
+          'Nếu viết `long long area = a * b;`, `1000000 * 1000000` vượt quá $2.14 \\times 10^9$ và bị tràn 32-bit ngay trước khi gán. Thêm `1LL *` đẩy toàn bộ phép nhân lên 64-bit `long long`.',
+      },
+      {
+        title: 'Ví dụ 2: Tính số phòng thi cần thiết (chia làm tròn lên an toàn)',
+        scenario: 'Có `n` thí sinh ($n \\le 10^{12}$), mỗi phòng chứa tối đa `k` người. Tính số phòng ít nhất.',
+        code: `#include <iostream>
+using namespace std;
+
+int main() {
+    long long n, k;
+    if (!(cin >> n >> k) || k <= 0) return 0;
+
+    long long rooms = (n + k - 1) / k;
+    cout << rooms << "\\n";
+    return 0;
+}`,
+        input: '1000000000000 3',
+        output: '333333333334',
+        explanation:
+          'Với `n = 10^12, k = 3`, công thức số nguyên `(n + k - 1) / k` cho kết quả chính xác tuyệt đối đến từng chữ số cuối cùng mà không cần dùng `double` hay `<cmath>`.',
+      },
+    ],
     commonPitfalls: [
       'Ghi `long long ans = a * b;` với `a, b` kiểu `int` — vẫn bị tràn ngay lúc nhân!',
-      'Dùng `pow(2, k)` hoặc `ceil(1.0 * a / b)` trên số $10^{12}$ gây sai số làm tròn `double`.',
+      'Dùng `pow(2, k)` hoặc `ceil(1.0 * a / b)` trên số $10^{12}..10^{18}$ gây sai số làm tròn `double`.',
+      'Viết `a / b + 1` cho chia làm tròn lên — sai ngay ở trường hợp chia hết (ví dụ `9 / 3 + 1 = 4` thay vì `3`).',
     ],
     exercises: [
       {
@@ -83,32 +159,141 @@ export const CPP_B1_LESSONS: CurriculumLesson[] = [
           takeaway: 'Công thức làm tròn lên cho số nguyên dương: `(a + b - 1) / b`.',
         },
       },
+      {
+        id: 'cpp-b1-02-e1',
+        difficulty: 'easy',
+        title: 'Code: Tính số xe và tổng chi phí vận chuyển (Chống tràn 64-bit)',
+        prompt: 'Nhập 3 số nguyên dương `n, cap, cost` ($1 \\le n, cap, cost \\le 10^9$): có `n` kiện hàng, mỗi xe chở tối đa `cap` kiện, giá mỗi xe là `cost`. In ra tổng tiền thuê xe ít nhất (kiểu `long long`).',
+        hint: 'Số xe `trucks = (n + cap - 1) / cap`, rồi nhân `1LL * trucks * cost`.',
+        solutionMarkdown: '```cpp\nlong long trucks = (n + cap - 1) / cap;\ncout << trucks * cost << "\\n";\n```',
+        codeExercise: {
+          language: 'cpp',
+          starterCode: `#include <iostream>
+using namespace std;
+
+int main() {
+    long long n, cap, cost;
+    if (!(cin >> n >> cap >> cost)) return 0;
+    // TODO: Tinh so xe it nhat va tong tien khong tran so
+    return 0;
+}
+`,
+          sampleSolution: `#include <iostream>
+using namespace std;
+
+int main() {
+    long long n, cap, cost;
+    if (!(cin >> n >> cap >> cost)) return 0;
+    long long trucks = (n + cap - 1) / cap;
+    cout << (trucks * cost) << "\\n";
+    return 0;
+}
+`,
+          testCases: [
+            { label: 'Chia có dư', input: '10 3 50', expectedOutput: '200' },
+            { label: 'Chia hết tròn', input: '9 3 50', expectedOutput: '150' },
+            { label: 'Số lớn vượt 32-bit', input: '1000000000 2 100000', expectedOutput: '50000000000000' },
+          ],
+        },
+      },
     ],
   },
   {
     id: 'cpp-b1-01-big-o-practical',
     trackId: 'cpp',
-    order: 9.5,
+    order: 17,
     chapterId: 'ch5',
     chapterTitle: 'Chặng 5: Chuỗi, Big-O, STL & Struct',
     chapterLabel: 'Chặng 5 · Big-O & Né TLE',
     chapterAccent: 'rose',
-    difficulty: 'Cơ bản',
-    title: 'Bài đệm B1.2: Big-O thực chiến & Cách né TLE trong 1 giây',
+    difficulty: 'Trung bình',
+    title: 'Bài 17: Phân tích Big-O thực chiến & Chiến lược né TLE trong 1 giây',
     summary:
-      'Biết ngay thuật toán có bị Time Limit Exceeded (TLE) hay không chỉ bằng cách nhìn giới hạn `N` trên đề bài — quy tắc 10^8 phép tính/giây.',
-    estimatedMinutes: 15,
-    quickSummary: '`N <= 10^6` -> cần `O(N)` hoặc `O(N log N)`; `N <= 10^9` -> `O(log N)` hoặc `O(1)`.',
-    theoryMarkdown: `### 1. Quy tắc 1 giây ($\\approx 10^8$ phép tính cơ bản)
-- **$N \\le 10^9$ (hoặc $10^{18}$):** Bắt buộc **$O(1)$** (công thức toán) hoặc **$O(\\log N)$** (tìm kiếm nhị phân / lũy thừa nhanh). Vòng lặp \`for (1..N)\` chắc chắn **TLE**!
-- **$N \\le 10^6$:** Dùng **$O(N)$** hoặc **$O(N \\log N)$** (*two pointers, prefix sum, sort*). Tránh 2 vòng lồng $O(N^2) = 10^{12}$.
-- **$N \\le 5000$:** $O(N^2) \\approx 2.5 \\times 10^7$ chạy thoải mái.
+      'Đọc giới hạn `N` trên đề bài là biết ngay thuật toán nào chạy qua 1 giây hay bị TLE: quy tắc $10^8$ phép tính/giây, phát hiện vòng lặp ẩn trong `strlen` / copy `vector`, và tư duy tối ưu $O(N^2) \\to O(N \\log N) / O(N)$.',
+    estimatedMinutes: 20,
+    quickSummary:
+      '1 giây CPU chạy khoảng $10^8$ phép tính cơ bản: $N \\le 5000 \\Rightarrow O(N^2)$ ổn; $N \\le 2\\cdot 10^5 \\Rightarrow$ cần $O(N \\log N)$ hoặc $O(N)$; $N \\ge 10^9 \\Rightarrow$ buộc $O(\\log N)$ hoặc $O(1)$.',
+    theoryMarkdown: `# Phân tích Big-O thực chiến & Chiến lược né TLE trong 1 giây
 
-### 2. Bẫy ẩn trong hàm điều kiện \`for\`
-- Viết \`for (int i = 0; i < s.length(); ++i)\`: \`s.length()\` chỉ $O(1)$, nhưng gọi \`strlen(cstr)\` mỗi vòng lặp là **$O(N)$ ẩn -> tổng thành $O(N^2)$ TLE**!`,
+> **Mạch kiến thức:** Đến hết Bài 16, bạn đã giải được rất nhiều bài bằng vòng lặp, mảng 1D/2D và chuỗi. Nhưng từ bài thi giữa kỳ / lập trình thi đấu trở đi, cùng một bài toán có **2 cách viết đều đúng logic** — cách $O(N^2)$ bị **TLE (Quá thời gian)** khi $N = 10^5$, còn cách $O(N \\log N)$ hoặc $O(N)$ chạy xong trong **0.02 giây**! Bài 17 là chiếc "kính chiếu yêu" trước khi bạn học **STL \`sort / set / map\` ở Bài 18**.
+
+## 1. Quy tắc vàng $10^8$ phép tính / giây
+
+Khi đọc một đề bài C++, việc đầu tiên là **nhìn ngay giới hạn $N$**:
+
+- **$N \\le 20$:** Cho phép vét cạn Quay lui $O(2^N)$ hoặc $O(N!)$ (sẽ học ở Bài 22).
+- **$N \\le 500$:** 3 vòng lặp lồng $O(N^3) \\approx 1.25 \\times 10^8$ (như nhân ma trận ở Bài 14).
+- **$N \\le 5\\,000$:** 2 vòng lặp lồng $O(N^2) \\approx 2.5 \\times 10^7$ chạy thoải mái.
+- **$N \\le 2 \\cdot 10^5$:** **CẤM $O(N^2)$** ($4 \\times 10^{10}$ bước $\\rightarrow$ TLE!). Phải dùng **$O(N \\log N)$** (\`std::sort\`, tìm kiếm nhị phân) hoặc **$O(N)$** (Prefix Sum, Two Pointers, Sliding Window).
+- **$N \\le 10^9$ hoặc $10^{18}$:** **CẤM cả $O(N)$!** Bắt buộc dùng công thức toán **$O(1)$** (ví dụ $1+2+\\dots+N = \\frac{N(N+1)}{2}$) hoặc chia đôi **$O(\\log N)$** (~60 bước cho $10^{18}$!).
+
+## 2. Ba "sát thủ TLE ngầm" dù nhìn code tưởng là $O(N)$
+
+1. **Gọi \`strlen(s)\` trong điều kiện \`for\`:** Với \`char s[]\`, \`strlen(s)\` phải quét lại từ đầu chuỗi đến \`'\\0'\` tốn $O(N)$ **ở mỗi vòng lặp** $\\Rightarrow$ tổng biến thành $O(N^2)$! (Còn \`std::string::size()\` là $O(1)$).
+2. **Copy \`vector\` / \`string\` khi truyền vào hàm:** Quên \`const &\` khiến mỗi lần gọi hàm copy nguyên mảng $O(N)$ (đã học ở Bài 11).
+3. **Dùng \`endl\` trong vòng lặp $10^5$ dòng:** Xả bộ đệm $10^5$ lần thay vì dùng \`"\\n"\` + Fast I/O (đã học ở Bài 04).
+
+> **Mở đường sang Bài 18:** Biết vì sao $O(N^2)$ chết ở $N = 10^5$ rồi, sang **Bài 18** bạn sẽ nhận bộ vũ khí **STL (\`vector\`, \`sort\`, \`set\`, \`map\`)** giúp đưa mọi bài sắp xếp và tra cứu xuống chuẩn **$O(N \\log N)$** chỉ trong vài dòng code!`,
+    comparisonTable: {
+      title: 'Bản đồ giới hạn N → Độ phức tạp cần chọn (giới hạn 1 giây)',
+      headers: ['Giới hạn N trên đề', 'Độ phức tạp an toàn', 'Số bước ước tính', 'Kỹ thuật tiêu biểu'],
+      rows: [
+        ['$N \\le 10^{18}$', '$O(1)$ hoặc $O(\\log N)$', '$1 \\dots 60$', 'Công thức toán, lũy thừa nhị phân, tìm kiếm nhị phân'],
+        ['$N \\le 10^{12}$', '$O(\\sqrt{N})$', '$\\le 10^6$', 'Kiểm tra nguyên tố, đếm ước đến $\\sqrt{N}$'],
+        ['$N \\le 10^6$', '$O(N)$ hoặc $O(N \\log N)$', '$10^6 \\dots 2\\cdot 10^7$', 'Prefix Sum, Two Pointers, `std::sort`, `map/set`'],
+        ['$N \\le 5\\,000$', '$O(N^2)$', '$\\le 2.5\\cdot 10^7$', 'Hai vòng lặp lồng, duyệt ma trận'],
+        ['$N \\le 20$', '$O(2^N)$', '$\\le 10^6$', 'Quay lui chọn/bỏ (Backtracking · Bài 22)'],
+      ],
+    },
+    workedExamples: [
+      {
+        title: 'Ví dụ 1: Tối ưu bài tính tổng 1 + 2 + ... + N từ O(N) xuống O(1)',
+        scenario: 'Với $N = 10^9$, vòng lặp `for` tốn 1 tỷ bước (TLE), còn công thức Gauss chạy đúng 1 phép tính!',
+        code: `#include <iostream>
+using namespace std;
+
+int main() {
+    long long n;
+    if (!(cin >> n)) return 0;
+
+    // Chia số chẵn trước để tránh tràn 64-bit khi n lớn!
+    long long ans = (n % 2 == 0) ? (n / 2) * (n + 1) : n * ((n + 1) / 2);
+    cout << ans << "\\n";
+    return 0;
+}`,
+        input: '1000000000',
+        output: '500000000500000000',
+        explanation:
+          'Vòng `for` mất hơn 1 giây với $N = 10^9$, trong khi công thức $N(N+1)/2$ chạy $O(1)$ tức thì (< 1ms). Chia số chẵn trước giúp mở rộng biên an toàn gấp đôi.',
+      },
+      {
+        title: 'Ví dụ 2: Đếm số lần chia đôi x /= 2 — Sức mạnh O(log N)',
+        scenario: 'Cho $x = 10^{18}$, mỗi bước chia đôi `x /= 2` cho đến khi `x == 0`. Đếm xem vòng lặp chỉ chạy bao nhiêu lần.',
+        code: `#include <iostream>
+using namespace std;
+
+int main() {
+    long long x;
+    if (!(cin >> x)) return 0;
+
+    int steps = 0;
+    while (x > 0) {
+        x /= 2;
+        steps++;
+    }
+    cout << steps << "\\n";
+    return 0;
+}`,
+        input: '1000000000000000000',
+        output: '60',
+        explanation:
+          'Dù $x = 10^{18}$ (một tỷ tỷ), vòng lặp $O(\\log_2 x)$ chỉ chạy đúng **60 bước**! Đó là lý do các thuật toán chia đôi (Binary Search, `std::map`, `std::sort`) cực kỳ nhanh.',
+      },
+    ],
     commonPitfalls: [
-      'Dùng 2 vòng `for` kiểm tra từng cặp $(i, j)$ với $N = 10^5$ gây $10^{10}$ bước -> TLE.',
-      'Truyền `vector<int> a` theo giá trị (copy nguyên mảng mỗi lần gọi hàm đệ quy) thay vì tham chiếu `const vector<int>& a`.',
+      'Dùng 2 vòng `for` kiểm tra từng cặp $(i, j)$ với $N = 10^5$ gây $10^{10}$ bước → TLE.',
+      'Truyền `vector<int> a` theo giá trị (copy nguyên mảng mỗi lần gọi hàm) thay vì `const vector<int>& a`.',
+      'Gọi `strlen(cstr)` bên trong điều kiện vòng `for` biến thuật toán duyệt chuỗi $O(N)$ thành $O(N^2)$!',
     ],
     exercises: [
       {
@@ -141,7 +326,7 @@ export const CPP_B1_LESSONS: CurriculumLesson[] = [
       {
         id: 'cpp-b1-01-q2',
         difficulty: 'medium',
-        title: 'Phát hiện độ phức tạp của đoạn vòng lặp lồng',
+        title: 'Phát hiện độ phức tạp của đoạn vòng lặp chia đôi',
         prompt:
           'Độ phức tạp thời gian của đoạn code sau là bao nhiêu?\n```cpp\nfor (long long x = n; x > 0; x /= 2) {\n    cout << x << " ";\n}\n```',
         hint: 'Mỗi bước `x` giảm đi một nửa -> số bước tỉ lệ với số lần chia 2 tới khi bằng 0.',
@@ -159,33 +344,174 @@ export const CPP_B1_LESSONS: CurriculumLesson[] = [
           takeaway: 'Bước nhảy nhân/chia theo lũy thừa (`x *= 2` hoặc `x /= 2`) luôn chạy cực nhanh $O(\\log N)$.',
         },
       },
+      {
+        id: 'cpp-b1-01-e1',
+        difficulty: 'medium',
+        title: 'Code: Tổng các bội số của k trong đoạn [1, N] trong O(1)',
+        prompt: 'Cho 2 số nguyên dương `N` và `k` ($1 \\le k \\le N \\le 10^9$). Tính tổng tất cả các số chia hết cho `k` trong đoạn `[1, N]` trong $O(1)$ (không dùng vòng lặp!).',
+        hint: 'Có `m = N / k` bội số: $k \cdot (1 + 2 + \\dots + m) = k \cdot \\frac{m(m+1)}{2}$.',
+        solutionMarkdown: '```cpp\nlong long m = n / k;\nlong long ans = k * (m * (m + 1) / 2);\n```',
+        codeExercise: {
+          language: 'cpp',
+          starterCode: `#include <iostream>
+using namespace std;
+
+int main() {
+    long long n, k;
+    if (!(cin >> n >> k)) return 0;
+    // TODO: Tinh tong cac boi cua k trong [1..n] bang cong thuc O(1)
+    return 0;
+}
+`,
+          sampleSolution: `#include <iostream>
+using namespace std;
+
+int main() {
+    long long n, k;
+    if (!(cin >> n >> k)) return 0;
+    long long m = n / k;
+    long long sumM = (m % 2 == 0) ? (m / 2) * (m + 1) : m * ((m + 1) / 2);
+    cout << (k * sumM) << "\\n";
+    return 0;
+}
+`,
+          testCases: [
+            { label: 'Bội của 3 trong 1..10', input: '10 3', expectedOutput: '18' },
+            { label: 'N lớn 10^9, k=5', input: '1000000000 5', expectedOutput: '100000000500000000' },
+            { label: 'k bằng N', input: '7 7', expectedOutput: '7' },
+          ],
+        },
+      },
     ],
   },
   {
     id: 'cpp-b1-03-getline-eof-whitespace',
     trackId: 'cpp',
-    order: 9.2,
+    order: 16,
     chapterId: 'ch5',
     chapterTitle: 'Chặng 5: Chuỗi, Big-O, STL & Struct',
-    chapterLabel: 'Chặng 5 · Chuỗi & getline()',
+    chapterLabel: 'Chặng 5 · getline(), EOF & Định dạng',
     chapterAccent: 'rose',
     difficulty: 'Trung bình',
-    title: 'Bài đệm B1.3: Bẫy getline() sau cin >>, đọc EOF & Khoảng trắng thừa',
+    title: 'Bài 16: Làm chủ Input/Output: getline() sau cin >>, Đọc EOF & Định dạng sạch',
     summary:
-      'Khắc phục triệt để lỗi "trôi mất dòng nhập đầu tiên" khi trộn `cin >> n` với `getline()`, đọc tới EOF, và in mảng không dư dấu cách cuối.',
-    estimatedMinutes: 18,
-    quickSummary: 'Dùng `getline(cin >> ws, s)` sau `cin >> n`; đọc không rõ số lượng dùng `while (cin >> x)`.',
-    theoryMarkdown: `### 1. Vì sao \`getline()\` đọc ra chuỗi rỗng sau \`cin >> n\`?
-- Khi nhập \`3\\nNguyen Van A\`, lệnh \`cin >> n\` chỉ lấy số \`3\` và **bỏ lại ký tự xuống dòng \`\\n\`** trong bộ đệm bàn phím!
-- Lệnh \`getline(cin, name)\` ngay sau đó gặp \`\\n\` tưởng là hết dòng nên dừng ngay và trả về chuỗi rỗng \`""\`.
-- **Cách an toàn nhất:** Dùng \`getline(cin >> ws, name);\` (\`ws\` tự nuốt sạch dấu cách và \`\\n\` thừa trước khi đọc dòng!).
+      'Xử lý dứt điểm 3 bài toán I/O thực chiến hay làm rớt test nhất: trôi dòng `getline()` sau `cin >> n`, đọc luồng dữ liệu không biết trước độ dài tới EOF, và in danh sách không thừa khoảng trắng cuối dòng.',
+    estimatedMinutes: 20,
+    quickSummary:
+      'Trộn `cin >>` với `getline` → luôn viết `getline(cin >> ws, s)`. Đọc đến hết file (EOF) → dùng `while (cin >> x)` (tránh `!cin.eof()`). In cách nhau bởi 1 dấu cách → dùng cờ `bool first = true;`.',
+    theoryMarkdown: `# Làm chủ Input/Output: getline() sau cin >>, Đọc EOF & Định dạng sạch
 
-### 2. Đọc đến hết file (EOF) & Lọc không dư khoảng trắng
-- Khi đề không cho trước $N$: dùng \`while (cin >> x) { ... }\`.
-- Khi in mảng ngăn bởi dấu cách: dùng cờ \`bool first = true;\` — phần tử đầu không in dấu cách trước, các phần tử sau in \`" " << val\`.`,
+> **Mạch kiến thức:** Ở **Bài 15**, bạn đã biết \`std::string\` và thấy \`cin >> name\` chỉ đọc được **1 từ không khoảng trắng** (như \`An\`), còn \`getline(cin, fullName)\` đọc được **cả dòng có dấu cách** (như \`Nguyen Van An\`). Nhưng ngay khi trộn \`cin >> n\` với \`getline()\`, 90% người mới bị lỗi **trôi mất dòng đầu tiên**! Bài 16 giải quyết gọn gàng cả 3 bẫy I/O thực chiến.
+
+## 1. Vì sao \`getline()\` bị nuốt thành chuỗi rỗng sau \`cin >> n\`?
+
+Hình dung bộ đệm bàn phím (Input Buffer) khi người dùng nhập:
+\`\`\`text
+2\\nNguyen Van An\\nTran Thi Binh\\n
+ ^-- cin >> n dừng NGAY TRƯỚC ký tự '\\n' này!
+\`\`\`
+1. \`cin >> n\` lấy số \`2\` rồi **để lại nguyên dấu \`\\n\`** trong bộ đệm.
+2. Lệnh \`getline(cin, name)\` ngay sau đó đụng ngay \`\\n\` $\\Rightarrow$ tưởng là dòng trống $\\Rightarrow$ trả về \`""\` và nuốt mất 1 lượt đọc!
+
+### Cách sửa sạch và an toàn nhất trong C++17:
+\`\`\`cpp
+int n;
+cin >> n;
+string fullName;
+getline(cin >> ws, fullName); // ws tự nuốt sạch dấu cách & \\n còn sót!
+\`\`\`
+*(So với \`cin.ignore()\`, \`cin >> ws\` an toàn hơn nhiều vì xử lý được cả trường hợp có khoảng trắng thừa hoặc \`\\r\\n\` của file Windows!)*
+
+## 2. Đọc đến hết luồng dữ liệu (EOF — End Of File)
+
+Khi đề không cho trước số lượng \`n\` (đọc tới khi hết file):
+- **Chuẩn C++17:** \`while (cin >> x) { ... }\` (hoặc \`while (getline(cin, line)) { ... }\`).
+- **TUYỆT ĐỐI TRÁNH** \`while (!cin.eof())\`: vì cờ \`eof\` chỉ bật **SAU KHI** một phép đọc đã thất bại, khiến vòng lặp chạy dư thêm 1 lần và xử lý lặp lại số cuối cùng!
+
+## 3. Tách từng từ bằng \`stringstream\` & In không dư dấu cách cuối
+
+- Muốn đếm từ hoặc chuẩn hóa họ tên nhiều dấu cách thừa: nạp dòng vào \`istringstream iss(line);\` rồi lặp \`while (iss >> word)\`!
+- Muốn in dãy không dư khoảng trắng cuối dòng (tránh Presentation Error):
+\`\`\`cpp
+bool first = true;
+for (int x : res) {
+    if (!first) cout << ' ';
+    cout << x;
+    first = false;
+}
+\`\`\`
+
+> **Mở đường sang Bài 17:** Khi đã đọc sạch dữ liệu kích thước lớn không mất dòng hay dư dấu cách, câu hỏi tiếp theo là: *"Với 100.000 hồ sơ đọc vào, thuật toán của mình có chạy kịp dưới 1 giây không?"* — đó là trọng tâm của **Bài 17: Big-O thực chiến**.`,
+    comparisonTable: {
+      title: 'Chọn đúng kỹ thuật đọc dữ liệu cho từng dạng Input',
+      headers: ['Dạng dữ liệu đầu vào', 'Cú pháp chuẩn C++17', 'Lỗi cần tránh'],
+      rows: [
+        ['1 từ không khoảng trắng', '`cin >> word;`', 'Dùng cho họ tên nhiều từ (sẽ bị cắt ở dấu cách đầu)'],
+        ['Cả dòng văn bản sau `cin >> n`', '`getline(cin >> ws, line);`', 'Gọi `getline(cin, line)` trực tiếp (bị trôi dòng trống)'],
+        ['Không cho trước `n` (đọc tới EOF)', '`while (cin >> x)`', 'Dùng `while (!cin.eof())` (lặp phần tử cuối 2 lần!)'],
+        ['Tách các từ trong 1 dòng nhiều dấu cách', '`istringstream iss(line); while (iss >> w)`', 'Đếm số dấu cách `+ 1` (sai khi có nhiều dấu cách liên tiếp)'],
+      ],
+    },
+    workedExamples: [
+      {
+        title: 'Ví dụ 1: Đọc N họ tên đầy đủ (có khoảng trắng) rồi chuẩn hóa 1 dấu cách',
+        scenario: 'Nhập `n` và `n` dòng họ tên có thể dư dấu cách đầu/giữa/cuối; in ra từng họ tên gọn sạch bằng `getline(cin >> ws, ...)` + `istringstream`.',
+        code: `#include <iostream>
+#include <sstream>
+#include <string>
+using namespace std;
+
+int main() {
+    int n;
+    if (!(cin >> n)) return 0;
+
+    for (int i = 0; i < n; ++i) {
+        string line;
+        getline(cin >> ws, line);
+        istringstream iss(line);
+        string word;
+        bool first = true;
+        while (iss >> word) {
+            if (!first) cout << ' ';
+            cout << word;
+            first = false;
+        }
+        cout << "\\n";
+    }
+    return 0;
+}`,
+        input: '2\n   Nguyen   Van   An  \nTran   Binh',
+        output: `Nguyen Van An
+Tran Binh`,
+        explanation:
+          '`getline(cin >> ws, line)` nuốt sạch `\\n` sau `cin >> n` và mọi khoảng trắng đầu dòng; `istringstream` tự động bỏ mọi dấu cách thừa giữa các từ, còn cờ `first` đảm bảo không dư dấu cách ở cuối dòng.',
+      },
+      {
+        title: 'Ví dụ 2: Thống kê luồng số nguyên tới EOF (không cho trước N)',
+        scenario: 'Đọc liên tiếp các số nguyên cho tới hết dữ liệu, in ra số lượng và tổng.',
+        code: `#include <iostream>
+using namespace std;
+
+int main() {
+    long long x, sum = 0;
+    int cnt = 0;
+    while (cin >> x) {
+        sum += x;
+        cnt++;
+    }
+    cout << cnt << " " << sum << "\\n";
+    return 0;
+}`,
+        input: '10 20 -5\n15',
+        output: '4 40',
+        explanation:
+          '`while (cin >> x)` vừa đọc vừa kiểm tra hợp lệ — tự dừng sạch sẽ ngay khi gặp EOF mà không bị lặp số `15` hai lần.',
+      },
+    ],
     commonPitfalls: [
-      'Gọi `cin >> n; getline(cin, s);` khiến chuỗi đầu tiên bị nuốt mất thành rỗng.',
-      'Dùng `eof()` sai điều kiện (`while (!cin.eof())`) làm đọc lặp phần tử cuối 2 lần!',
+      'Gọi `cin >> n; getline(cin, s);` khiến dòng đầu tiên bị nuốt mất thành chuỗi rỗng `""`.',
+      'Dùng `while (!cin.eof())` làm đọc lặp phần tử cuối 2 lần!',
+      'Đếm số từ bằng cách đếm số dấu cách rồi cộng 1 — sai ngay khi có 2 dấu cách liên tiếp hoặc dòng rỗng.',
     ],
     exercises: [
       {
@@ -193,7 +519,7 @@ export const CPP_B1_LESSONS: CurriculumLesson[] = [
         difficulty: 'easy',
         title: 'Sửa lỗi trôi getline() sau cin >> n',
         prompt:
-          'Input gồm dòng 1 là số `n = 2`, tiếp theo là `2` dòng tên `An` và `Binh`:\n```cpp\nint n; cin >> n;\nstring s;\ngetline(cin, s);\ncout << "[" << s << "]";\n```\nKết quả in ra `[ ]` (rỗng) ở lần `getline` đầu. Vì sao và sửa sao cho gọn an toàn nhất?',
+          'Input gồm dòng 1 là số `n = 2`, tiếp theo là `2` dòng tên `An` và `Binh`:\n```cpp\nint n; cin >> n;\nstring s;\ngetline(cin, s);\ncout << "[" << s << "]";\n```\nKết quả in ra `[]` (rỗng) ở lần `getline` đầu. Vì sao và sửa sao cho gọn an toàn nhất?',
         hint: 'Ký tự `\\n` sau số `2` vẫn nằm trong buffer của `cin`.',
         solutionMarkdown:
           '`cin >> n` để lại ký tự `\\n`. Viết `getline(cin >> ws, s);` giúp bỏ qua toàn bộ khoảng trắng / xuống dòng còn sót rồi mới đọc cả dòng `An`.',
@@ -242,43 +568,201 @@ export const CPP_B1_LESSONS: CurriculumLesson[] = [
           takeaway: 'Luôn dùng `while (cin >> x)` hoặc `while (getline(cin, line))` cho bài toán đọc EOF.',
         },
       },
+      {
+        id: 'cpp-b1-03-e1',
+        difficulty: 'easy',
+        title: 'Code: Đọc N dòng họ tên sau `cin >> n` và đếm tổng số từ',
+        prompt: 'Dòng 1 nhập số nguyên `n` (1 <= n <= 50). `n` dòng tiếp theo mỗi dòng là một câu/họ tên (có thể có nhiều dấu cách thừa). In ra tổng số từ trên cả `n` dòng.',
+        hint: 'Đọc từng dòng bằng `getline(cin >> ws, line)`, rồi dùng `istringstream iss(line)` đếm `while (iss >> w) totalWords++;`.',
+        solutionMarkdown: '```cpp\nint total = 0;\nfor (int i = 0; i < n; ++i) {\n    string line, w;\n    getline(cin >> ws, line);\n    istringstream iss(line);\n    while (iss >> w) total++;\n}\n```',
+        codeExercise: {
+          language: 'cpp',
+          starterCode: `#include <iostream>
+#include <sstream>
+#include <string>
+using namespace std;
+
+int main() {
+    int n;
+    if (!(cin >> n)) return 0;
+    int totalWords = 0;
+    // TODO: Doc n dong bang getline(cin >> ws, line) va dem tong so tu
+    cout << totalWords << "\\n";
+    return 0;
+}
+`,
+          sampleSolution: `#include <iostream>
+#include <sstream>
+#include <string>
+using namespace std;
+
+int main() {
+    int n;
+    if (!(cin >> n)) return 0;
+    int totalWords = 0;
+    for (int i = 0; i < n; ++i) {
+        string line, w;
+        getline(cin >> ws, line);
+        istringstream iss(line);
+        while (iss >> w) totalWords++;
+    }
+    cout << totalWords << "\\n";
+    return 0;
+}
+`,
+          testCases: [
+            { label: '2 dòng họ tên có dấu cách thừa', input: '2\n  Nguyen   Van An \nTran Thi Binh', expectedOutput: '6' },
+            { label: '1 dòng 1 từ', input: '1\nScholarOS', expectedOutput: '1' },
+          ],
+        },
+      },
     ],
   },
   {
     id: 'cpp-b1-04-struct-basics',
     trackId: 'cpp',
-    order: 10.2,
+    order: 19,
     chapterId: 'ch5',
     chapterTitle: 'Chặng 5: Chuỗi, Big-O, STL & Struct',
-    chapterLabel: 'Chặng 5 · Struct & Sort',
+    chapterLabel: 'Chặng 5 · Struct & Lambda Comparator',
     chapterAccent: 'rose',
     difficulty: 'Trung bình',
-    title: 'Bài đệm B1.4: Struct cơ bản, Vector<Struct> & Sort theo nhiều tiêu chí',
+    title: 'Bài 19: Struct, vector<Struct> & Lambda Comparator chuẩn Strict Weak Ordering',
     summary:
-      'Gom nhiều thuộc tính (tên, điểm, tọa độ) vào một `struct` gọn sạch và viết hàm `sort` với lambda comparator chuẩn Strict Weak Ordering.',
-    estimatedMinutes: 20,
-    quickSummary: 'Dùng `struct` + `sort(..., [](const T& a, const T& b){ ... })`; so sánh bằng `<` (không dùng `<=`!).',
-    theoryMarkdown: `### 1. Khai báo \`struct\` gom dữ liệu
+      'Chấm dứt cảnh quản lý rời rạc 4–5 mảng song song dễ lệch chỉ số: gom dữ liệu vào `struct`, lưu trong `vector<Struct>`, và viết lambda `std::sort` đa tiêu chí an toàn tuyệt đối (Strict Weak Ordering).',
+    estimatedMinutes: 22,
+    quickSummary:
+      'Dùng `struct` để đóng gói bản ghi (tên, điểm, tọa độ) vào 1 đối tượng duy nhất; khi viết comparator cho `std::sort`, kiểm tra từng tiêu chí bằng `if (a.x != b.x) return ...;` và CHỈ dùng `<` hoặc `>` (cấm `<=`, `>=`!).',
+    theoryMarkdown: `# Struct, vector<Struct> & Lambda Comparator chuẩn Strict Weak Ordering
+
+> **Mạch kiến thức:** Ở Chặng 4–5, nếu quản lý sinh viên bằng 4 mảng rời \`name[i]\`, \`math[i]\`, \`cpp[i]\`, \`eng[i]\`, thì chỉ cần bạn \`sort\` mảng điểm mà quên đổi chỗ mảng tên là toàn bộ bảng điểm sẽ bị **râu ông nọ cắm cằm bà kia**! Kết hợp \`vector\` + \`std::sort\` ở **Bài 18** với \`struct\` ở bài này giải quyết triệt để vấn đề đó.
+
+## 1. Khai báo \`struct\` — Gom bản ghi thành 1 khối thống nhất
+
 \`\`\`cpp
 struct Point {
     long long x, y;
 };
-\`\`\`
-- \`struct\` là bản thiết kế gói nhiều trường dữ liệu liên quan thành một kiểu mới để nhét vừa vào \`vector<Point>\`.
 
-### 2. Sort đa tiêu chí với Lambda Comparator
+vector<Point> pts(n);
+for (int i = 0; i < n; ++i) {
+    cin >> pts[i].x >> pts[i].y;
+}
+\`\`\`
+
+Khi gọi \`std::sort(pts.begin(), pts.end(), ...)\`, C++ tự động hoán đổi **trọn vẹn cả bản ghi** (mọi trường đi liền nhau), không bao giờ bị lệch!
+
+## 2. Viết Lambda Comparator đa tiêu chí theo mẫu "thác nước"
+
+Muốn sắp xếp theo tiêu chí 1 $\\rightarrow$ nếu hòa xét tiêu chí 2 $\\rightarrow$ nếu hòa xét tiêu chí 3, hãy luôn viết theo đúng khuôn mẫu rõ ràng này:
+
 \`\`\`cpp
 sort(pts.begin(), pts.end(), [](const Point& a, const Point& b) {
     long long da = a.x * a.x + a.y * a.y;
     long long db = b.x * b.x + b.y * b.y;
-    if (da != db) return da < db; // tiêu chí 1: gần gốc hơn đứng trước
-    return a.x < b.x;               // tiêu chí 2: hòa thì x nhỏ hơn đứng trước
+    if (da != db) return da < db; // Tiêu chí 1: gần gốc tọa độ hơn đứng trước
+    if (a.x != b.x) return a.x < b.x; // Tiêu chí 2: x nhỏ hơn đứng trước
+    return a.y < b.y;                 // Tiêu chí 3: y nhỏ hơn đứng trước
 });
 \`\`\`
-- **Luật vàng Comparator:** Khi 2 phần tử bằng nhau phải trả về \`false\` (dùng \`<\` hoặc \`>\`, **tuyệt đối không** dùng \`<=\` hay \`>=\` kẻo gây Runtime Error / Crash!).`,
+
+## 3. Luật sống còn: Strict Weak Ordering (Cấm \`<=\` và \`>=\`!)
+
+\`std::sort\` yêu cầu hàm so sánh \`cmp(a, b)\` trả về \`true\` **khi và chỉ khi \`a\` đứng TRƯỚC HẲN \`b\`**:
+- Với 2 phần tử bằng nhau, \`cmp(x, x)\` **BẮT BUỘC phải trả về \`false\`**!
+- Nếu viết nhầm \`return a.score >= b.score;\`, thuật toán IntroSort của C++ sẽ quét vượt ranh giới mảng và **crash SIGSEGV (Runtime Error)** trên bộ test có nhiều giá trị trùng nhau!
+
+## 4. Mẹo tránh sai số số thực trong Comparator
+
+- Thay vì so sánh \`sqrt(x*x + y*y)\` bằng \`double\`, hãy so sánh bình phương \`x*x + y*y\` bằng \`long long\`.
+- Thay vì so sánh điểm trung bình \`(m + c + e) / 3.0\`, hãy so sánh trực tiếp tổng nguyên \`m + c + e\`.
+
+> **Mở đường sang Bài 20:** Toàn bộ công cụ Chặng 0–5 đã sẵn sàng — sang **Bài 20 (Mini-Project 2)** bạn sẽ tự tay hoàn thiện trọn vẹn **Bảng xếp hạng Sinh viên 3 tiêu chí** bằng \`struct + vector + std::sort\`!`,
+    comparisonTable: {
+      title: 'Mảng song song rời rạc vs vector<Struct>',
+      headers: ['Tiêu chí', 'Nhiều mảng song song (`name[]`, `score[]`)', '`vector<Student>` + `struct`'],
+      rows: [
+        ['Sắp xếp theo điểm', 'Phải tự swap tay cả 4 mảng (rất dễ lệch)', '`std::sort` 1 dòng, mọi trường tự đi cùng nhau'],
+        ['Truyền vào hàm', 'Phải truyền 4–5 tham số cồng kềnh', 'Truyền 1 tham số `const vector<Student>&`'],
+        ['Mở rộng thêm trường mới', 'Sửa ở khắp mọi nơi', 'Chỉ thêm 1 dòng trong `struct Student`'],
+      ],
+    },
+    workedExamples: [
+      {
+        title: 'Ví dụ 1: Sắp xếp danh sách điểm 2D gần gốc tọa độ (0, 0) nhất',
+        scenario: 'Cho `n` điểm nguyên `(x, y)`. Sắp xếp tăng dần theo khoảng cách tới `(0, 0)` (hòa thì `x` tăng, rồi `y` tăng) bằng số nguyên `long long`.',
+        code: `#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+struct Point {
+    long long x, y;
+};
+
+int main() {
+    int n;
+    if (!(cin >> n)) return 0;
+    vector<Point> pts(n);
+    for (int i = 0; i < n; ++i) cin >> pts[i].x >> pts[i].y;
+
+    sort(pts.begin(), pts.end(), [](const Point& a, const Point& b) {
+        long long da = a.x * a.x + a.y * a.y;
+        long long db = b.x * b.x + b.y * b.y;
+        if (da != db) return da < db;
+        if (a.x != b.x) return a.x < b.x;
+        return a.y < b.y;
+    });
+
+    for (const auto& p : pts) {
+        cout << p.x << " " << p.y << "\\n";
+    }
+    return 0;
+}`,
+        input: '3\n3 4\n0 5\n1 1',
+        output: `1 1
+0 5
+3 4`,
+        explanation:
+          'Điểm `(1, 1)` có $d^2 = 2$ gần nhất. Hai điểm `(3, 4)` và `(0, 5)` cùng có $d^2 = 25$, nhờ tiêu chí phụ `a.x < b.x` nên `(0, 5)` đứng trước `(3, 4)` — chính xác 100% không cần `sqrt`.',
+      },
+      {
+        title: 'Ví dụ 2: Lọc và xếp top sản phẩm có giá trị tồn kho lớn nhất',
+        scenario: 'Mỗi mặt hàng gồm `code`, `price`, `qty`. Sắp xếp giảm dần theo `revenue = price * qty`, nếu hòa xếp theo `code` tăng dần.',
+        code: `#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+using namespace std;
+
+struct Item {
+    string code;
+    long long price, qty;
+    long long revenue() const { return price * qty; }
+};
+
+int main() {
+    vector<Item> ds = {{"B02", 50, 4}, {"A01", 100, 2}, {"C03", 80, 3}};
+    sort(ds.begin(), ds.end(), [](const Item& a, const Item& b) {
+        if (a.revenue() != b.revenue()) return a.revenue() > b.revenue();
+        return a.code < b.code;
+    });
+    for (const auto& it : ds) {
+        cout << it.code << " " << it.revenue() << "\\n";
+    }
+    return 0;
+}`,
+        output: `C03 240
+A01 200
+B02 200`,
+        explanation:
+          'Viết hẳn hàm thành viên `revenue() const` ngay trong `struct` giúp code comparator vừa ngắn gọn vừa không phải tính lặp lại ở nhiều chỗ.',
+      },
+    ],
     commonPitfalls: [
       'Trả về `a.score >= b.score` trong comparator khiến `std::sort` vi phạm strict weak ordering và crash trên dữ liệu bằng nhau!',
       'Dùng `sqrt(x*x + y*y)` bằng `double` để so sánh khoảng cách gây sai số làm tròn, trong khi so sánh `x*x + y*y` bằng `long long` chính xác 100%!',
+      'Quên `const Item&` trong lambda khiến mỗi lần so sánh trong `std::sort` lại copy nguyên cả `struct` (rất chậm nếu chứa `string` dài).',
     ],
     exercises: [
       {
@@ -335,32 +819,200 @@ sort(pts.begin(), pts.end(), [](const Point& a, const Point& b) {
           takeaway: 'Khi so sánh độ dài hoặc bán kính, hãy bình phương cả 2 vế bằng số nguyên `long long`.',
         },
       },
+      {
+        id: 'cpp-b1-04-e1',
+        difficulty: 'medium',
+        title: 'Code: Sắp xếp điểm 2D gần gốc (0, 0) nhất bằng Struct',
+        prompt: 'Nhập `n` (1 <= n <= 1000) và `n` cặp tọa độ nguyên `x y` ($|x|, |y| \\le 10^4$). Sắp xếp tăng dần theo khoảng cách tới `(0, 0)` (nếu bằng nhau thì `x` tăng dần, rồi `y` tăng dần) và in `n` dòng `x y`.',
+        hint: 'Dùng `struct Point { long long x, y; };` và so sánh `a.x*a.x + a.y*a.y`.',
+        solutionMarkdown: 'So sánh bình phương khoảng cách trên `long long`, sau đó lần lượt xét `x` và `y`.',
+        codeExercise: {
+          language: 'cpp',
+          starterCode: `#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+struct Point {
+    long long x, y;
+};
+
+int main() {
+    int n;
+    if (!(cin >> n)) return 0;
+    vector<Point> pts(n);
+    for (int i = 0; i < n; ++i) cin >> pts[i].x >> pts[i].y;
+
+    // TODO: Sort theo khoang cach den (0, 0) tang dan -> x tang -> y tang
+
+    for (int i = 0; i < n; ++i) {
+        cout << pts[i].x << " " << pts[i].y << "\\n";
+    }
+    return 0;
+}
+`,
+          sampleSolution: `#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+struct Point {
+    long long x, y;
+};
+
+int main() {
+    int n;
+    if (!(cin >> n)) return 0;
+    vector<Point> pts(n);
+    for (int i = 0; i < n; ++i) cin >> pts[i].x >> pts[i].y;
+
+    sort(pts.begin(), pts.end(), [](const Point& a, const Point& b) {
+        long long da = a.x * a.x + a.y * a.y;
+        long long db = b.x * b.x + b.y * b.y;
+        if (da != db) return da < db;
+        if (a.x != b.x) return a.x < b.x;
+        return a.y < b.y;
+    });
+
+    for (int i = 0; i < n; ++i) {
+        cout << pts[i].x << " " << pts[i].y << "\\n";
+    }
+    return 0;
+}
+`,
+          testCases: [
+            { label: 'Hòa khoảng cách (3,4) vs (0,5)', input: '3\n3 4\n0 5\n1 1', expectedOutput: '1 1\n0 5\n3 4' },
+            { label: 'Điểm đối xứng trục tọa độ', input: '3\n0 -2\n0 2\n-2 0', expectedOutput: '-2 0\n0 -2\n0 2' },
+          ],
+        },
+      },
     ],
   },
   {
     id: 'cpp-b1-05-struct-mini-project',
     trackId: 'cpp',
-    order: 10.4,
+    order: 20,
     chapterId: 'ch5',
     chapterTitle: 'Chặng 5: Chuỗi, Big-O, STL & Struct',
-    chapterLabel: 'Chặng 5 · Mini-Project Struct',
+    chapterLabel: 'Chặng 5 · Mini-Project 2',
     chapterAccent: 'rose',
     difficulty: 'Trung bình',
-    title: 'Bài đệm B1.5: Mini-Project — Bảng xếp hạng Sinh viên (Struct + Sort 3 tiêu chí)',
+    title: 'Bài 20: Mini-Project 2 — Bảng xếp hạng Sinh viên (Struct + Sort 3 tiêu chí)',
     summary:
-      'Áp dụng trọn vẹn `struct`, `vector`, tính điểm trung bình bằng số nguyên (tránh sai số) và `std::sort` xếp hạng bảng điểm sinh viên.',
+      'Điểm hội tụ của toàn bộ Chặng 0 → Chặng 5: kết hợp Fast I/O, kiểu dữ liệu nguyên chính xác, `struct`, `vector` và `std::sort` 3 tiêu chí để xây dựng bảng xếp hạng ScholarRank chạy thật trên C++17.',
     estimatedMinutes: 25,
-    quickSummary: 'Bài thực hành tổng hợp kết thúc mảng Struct: xử lý nhập liệu chuẩn và sắp xếp không lỗi.',
-    theoryMarkdown: `### Đề bài Mini-Project (Chạy thật trên Trình chấm C++ 17)
-- Quản lý $N$ sinh viên, mỗi sinh viên gồm:
-  - \`name\` (chuỗi 1 từ không dấu cách), \`math\` (Toán 0..100), \`cpp\` (C++ 0..100), \`english\` (TOEIC quy đổi 0..100).
-- Yêu cầu xếp hạng giảm dần theo **tổng điểm \`sum = math + cpp + english\`**:
-  - Nếu tổng điểm bằng nhau -> ưu tiên sinh viên có điểm \`cpp\` cao hơn.
-  - Nếu vẫn bằng nhau -> xếp theo tên \`name\` tăng dần bảng chữ cái.
-- In ra danh sách theo thứ tự đã xếp: mỗi dòng gồm \`rank name sum\` (\`rank\` bắt đầu từ 1).`,
+    quickSummary:
+      'Gom hồ sơ vào `struct Student`, giữ tổng nguyên `sum = math + cpp + eng` (không chia 3.0 để tránh sai số float), sắp xếp theo tầng `sum` giảm → `cpp` giảm → `name` tăng rồi in hạng `i + 1`.',
+    theoryMarkdown: `# Mini-Project 2: Bảng xếp hạng Sinh viên (Struct + Sort 3 tiêu chí)
+
+> **Mạch kiến thức:** Đây là **cột mốc tổng hợp lớn nhất** kết thúc toàn bộ 5 chặng nền tảng! Nhìn lại hành trình bạn vừa đi:
+> - **Chặng 0–1 (Bài 01–07):** Đọc lỗi, Fast I/O, biến, chống tràn số nguyên và phép tính tổng không mất độ chính xác.
+> - **Chặng 2–3 (Bài 08–11):** Rẽ nhánh, vòng lặp, đóng gói hàm & tham chiếu \`const &\`.
+> - **Chặng 4–5 (Bài 12–19):** Mảng/vector, chuỗi tên, Big-O $O(N \\log N)$, \`struct\` & Lambda Comparator chuẩn Strict Weak Ordering.
+
+## 1. Đặc tả bài toán chuẩn
+
+Quản lý $N$ sinh viên ($1 \\le N \\le 1000$), mỗi dòng gồm:
+- \`name\` (chuỗi 1 từ không dấu cách), \`math\` ($0..100$), \`cpp\` ($0..100$), \`eng\` ($0..100$).
+
+**Quy tắc xếp hạng 3 tầng:**
+1. Tổng điểm \`sum = math + cpp + eng\` **giảm dần** (\`a.sum > b.sum\`).
+2. Nếu hòa tổng → điểm \`cpp\` **giảm dần** (\`a.cpp > b.cpp\`).
+3. Nếu vẫn hòa cả hai → tên \`name\` **tăng dần** theo thứ tự từ điển (\`a.name < b.name\`).
+
+In $N$ dòng dạng \`hang name sum\` với \`hang\` chạy từ \`1\` đến \`N\`.
+
+## 2. Chạy thử bằng tay trên bộ dữ liệu mẫu ScholarRank
+
+\`\`\`text
+Input:               Tính sum:           Kết quả sau sort 3 tiêu chí:
+4                    An:   80+90+70=240  1 An 240    (sum=240, cpp=90, "An" < "Chi")
+An   80 90 70        Binh: 90+80+70=240  2 Chi 240   (sum=240, cpp=90)
+Binh 90 80 70        Chi:  80+90+70=240  3 Binh 240  (sum=240, cpp=80 < 90)
+Chi  80 90 70        Dung: 60+70+80=210  4 Dung 210  (sum=210)
+Dung 60 70 80
+\`\`\`
+
+> **Mở đường sang Chặng 6 (Bài 21–22):** Sau khi có danh sách điểm sinh viên đã tổ chức gọn gàng, hai bài chuyên sâu cuối khóa sẽ giúp bạn nâng cấp tốc độ và tư duy thuật toán lên tầm cao mới: **ghép cặp trong $O(N)$ bằng Hash Table (Bài 21)** và **chọn nhóm tối ưu bằng Quay lui / Quy hoạch động DP (Bài 22)**!`,
+    workedExamples: [
+      {
+        title: 'Ví dụ 1: Chạy trọn vẹn bộ dữ liệu ScholarRank 4 sinh viên',
+        scenario: 'Kiểm chứng cả 3 tầng tiêu chí: `An` vs `Chi` hòa cả `sum` lẫn `cpp` (xét tên), `Chi` vs `Binh` hòa `sum` (xét `cpp`), `Dung` xếp sau theo `sum`.',
+        code: `#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+using namespace std;
+
+struct Student {
+    string name;
+    int math, cpp, eng, sum;
+};
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    if (!(cin >> n)) return 0;
+    vector<Student> ds(n);
+    for (int i = 0; i < n; ++i) {
+        cin >> ds[i].name >> ds[i].math >> ds[i].cpp >> ds[i].eng;
+        ds[i].sum = ds[i].math + ds[i].cpp + ds[i].eng;
+    }
+
+    sort(ds.begin(), ds.end(), [](const Student& a, const Student& b) {
+        if (a.sum != b.sum) return a.sum > b.sum;
+        if (a.cpp != b.cpp) return a.cpp > b.cpp;
+        return a.name < b.name;
+    });
+
+    for (int i = 0; i < n; ++i) {
+        cout << (i + 1) << " " << ds[i].name << " " << ds[i].sum << "\\n";
+    }
+    return 0;
+}`,
+        input: '4\nAn 80 90 70\nBinh 90 80 70\nChi 80 90 70\nDung 60 70 80',
+        output: `1 An 240
+2 Chi 240
+3 Binh 240
+4 Dung 210`,
+        explanation:
+          'Ba bạn `An`, `Binh`, `Chi` đều tổng `240`, nhưng `An` và `Chi` có điểm `cpp = 90 > 80` nên đứng trên `Binh`. Giữa `An` và `Chi`, tiêu chí 3 `a.name < b.name` đặt `An` hạng 1 và `Chi` hạng 2.',
+      },
+      {
+        title: 'Ví dụ 2: Xử lý thứ hạng đồng hạng (Competition Ranking: 1, 1, 3, 4)',
+        scenario: 'Mở rộng thực tế: nếu muốn những bạn có cùng tổng điểm `sum` nhận cùng số hạng, chỉ cần so sánh `ds[i].sum` với bạn ngay trước đó!',
+        code: `#include <iostream>
+#include <vector>
+#include <string>
+using namespace std;
+
+struct Entry { string name; int sum; };
+
+int main() {
+    vector<Entry> ds = {{"An", 240}, {"Chi", 240}, {"Binh", 240}, {"Dung", 210}};
+    int currentRank = 1;
+    for (int i = 0; i < (int)ds.size(); ++i) {
+        if (i > 0 && ds[i].sum < ds[i - 1].sum) {
+            currentRank = i + 1;
+        }
+        cout << "Hang " << currentRank << ": " << ds[i].name << " (" << ds[i].sum << ")\\n";
+    }
+    return 0;
+}`,
+        output: `Hang 1: An (240)
+Hang 1: Chi (240)
+Hang 1: Binh (240)
+Hang 4: Dung (210)`,
+        explanation:
+          'Lưu ý trong bài nộp chấm bên dưới đề yêu cầu in thứ tự vị trí `i + 1` (1, 2, 3, 4). Mẫu đồng hạng này giúp bạn xử lý nhanh khi gặp đề thi yêu cầu Competition Ranking!',
+      },
+    ],
     commonPitfalls: [
-      'Đảo nhầm thứ tự giảm dần (`>`) và tăng dần (`<`) trong cùng một hàm comparator.',
-      'Quên cộng `i + 1` khi in thứ hạng hoặc tính sai điều kiện hòa điểm.',
+      'Đảo nhầm thứ tự giảm dần (`>`) và tăng dần (`<`) trong cùng một hàm comparator (nhất là tiêu chí 3 tên tăng dần!).',
+      'Quên cộng `i + 1` khi in thứ hạng (in từ `0` thay vì `1`) hoặc dùng `>=` trong comparator gây Crash.',
+      'Tính điểm trung bình `(math + cpp + eng) / 3.0` kiểu `double` để so sánh thay vì giữ tổng nguyên `sum`.',
     ],
     exercises: [
       {

@@ -5,13 +5,13 @@ export const CPP_PART2_LESSONS: CurriculumLesson[] = [
   {
     id: 'cpp-6',
     trackId: 'cpp',
-    order: 6,
-    title: 'Bài 6: Hàm (Function), Tham trị vs Tham chiếu (&), Phạm vi biến & Đệ quy cơ bản',
+    order: 10,
+    title: 'Bài 10: Hàm (Function), Phạm vi biến & Đệ quy cơ bản',
     summary:
       'Chia nhỏ chương trình bằng hàm, phân biệt chính xác tham trị và tham chiếu (&), hiểu phạm vi biến Local/Global/static, nạp chồng hàm và tư duy đệ quy với Base Case.',
     estimatedMinutes: 25,
     chapterId: 'ch3',
-    chapterTitle: 'Chặng 3: Hàm & Đệ quy',
+    chapterTitle: 'Chặng 3: Hàm, Tham chiếu & Đệ quy',
     chapterAccent: 'violet',
     difficulty: 'Trung bình',
     diagramId: 'value-vs-ref',
@@ -22,6 +22,8 @@ export const CPP_PART2_LESSONS: CurriculumLesson[] = [
     quickSummary:
       'Dùng hàm để tái sử dụng mã nguồn và giữ main() gọn gàng. Truyền tham trị (T x) để bảo vệ bản gốc, tham chiếu (T &x) khi cần sửa biến gốc, và const T &x để vừa không tốn chi phí copy O(n) vừa đảm bảo an toàn. Mọi hàm đệ quy bắt buộc có điều kiện dừng (Base Case).',
     theoryMarkdown: `# Hàm (Function), Tham trị vs Tham chiếu & Đệ quy cơ bản
+
+> **Mạch kiến thức:** Khi viết vòng lặp dài ở **Bài 09**, nếu nhét tất cả vào \`main()\` code sẽ rất rối và khó sửa. **Bài 10** dạy bạn chia nhỏ thành các hàm độc lập (như \`isPrime(n)\`, \`calcTotal(...)\`) và đặt nền móng đệ quy (dùng lại ở **Bài 22**). Ngay sau đó, **Bài 11** sẽ đào sâu cơ chế ô nhớ RAM của tham chiếu \`&\` và \`const T&\` trước khi bước vào Mảng!
 
 Khi bài toán dài hơn vài chục dòng, nhồi mọi thứ vào \`main()\` sẽ khiến code rối và rất khó sửa lỗi. **Hàm (Function)** giúp tách chương trình thành các khối độc lập, đặt tên rõ nghĩa và tái sử dụng nhiều lần.
 
@@ -427,13 +429,13 @@ int main() {
   {
     id: 'cpp-7',
     trackId: 'cpp',
-    order: 7,
-    title: 'Bài 7: Mảng 1 chiều (1D Array) Toàn tập: Bộ nhớ, Duyệt & 7 Thuật toán nền tảng',
+    order: 13,
+    title: 'Bài 13: Mảng 1 chiều (1D Array) Toàn tập & 7 Thuật toán nền tảng',
     summary:
       'Làm chủ hoàn toàn mảng 1 chiều từ cơ chế cấp phát liên tiếp trong RAM, tránh Stack Overflow đến 7 thuật toán xương sống: Min/Max, Nhị phân, 2 con trỏ, Chèn/Xóa, Đếm tần suất, Prefix Sum và Sắp xếp.',
     estimatedMinutes: 35,
     chapterId: 'ch4',
-    chapterTitle: 'Chặng 4: Mảng 1D & 2D Toàn tập',
+    chapterTitle: 'Chặng 4: Mảng 1D & Ma trận 2D',
     chapterAccent: 'amber',
     difficulty: 'Trung bình',
     diagramId: 'array-1d-memory',
@@ -444,6 +446,8 @@ int main() {
     quickSummary:
       'Mảng 1 chiều lưu $n$ phần tử cùng kiểu liên tiếp trong RAM với chỉ số `0 .. n-1` và truy cập $O(1)$. Khai báo mảng lớn toàn cục (`const int MAXN = 1e6 + 5;`) để tránh tràn Stack. Nắm vững 7 kỹ thuật lõi: Min/Max, Tìm kiếm nhị phân $O(\\log n)$, Đảo ngược 2 con trỏ, Chèn/Xóa, Đếm tần suất `cnt[]`, Prefix Sum $O(1)$ và `std::sort` $O(n \\log n)$.',
     theoryMarkdown: `# Mảng 1 chiều (1D Array) Toàn tập
+
+> **Mạch kiến thức:** Từ nền tảng chỉ số \`0..n-1\` và chống Off-by-One ở **Bài 12**, **Bài 13** trang bị trọn bộ **7 thuật toán kinh điển trên Mảng 1 chiều** (Min/Max, tìm kiếm nhị phân, hai con trỏ, chèn/xóa, tần suất, Prefix Sum & sắp xếp). Khi mỗi phần tử cần lưu cả một bảng nhiều môn (hàng × cột), ta nâng cấp thẳng lên **Bài 14: Ma trận 2D**!
 
 Nếu cần lưu điểm của $100\\,000$ sinh viên, ta không thể tạo $100\\,000$ biến rời rạc. **Mảng 1 chiều** cho phép gom hàng loạt phần tử cùng kiểu dữ liệu dưới **một tên duy nhất** và truy cập qua chỉ số nguyên.
 
@@ -877,13 +881,13 @@ int main() {
   {
     id: 'cpp-8',
     trackId: 'cpp',
-    order: 8,
-    title: 'Bài 8: Mảng 2 chiều (2D Array / Ma trận) Toàn tập',
+    order: 14,
+    title: 'Bài 14: Mảng 2 chiều (2D Array / Ma trận) Toàn tập',
     summary:
       'Làm chủ hoàn toàn mảng 2 chiều (Ma trận): cơ chế lưu Row-Major Order, duyệt hàng/cột, đường chéo chính/phụ, phép toán chuyển vị & nhân ma trận và kỹ thuật mảng hướng dx[], dy[].',
     estimatedMinutes: 35,
     chapterId: 'ch4',
-    chapterTitle: 'Chặng 4: Mảng 1D & 2D Toàn tập',
+    chapterTitle: 'Chặng 4: Mảng 1D & Ma trận 2D',
     chapterAccent: 'amber',
     difficulty: 'Trung bình',
     diagramId: 'array-2d-matrix',
@@ -894,6 +898,8 @@ int main() {
     quickSummary:
       'Mảng 2 chiều $m \\times n$ truy cập theo thứ tự `a[hàng][cột]` và lưu Row-Major trong RAM. Khi truyền vào hàm bắt buộc ghi số cột (`int a[][105]`). Với ma trận vuông $n \\times n$: chéo chính là $i = j$, chéo phụ là $i + j = n - 1$. Khi duyệt ô kề trên lưới, luôn dùng mảng hướng `dx[], dy[]` kèm kiểm tra biên.',
     theoryMarkdown: `# Mảng 2 chiều (2D Array / Ma trận) Toàn tập
+
+> **Mạch kiến thức:** Kết hợp vòng lặp lồng (**Bài 09**) với mảng 1D (**Bài 13**), **Bài 14** mở rộng mỗi ô thành một **hàng nhiều cột** (bảng điểm $M$ sinh viên × $N$ môn, lưới tọa độ). Hoàn thành Chặng 4, ta bước sang **Chặng 5 (Bài 15)**: lưu văn bản và họ tên bằng **Chuỗi ký tự**!
 
 **Mảng 2 chiều** mô phỏng một bảng dữ liệu gồm $m$ hàng và $n$ cột (như bảng điểm, bàn cờ, bản đồ lưới hay ảnh số). Mỗi ô được xác định bởi cặp chỉ số \`a[i][j]\` — **chỉ số thứ nhất là hàng $i$ ($0 \\le i < m$), chỉ số thứ hai là cột $j$ ($0 \\le j < n$)**.
 
@@ -1332,8 +1338,8 @@ int main() {
   {
     id: 'cpp-9',
     trackId: 'cpp',
-    order: 9,
-    title: 'Bài 9: Chuỗi ký tự (std::string & char[])',
+    order: 15,
+    title: 'Bài 15: Chuỗi ký tự (std::string & char[]) & Xử lý văn bản',
     summary:
       'Làm chủ std::string trong C++: xử lý bẫy getline & cin.ignore(), cắt/tìm kiếm với substr/find, tách từ bằng stringstream và kiểm tra chuỗi đối xứng Palindrome.',
     estimatedMinutes: 25,
@@ -1349,6 +1355,8 @@ int main() {
     quickSummary:
       'Ưu tiên dùng `std::string` thay vì `char[]` để thao tác an toàn và tự giãn kích thước. Khi đọc dòng có khoảng trắng sau `cin >>`, luôn xóa ký tự xuống dòng còn sót bằng `cin.ignore()` hoặc `cin >> ws`. Kết hợp `stringstream` để tách từ trong $O(|s|)$ và kỹ thuật 2 con trỏ để kiểm tra đối xứng.',
     theoryMarkdown: `# Chuỗi ký tự (\`std::string\` & \`char[]\`)
+
+> **Mạch kiến thức:** Bạn có thể xem chuỗi chính là một **mảng 1 chiều đặc biệt gồm các ký tự \`char\`** (kế thừa toàn bộ tư duy chỉ số \`0..len-1\` từ Chặng 4!). Sau khi thành thạo \`std::string\` và bảng mã ASCII ở bài này, **Bài 16** sẽ xử lý triệt để các bẫy đọc dòng \`getline()\` sau \`cin >>\` và EOF.
 
 Xử lý văn bản là kỹ năng thiết yếu trong mọi ứng dụng thực tế lẫn bài thi thuật toán. C++ hỗ trợ hai dạng chuỗi: **chuỗi kiểu C (\`char[]\`)** và **chuỗi chuẩn C++ (\`std::string\`)**.
 
@@ -1697,8 +1705,8 @@ int main() {
   {
     id: 'cpp-10',
     trackId: 'cpp',
-    order: 10,
-    title: 'Bài 10: Con trỏ & Thư viện STL (vector, set, map, sort)',
+    order: 18,
+    title: 'Bài 18: Con trỏ & Thư viện STL cốt lõi (vector, set, map, sort)',
     summary:
       'Hiểu bản chất con trỏ (*, &, nullptr) trên bộ nhớ RAM và làm chủ bộ tứ STL quyền năng nhất C++: vector, set, map cùng std::sort với Custom Comparator.',
     estimatedMinutes: 30,
@@ -1714,6 +1722,8 @@ int main() {
     quickSummary:
       'Con trỏ lưu địa chỉ ô nhớ (`&x` lấy địa chỉ, `*p` truy cập giá trị, luôn khởi tạo `nullptr`). Trong thực chiến C++, tận dụng tối đa STL: `vector` thay mảng tĩnh ($O(1)$ truy cập/thêm cuối), `set` lọc trùng & sắp xếp ($O(\\log n)$), `map` đếm tần suất khóa bất kỳ ($O(\\log n)$) và `sort` + Lambda Comparator ($O(n \\log n)$).',
     theoryMarkdown: `# Con trỏ & Thư viện STL (\`vector\`, \`set\`, \`map\`, \`sort\`)
+
+> **Mạch kiến thức:** Kế thừa trực tiếp tư duy địa chỉ RAM ở **Bài 11** và bảng ngưỡng độ phức tạp $O(N \\log N)$ ở **Bài 17**, **Bài 18** trao cho bạn bộ vũ khí chuẩn công nghiệp của C++17: \`vector\`, \`sort\`, \`set\`, \`map\`. Ngay sau đó, **Bài 19–20** sẽ kết hợp chúng với \`struct\` để dựng trọn vẹn bảng xếp hạng sinh viên!
 
 Để viết code C++ vừa **ngắn gọn, ít lỗi** vừa **chạy tốc độ cao**, bạn cần hiểu nền tảng **Con trỏ (Pointer)** và làm chủ **Thư viện chuẩn STL (Standard Template Library)**.
 

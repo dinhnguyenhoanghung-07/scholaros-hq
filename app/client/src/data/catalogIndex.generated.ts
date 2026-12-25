@@ -15,177 +15,177 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
   {
     "id": "cpp-0-01-setup-errors",
     "trackId": "cpp",
-    "order": 0.1,
-    "title": "Bài 0.1: Khởi động C++17, Đọc thông báo lỗi & Bẫy số nguyên",
-    "chapterTitle": "Chặng 0: Khởi động, Đọc lỗi & Trace tay (V3)",
-    "estimatedMinutes": 15
+    "order": 1,
+    "title": "Bài 01: Làm quen C++17, Đọc thông báo lỗi & Bẫy số nguyên",
+    "chapterTitle": "Chặng 0: Khởi động & Tư duy Debug",
+    "estimatedMinutes": 18
   },
   {
     "id": "cpp-0-02-dry-run-trace",
     "trackId": "cpp",
-    "order": 0.2,
-    "title": "Bài 0.2: Kỹ năng Dry-Run — Trace tay từng dòng biến đổi RAM",
-    "chapterTitle": "Chặng 0: Khởi động, Đọc lỗi & Trace tay (V3)",
-    "estimatedMinutes": 15
+    "order": 2,
+    "title": "Bài 02: Tư duy Dry-Run — Trace tay từng dòng biến đổi RAM",
+    "chapterTitle": "Chặng 0: Khởi động & Tư duy Debug",
+    "estimatedMinutes": 18
   },
   {
     "id": "cpp-0-03-cli-mini-project",
     "trackId": "cpp",
-    "order": 0.3,
-    "title": "Bài 0.3 (Mini-Project): Máy tính CLI kiểm tra đầu vào an toàn",
-    "chapterTitle": "Chặng 0: Khởi động, Đọc lỗi & Trace tay (V3)",
+    "order": 3,
+    "title": "Bài 03: Mini-Project 1 — Máy tính điểm CLI an toàn chia 0",
+    "chapterTitle": "Chặng 0: Khởi động & Tư duy Debug",
     "estimatedMinutes": 20
   },
   {
     "id": "cpp-1",
     "trackId": "cpp",
-    "order": 1,
-    "title": "Bài 1: Cấu trúc chương trình C++, Nhập/Xuất (cin/cout) & Fast I/O",
-    "chapterTitle": "Chặng 1: Nền tảng C++",
+    "order": 4,
+    "title": "Bài 04: Cấu trúc chương trình C++, Nhập/Xuất (cin/cout) & Fast I/O",
+    "chapterTitle": "Chặng 1: Nền tảng C++17",
     "estimatedMinutes": 15
   },
   {
     "id": "cpp-2",
     "trackId": "cpp",
-    "order": 2,
-    "title": "Bài 2: Biến, Hằng số (const) & Toàn bộ Kiểu dữ liệu C++",
-    "chapterTitle": "Chặng 1: Nền tảng C++",
+    "order": 5,
+    "title": "Bài 05: Biến, Hằng số (const) & Hệ thống Kiểu dữ liệu C++",
+    "chapterTitle": "Chặng 1: Nền tảng C++17",
     "estimatedMinutes": 20
   },
   {
     "id": "cpp-b1-02-overflow-long-long",
     "trackId": "cpp",
-    "order": 2.5,
-    "title": "Bài đệm B1.1: Tràn số nguyên (int vs long long) & Bẫy chia nguyên",
-    "chapterTitle": "Chặng 1: Nền tảng C++",
-    "estimatedMinutes": 15
+    "order": 6,
+    "title": "Bài 06: Tràn số nguyên (int vs long long) & Chia nguyên làm tròn lên",
+    "chapterTitle": "Chặng 1: Nền tảng C++17",
+    "estimatedMinutes": 18
   },
   {
     "id": "cpp-3",
     "trackId": "cpp",
-    "order": 3,
-    "title": "Bài 3: Toán tử & Biểu thức trong C++",
-    "chapterTitle": "Chặng 1: Nền tảng C++",
+    "order": 7,
+    "title": "Bài 07: Toán tử, Biểu thức & Độ ưu tiên trong C++",
+    "chapterTitle": "Chặng 1: Nền tảng C++17",
     "estimatedMinutes": 20
   },
   {
     "id": "cpp-4",
     "trackId": "cpp",
-    "order": 4,
-    "title": "Bài 4: Cấu trúc rẽ nhánh (if/else, switch-case, Toán tử 3 ngôi ?:)",
+    "order": 8,
+    "title": "Bài 08: Cấu trúc rẽ nhánh (if/else, switch-case, Toán tử 3 ngôi ?:)",
     "chapterTitle": "Chặng 2: Điều khiển luồng",
     "estimatedMinutes": 20
   },
   {
     "id": "cpp-5",
     "trackId": "cpp",
-    "order": 5,
-    "title": "Bài 5: Vòng lặp (for, while, do-while), break/continue & Vòng lặp lồng nhau",
+    "order": 9,
+    "title": "Bài 09: Vòng lặp (for, while, do-while), break/continue & Vòng lặp lồng",
     "chapterTitle": "Chặng 2: Điều khiển luồng",
     "estimatedMinutes": 25
   },
   {
     "id": "cpp-6",
     "trackId": "cpp",
-    "order": 6,
-    "title": "Bài 6: Hàm (Function), Tham trị vs Tham chiếu (&), Phạm vi biến & Đệ quy cơ bản",
-    "chapterTitle": "Chặng 3: Hàm & Đệ quy",
+    "order": 10,
+    "title": "Bài 10: Hàm (Function), Phạm vi biến & Đệ quy cơ bản",
+    "chapterTitle": "Chặng 3: Hàm, Tham chiếu & Đệ quy",
     "estimatedMinutes": 25
   },
   {
     "id": "cpp-bridge-func-ref",
     "trackId": "cpp",
-    "order": 6.5,
-    "title": "Bài đệm 2: Địa chỉ RAM, Bản sao vs Tham chiếu (&) trước khi học Con trỏ",
-    "chapterTitle": "Chặng 3: Hàm & Đệ quy",
-    "estimatedMinutes": 12
+    "order": 11,
+    "title": "Bài 11: Bộ nhớ RAM, Tham trị vs Tham chiếu (&) & const T&",
+    "chapterTitle": "Chặng 3: Hàm, Tham chiếu & Đệ quy",
+    "estimatedMinutes": 18
   },
   {
     "id": "cpp-bridge-loop-array",
     "trackId": "cpp",
-    "order": 6.8,
-    "title": "Bài đệm 1: Mô phỏng Index mảng 0-based & Chống Off-by-One",
-    "chapterTitle": "Chặng 4: Mảng 1D & 2D Toàn tập",
-    "estimatedMinutes": 12
+    "order": 12,
+    "title": "Bài 12: Tư duy chỉ số 0-based, Off-by-One & Mảng động vector",
+    "chapterTitle": "Chặng 4: Mảng 1D & Ma trận 2D",
+    "estimatedMinutes": 18
   },
   {
     "id": "cpp-7",
     "trackId": "cpp",
-    "order": 7,
-    "title": "Bài 7: Mảng 1 chiều (1D Array) Toàn tập: Bộ nhớ, Duyệt & 7 Thuật toán nền tảng",
-    "chapterTitle": "Chặng 4: Mảng 1D & 2D Toàn tập",
+    "order": 13,
+    "title": "Bài 13: Mảng 1 chiều (1D Array) Toàn tập & 7 Thuật toán nền tảng",
+    "chapterTitle": "Chặng 4: Mảng 1D & Ma trận 2D",
     "estimatedMinutes": 35
   },
   {
     "id": "cpp-8",
     "trackId": "cpp",
-    "order": 8,
-    "title": "Bài 8: Mảng 2 chiều (2D Array / Ma trận) Toàn tập",
-    "chapterTitle": "Chặng 4: Mảng 1D & 2D Toàn tập",
+    "order": 14,
+    "title": "Bài 14: Mảng 2 chiều (2D Array / Ma trận) Toàn tập",
+    "chapterTitle": "Chặng 4: Mảng 1D & Ma trận 2D",
     "estimatedMinutes": 35
   },
   {
     "id": "cpp-9",
     "trackId": "cpp",
-    "order": 9,
-    "title": "Bài 9: Chuỗi ký tự (std::string & char[])",
+    "order": 15,
+    "title": "Bài 15: Chuỗi ký tự (std::string & char[]) & Xử lý văn bản",
     "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
     "estimatedMinutes": 25
   },
   {
     "id": "cpp-b1-03-getline-eof-whitespace",
     "trackId": "cpp",
-    "order": 9.2,
-    "title": "Bài đệm B1.3: Bẫy getline() sau cin >>, đọc EOF & Khoảng trắng thừa",
+    "order": 16,
+    "title": "Bài 16: Làm chủ Input/Output: getline() sau cin >>, Đọc EOF & Định dạng sạch",
     "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
-    "estimatedMinutes": 18
+    "estimatedMinutes": 20
   },
   {
     "id": "cpp-b1-01-big-o-practical",
     "trackId": "cpp",
-    "order": 9.5,
-    "title": "Bài đệm B1.2: Big-O thực chiến & Cách né TLE trong 1 giây",
+    "order": 17,
+    "title": "Bài 17: Phân tích Big-O thực chiến & Chiến lược né TLE trong 1 giây",
     "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
-    "estimatedMinutes": 15
+    "estimatedMinutes": 20
   },
   {
     "id": "cpp-10",
     "trackId": "cpp",
-    "order": 10,
-    "title": "Bài 10: Con trỏ & Thư viện STL (vector, set, map, sort)",
+    "order": 18,
+    "title": "Bài 18: Con trỏ & Thư viện STL cốt lõi (vector, set, map, sort)",
     "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
     "estimatedMinutes": 30
   },
   {
     "id": "cpp-b1-04-struct-basics",
     "trackId": "cpp",
-    "order": 10.2,
-    "title": "Bài đệm B1.4: Struct cơ bản, Vector<Struct> & Sort theo nhiều tiêu chí",
+    "order": 19,
+    "title": "Bài 19: Struct, vector<Struct> & Lambda Comparator chuẩn Strict Weak Ordering",
     "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
-    "estimatedMinutes": 20
+    "estimatedMinutes": 22
   },
   {
     "id": "cpp-b1-05-struct-mini-project",
     "trackId": "cpp",
-    "order": 10.4,
-    "title": "Bài đệm B1.5: Mini-Project — Bảng xếp hạng Sinh viên (Struct + Sort 3 tiêu chí)",
+    "order": 20,
+    "title": "Bài 20: Mini-Project 2 — Bảng xếp hạng Sinh viên (Struct + Sort 3 tiêu chí)",
     "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
     "estimatedMinutes": 25
   },
   {
     "id": "cpp-11",
     "trackId": "cpp",
-    "order": 11,
-    "title": "Bài 11 (Chặng 8b): Hash Table, Bẫy unordered_map & Custom Hash splitmix64",
-    "chapterTitle": "Chặng 6: Hash Table, Quay lui & Quy hoạch động (V2)",
+    "order": 21,
+    "title": "Bài 21: Hash Table, Bẫy unordered_map & Custom Hash splitmix64",
+    "chapterTitle": "Chặng 6: Hash Table, Quay lui & Quy hoạch động",
     "estimatedMinutes": 30
   },
   {
     "id": "cpp-12",
     "trackId": "cpp",
-    "order": 12,
-    "title": "Bài 12 (Chặng 9a/9b): Quay lui (Backtracking), Đệ quy có nhớ & Quy hoạch động DP",
-    "chapterTitle": "Chặng 6: Hash Table, Quay lui & Quy hoạch động (V2)",
+    "order": 22,
+    "title": "Bài 22: Quay lui (Backtracking), Đệ quy có nhớ & Quy hoạch động (DP)",
+    "chapterTitle": "Chặng 6: Hash Table, Quay lui & Quy hoạch động",
     "estimatedMinutes": 35
   },
   {

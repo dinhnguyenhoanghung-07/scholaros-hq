@@ -5,13 +5,13 @@ export const CPP_PART1_LESSONS: CurriculumLesson[] = [
   {
     id: 'cpp-1',
     trackId: 'cpp',
-    order: 1,
-    title: 'Bài 1: Cấu trúc chương trình C++, Nhập/Xuất (cin/cout) & Fast I/O',
+    order: 4,
+    title: 'Bài 04: Cấu trúc chương trình C++, Nhập/Xuất (cin/cout) & Fast I/O',
     summary:
       'Nắm vững khung chương trình C++17 chuẩn, cách đọc/ghi dữ liệu bằng cin/cout, ký tự thoát, định dạng số thực với iomanip và kỹ thuật Fast I/O chống TLE.',
     estimatedMinutes: 15,
     chapterId: 'ch1',
-    chapterTitle: 'Chặng 1: Nền tảng C++',
+    chapterTitle: 'Chặng 1: Nền tảng C++17',
     chapterAccent: 'indigo',
     difficulty: 'Cơ bản',
     diagramId: 'cpp-io-flow',
@@ -22,6 +22,8 @@ export const CPP_PART1_LESSONS: CurriculumLesson[] = [
     quickSummary:
       'Mọi chương trình C++ bắt đầu từ int main(). Dùng cin >> để nhập, cout << để xuất, "\\n" thay cho endl để không làm chậm I/O, fixed << setprecision(k) để làm tròn k chữ số thập phân, và thêm ios::sync_with_stdio(false); cin.tie(nullptr); khi dữ liệu lớn.',
     theoryMarkdown: `# Cấu trúc chương trình C++, Nhập/Xuất & Fast I/O
+
+> **Mạch kiến thức:** Ở Chặng 0 (Bài 01–03), bạn đã quen đọc lỗi biên dịch, trace tay và hoàn thành Máy tính CLI đầu tay bằng \`cin/cout\`. Từ **Bài 04**, ta chính thức mổ xẻ bài bản luồng nhập/xuất C++17, định dạng số thực và kỹ thuật **Fast I/O** để dùng xuyên suốt toàn khóa.
 
 Một chương trình C++ chuẩn luôn gồm 3 phần rõ ràng: **khai báo thư viện tiền xử lý**, **không gian tên** và **hàm chính \`int main()\`** — nơi hệ điều hành bắt đầu chạy từng dòng lệnh của bạn.
 
@@ -356,13 +358,13 @@ int main() {
   {
     id: 'cpp-2',
     trackId: 'cpp',
-    order: 2,
-    title: 'Bài 2: Biến, Hằng số (const) & Toàn bộ Kiểu dữ liệu C++',
+    order: 5,
+    title: 'Bài 05: Biến, Hằng số (const) & Hệ thống Kiểu dữ liệu C++',
     summary:
       'Làm chủ quy tắc đặt tên biến, hằng số const/constexpr, bảng mã ASCII của char, miền giá trị int vs long long, ép kiểu static_cast và cách chống tràn số 1LL * a * b.',
     estimatedMinutes: 20,
     chapterId: 'ch1',
-    chapterTitle: 'Chặng 1: Nền tảng C++',
+    chapterTitle: 'Chặng 1: Nền tảng C++17',
     chapterAccent: 'indigo',
     difficulty: 'Cơ bản',
     diagramId: 'data-types-bits',
@@ -373,6 +375,8 @@ int main() {
     quickSummary:
       'Chọn int cho số trong khoảng ±2.1×10^9, long long cho số đến ±9.2×10^18, double cho số thực chính xác cao, char lưu mã ASCII (\'0\'=48, \'A\'=65, \'a\'=97). Luôn ép kiểu 1LL * a * b khi nhân hai int lớn và static_cast<double> khi cần chia lấy phần thập phân.',
     theoryMarkdown: `# Biến, Hằng số & Toàn bộ Kiểu dữ liệu C++
+
+> **Mạch kiến thức:** Sau khi nắm vững cách đưa dữ liệu vào/ra qua \`cin/cout\` ở **Bài 04**, câu hỏi tiếp theo là: *lưu dữ liệu đó vào loại "hộp nhớ" nào để không bị mất chữ số hay tràn RAM?* **Bài 05** hệ thống hóa toàn bộ kiểu dữ liệu và mở đường thẳng sang **Bài 06** (chống tràn số nguyên & chia làm tròn lên).
 
 Chọn đúng kiểu dữ liệu ngay từ lúc khai báo biến là kỹ năng sống còn trong C++: nó quyết định bộ nhớ tiêu thụ và giúp bạn tránh hoàn toàn lỗi **tràn số nguyên (Integer Overflow)** cũng như **mất phần thập phân**.
 
@@ -639,13 +643,13 @@ int main() {
   {
     id: 'cpp-3',
     trackId: 'cpp',
-    order: 3,
-    title: 'Bài 3: Toán tử & Biểu thức trong C++',
+    order: 7,
+    title: 'Bài 07: Toán tử, Biểu thức & Độ ưu tiên trong C++',
     summary:
       'Hiểu bản chất toán tử số học, tiền tố ++i vs hậu tố i++, đánh giá ngắn mạch logic (Short-circuit), thứ tự ưu tiên, thư viện <cmath> và toán tử Bitwise cơ bản.',
     estimatedMinutes: 20,
     chapterId: 'ch1',
-    chapterTitle: 'Chặng 1: Nền tảng C++',
+    chapterTitle: 'Chặng 1: Nền tảng C++17',
     chapterAccent: 'indigo',
     difficulty: 'Cơ bản',
     diagramId: 'operator-precedence',
@@ -656,6 +660,8 @@ int main() {
     quickSummary:
       'Phép / trên hai int lấy thương nguyên, % lấy số dư. ++i tăng trước rồi trả giá trị mới, i++ trả giá trị cũ rồi mới tăng. Short-circuit giúp bảo vệ phép chia 0 (b != 0 && a % b == 0). Luôn bọc ngoặc khi dùng Bitwise cùng so sánh: ((n & 1) == 1).',
     theoryMarkdown: `# Toán tử & Biểu thức trong C++
+
+> **Mạch kiến thức:** Kết nối trực tiếp với **Bài 06 (Tràn số & Chia nguyên)**, **Bài 07** hoàn thiện mảnh ghép cuối của Chặng 1: toàn bộ toán tử số học, chia dư \`%\`, so sánh và logic \`&& / ||\` — đây chính là các **biểu thức điều kiện** để bạn viết nhánh \`if/else\` ở **Bài 08** và bước nhảy vòng lặp ở **Bài 09**.
 
 Toán tử là các "động cơ" biến dữ liệu thành kết quả. Hiểu đúng **thứ tự ưu tiên**, **ngắn mạch logic** và **toán tử bit** giúp bạn viết biểu thức ngắn gọn, nhanh $O(1)$ và không mắc lỗi ngầm.
 
@@ -932,8 +938,8 @@ int main() {
   {
     id: 'cpp-4',
     trackId: 'cpp',
-    order: 4,
-    title: 'Bài 4: Cấu trúc rẽ nhánh (if/else, switch-case, Toán tử 3 ngôi ?:)',
+    order: 8,
+    title: 'Bài 08: Cấu trúc rẽ nhánh (if/else, switch-case, Toán tử 3 ngôi ?:)',
     summary:
       'Điều khiển luồng thực thi bằng if / else if / else, if lồng nhau, switch-case kèm break/default, toán tử 3 ngôi ?: và kỹ thuật so sánh số thực an toàn bằng epsilon 1e-9.',
     estimatedMinutes: 20,
@@ -949,6 +955,8 @@ int main() {
     quickSummary:
       'Dùng if / else if / else cho điều kiện khoảng giá trị (sắp theo thứ tự chặt chẽ từ cao xuống thấp hoặc ngược lại), switch-case khi so sánh bằng với các hằng số nguyên/char (nhớ break!), toán tử 3 ngôi ?: cho lựa chọn ngắn gọn 1 dòng, và fabs(a - b) < 1e-9 khi so sánh số thực.',
     theoryMarkdown: `# Cấu trúc rẽ nhánh trong C++
+
+> **Mạch kiến thức:** Từ các biểu thức đúng/sai \`bool\` vừa học ở **Bài 07**, **Bài 08** giúp chương trình biết **tự ra quyết định** (kiểm tra điểm hợp lệ \`[0, 100]\`, phân loại học lực, chặn chia 0). Sau khi xử lý chuẩn 1 bản ghi, **Bài 09 (Vòng lặp)** sẽ nhân rộng logic đó để xử lý hàng nghìn bản ghi tự động!
 
 Mọi thuật toán thông minh đều bắt đầu từ khả năng **ra quyết định**. Mỗi khối rẽ nhánh đơn thực hiện kiểm tra điều kiện và chọn đường đi trong thời gian $O(1)$.
 
@@ -1286,8 +1294,8 @@ int main() {
   {
     id: 'cpp-5',
     trackId: 'cpp',
-    order: 5,
-    title: 'Bài 5: Vòng lặp (for, while, do-while), break/continue & Vòng lặp lồng nhau',
+    order: 9,
+    title: 'Bài 09: Vòng lặp (for, while, do-while), break/continue & Vòng lặp lồng',
     summary:
       'Thành thạo for, while, do-while, break/continue, vòng lặp lồng nhau, đánh giá độ phức tạp O(n), O(√n), O(n²) cùng 3 khuôn mẫu kinh điển: tách chữ số, số nguyên tố và thuật toán Euclid.',
     estimatedMinutes: 25,
@@ -1303,6 +1311,8 @@ int main() {
     quickSummary:
       'Dùng for khi biết số lần lặp, while khi lặp theo điều kiện dừng (như n > 0), do-while khi cần chạy ít nhất 1 lần. Kiểm tra nguyên tố chỉ cần duyệt đến i * i <= n trong O(√n), và tìm GCD cực nhanh bằng thuật toán Euclid gcd(a, b) = gcd(b, a mod b).',
     theoryMarkdown: `# Vòng lặp, \`break\`/\`continue\` & Vòng lặp lồng nhau
+
+> **Mạch kiến thức:** Ở **Bài 08**, bạn đã biết rẽ nhánh xử lý 1 phiếu dữ liệu. **Bài 09** bọc khối logic đó vào \`for\` / \`while\` để xử lý cả lớp $N$ sinh viên. Khi thân vòng lặp bắt đầu dài và lặp lại nhiều chỗ, bạn sẽ thấy ngay lý do cần **đóng gói thành Hàm** ở **Bài 10**!
 
 Vòng lặp cho phép máy tính thực hiện hàng triệu bước tính lặp đi lặp lại trong tích tắc. Nắm chắc vòng lặp và **độ phức tạp thời gian** là bước đệm trực tiếp sang giải thuật.
 

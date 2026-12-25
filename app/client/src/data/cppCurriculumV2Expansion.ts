@@ -729,14 +729,14 @@ export const CPP_V2_EXTRA_LESSONS: CurriculumLesson[] = [
   {
     id: 'cpp-11',
     trackId: 'cpp',
-    order: 11,
-    title: 'Bài 11 (Chặng 8b): Hash Table, Bẫy unordered_map & Custom Hash splitmix64',
+    order: 21,
+    title: 'Bài 21: Hash Table, Bẫy unordered_map & Custom Hash splitmix64',
     summary:
       'Hiểu bản chất bảng băm (Bucket + Rehash), phân biệt std::map O(log N) với std::unordered_map O(1) trung bình, khắc phục bẫy Hash Collision O(N²) bằng Custom Hash splitmix64 + reserve().',
     estimatedMinutes: 30,
     chapterId: 'ch6',
-    chapterTitle: 'Chặng 6: Hash Table, Quay lui & Quy hoạch động (V2)',
-    chapterLabel: 'Chặng 6 (V2) · Chuyên sâu Thực chiến',
+    chapterTitle: 'Chặng 6: Hash Table, Quay lui & Quy hoạch động',
+    chapterLabel: 'Chặng 6 · Bảng băm & Custom Hash',
     chapterAccent: 'rose',
     difficulty: 'Trung bình',
     quickSummary:
@@ -751,7 +751,9 @@ export const CPP_V2_EXTRA_LESSONS: CurriculumLesson[] = [
     ],
     theoryMarkdown: `# 1. Bảng băm (\`unordered_map\`) nhanh nhưng "mong manh" thế nào?
 
-Theo đồng thuận V2 (tách riêng **Chặng 8b** khỏi 5 STL cốt lõi), \`unordered_map\` / \`unordered_set\` là con dao hai lưỡi kinh điển trong lập trình thi đấu C++:
+> **Mạch kiến thức:** Ở **Bài 18** bạn đã dùng \`std::map\` ($O(\\log N)$), còn ở **Bài 20** bạn đã có bảng xếp hạng sinh viên hoàn chỉnh. Nếu cần đếm nhanh **số cặp sinh viên có tổng điểm C++ bằng $K$** trên $2 \\cdot 10^5$ hồ sơ trong thời gian trung bình $O(1)$ mỗi truy vấn, ta bước sang **Hash Table (\`unordered_map\`)** và cách bọc giáp chống bẫy anti-hash!
+
+\`unordered_map\` / \`unordered_set\` là con dao hai lưỡi kinh điển trong lập trình C++:
 
 - **Trường hợp lý tưởng:** Chi phí tìm/chèn là $O(1)$ trung bình — nhanh hơn \`std::map\` ($O(\\log N)$) từ 2 đến 5 lần.
 - **Thảm họa Hash Collision:** Phép băm mặc định của \`g++\` cho \`int\` / \`long long\` thực chất chỉ là chính số đó (\`h(x) = x\`). Kẻ ra đề chỉ cần sinh dãy số là **bội của kích thước bucket** (ví dụ $126271, 252542, \\dots$) để mọi phần tử **chui hết vào đúng 1 bucket** $\\Rightarrow$ thao tác từ $O(1)$ sập xuống $O(N)$, tổng thuật toán từ $O(N)$ thành $O(N^2)$ gây **TLE tức thì**!
@@ -1170,14 +1172,14 @@ int main() {
   {
     id: 'cpp-12',
     trackId: 'cpp',
-    order: 12,
-    title: 'Bài 12 (Chặng 9a/9b): Quay lui (Backtracking), Đệ quy có nhớ & Quy hoạch động DP',
+    order: 22,
+    title: 'Bài 22: Quay lui (Backtracking), Đệ quy có nhớ & Quy hoạch động (DP)',
     summary:
       'Làm chủ tư duy thiết kế trạng thái: từ Quay lui (nhớ unmark visited), chuyển sang Đệ quy có nhớ (memo = -1), tối ưu Bottom-up DP (LIS, Balo 0/1 duyệt ngược) và kỹ thuật Stress-testing tìm test sai.',
     estimatedMinutes: 35,
     chapterId: 'ch6',
-    chapterTitle: 'Chặng 6: Hash Table, Quay lui & Quy hoạch động (V2)',
-    chapterLabel: 'Chặng 6 (V2) · Chuyên sâu Thực chiến',
+    chapterTitle: 'Chặng 6: Hash Table, Quay lui & Quy hoạch động',
+    chapterLabel: 'Chặng 6 · Quay lui & Quy hoạch động',
     chapterAccent: 'rose',
     difficulty: 'Nâng cao',
     quickSummary:
@@ -1191,7 +1193,9 @@ int main() {
       'Balo 0/1 bản 1 chiều `dp[cap]` nhưng viết vòng `for (cap = w[i]; cap <= W; ++cap)` duyệt XUÔI -> biến thành bài Balo vô hạn (chọn 1 món nhiều lần)!',
       'Đệ quy Top-down $N = 10^5$ tầng trên bảng lớn gây tràn Stack Overflow (RE) -> cần viết Bottom-up bằng vòng lặp `for`.',
     ],
-    theoryMarkdown: `# 1. Chặng 9a · Quay lui (Backtracking) & Đệ quy có nhớ (Memoization)
+    theoryMarkdown: `# 1. Quay lui (Backtracking) & Đệ quy có nhớ (Memoization)
+
+> **Mạch kiến thức:** Đây là **bài tổng kết đỉnh cao** của toàn bộ lộ trình 22 bài! Kết hợp **Đệ quy (Bài 10)**, **Phân tích Big-O (Bài 17)** và bài toán ghép cặp 2 người (**Bài 21**), bạn sẽ mở rộng sang bài toán tổng quát: **chọn một nhóm nhiều người tối ưu** bằng bộ ba kỹ thuật **Quay lui → Đệ quy có nhớ (Memoization) → Quy hoạch động Bottom-up (DP)**.
 
 Khi gặp bài toán liệt kê hết mọi cấu hình ($N \\le 12$ hoặc $N \\le 20$), ta dùng mẫu khung 3 bước bất biến của **Quay lui**:
 

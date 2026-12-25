@@ -7,27 +7,47 @@ import {
   CPP_SCHOLAR_RANK_MILESTONES,
 } from '../data/cppLessonGraphData';
 import { CATALOG_LESSON_SUMMARIES } from '../data/catalogIndex.generated';
+import { CURRICULUM_LESSONS } from '../data/curriculumData';
 import { CPP_ARENA_PROBLEMS } from '../data/cppPracticeArenaData';
 import { CPP_SEMESTER_BRIDGE_PROBLEMS } from '../data/cppSemesterBridgeData';
 
 const catalogCppLessons = CATALOG_LESSON_SUMMARIES.filter((l) => l.trackId === 'cpp');
 const catalogOrderIds = catalogCppLessons.map((l) => l.id);
+const fullCppLessons = CURRICULUM_LESSONS
+  .filter((l) => l.trackId === 'cpp')
+  .sort((a, b) => a.order - b.order);
 const arenaIds = new Set(CPP_ARENA_PROBLEMS.map((p) => p.id));
 const bridgeIds = new Set(CPP_SEMESTER_BRIDGE_PROBLEMS.map((p) => p.id));
 const validStages = new Set(CPP_SCHOLAR_RANK_MILESTONES.map((m) => m.stage));
 
-test('R35 C++ ScholarRank graph covers all 22 C++ lessons in exact catalog order', () => {
+test('R36 C++ curriculum has unified order 1..22, clean titles, and rich content across all 22 lessons', () => {
+  assert.equal(fullCppLessons.length, 22);
   assert.equal(catalogCppLessons.length, 22);
-  assert.equal(CPP_LESSON_GRAPH_ORDER.length, 22);
-  assert.equal(Object.keys(CPP_LESSON_GRAPH).length, 22);
   assert.deepEqual([...CPP_LESSON_GRAPH_ORDER], catalogOrderIds);
-  for (const [key, entry] of Object.entries(CPP_LESSON_GRAPH)) {
-    assert.equal(entry.lessonId, key);
-    assert.equal(validStages.has(entry.spineStep.stage), true, `Invalid stage on ${key}`);
+  assert.deepEqual(
+    fullCppLessons.map((l) => l.order),
+    Array.from({ length: 22 }, (_, i) => i + 1)
+  );
+
+  for (const lesson of fullCppLessons) {
+    assert.ok(
+      lesson.workedExamples && lesson.workedExamples.length >= 2,
+      `${lesson.id} must have >= 2 runnable workedExamples`
+    );
+    assert.ok(
+      lesson.commonPitfalls && lesson.commonPitfalls.length >= 3,
+      `${lesson.id} must have >= 3 commonPitfalls`
+    );
+    assert.ok(
+      lesson.theoryMarkdown.length >= 1200,
+      `${lesson.id} theoryMarkdown too thin (${lesson.theoryMarkdown.length} chars)`
+    );
+    assert.doesNotMatch(lesson.title, /Bài đệm|Chặng 8b|Chặng 9a|\(V[23]\)/);
+    assert.doesNotMatch(lesson.chapterTitle ?? '', /\(V[23]\)/);
   }
 });
 
-test('R35 C++ ScholarRank graph keeps symmetric edges, sequential spine and zero cycles', () => {
+test('R36 C++ graph keeps symmetric edges, sequential spine and zero cycles', () => {
   const first = CPP_LESSON_GRAPH_ORDER[0];
   const last = CPP_LESSON_GRAPH_ORDER[CPP_LESSON_GRAPH_ORDER.length - 1];
   assert.deepEqual(CPP_LESSON_GRAPH[first].prerequisites, []);
@@ -36,6 +56,8 @@ test('R35 C++ ScholarRank graph keeps symmetric edges, sequential spine and zero
   for (let i = 0; i < CPP_LESSON_GRAPH_ORDER.length; i++) {
     const id = CPP_LESSON_GRAPH_ORDER[i];
     const meta = CPP_LESSON_GRAPH[id];
+    assert.equal(meta.lessonId, id);
+    assert.equal(validStages.has(meta.spineStep.stage), true, `Invalid stage on ${id}`);
     if (i > 0) {
       assert.equal(meta.prerequisites[0]?.id, CPP_LESSON_GRAPH_ORDER[i - 1], `Bad primary prereq on ${id}`);
     }
@@ -83,7 +105,7 @@ test('R35 C++ ScholarRank graph keeps symmetric edges, sequential spine and zero
   }
 });
 
-test('R35 C++ ScholarRank graph references only real Arena/Bridge IDs and covers all 22 Bridge problems', () => {
+test('R36 C++ graph links only level-appropriate problems (no loop Bridge N01-N20 in ch0/ch1) and covers all 22 Bridge problems', () => {
   assert.equal(CPP_ARENA_PROBLEMS.length, 70);
   assert.equal(CPP_SEMESTER_BRIDGE_PROBLEMS.length, 22);
 
@@ -92,6 +114,13 @@ test('R35 C++ ScholarRank graph references only real Arena/Bridge IDs and covers
 
   for (const id of CPP_LESSON_GRAPH_ORDER) {
     const meta = CPP_LESSON_GRAPH[id];
+    if (meta.spineStep.stage === 'ch0' || meta.spineStep.stage === 'ch1') {
+      assert.deepEqual(
+        meta.bridgeProblemIds,
+        [],
+        `${id} (${meta.spineStep.stage}) must not link loop Bridge problems before loops are taught`
+      );
+    }
     assert.ok(meta.arenaProblemIds.length >= 1, `No arenaProblemIds on ${id}`);
     for (const aId of meta.arenaProblemIds) {
       assert.equal(arenaIds.has(aId), true, `Unknown Arena ID ${aId} on ${id}`);
@@ -103,5 +132,5 @@ test('R35 C++ ScholarRank graph references only real Arena/Bridge IDs and covers
     }
   }
   assert.equal(usedBridge.size, 22, `Expected 22/22 Bridge problems covered, got ${usedBridge.size}`);
-  assert.ok(usedArena.size >= 20, `Expected >=20 unique Arena IDs, got ${usedArena.size}`);
+  assert.ok(usedArena.size >= 30, `Expected >=30 unique Arena IDs, got ${usedArena.size}`);
 });
