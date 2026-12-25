@@ -1,8 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  BarChart3,
+  Calculator,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
+  Eye,
+  EyeOff,
   GitBranch,
+  Lock,
   Network,
   RotateCcw,
   Zap,
@@ -18,17 +25,179 @@ import {
   validateBfsOrder,
   validateDfsOrder,
 } from '../../utils/mathLabEngine';
+import {
+  DISCRETE_CASIO_FX880_GUIDES,
+  DISCRETE_CUSTOM_7Q_TEMPLATE,
+  TRR_K26_MAU01_META,
+  TRR_K26_MAU01_PARTS,
+} from '../../data/discreteStudioData';
 
-type DiscreteTab = 'logic' | 'counting' | 'graph' | 'essay_mock';
+type DiscreteTab = 'k26_exam' | 'prob_lab' | 'logic' | 'counting' | 'graph' | 'casio_7q';
+
+interface TrrExamState {
+  active: boolean;
+  submitted: boolean;
+  deadlineMs: number;
+  drafts: Record<string, string>;
+  rubricChecks: Record<string, boolean[]>;
+}
+
+const TRR_EXAM_LS_KEY = 'scholaros_trr_k26_exam_v1';
+
+function loadTrrExamState(): TrrExamState | null {
+  try {
+    const raw = window.localStorage.getItem(TRR_EXAM_LS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as TrrExamState;
+    if (typeof parsed?.deadlineMs !== 'number') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveTrrExamState(state: TrrExamState | null): void {
+  try {
+    if (!state) window.localStorage.removeItem(TRR_EXAM_LS_KEY);
+    else window.localStorage.setItem(TRR_EXAM_LS_KEY, JSON.stringify(state));
+  } catch {
+    // ignore storage quota / private mode
+  }
+}
+
+function fmtClock(msLeft: number): string {
+  const s = Math.max(0, Math.floor(msLeft / 1000));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
 
 export const DiscreteMathStudio: React.FC = () => {
-  const [tab, setTab] = useState<DiscreteTab>('logic');
+  const [tab, setTab] = useState<DiscreteTab>('k26_exam');
 
-  // ---- Logic Lab (RR03, RR04) ----
-  const [leftFormula, setLeftFormula] = useState('p -> q');
-  const [rightFormula, setRightFormula] = useState('!p | q');
-  const [premisesStr, setPremisesStr] = useState('p -> q, q');
-  const [conclStr, setConclStr] = useState('p');
+  // ---- TAB 1: K26-Mau01 Default 90-min 4-question Essay Exam ----
+  const [examState, setExamState] = useState<TrrExamState | null>(() => loadTrrExamState());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [openSolutions, setOpenSolutions] = useState<Record<string, boolean>>({});
+  const [onlyMissedParts, setOnlyMissedParts] = useState(false);
+
+  useEffect(() => {
+    saveTrrExamState(examState);
+  }, [examState]);
+
+  useEffect(() => {
+    if (!examState || !examState.active || examState.submitted) return;
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNowMs(t);
+      if (t >= examState.deadlineMs) {
+        setExamState((prev) => (prev ? { ...prev, active: false, submitted: true } : null));
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [examState]);
+
+  const examLocked = Boolean(examState && examState.active && !examState.submitted);
+
+  const startK26Exam = () => {
+    const start = Date.now();
+    setNowMs(start);
+    setOpenSolutions({});
+    setOnlyMissedParts(false);
+    setExamState({
+      active: true,
+      submitted: false,
+      deadlineMs: start + TRR_K26_MAU01_META.minutes * 60 * 1000,
+      drafts: examState?.drafts ?? {},
+      rubricChecks: examState?.rubricChecks ?? {},
+    });
+  };
+
+  const updateDraft = (partId: string, text: string) => {
+    setExamState((prev) => {
+      const base: TrrExamState = prev ?? {
+        active: false,
+        submitted: false,
+        deadlineMs: 0,
+        drafts: {},
+        rubricChecks: {},
+      };
+      return { ...base, drafts: { ...base.drafts, [partId]: text } };
+    });
+  };
+
+  const toggleRubric = (partId: string, idx: number, totalItems: number) => {
+    setExamState((prev) => {
+      const base: TrrExamState = prev ?? {
+        active: false,
+        submitted: false,
+        deadlineMs: 0,
+        drafts: {},
+        rubricChecks: {},
+      };
+      const cur = base.rubricChecks[partId] ?? Array.from({ length: totalItems }, () => false);
+      const nextArr = [...cur];
+      nextArr[idx] = !nextArr[idx];
+      return { ...base, rubricChecks: { ...base.rubricChecks, [partId]: nextArr } };
+    });
+  };
+
+  const totalSelfScore = useMemo(() => {
+    let sum = 0;
+    for (const part of TRR_K26_MAU01_PARTS) {
+      const checks = examState?.rubricChecks[part.id] ?? [];
+      part.rubric.forEach((r, idx) => {
+        if (checks[idx]) sum += r.points;
+      });
+    }
+    return sum;
+  }, [examState]);
+
+  const visibleExamParts = useMemo(() => {
+    if (!onlyMissedParts || examLocked) return TRR_K26_MAU01_PARTS;
+    return TRR_K26_MAU01_PARTS.filter((part) => {
+      const checks = examState?.rubricChecks[part.id] ?? [];
+      return part.rubric.some((_, idx) => !checks[idx]);
+    });
+  }, [onlyMissedParts, examLocked, examState]);
+
+  // ---- TAB 2: Probability, Bayes & Discrete Random Variable Lab ----
+  const [pH1, setPH1] = useState(0.6);
+  const [pLGivenH1, setPLGivenH1] = useState(0.02);
+  const [pLGivenH2, setPLGivenH2] = useState(0.03);
+  const bayesCalc = useMemo(() => {
+    const h1 = Math.min(1, Math.max(0, pH1));
+    const h2 = Math.max(0, 1 - h1);
+    const l1 = Math.min(1, Math.max(0, pLGivenH1));
+    const l2 = Math.min(1, Math.max(0, pLGivenH2));
+    const pL = h1 * l1 + h2 * l2;
+    const pH1GivenL = pL > 0 ? (h1 * l1) / pL : 0;
+    const pH2GivenL = pL > 0 ? (h2 * l2) / pL : 0;
+    return { h1, h2, pL, pH1GivenL, pH2GivenL };
+  }, [pH1, pLGivenH1, pLGivenH2]);
+
+  const [rvRows, setRvRows] = useState<Array<{ x: string; p: string }>>([
+    { x: '0', p: '0.3' },
+    { x: '1', p: '0.6' },
+    { x: '2', p: '0.1' },
+  ]);
+  const rvCalc = useMemo(() => {
+    const parsed = rvRows.map((r) => ({
+      x: Number(r.x.replace(',', '.')),
+      p: Number(r.p.replace(',', '.')),
+    }));
+    const validNums = parsed.every((r) => Number.isFinite(r.x) && Number.isFinite(r.p) && r.p >= 0);
+    const sumP = parsed.reduce((acc, r) => acc + (Number.isFinite(r.p) ? r.p : 0), 0);
+    const ex = parsed.reduce((acc, r) => acc + r.x * r.p, 0);
+    const ex2 = parsed.reduce((acc, r) => acc + r.x * r.x * r.p, 0);
+    const vx = Math.max(0, ex2 - ex * ex);
+    const sd = Math.sqrt(vx);
+    return { validNums, sumP, sumOk: Math.abs(sumP - 1) < 1e-6, ex, ex2, vx, sd };
+  }, [rvRows]);
+
+  // ---- TAB 3: Logic Lab (RR03, RR04) ----
+  const [leftFormula, setLeftFormula] = useState('!(p | (!p & q))');
+  const [rightFormula, setRightFormula] = useState('!p & !q');
+  const [premisesStr, setPremisesStr] = useState('p -> (q & r), !q | !s, s');
+  const [conclStr, setConclStr] = useState('!p');
 
   const logicComp = useMemo(() => {
     try {
@@ -47,7 +216,7 @@ export const DiscreteMathStudio: React.FC = () => {
     }
   }, [premisesStr, conclStr]);
 
-  // ---- Mapping, Counting & Dirichlet Lab (RR05, RR06, RR07) ----
+  // ---- TAB 4: Mapping, Counting & Dirichlet Lab (RR05, RR06, RR07) ----
   const [mapPairs, setMapPairs] = useState<Array<[string, string]>>([
     ['1', 'a'],
     ['1', 'b'],
@@ -58,7 +227,7 @@ export const DiscreteMathStudio: React.FC = () => {
     [mapPairs]
   );
 
-  const [countN, setCountN] = useState(5);
+  const [countN, setCountN] = useState(6);
   const [countK, setCountK] = useState(2);
   const [ordered, setOrdered] = useState(false);
   const [allowRep, setAllowRep] = useState(false);
@@ -70,9 +239,9 @@ export const DiscreteMathStudio: React.FC = () => {
     }
   }, [countN, countK, ordered, allowRep]);
 
-  const [boxes, setBoxes] = useState(12);
-  const [targetM, setTargetM] = useState(5);
-  const [itemsPlaced, setItemsPlaced] = useState(48);
+  const [boxes, setBoxes] = useState(9);
+  const [targetM, setTargetM] = useState(6);
+  const [itemsPlaced, setItemsPlaced] = useState(46);
   const minRequired = computeDirichletMinItems(boxes, targetM);
   const evenDistribution = useMemo(() => {
     const arr = Array.from({ length: Math.max(1, Math.min(12, boxes)) }, () => 0);
@@ -80,7 +249,7 @@ export const DiscreteMathStudio: React.FC = () => {
     return arr;
   }, [boxes, itemsPlaced]);
 
-  // ---- Graph Lab (RR08, RR09, RR10) ----
+  // ---- TAB 5: Graph Lab (RR08, RR09, RR10) ----
   const [traversalMode, setTraversalMode] = useState<'bfs' | 'dfs'>('bfs');
   const [traversalInput, setTraversalInput] = useState('ABCD');
   const [negativeEdge, setNegativeEdge] = useState(false);
@@ -127,29 +296,31 @@ export const DiscreteMathStudio: React.FC = () => {
     );
   }, []);
 
-  // ---- Essay Mock (7 questions, custom duration) ----
+  // ---- TAB 6: Custom 7-Question Template + Casio ----
   const [mockMinutes, setMockMinutes] = useState(90);
   const [dirichletHint, setDirichletHint] = useState(0);
   const [dirichletChecks, setDirichletChecks] = useState([false, false, false, false]);
 
   const TABS: Array<{ id: DiscreteTab; label: string; icon: React.ReactNode }> = [
+    { id: 'k26_exam', label: 'Đề mẫu K26 (90p · 4 câu)', icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
+    { id: 'prob_lab', label: 'Xác suất & Bayes Lab', icon: <BarChart3 className="w-3.5 h-3.5" /> },
     { id: 'logic', label: 'Logic & Suy diễn', icon: <Zap className="w-3.5 h-3.5" /> },
     { id: 'counting', label: 'Ánh xạ, Đếm & Dirichlet', icon: <GitBranch className="w-3.5 h-3.5" /> },
     { id: 'graph', label: 'Graph Lab (BFS/DFS/Euler)', icon: <Network className="w-3.5 h-3.5" /> },
-    { id: 'essay_mock', label: 'Đề luyện 7 câu (Tự chọn)', icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
+    { id: 'casio_7q', label: 'Casio fx-880 & Đề 7 câu', icon: <Calculator className="w-3.5 h-3.5" /> },
   ];
 
   return (
     <section
-      aria-label="Phòng luyện Toán Rời Rạc (Logic, Đếm & Graph Lab)"
+      aria-label="Phòng luyện Toán Rời Rạc (Đề K26, Xác suất, Logic, Đếm & Graph Lab)"
       className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 sm:p-6 space-y-5 min-w-0 max-w-full"
     >
       <div className="space-y-1">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-400">
-          MATH201 · Logic, Đếm & Graph Lab (Ngoại tuyến · Không dùng eval)
+          MATH201 · Đề mẫu K26 (90p · 4 câu tự luận · Thang 10) &amp; Phòng Lab 4 chương
         </p>
         <h2 className="text-base sm:text-lg font-editorial font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-          Phòng thực hành tương tác cho 3 chương C01–C03 (RR03–RR10)
+          Phòng thực hành Toán Rời Rạc v1.1 (Logic · Đếm · Xác suất · Đồ thị)
         </h2>
       </div>
 
@@ -158,8 +329,9 @@ export const DiscreteMathStudio: React.FC = () => {
           <button
             key={t.id}
             type="button"
+            disabled={examLocked && t.id !== 'k26_exam'}
             onClick={() => setTab(t.id)}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
               tab === t.id
                 ? 'bg-[#FFFFFF] dark:bg-[#2C2A26] text-[#1C1917] dark:text-[#F2EFE9] shadow-sm ring-1 ring-[#E6E2DA] dark:ring-[#3A3732]'
                 : 'text-[#6B655E] dark:text-[#9B958C]'
@@ -171,12 +343,314 @@ export const DiscreteMathStudio: React.FC = () => {
         ))}
       </div>
 
-      {/* ==================== TAB 1: LOGIC LAB ==================== */}
+      {/* ==================== TAB 1: K26-MAU01 DEFAULT 90-MIN 4-QUESTION EXAM ==================== */}
+      {tab === 'k26_exam' && (
+        <div className="space-y-4 text-xs">
+          <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <p className="font-semibold text-sm text-[#1C1917] dark:text-[#F2EFE9]">
+                {TRR_K26_MAU01_META.code} · {TRR_K26_MAU01_META.minutes} phút · 4 câu tự luận (Thang 10)
+              </p>
+              <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">
+                {TRR_K26_MAU01_META.school} · {TRR_K26_MAU01_META.classes} · Được dùng Casio fx-880BTG PLUS, không tài liệu.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+              {examLocked && examState ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-100 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-900 dark:text-rose-200 tabular-nums">
+                    <Lock className="w-3.5 h-3.5" /> Còn {fmtClock(examState.deadlineMs - nowMs)} (Đang khóa lời giải)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExamState((prev) => (prev ? { ...prev, active: false, submitted: true } : null))
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold cursor-pointer"
+                  >
+                    Nộp bài &amp; Mở barem chấm
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={startK26Exam}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-700 text-white font-semibold hover:bg-violet-800 cursor-pointer"
+                  >
+                    <Clock className="w-3.5 h-3.5" /> Bắt đầu thi thử 90 phút
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOnlyMissedParts((v) => !v)}
+                    className={`px-2.5 py-1.5 rounded-lg border font-semibold cursor-pointer ${
+                      onlyMissedParts
+                        ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200'
+                        : 'border-[#D8D3C8] dark:border-[#34322E] text-[#1C1917] dark:text-[#F2EFE9]'
+                    }`}
+                  >
+                    {onlyMissedParts ? 'Đang lọc: Ý chưa đạt' : 'Luyện lại ý sai / chưa đủ điểm'}
+                  </button>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Tự chấm: {totalSelfScore.toFixed(2).replace('.', ',')} / 10,00đ
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/25 p-3 flex items-start gap-2 text-[11px] text-amber-950 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{TRR_K26_MAU01_META.manualReviewNote}</span>
+          </div>
+
+          <div className="space-y-3">
+            {visibleExamParts.map((part) => {
+              const checks = examState?.rubricChecks[part.id] ?? [];
+              const partScore = part.rubric.reduce(
+                (acc, r, idx) => acc + (checks[idx] ? r.points : 0),
+                0
+              );
+              const solOpen = !examLocked && Boolean(openSolutions[part.id]);
+
+              return (
+                <article
+                  key={part.id}
+                  className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6]/70 dark:bg-[#141312] p-4 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-md bg-violet-100 dark:bg-violet-950/60 text-violet-900 dark:text-violet-200 font-semibold">
+                        Ý {part.id} · {part.maxPoints.toFixed(2).replace('.', ',')}đ
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#6B655E] dark:text-[#9B958C]">
+                        {part.questionId} · {part.topic}
+                      </span>
+                    </div>
+                    {!examLocked && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                          {partScore.toFixed(2).replace('.', ',')} / {part.maxPoints.toFixed(2).replace('.', ',')}đ
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenSolutions((prev) => ({ ...prev, [part.id]: !prev[part.id] }))
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[11px] font-medium cursor-pointer"
+                        >
+                          {solOpen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          <span>{solOpen ? 'Ẩn lời giải' : 'Lời giải từng bước'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {part.context && (
+                    <p className="text-[#57534E] dark:text-[#C7C2BA] italic leading-relaxed">
+                      {part.context}
+                    </p>
+                  )}
+                  <p className="font-medium text-[#1C1917] dark:text-[#F2EFE9] leading-relaxed">
+                    {part.prompt}
+                  </p>
+
+                  <textarea
+                    rows={3}
+                    value={examState?.drafts[part.id] ?? ''}
+                    onChange={(e) => updateDraft(part.id, e.target.value)}
+                    placeholder="Ghi dàn ý / lời giải tự luận của anh tại đây (tự động lưu an toàn)..."
+                    className="w-full px-3 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-mono leading-relaxed"
+                  />
+
+                  {!examLocked && (
+                    <div className="space-y-1.5 pt-1">
+                      <p className="text-[11px] font-semibold text-[#6B655E] dark:text-[#9B958C]">
+                        Barem tự chấm từng bước (nấc 0,25đ):
+                      </p>
+                      {part.rubric.map((r, idx) => (
+                        <label key={idx} className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(checks[idx])}
+                            onChange={() => toggleRubric(part.id, idx, part.rubric.length)}
+                            className="mt-0.5"
+                          />
+                          <span className="text-[11px] text-[#44403C] dark:text-[#D6D3CD]">
+                            <strong className="text-emerald-700 dark:text-emerald-400">
+                              (+{r.points.toFixed(2).replace('.', ',')}đ)
+                            </strong>{' '}
+                            {r.criterion}
+                          </span>
+                        </label>
+                      ))}
+                      {part.manualReviewNote && (
+                        <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                          ⚠️ {part.manualReviewNote}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {solOpen && (
+                    <div className="rounded-lg border border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/50 dark:bg-emerald-950/25 p-3 space-y-1.5">
+                      <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                        Đáp số tóm tắt: {part.answerSummary}
+                      </p>
+                      <pre className="m-0 whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-[#1C1917] dark:text-[#F2EFE9]">
+                        {part.stepByStepSolution}
+                      </pre>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 2: PROBABILITY & BAYES LAB ==================== */}
+      {tab === 'prob_lab' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+          {/* Total Probability & Bayes */}
+          <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">Xác suất Toàn phần &amp; Định lý Bayes (Câu 3.1 K26)</h3>
+              <button
+                type="button"
+                onClick={() => { setPH1(0.6); setPLGivenH1(0.02); setPLGivenH2(0.03); }}
+                className="px-2 py-1 rounded border border-violet-300 dark:border-violet-800 text-[11px] cursor-pointer"
+              >
+                Mẫu K26 (60%/2% · 40%/3%)
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <label className="space-y-1">
+                <span>P(H₁) (Dây chuyền I):</span>
+                <input
+                  type="number"
+                  step="0.05"
+                  min={0}
+                  max={1}
+                  value={pH1}
+                  onChange={(e) => setPH1(Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] font-mono"
+                />
+              </label>
+              <label className="space-y-1">
+                <span>P(L | H₁) (Lỗi I):</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={1}
+                  value={pLGivenH1}
+                  onChange={(e) => setPLGivenH1(Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] font-mono"
+                />
+              </label>
+              <label className="space-y-1">
+                <span>P(L | H₂) (Lỗi II):</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={1}
+                  value={pLGivenH2}
+                  onChange={(e) => setPLGivenH2(Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] font-mono"
+                />
+              </label>
+            </div>
+
+            <div className="rounded-lg bg-[#FFFFFF] dark:bg-[#1C1B19] border border-[#E6E2DA] dark:border-[#2D2B28] p-3 space-y-1.5 font-mono text-[11px]">
+              <p>P(H₂) = 1 − {bayesCalc.h1.toFixed(2)} = <strong>{bayesCalc.h2.toFixed(2)}</strong></p>
+              <p className="text-violet-800 dark:text-violet-300">
+                P(L) = {bayesCalc.h1.toFixed(2)}×{pLGivenH1} + {bayesCalc.h2.toFixed(2)}×{pLGivenH2} ={' '}
+                <strong>{bayesCalc.pL.toFixed(4)}</strong>
+              </p>
+              <p className="text-emerald-700 dark:text-emerald-400">
+                P(H₁ | L) = <strong>{bayesCalc.pH1GivenL.toFixed(4)}</strong> · P(H₂ | L) ={' '}
+                <strong>{bayesCalc.pH2GivenL.toFixed(4)}</strong>
+              </p>
+            </div>
+          </div>
+
+          {/* Discrete Random Variable Calculator */}
+          <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">Biến ngẫu nhiên rời rạc X · E(X), V(X), σ(X) (Câu 3.2 K26)</h3>
+              <button
+                type="button"
+                onClick={() =>
+                  setRvRows([
+                    { x: '0', p: '0.3' },
+                    { x: '1', p: '0.6' },
+                    { x: '2', p: '0.1' },
+                  ])
+                }
+                className="px-2 py-1 rounded border border-violet-300 dark:border-violet-800 text-[11px] cursor-pointer"
+              >
+                Mẫu K26 (Hộp 5 SP)
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {rvRows.map((row, idx) => (
+                <div key={idx} className="grid grid-cols-2 gap-2">
+                  <label className="flex items-center gap-1.5">
+                    <span className="w-8 font-mono">x{idx + 1}=</span>
+                    <input
+                      value={row.x}
+                      onChange={(e) => {
+                        const next = [...rvRows];
+                        next[idx] = { ...next[idx], x: e.target.value };
+                        setRvRows(next);
+                      }}
+                      className="flex-1 px-2 py-1 rounded border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] font-mono"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <span className="w-8 font-mono">p{idx + 1}=</span>
+                    <input
+                      value={row.p}
+                      onChange={(e) => {
+                        const next = [...rvRows];
+                        next[idx] = { ...next[idx], p: e.target.value };
+                        setRvRows(next);
+                      }}
+                      className="flex-1 px-2 py-1 rounded border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] font-mono"
+                    />
+                  </label>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-lg bg-[#FFFFFF] dark:bg-[#1C1B19] border border-[#E6E2DA] dark:border-[#2D2B28] p-3 space-y-1 font-mono text-[11px]">
+              <p className={rvCalc.sumOk ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-rose-700 dark:text-rose-400 font-semibold'}>
+                ∑pᵢ = {rvCalc.sumP.toFixed(4)} {rvCalc.sumOk ? '✓ (Hợp lệ = 1)' : '✗ (Cần đúng bằng 1!)'}
+              </p>
+              <p>E(X) = <strong>{rvCalc.ex.toFixed(4)}</strong> · E(X²) = <strong>{rvCalc.ex2.toFixed(4)}</strong></p>
+              <p className="text-violet-800 dark:text-violet-300">
+                V(X) = <strong>{rvCalc.vx.toFixed(4)}</strong> · σ(X) = <strong>{rvCalc.sd.toFixed(4)}</strong>
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 3: LOGIC LAB ==================== */}
       {tab === 'logic' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-3 text-xs">
             <h3 className="font-semibold">So sánh tương đương logic (RR03 · tối đa 4 biến)</h3>
             <div className="flex flex-wrap gap-1.5">
+              <button type="button" onClick={() => { setLeftFormula('!(p | (!p & q))'); setRightFormula('!p & !q'); }} className="px-2 py-1 rounded border border-violet-400 dark:border-violet-700 text-[11px] font-semibold cursor-pointer">
+                Câu 1.1 K26
+              </button>
               <button type="button" onClick={() => { setLeftFormula('p -> q'); setRightFormula('!p | q'); }} className="px-2 py-1 rounded border border-[#D8D3C8] dark:border-[#34322E] text-[11px] cursor-pointer">
                 p→q ≡ ¬p∨q
               </button>
@@ -223,8 +697,11 @@ export const DiscreteMathStudio: React.FC = () => {
 
           <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-3 text-xs">
             <h3 className="font-semibold">Kiểm tra ngụy biện suy diễn (RR04)</h3>
-            <p className="text-[#6B655E]">Hỗ trợ: <code>! / ¬</code>, <code>& / ∧</code>, <code>| / ∨</code>, <code>^ / ⊕</code>, <code>-&gt; / →</code>, <code>&lt;-&gt; / ↔</code></p>
+            <p className="text-[#6B655E]">Hỗ trợ: <code>! / ¬</code>, <code>&amp; / ∧</code>, <code>| / ∨</code>, <code>^ / ⊕</code>, <code>-&gt; / →</code>, <code>&lt;-&gt; / ↔</code></p>
             <div className="flex flex-wrap gap-1.5">
+              <button type="button" onClick={() => { setPremisesStr('p -> (q & r), !q | !s, s'); setConclStr('!p'); }} className="px-2 py-1 rounded border border-violet-400 dark:border-violet-700 text-[11px] font-semibold cursor-pointer">
+                Câu 1.2 K26 (ĐÚNG)
+              </button>
               <button type="button" onClick={() => { setPremisesStr('p -> q, q'); setConclStr('p'); }} className="px-2 py-1 rounded border border-rose-300 text-[11px] cursor-pointer">
                 Khẳng định hệ quả (SAI)
               </button>
@@ -254,7 +731,7 @@ export const DiscreteMathStudio: React.FC = () => {
         </div>
       )}
 
-      {/* ==================== TAB 2: MAPPING, COUNTING & DIRICHLET ==================== */}
+      {/* ==================== TAB 4: MAPPING, COUNTING & DIRICHLET ==================== */}
       {tab === 'counting' && (
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -289,16 +766,18 @@ export const DiscreteMathStudio: React.FC = () => {
 
           <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-semibold">Mô phỏng Dirichlet (3.3.6 · RR07)</h3>
+              <h3 className="font-semibold">Mô phỏng Dirichlet (3.3.6 · RR07 &amp; Câu 2.3 K26)</h3>
               <div className="flex flex-wrap gap-1.5">
-                <button type="button" onClick={() => { setBoxes(12); setTargetM(5); setItemsPlaced(48); }} className="px-2.5 py-1 rounded border border-amber-400 text-[11px] cursor-pointer">Thử 48 SV (chưa đủ)</button>
-                <button type="button" onClick={() => { setBoxes(12); setTargetM(5); setItemsPlaced(49); }} className="px-2.5 py-1 rounded border border-emerald-500 text-[11px] cursor-pointer">Thử 49 SV (chắc chắn ≥5)</button>
+                <button type="button" onClick={() => { setBoxes(9); setTargetM(6); setItemsPlaced(45); }} className="px-2.5 py-1 rounded border border-amber-400 text-[11px] cursor-pointer">K26: 45 TS / 9 phòng</button>
+                <button type="button" onClick={() => { setBoxes(9); setTargetM(6); setItemsPlaced(46); }} className="px-2.5 py-1 rounded border border-violet-500 text-[11px] font-semibold cursor-pointer">K26: 46 TS (Đủ ≥6)</button>
+                <button type="button" onClick={() => { setBoxes(12); setTargetM(5); setItemsPlaced(48); }} className="px-2.5 py-1 rounded border border-amber-400 text-[11px] cursor-pointer">48 SV / 12 tháng</button>
+                <button type="button" onClick={() => { setBoxes(12); setTargetM(5); setItemsPlaced(49); }} className="px-2.5 py-1 rounded border border-emerald-500 text-[11px] cursor-pointer">49 SV (Đủ ≥5)</button>
               </div>
             </div>
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
               {evenDistribution.map((cnt, idx) => (
                 <div key={idx} className={`p-2 rounded-lg border text-center font-mono ${cnt >= targetM ? 'border-emerald-600 bg-emerald-100/70 dark:bg-emerald-950/40 font-bold' : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19]'}`}>
-                  <div className="text-[10px] text-[#6B655E]">Th.{idx + 1}</div>
+                  <div className="text-[10px] text-[#6B655E]">Hộp {idx + 1}</div>
                   <div>{cnt}</div>
                 </div>
               ))}
@@ -311,11 +790,11 @@ export const DiscreteMathStudio: React.FC = () => {
         </div>
       )}
 
-      {/* ==================== TAB 3: GRAPH LAB ==================== */}
+      {/* ==================== TAB 5: GRAPH LAB ==================== */}
       {tab === 'graph' && (
         <div className="space-y-4 text-xs">
           <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-2.5">
-            <h3 className="font-semibold">RR08 · Kiểm tra BFS vs DFS (đã tách chuẩn theo Gemini Pro)</h3>
+            <h3 className="font-semibold">RR08 · Kiểm tra BFS vs DFS</h3>
             <p className="text-[#6B655E]">Đồ thị vô hướng cạnh <code>AB, AC, BD, CD</code>, bắt đầu từ đỉnh <code>A</code>:</p>
             <div className="flex flex-wrap gap-2 items-center">
               <button type="button" onClick={() => setTraversalMode('bfs')} className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${traversalMode === 'bfs' ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/40' : 'border-[#D8D3C8]'}`}>BFS (queue)</button>
@@ -365,74 +844,87 @@ export const DiscreteMathStudio: React.FC = () => {
         </div>
       )}
 
-      {/* ==================== TAB 4: ESSAY MOCK 7 QUESTIONS ==================== */}
-      {tab === 'essay_mock' && (
-        <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-4 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="font-semibold text-sm">Mẫu luyện tự chọn 7 câu tự luận (thang 10)</h3>
-              <p className="text-[#6B655E]">Chưa phải đề trường chính thức — không mặc định thời lượng 75p của Toán Cao Cấp.</p>
-            </div>
-            <label className="inline-flex items-center gap-1.5">
-              <span>Thời lượng tự chọn (phút):</span>
-              <input type="number" min={20} max={180} value={mockMinutes} onChange={(e) => setMockMinutes(Number(e.target.value))} className="w-16 px-2 py-1 rounded border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19]" />
-            </label>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="bg-[#EFECE6] dark:bg-[#24221F]">
-                  <th className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5">Câu</th>
-                  <th className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5">Nội dung</th>
-                  <th className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5">Điểm</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  ['1', 'Chân trị và tương đương', '1,5'],
-                  ['2', 'Luật logic, suy diễn', '1,5'],
-                  ['3', 'Chứng minh', '1,0'],
-                  ['4', 'Bài toán đếm', '2,0'],
-                  ['5', 'Bù trừ hoặc Dirichlet', '1,0'],
-                  ['6', 'Biểu diễn và duyệt đồ thị', '1,0'],
-                  ['7', 'Euler, Hamilton hoặc Dijkstra', '2,0'],
-                ].map(([n, t, p]) => (
-                  <tr key={n}>
-                    <td className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5 font-semibold">{n}</td>
-                    <td className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5">{t}</td>
-                    <td className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5 font-mono">{p}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="p-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1B19] border border-[#E6E2DA] dark:border-[#2D2B28] space-y-2">
-            <p className="font-semibold">Luyện nhanh bài mẫu 3.3.6 (Dirichlet 49 SV · Barem 1đ)</p>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setDirichletHint((h) => Math.min(3, h + 1))} className="px-2.5 py-1 rounded border border-violet-300 text-[11px] cursor-pointer">
-                Mở gợi ý ({dirichletHint}/3)
-              </button>
-              <button type="button" onClick={() => setDirichletHint(0)} className="px-2 py-1 rounded border text-[11px] cursor-pointer inline-flex items-center gap-1">
-                <RotateCcw className="w-3 h-3" /> Đặt lại
-              </button>
-            </div>
-            {dirichletHint >= 1 && <p>Gợi ý 1: Vật là sinh viên, hộp là 12 tháng.</p>}
-            {dirichletHint >= 2 && <p>Gợi ý 2: Em thử chia đều 48 người vào 12 tháng được không?</p>}
-            {dirichletHint >= 3 && <p className="text-emerald-700 dark:text-emerald-400">Lời giải: 12×4 = 48 chưa đủ → tối thiểu 49 sinh viên.</p>}
-            <div className="space-y-1 pt-1">
-              {['Xác định 12 hộp & vật (+0,25đ)', 'Tính ngưỡng 12×4 = 48 (+0,25đ)', 'Chứng minh 49 đủ (+0,25đ)', 'Chứng minh 48 chưa đủ (+0,25đ)'].map((lbl, idx) => (
-                <label key={idx} className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={dirichletChecks[idx]} onChange={(e) => {
-                    const next = [...dirichletChecks];
-                    next[idx] = e.target.checked;
-                    setDirichletChecks(next);
-                  }} />
-                  <span>{lbl}</span>
-                </label>
+      {/* ==================== TAB 6: CASIO fx-880BTG PLUS & CUSTOM 7-QUESTION PRACTICE ==================== */}
+      {tab === 'casio_7q' && (
+        <div className="space-y-4 text-xs">
+          <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-3">
+            <h3 className="font-semibold text-sm">Hướng dẫn Casio fx-880BTG PLUS (ClassWiz CW) cho Toán Rời Rạc</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {DISCRETE_CASIO_FX880_GUIDES.map((g) => (
+                <div key={g.id} className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-3 space-y-1.5">
+                  <p className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">{g.title}</p>
+                  <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">{g.purpose}</p>
+                  <p className="text-[11px] font-mono text-violet-800 dark:text-violet-300 bg-violet-50/70 dark:bg-violet-950/30 px-2 py-1 rounded">
+                    {g.menuPath}
+                  </p>
+                  <p className="text-[11px]"><strong>Ví dụ:</strong> <code>{g.exampleInput}</code> → <strong>{g.expectedOutput}</strong></p>
+                  <p className="text-[11px] text-rose-700 dark:text-rose-300"><strong>Bẫy:</strong> {g.trap}</p>
+                </div>
               ))}
-              <p className="font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Điểm tự chấm: {(dirichletChecks.filter(Boolean).length * 0.25).toFixed(2).replace('.', ',')} / 1,00đ
-              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-semibold text-sm">Chế độ luyện tập tùy chỉnh · 7 câu tự luận (thang 10)</h3>
+                <p className="text-[#6B655E]">Giữ song song với Đề mẫu K26 (4 câu · 90p) để anh rèn thêm đầy đủ mọi dạng.</p>
+              </div>
+              <label className="inline-flex items-center gap-1.5">
+                <span>Thời lượng tự chọn (phút):</span>
+                <input type="number" min={20} max={180} value={mockMinutes} onChange={(e) => setMockMinutes(Number(e.target.value))} className="w-16 px-2 py-1 rounded border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19]" />
+              </label>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="bg-[#EFECE6] dark:bg-[#24221F]">
+                    <th className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5">Câu</th>
+                    <th className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5">Nội dung</th>
+                    <th className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5">Điểm</th>
+                    <th className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5">Dấu hiệu đạt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {DISCRETE_CUSTOM_7Q_TEMPLATE.map((row) => (
+                    <tr key={row.no}>
+                      <td className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5 font-semibold">{row.no}</td>
+                      <td className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5">{row.title}</td>
+                      <td className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5 font-mono">{row.points.toFixed(1).replace('.', ',')}</td>
+                      <td className="border border-[#E6E2DA] dark:border-[#2D2B28] px-2.5 py-1.5 text-[#57534E] dark:text-[#C7C2BA]">{row.note}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="p-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1B19] border border-[#E6E2DA] dark:border-[#2D2B28] space-y-2">
+              <p className="font-semibold">Luyện nhanh bài mẫu 3.3.6 (Dirichlet 49 SV · Barem 1đ)</p>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setDirichletHint((h) => Math.min(3, h + 1))} className="px-2.5 py-1 rounded border border-violet-300 text-[11px] cursor-pointer">
+                  Mở gợi ý ({dirichletHint}/3)
+                </button>
+                <button type="button" onClick={() => setDirichletHint(0)} className="px-2 py-1 rounded border text-[11px] cursor-pointer inline-flex items-center gap-1">
+                  <RotateCcw className="w-3 h-3" /> Đặt lại
+                </button>
+              </div>
+              {dirichletHint >= 1 && <p>Gợi ý 1: Vật là sinh viên, hộp là 12 tháng.</p>}
+              {dirichletHint >= 2 && <p>Gợi ý 2: Em thử chia đều 48 người vào 12 tháng được không?</p>}
+              {dirichletHint >= 3 && <p className="text-emerald-700 dark:text-emerald-400">Lời giải: 12×4 = 48 chưa đủ → tối thiểu 49 sinh viên.</p>}
+              <div className="space-y-1 pt-1">
+                {['Xác định 12 hộp & vật (+0,25đ)', 'Tính ngưỡng 12×4 = 48 (+0,25đ)', 'Chứng minh 49 đủ (+0,25đ)', 'Chứng minh 48 chưa đủ (+0,25đ)'].map((lbl, idx) => (
+                  <label key={idx} className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={dirichletChecks[idx]} onChange={(e) => {
+                      const next = [...dirichletChecks];
+                      next[idx] = e.target.checked;
+                      setDirichletChecks(next);
+                    }} />
+                    <span>{lbl}</span>
+                  </label>
+                ))}
+                <p className="font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Điểm tự chấm: {(dirichletChecks.filter(Boolean).length * 0.25).toFixed(2).replace('.', ',')} / 1,00đ
+                </p>
+              </div>
             </div>
           </div>
         </div>

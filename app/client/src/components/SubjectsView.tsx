@@ -226,6 +226,7 @@ const DiscreteMathStudio = React.lazy(() =>
 );
 
 import type { CppLessonLinkMeta } from '../data/cppLessonGraphData';
+import type { MathLessonLinkMeta } from '../data/mathLessonGraphData';
 
 const CppSemesterBridgePanel = React.lazy(() =>
   import('./cpp/CppSemesterBridgePanel').then((m) => ({
@@ -236,6 +237,12 @@ const CppSemesterBridgePanel = React.lazy(() =>
 const CppLessonGraphPanel = React.lazy(() =>
   import('./cpp/CppLessonGraphPanel').then((m) => ({
     default: m.CppLessonGraphPanel,
+  }))
+);
+
+const MathLessonGraphPanel = React.lazy(() =>
+  import('./math/MathLessonGraphPanel').then((m) => ({
+    default: m.MathLessonGraphPanel,
   }))
 );
 
@@ -1320,6 +1327,13 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   const [cppGraphFailed, setCppGraphFailed] = useState(false);
   const [cppGraphRetry, setCppGraphRetry] = useState(0);
   const [cppMapOpen, setCppMapOpen] = useState(false);
+  const [mathGraphs, setMathGraphs] = useState<{
+    calculus: Record<string, MathLessonLinkMeta>;
+    discrete: Record<string, MathLessonLinkMeta>;
+  } | null>(null);
+  const [mathGraphFailed, setMathGraphFailed] = useState(false);
+  const [mathGraphRetry, setMathGraphRetry] = useState(0);
+  const [mathMapOpen, setMathMapOpen] = useState(false);
   const [pendingCppTarget, setPendingCppTarget] = useState<CppArenaJumpTarget | null>(() =>
     initialLessonTarget && (initialLessonTarget.cppTopicId || initialLessonTarget.cppProblemId)
       ? {
@@ -2106,6 +2120,12 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   );
 
   const needCppGraph = activeSubject?.curriculumTrackId === 'cpp' && subTab === 'lessons';
+  const mathGraphTrack: 'calculus' | 'discrete' | null =
+    subTab === 'lessons' &&
+    (activeSubject?.curriculumTrackId === 'calculus' ||
+      activeSubject?.curriculumTrackId === 'discrete')
+      ? activeSubject.curriculumTrackId
+      : null;
 
   useEffect(() => {
     if (!needCppGraph || cppGraph) return;
@@ -2125,7 +2145,30 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   }, [needCppGraph, cppGraph, cppGraphRetry]);
 
   useEffect(() => {
+    if (!mathGraphTrack || mathGraphs) return;
+    let disposed = false;
+    setMathGraphFailed(false);
+    void import('../data/mathLessonGraphData').then(
+      (mod) => {
+        if (!disposed) {
+          setMathGraphs({
+            calculus: mod.CALCULUS_LESSON_GRAPH,
+            discrete: mod.DISCRETE_LESSON_GRAPH,
+          });
+        }
+      },
+      () => {
+        if (!disposed) setMathGraphFailed(true);
+      }
+    );
+    return () => {
+      disposed = true;
+    };
+  }, [mathGraphTrack, mathGraphs, mathGraphRetry]);
+
+  useEffect(() => {
     setCppMapOpen(false);
+    setMathMapOpen(false);
   }, [activeSubject?.id, subTab]);
 
   const askAboutMistake = (mistake: MistakeRecordV3) => {
@@ -3715,6 +3758,13 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         : undefined;
     const nextCppLessonId = activeCppMeta?.unlocks[0]?.id ?? null;
 
+    const activeMathGraph = mathGraphTrack && mathGraphs ? mathGraphs[mathGraphTrack] : null;
+    const activeMathMeta =
+      mathGraphTrack && activeLesson?.kind === 'curriculum' && activeMathGraph
+        ? activeMathGraph[activeLesson.id]
+        : undefined;
+    const nextMathLessonId = activeMathMeta?.unlocks[0]?.id ?? null;
+
     const jumpCppLesson = (targetId: string) => {
       const target = readerLessons.find(
         (l) => l.kind === 'curriculum' && l.id === targetId
@@ -3731,6 +3781,25 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         return next;
       });
       setCppMapOpen(false);
+      handleSelectLesson(targetId, true);
+    };
+
+    const jumpMathLesson = (targetId: string) => {
+      const target = readerLessons.find(
+        (l) => l.kind === 'curriculum' && l.id === targetId
+      );
+      if (!target || !mathGraphTrack || !activeMathGraph?.[targetId]) return;
+      if (!filteredRoadmapLessons.some((l) => l.id === targetId)) {
+        setRoadmapSearchQuery('');
+        setLessonFilter('all');
+      }
+      const key = `${activeSubject.id}::${target.chapterId}`;
+      setChapterOpenMap((prev) => {
+        const next = { ...prev, [key]: true };
+        saveChapterOpenMap(next);
+        return next;
+      });
+      setMathMapOpen(false);
       handleSelectLesson(targetId, true);
     };
 
@@ -4009,7 +4078,8 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                               </p>
                               <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] tabular-nums flex flex-wrap items-center gap-x-1 gap-y-0.5 mt-0.5">
                                 <span>{lesson.estimatedMinutes}p</span>
-                                {lesson.kind === 'curriculum' && lesson.id === nextCppLessonId && (
+                                {lesson.kind === 'curriculum' &&
+                                  (lesson.id === nextCppLessonId || lesson.id === nextMathLessonId) && (
                                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 text-[10px] font-semibold">
                                     Nối tiếp →
                                   </span>
@@ -4579,6 +4649,26 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                     </button>
                   </>
                 )}
+                {(isCalculusSubject || isDiscreteSubject) && (
+                  <button
+                    type="button"
+                    onClick={() => setMathMapOpen((v) => !v)}
+                    aria-pressed={mathMapOpen}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      mathMapOpen
+                        ? 'border-violet-600 bg-violet-600 text-white dark:border-violet-500 dark:bg-violet-500'
+                        : 'border-violet-300/80 dark:border-violet-800/70 bg-violet-50/75 dark:bg-violet-950/30 text-violet-900 dark:text-violet-200 hover:bg-violet-100/80 dark:hover:bg-violet-950/50'
+                    }`}
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    <span className="sm:hidden">
+                      {isDiscreteSubject ? 'Bản đồ 12 bài' : 'Bản đồ 17 bài'}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {isDiscreteSubject ? 'Bản đồ liên kết 12 bài' : 'Bản đồ liên kết 17 bài'}
+                    </span>
+                  </button>
+                )}
                 {activeSubject.domain === 'it' && (
                   <button
                     type="button"
@@ -4800,6 +4890,50 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                 ) : (
                   <div className="p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs text-[#6B655E] dark:text-[#9B958C]">
                     Đang tải dữ liệu liên kết 22 bài C++...
+                  </div>
+                )}
+              </React.Suspense>
+            ) : mathGraphTrack && mathMapOpen ? (
+              <React.Suspense
+                fallback={
+                  <div className="p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs text-[#6B655E] dark:text-[#9B958C]">
+                    Đang mở bản đồ liên kết môn Toán...
+                  </div>
+                }
+              >
+                {activeMathGraph ? (
+                  <MathLessonGraphPanel
+                    trackId={mathGraphTrack}
+                    lessons={readerLessons
+                      .filter((l) => l.kind === 'curriculum')
+                      .map((l) => ({
+                        id: l.id,
+                        order: l.order,
+                        title: l.title,
+                        shortTitle: l.shortTitle,
+                        chapterId: l.chapterId,
+                        chapterTitle: l.chapterTitle,
+                        completed: l.completed,
+                        isSelfStudy: l.isSelfStudy,
+                      }))}
+                    activeLessonId={activeLesson?.id ?? null}
+                    onJumpToLesson={jumpMathLesson}
+                    onClose={() => setMathMapOpen(false)}
+                  />
+                ) : mathGraphFailed ? (
+                  <div className="p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] flex flex-wrap items-center justify-between gap-3 text-xs text-[#6B655E] dark:text-[#9B958C]">
+                    <span>Chưa tải được bản đồ liên kết. {anh} thử tải lại nhé.</span>
+                    <button
+                      type="button"
+                      onClick={() => setMathGraphRetry((v) => v + 1)}
+                      className="px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] font-semibold cursor-pointer"
+                    >
+                      Thử lại
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs text-[#6B655E] dark:text-[#9B958C]">
+                    Đang tải dữ liệu liên kết môn Toán...
                   </div>
                 )}
               </React.Suspense>
@@ -5422,7 +5556,181 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
 
                                 {(activeLesson.kind === 'custom' || activeLesson.kind === 'imported') && (
                                   <div className="flex flex-wrap items-center gap-1.5">
-                                    {activeLesson.kind === 'imported' && (
+                                    {activeMathMeta && activeMathGraph && mathGraphTrack && (
+                                  <nav
+                                    aria-label={
+                                      mathGraphTrack === 'discrete'
+                                        ? 'Mạch liên kết bài học Toán Rời Rạc'
+                                        : 'Mạch liên kết bài học Toán Cao Cấp'
+                                    }
+                                    className="mt-3 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6]/85 dark:bg-[#161513] p-3 space-y-2.5"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-violet-700 dark:text-violet-400">
+                                        <GitBranch className="w-3.5 h-3.5 shrink-0" />
+                                        <span>
+                                          {mathGraphTrack === 'discrete'
+                                            ? 'Mạch liên kết Toán Rời Rạc · 4 Chương K26'
+                                            : 'Mạch liên kết Toán Cao Cấp · 6 Chương K26'}
+                                        </span>
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => setMathMapOpen(true)}
+                                        className="text-[11px] font-semibold text-violet-700 dark:text-violet-300 hover:underline cursor-pointer"
+                                      >
+                                        {mathGraphTrack === 'discrete'
+                                          ? 'Xem bản đồ 12 bài →'
+                                          : 'Xem bản đồ 17 bài →'}
+                                      </button>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                      <div className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-2.5 min-w-0">
+                                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#6B655E] dark:text-[#9B958C]">
+                                          Nền cần nắm
+                                        </p>
+                                        {activeMathMeta.prerequisites[0] ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => jumpMathLesson(activeMathMeta.prerequisites[0].id)}
+                                            className="mt-1 min-h-[36px] w-full text-left text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] hover:text-violet-700 dark:hover:text-violet-300 transition-colors cursor-pointer"
+                                          >
+                                            ← {activeMathGraph[activeMathMeta.prerequisites[0].id]?.shortLabel ?? activeMathMeta.prerequisites[0].id}
+                                          </button>
+                                        ) : (
+                                          <p className="mt-1 text-xs text-[#6B655E] dark:text-[#9B958C]">
+                                            Khởi đầu môn học
+                                          </p>
+                                        )}
+                                      </div>
+
+                                      <div
+                                        aria-current="step"
+                                        className="rounded-lg border border-violet-400/70 dark:border-violet-700/70 bg-violet-50/70 dark:bg-violet-950/30 p-2.5 min-w-0"
+                                      >
+                                        <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-300">
+                                          Bài hiện tại
+                                        </p>
+                                        <p className="mt-1 text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                                          {activeMathMeta.shortLabel}
+                                        </p>
+                                      </div>
+
+                                      <div className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-2.5 min-w-0">
+                                        <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                                          Mở đường sang
+                                        </p>
+                                        {activeMathMeta.unlocks[0] ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => jumpMathLesson(activeMathMeta.unlocks[0].id)}
+                                            className="mt-1 min-h-[36px] w-full text-left text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] hover:text-amber-700 dark:hover:text-amber-300 transition-colors cursor-pointer"
+                                          >
+                                            {activeMathGraph[activeMathMeta.unlocks[0].id]?.shortLabel ?? activeMathMeta.unlocks[0].id} →
+                                          </button>
+                                        ) : (
+                                          <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+                                            Hoàn tất lộ trình 🎉
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <p className="text-xs text-[#44403C] dark:text-[#D6D3CD] leading-relaxed">
+                                      <span className="font-semibold text-amber-800 dark:text-amber-300">Mẹo nối tiếp:</span>{' '}
+                                      {activeMathMeta.carryForwardTip}
+                                    </p>
+
+                                    <details className="group rounded-lg border border-[#EFECE6] dark:border-[#262422] bg-[#FFFFFF] dark:bg-[#1C1B19]">
+                                      <summary className="px-3 py-2 text-[11px] font-semibold text-[#1C1917] dark:text-[#F2EFE9] cursor-pointer select-none flex items-center justify-between gap-2 list-none">
+                                        <span>Trọng tâm thi K26, bẫy chuyển tiếp &amp; liên kết bài</span>
+                                        <ChevronRight className="w-3.5 h-3.5 text-[#6B655E] transition-transform duration-200 group-open:rotate-90 shrink-0" />
+                                      </summary>
+                                      <div className="px-3 pb-3 pt-1 space-y-2.5 border-t border-[#EFECE6] dark:border-[#262422] text-xs">
+                                        <p className="text-[#44403C] dark:text-[#D6D3CD] leading-relaxed">
+                                          <strong className="text-violet-700 dark:text-violet-300">Trọng tâm thi:</strong>{' '}
+                                          {activeMathMeta.examFocus}
+                                        </p>
+                                        <p className="text-[#44403C] dark:text-[#D6D3CD] leading-relaxed">
+                                          <strong className="text-rose-700 dark:text-rose-300">Bẫy dễ nhầm:</strong>{' '}
+                                          {activeMathMeta.commonLinkPitfall}
+                                        </p>
+
+                                        {(activeMathMeta.prerequisites.length > 0 || activeMathMeta.unlocks.length > 0) && (
+                                          <div className="space-y-1">
+                                            <p className="text-[11px] font-semibold text-[#6B655E] dark:text-[#9B958C]">
+                                              Vì sao các bài liên kết với nhau
+                                            </p>
+                                            <div className="space-y-1">
+                                              {activeMathMeta.prerequisites.map((edge) => (
+                                                <div key={`mpre-${edge.id}`} className="flex flex-wrap items-baseline gap-1.5 text-[11px]">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => jumpMathLesson(edge.id)}
+                                                    className="font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                                                  >
+                                                    ← {activeMathGraph[edge.id]?.shortLabel ?? edge.id}
+                                                  </button>
+                                                  <span className="text-[#6B655E] dark:text-[#9B958C]">· {edge.reason}</span>
+                                                </div>
+                                              ))}
+                                              {activeMathMeta.unlocks.map((edge) => (
+                                                <div key={`munl-${edge.id}`} className="flex flex-wrap items-baseline gap-1.5 text-[11px]">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => jumpMathLesson(edge.id)}
+                                                    className="font-semibold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer"
+                                                  >
+                                                    {activeMathGraph[edge.id]?.shortLabel ?? edge.id} →
+                                                  </button>
+                                                  <span className="text-[#6B655E] dark:text-[#9B958C]">· {edge.reason}</span>
+                                                </div>
+                                              ))}
+                                            </div>
+                                          </div>
+                                        )}
+
+                                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                          {activeMathMeta.relatedIds.length > 0 && (
+                                            <>
+                                              <span className="text-[11px] font-semibold text-[#6B655E] dark:text-[#9B958C]">
+                                                Ôn chéo:
+                                              </span>
+                                              {activeMathMeta.relatedIds.map((rid) => (
+                                                <button
+                                                  key={`mrel-${rid}`}
+                                                  type="button"
+                                                  onClick={() => jumpMathLesson(rid)}
+                                                  className="px-2 py-1 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[11px] font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:border-violet-400 cursor-pointer"
+                                                >
+                                                  {activeMathGraph[rid]?.shortLabel ?? rid}
+                                                </button>
+                                              ))}
+                                            </>
+                                          )}
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setSubTab(
+                                                mathGraphTrack === 'discrete'
+                                                  ? 'discrete_studio'
+                                                  : 'math_studio'
+                                              );
+                                              scrollToElementId('subject-practice-start');
+                                            }}
+                                            className="px-2.5 py-1 rounded-md border border-violet-300/80 dark:border-violet-800 bg-violet-50/75 dark:bg-violet-950/35 text-[11px] font-semibold text-violet-900 dark:text-violet-200 hover:bg-violet-100 cursor-pointer"
+                                          >
+                                            {mathGraphTrack === 'discrete'
+                                              ? '🎯 Mở Đề mẫu K26 & Phòng Lab →'
+                                              : '🧮 Mở Phòng luyện Toán & Casio →'}
+                                          </button>
+                                        </div>
+                                      </div>
+                                    </details>
+                                  </nav>
+                                )}
+                                {activeLesson.kind === 'imported' && (
                                       <>
                                         <button
                                           type="button"
@@ -5677,6 +5985,180 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                                               })}
                                             </>
                                           )}
+                                        </div>
+                                      </div>
+                                    </details>
+                                  </nav>
+                                )}
+                                {activeMathMeta && activeMathGraph && mathGraphTrack && (
+                                  <nav
+                                    aria-label={
+                                      mathGraphTrack === 'discrete'
+                                        ? 'Mạch liên kết bài học Toán Rời Rạc'
+                                        : 'Mạch liên kết bài học Toán Cao Cấp'
+                                    }
+                                    className="mt-3 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6]/85 dark:bg-[#161513] p-3 space-y-2.5"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-violet-700 dark:text-violet-400">
+                                        <GitBranch className="w-3.5 h-3.5 shrink-0" />
+                                        <span>
+                                          {mathGraphTrack === 'discrete'
+                                            ? 'Mạch liên kết Toán Rời Rạc · 4 Chương K26'
+                                            : 'Mạch liên kết Toán Cao Cấp · 6 Chương K26'}
+                                        </span>
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => setMathMapOpen(true)}
+                                        className="text-[11px] font-semibold text-violet-700 dark:text-violet-300 hover:underline cursor-pointer"
+                                      >
+                                        {mathGraphTrack === 'discrete'
+                                          ? 'Xem bản đồ 12 bài →'
+                                          : 'Xem bản đồ 17 bài →'}
+                                      </button>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                      <div className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-2.5 min-w-0">
+                                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#6B655E] dark:text-[#9B958C]">
+                                          Nền cần nắm
+                                        </p>
+                                        {activeMathMeta.prerequisites[0] ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => jumpMathLesson(activeMathMeta.prerequisites[0].id)}
+                                            className="mt-1 min-h-[36px] w-full text-left text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] hover:text-violet-700 dark:hover:text-violet-300 transition-colors cursor-pointer"
+                                          >
+                                            ← {activeMathGraph[activeMathMeta.prerequisites[0].id]?.shortLabel ?? activeMathMeta.prerequisites[0].id}
+                                          </button>
+                                        ) : (
+                                          <p className="mt-1 text-xs text-[#6B655E] dark:text-[#9B958C]">
+                                            Khởi đầu môn học
+                                          </p>
+                                        )}
+                                      </div>
+
+                                      <div
+                                        aria-current="step"
+                                        className="rounded-lg border border-violet-400/70 dark:border-violet-700/70 bg-violet-50/70 dark:bg-violet-950/30 p-2.5 min-w-0"
+                                      >
+                                        <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-300">
+                                          Bài hiện tại
+                                        </p>
+                                        <p className="mt-1 text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                                          {activeMathMeta.shortLabel}
+                                        </p>
+                                      </div>
+
+                                      <div className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-2.5 min-w-0">
+                                        <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                                          Mở đường sang
+                                        </p>
+                                        {activeMathMeta.unlocks[0] ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => jumpMathLesson(activeMathMeta.unlocks[0].id)}
+                                            className="mt-1 min-h-[36px] w-full text-left text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] hover:text-amber-700 dark:hover:text-amber-300 transition-colors cursor-pointer"
+                                          >
+                                            {activeMathGraph[activeMathMeta.unlocks[0].id]?.shortLabel ?? activeMathMeta.unlocks[0].id} →
+                                          </button>
+                                        ) : (
+                                          <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+                                            Hoàn tất lộ trình 🎉
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <p className="text-xs text-[#44403C] dark:text-[#D6D3CD] leading-relaxed">
+                                      <span className="font-semibold text-amber-800 dark:text-amber-300">Mẹo nối tiếp:</span>{' '}
+                                      {activeMathMeta.carryForwardTip}
+                                    </p>
+
+                                    <details className="group rounded-lg border border-[#EFECE6] dark:border-[#262422] bg-[#FFFFFF] dark:bg-[#1C1B19]">
+                                      <summary className="px-3 py-2 text-[11px] font-semibold text-[#1C1917] dark:text-[#F2EFE9] cursor-pointer select-none flex items-center justify-between gap-2 list-none">
+                                        <span>Trọng tâm thi K26, bẫy chuyển tiếp &amp; liên kết bài</span>
+                                        <ChevronRight className="w-3.5 h-3.5 text-[#6B655E] transition-transform duration-200 group-open:rotate-90 shrink-0" />
+                                      </summary>
+                                      <div className="px-3 pb-3 pt-1 space-y-2.5 border-t border-[#EFECE6] dark:border-[#262422] text-xs">
+                                        <p className="text-[#44403C] dark:text-[#D6D3CD] leading-relaxed">
+                                          <strong className="text-violet-700 dark:text-violet-300">Trọng tâm thi:</strong>{' '}
+                                          {activeMathMeta.examFocus}
+                                        </p>
+                                        <p className="text-[#44403C] dark:text-[#D6D3CD] leading-relaxed">
+                                          <strong className="text-rose-700 dark:text-rose-300">Bẫy dễ nhầm:</strong>{' '}
+                                          {activeMathMeta.commonLinkPitfall}
+                                        </p>
+
+                                        {(activeMathMeta.prerequisites.length > 0 || activeMathMeta.unlocks.length > 0) && (
+                                          <div className="space-y-1">
+                                            <p className="text-[11px] font-semibold text-[#6B655E] dark:text-[#9B958C]">
+                                              Vì sao các bài liên kết với nhau
+                                            </p>
+                                            <div className="space-y-1">
+                                              {activeMathMeta.prerequisites.map((edge) => (
+                                                <div key={`mpre-${edge.id}`} className="flex flex-wrap items-baseline gap-1.5 text-[11px]">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => jumpMathLesson(edge.id)}
+                                                    className="font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                                                  >
+                                                    ← {activeMathGraph[edge.id]?.shortLabel ?? edge.id}
+                                                  </button>
+                                                  <span className="text-[#6B655E] dark:text-[#9B958C]">· {edge.reason}</span>
+                                                </div>
+                                              ))}
+                                              {activeMathMeta.unlocks.map((edge) => (
+                                                <div key={`munl-${edge.id}`} className="flex flex-wrap items-baseline gap-1.5 text-[11px]">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => jumpMathLesson(edge.id)}
+                                                    className="font-semibold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer"
+                                                  >
+                                                    {activeMathGraph[edge.id]?.shortLabel ?? edge.id} →
+                                                  </button>
+                                                  <span className="text-[#6B655E] dark:text-[#9B958C]">· {edge.reason}</span>
+                                                </div>
+                                              ))}
+                                            </div>
+                                          </div>
+                                        )}
+
+                                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                          {activeMathMeta.relatedIds.length > 0 && (
+                                            <>
+                                              <span className="text-[11px] font-semibold text-[#6B655E] dark:text-[#9B958C]">
+                                                Ôn chéo:
+                                              </span>
+                                              {activeMathMeta.relatedIds.map((rid) => (
+                                                <button
+                                                  key={`mrel-${rid}`}
+                                                  type="button"
+                                                  onClick={() => jumpMathLesson(rid)}
+                                                  className="px-2 py-1 rounded-md border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[11px] font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:border-violet-400 cursor-pointer"
+                                                >
+                                                  {activeMathGraph[rid]?.shortLabel ?? rid}
+                                                </button>
+                                              ))}
+                                            </>
+                                          )}
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setSubTab(
+                                                mathGraphTrack === 'discrete'
+                                                  ? 'discrete_studio'
+                                                  : 'math_studio'
+                                              );
+                                              scrollToElementId('subject-practice-start');
+                                            }}
+                                            className="px-2.5 py-1 rounded-md border border-violet-300/80 dark:border-violet-800 bg-violet-50/75 dark:bg-violet-950/35 text-[11px] font-semibold text-violet-900 dark:text-violet-200 hover:bg-violet-100 cursor-pointer"
+                                          >
+                                            {mathGraphTrack === 'discrete'
+                                              ? '🎯 Mở Đề mẫu K26 & Phòng Lab →'
+                                              : '🧮 Mở Phòng luyện Toán & Casio →'}
+                                          </button>
                                         </div>
                                       </div>
                                     </details>

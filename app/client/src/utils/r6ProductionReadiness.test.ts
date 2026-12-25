@@ -22,7 +22,7 @@ import {
 } from './learningEvents';
 
 test('W38: build-time catalogIndex matches full CURRICULUM_LESSONS & CPP_ARENA_PROBLEMS 1:1', () => {
-  assert.equal(CATALOG_LESSON_COUNT, 85);
+  assert.equal(CATALOG_LESSON_COUNT, 87);
   assert.equal(CATALOG_LESSON_SUMMARIES.length, CURRICULUM_LESSONS.length);
   for (let i = 0; i < CURRICULUM_LESSONS.length; i += 1) {
     assert.equal(CATALOG_LESSON_SUMMARIES[i].id, CURRICULUM_LESSONS[i].id);

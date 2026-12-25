@@ -21,6 +21,8 @@ export const CALCULUS_PART2_LESSONS: CurriculumLesson[] = [
     estimatedMinutes: 30,
     theoryMarkdown: `## Phạm vi C04 · Mục 8.1–8.4 (Chương 8, tr. 176–181)
 
+> **Mạch kiến thức:** Kết hợp hình học miền phẳng $D$ (**Bài 06**) với kỹ thuật tích phân 1 biến (**Bài 04**), **Tích phân kép** tính trực tiếp bằng hai tích phân lặp lồng nhau (đây chính là dạng **Câu TL3 Đề mẫu K26-001** trên hình chữ nhật $D = [0; 3,9] \\times [0; 4,7]$!). Khi cận ban đầu khó lấy nguyên hàm, ta dùng **Đổi thứ tự ở Bài 09** hoặc **Tọa độ cực ở Bài 10**.
+
 ### 8.1–8.3. Bài toán thể tích, Định nghĩa & Tính chất
 - Nếu $f(x, y) \\ge 0$ trên miền đóng bị chặn $D$, tích phân kép $\\iint_D f(x,y)\\,dA$ biểu diễn **thể tích vật thể hình trụ cong** đáy $D$, nắp $z = f(x,y)$.
 - **Phân biệt sống còn — Tích phân có dấu vs Thể tích hình học:**
@@ -64,6 +66,17 @@ Cách 2 (đổi thứ tự: x trước, y sau — 1,0đ):
         output: 'I = 2/3 (khớp cả hai thứ tự dx dy và dy dx)',
         explanation:
           'Với miền hình chữ nhật $[a,b] \\times [c,d]$, ta có thể đổi thẳng cận hai tích phân cho nhau. Riêng miền tam giác/cong phải vẽ hình (xem bài tiếp theo!).',
+      },
+      {
+        title: 'Ví dụ 2 (Dạng Câu TL3 Đề mẫu K26-001): Tích phân kép tách biến trên hình chữ nhật',
+        scenario: 'Tính $I = \\iint_D x^2 y\\,dx\\,dy$ trên hình chữ nhật $D = [0, 2] \\times [0, 3]$ bằng tính chất tách tích.',
+        code: `Vì D = [0, 2] × [0, 3] là hình chữ nhật và hàm f(x, y) = x² · y tách riêng được x và y:
+I = (∫₀² x² dx) · (∫₀³ y dy)
+  = [ x³/3 ]₀² · [ y²/2 ]₀³
+  = (8/3) · (9/2) = 12.`,
+        output: 'I = 12.',
+        explanation:
+          'Mẹo tiết kiệm nửa thời gian làm bài: khi miền $D = [a,b]\\times[c,d]$ là hình chữ nhật VÀ $f(x,y) = g(x)\\cdot h(y)$, tách thẳng thành tích 2 tích phân 1 biến độc lập!',
       },
     ],
     mindmapNodes: [
@@ -175,6 +188,8 @@ Cách 2 (đổi thứ tự: x trước, y sau — 1,0đ):
     estimatedMinutes: 30,
     theoryMarkdown: `## Phạm vi C04 · Mục 8.6 (nhóm 1–2, tr. 198–200)
 
+> **Mạch kiến thức:** Ở **Bài 08**, bạn đã biết đưa tích phân kép về hai tích phân lặp. Nhưng nhiều bài (như $\\int e^{x^2}dx$ hay $\\int \\frac{\\sin y}{y}dy$) **không có nguyên hàm sơ cấp** theo thứ tự cũ — **Bài 09 (Đổi thứ tự lấy tích phân)** chính là cách gỡ bí chỉ trong 4 bước chuẩn!
+
 ### Quy trình 4 bước ĐỔI THỨ TỰ tích phân chuẩn tự luận (barem 2,0đ)
 1. **Đọc miền $D$** từ cận cũ (ghi rõ dạng hệ bất đẳng thức của $x$ và $y$).
 2. **Vẽ phác miền $D$ trên $Oxy$** và tìm tọa độ chính xác **mọi giao điểm** giữa các đường biên *(0,50đ)*.
@@ -215,6 +230,20 @@ Bước 3 (Tính tích phân trong & ngoài — 0,75đ):
         output: 'I = (e - 1)/2',
         explanation:
           'Ngay sau khi đổi thứ tự, nhân tử $x$ tự sinh ra đúng bằng $\\frac{1}{2}d(x^2)$ giúp giải gọn trong 2 dòng!',
+      },
+      {
+        title: 'Ví dụ 2: Đổi thứ tự để giải được tích phân không có nguyên hàm sơ cấp ∫₀¹ dy ∫_y¹ e^(x²) dx',
+        scenario: 'Theo thứ tự cũ phải tính $\\int e^{x^2}dx$ (bất khả thi bằng hàm sơ cấp); đổi thứ tự thành `dx dy` sẽ giải ra trong 3 dòng!',
+        code: `Bước 1 (Hệ BĐT cũ): 0 ≤ y ≤ 1 và y ≤ x ≤ 1 (tam giác tạo bởi y=0, x=1, y=x).
+Bước 2 (Đọc lại theo x ngoài, y trong):
+  - Chiếu lên Ox: 0 ≤ x ≤ 1.
+  - Tia đứng từ dưới lên: vào ở y = 0, ra ở y = x => 0 ≤ y ≤ x.
+Bước 3 (Tính tích phân mới):
+  I = ∫₀¹ dx ∫₀ˣ e^(x²) dy = ∫₀¹ x·e^(x²) dx
+    = [ (1/2)e^(x²) ]₀¹ = (e - 1) / 2.`,
+        output: 'I = (e - 1) / 2 ≈ 0,8591.',
+        explanation:
+          'Nhờ tích phân theo `dy` sinh thêm nhân tử `x`, biểu thức `x·e^(x²)` trở nên đổi biến `u = x²` cực dễ!',
       },
     ],
     mindmapNodes: [
@@ -335,6 +364,8 @@ Bước 3 (Tính tích phân trong & ngoài — 0,75đ):
     estimatedMinutes: 35,
     theoryMarkdown: `## Phạm vi C04 · Mục 8.5 & 8.6 nhóm 3 (tr. 189, 198–200)
 
+> **Mạch kiến thức:** Khi miền $D$ là hình tròn, hình quạt hay vành khuyên ($x^2 + y^2 \\le R^2$), tính bằng tọa độ Descartes (**Bài 08–09**) sẽ dính căn thức $\\sqrt{R^2 - x^2}$ rất cồng kềnh. **Tọa độ cực (Bài 10)** kết hợp **Lượng giác (Bài 01–02)** biến hình tròn thành hình chữ nhật đơn giản — nhớ nhân hệ số Jacobian **$r$** trong $dA = r\\,dr\\,d\\theta$!
+
 ### 1. Công thức đổi sang tọa độ cực
 $$\\begin{cases} x = r\\cos\\theta \\\\ y = r\\sin\\theta \\end{cases} \\implies x^2 + y^2 = r^2, \\qquad \\mathbf{dA = dx\\,dy = r\\,dr\\,d\\theta}$$
 - **$r \\ge 0$** đo khoảng cách từ **gốc tọa độ $O(0,0)$** tới điểm $(x,y)$.
@@ -387,6 +418,19 @@ Bước 4 (Kết luận — 0,25đ):
         output: 'I = 32/9',
         explanation:
           'Bấm Casio \`∫\` cho $\\frac{16}{3}\\int_0^{\\pi/2} \\cos^3\\theta\\,d\\theta$ (chế độ \`Rad\`) sẽ ra xấp xỉ $3{,}5556 = 32/9$!',
+      },
+      {
+        title: 'Ví dụ 2: Tính tích phân kép trên hình vành khuyên D = {1 ≤ x² + y² ≤ 4, y ≥ 0}',
+        scenario: 'Nửa vành khuyên phía trên trục $Ox$ với hàm $f(x, y) = x^2 + y^2$.',
+        code: `Bước 1 (Đổi sang tọa độ cực):
+  - Vì y ≥ 0 (nửa mặt phẳng trên): 0 ≤ θ ≤ π.
+  - Vì 1 ≤ r² ≤ 4 và r ≥ 0:        1 ≤ r ≤ 2.
+  - Hàm f(r cosθ, r sinθ) = r²; phần tử diện tích dA = r dr dθ.
+Bước 2 (Tính tích phân tách biến):
+  I = ∫₀^π dθ · ∫₁² r² · r dr = π · [ r⁴/4 ]₁² = π · (16 - 1)/4 = 15π / 4.`,
+        output: 'I = 15π / 4.',
+        explanation:
+          'Lỗi hay mất điểm nhất là quên nhân thêm Jacobian `r` (viết nhầm `r² dr` thay vì `r³ dr`)!',
       },
     ],
     mindmapNodes: [
@@ -514,6 +558,8 @@ Bước 4 (Kết luận — 0,25đ):
     estimatedMinutes: 35,
     theoryMarkdown: `## Phạm vi C05 · Mục 9.1 & 9.2.1–9.2.3 (tr. 203–210)
 
+> **Mạch kiến thức:** Sang **Chương 5 (Phương trình vi phân cấp 1)**, bạn biến kỹ năng lấy nguyên hàm (**Bài 04**) thành công cụ tìm hàm ẩn $y(x)$ từ đạo hàm $y'$. **Bài 11** xử lý 2 dạng hay gặp nhất (Phân ly & Tuyến tính cấp 1), đặt nền móng cho **PTVP Toàn phần (Bài 12)** và **bài toán Nguội dần Newton (Bài 13 · Câu TL4 K26-001)**!
+
 ### 9.1 & 9.2.1. Đại cương PTVP cấp 1
 - **Cấp PTVP:** là cấp cao nhất của đạo hàm xuất hiện trong phương trình.
 - **Nghiệm tổng quát** (chứa hằng số tùy ý $C$) $\\to$ thay điều kiện đầu $y(x_0) = y_0$ tìm được **nghiệm riêng**.
@@ -576,6 +622,19 @@ Bước 4 (Điều kiện đầu & Kiểm tra — 0,25đ):
         output: 'y = 2 - e^(-2x)',
         explanation:
           'Nếu lỡ viết $A = e^{+2x}$, kiểm tra $A\' = 2e^{2x} \\neq -2A$ sẽ báo lỗi dấu ngay lập tức.',
+      },
+      {
+        title: 'Ví dụ 2 (PT Phân ly biến số có điều kiện ban đầu): Giải y′ = 2xy, y(0) = 3',
+        scenario: 'Tách biến $y$ sang vế trái, $x$ sang vế phải, xét nghiệm kỳ dị $y = 0$ rồi thay điều kiện ban đầu tìm $C$.',
+        code: `Bước 1 (Xét nghiệm riêng): y = 0 là nghiệm, nhưng không thỏa y(0) = 3.
+Bước 2 (Tách biến với y ≠ 0):
+  dy / y = 2x dx  =>  ∫ (1/y) dy = ∫ 2x dx
+  => ln|y| = x² + C₁  =>  y = C · e^(x²)  (với C = ±e^(C₁)).
+Bước 3 (Thay y(0) = 3): 3 = C · e⁰ => C = 3.
+Nghiệm bài toán Cauchy: y(x) = 3·e^(x²).`,
+        output: 'y(x) = 3·e^(x²).',
+        explanation:
+          'Luôn thử lại bằng cách lấy đạo hàm `y′ = 6x·e^(x²) = 2x·(3e^(x²)) = 2xy` và kiểm tra `y(0) = 3`!',
       },
     ],
     mindmapNodes: [
@@ -697,6 +756,14 @@ Bước 4 (Điều kiện đầu & Kiểm tra — 0,25đ):
     estimatedMinutes: 30,
     theoryMarkdown: `## Phạm vi C05 · Mục 9.2.4 & 9.4 phần phương trình (tr. 204–210, 220–222)
 
+> **Mạch kiến thức:** **PTVP Toàn phần (Bài 12)** là cầu nối tuyệt đẹp giữa **Đạo hàm riêng & Định lý Schwarz (Bài 07)** với **Chương 5 (PTVP)**: kiểm tra $M'_y = N'_x$ rồi tích phân ngược tìm hàm thế $F(x, y) = C$!
+
+### Quy trình 4 bước giải PTVP Toàn phần không bao giờ lệch dấu
+1. **Đưa đúng dạng chuẩn $M(x,y)\\,dx + N(x,y)\\,dy = 0$** (nếu đề viết $M\\,dx - N\\,dy = 0$ thì phải gộp dấu trừ vào trong $N$!).
+2. **Kiểm tra điều kiện toàn phần:** trên miền **đơn liên** với $M, N \\in C^1$, tính $M'_y$ và $N'_x$ rồi khẳng định $M'_y = N'_x$.
+3. **Tìm hàm thế $F(x, y)$:** lấy $F(x, y) = \\int M(x, y)\\,dx + \\varphi(y)$, sau đó đạo hàm theo $y$ và cho bằng $N(x, y)$ để rút ra $\\varphi'(y)$ *(mọi biến $x$ BẮT BUỘC phải triệt tiêu sạch — nếu còn sót $x$ là tính sai ở bước trước!)*.
+4. **Kết luận nghiệm tổng quát:** $F(x, y) = C$ (không quên hằng số $C$!).
+
 ### 9.2.4. Phương trình vi phân toàn phần: $M(x,y)\\,dx + N(x,y)\\,dy = 0$
 - **Điều kiện đủ (ghi rõ để lấy trọn điểm):** $M, N \\in C^1(D)$ trên miền mở **đơn liên** $D$ và:
   $$M'_y = N'_x \\quad \\text{trên } D$$
@@ -742,6 +809,21 @@ Bước 4 (Kết luận dạng ẩn — 0,25đ):
         output: 'x²y + 3x + 2y² = C',
         explanation:
           'Dạng này kiểm tra chéo siêu dễ: lấy $d(x^2y + 3x + 2y^2) = (2xy+3)dx + (x^2+4y)dy = 0$ khớp 100%!',
+      },
+      {
+        title: 'Ví dụ 2: Xử lý bẫy dấu trừ trong PTVP Toàn phần (2x + y)dx - (2y - x)dy = 0',
+        scenario: 'Chú ý dấu trừ giữa hai số hạng: phải viết lại $N(x, y) = -(2y - x) = x - 2y$ trước khi kiểm tra $M\'_y = N\'_x$.',
+        code: `Bước 1 (Đưa về dạng cộng Mdx + Ndy = 0):
+  M(x, y) = 2x + y  ;  N(x, y) = -(2y - x) = x - 2y.
+Bước 2 (Kiểm tra toàn phần trên R² đơn liên):
+  M'_y = 1  và  N'_x = 1  => M'_y = N'_x (Toàn phần!).
+Bước 3 (Tìm hàm thế F):
+  F(x, y) = ∫ (2x + y) dx + φ(y) = x² + xy + φ(y).
+  Cho F'_y = N => x + φ'(y) = x - 2y => φ'(y) = -2y => φ(y) = -y².
+Bước 4 (Kết luận): Nghiệm tổng quát là x² + xy - y² = C.`,
+        output: 'x² + xy - y² = C.',
+        explanation:
+          'Nhìn thấy biến `x` ở hai vế `x + φ′(y) = x - 2y` tự triệt tiêu sạch là dấu hiệu chắc chắn 100% bạn đang giải đúng!',
       },
     ],
     mindmapNodes: [
@@ -862,6 +944,8 @@ Bước 4 (Kết luận dạng ẩn — 0,25đ):
       'Giảng viên bổ sung: T′ = −k(T − T_m), k > 0 ⇒ T(t) = T_m + (T₀ − T_m)e^(−kt). Giải bằng e^(−10k) = 8/13 để tránh sai số làm tròn!',
     estimatedMinutes: 35,
     theoryMarkdown: `## Phạm vi C05 · Mục 9.3–9.4 (tr. 213, 217, 220–222)
+
+> **Mạch kiến thức:** **Bài 13** ứng dụng thẳng **PTVP Phân ly biến số (Bài 11)** vào mô hình thực tế trọng tâm thi — **Định luật nguội dần Newton** (xuất hiện trực tiếp ở **Câu TL4 Đề mẫu K26-001**!). Khép lại phần Giải tích, ta chuyển sang **Chương 6: Ma trận & Biến đổi hình học 2D (Bài 14–17)**.
 
 ### [Nhãn: Giảng viên bổ sung] Định luật nguội dần Newton
 Khi vật có nhiệt độ ban đầu $T_0$ đặt trong môi trường có nhiệt độ $T_m$ **không đổi**, tốc độ thay đổi nhiệt độ tỉ lệ với độ chênh lệch nhiệt độ giữa vật và môi trường:
@@ -1052,6 +1136,13 @@ Bước 4: Nếu hỏi thời gian kể từ lần đo thứ 2 (t = 2):
     estimatedMinutes: 35,
     theoryMarkdown: `## Phạm vi C06 · Mục 6.1–6.5 & 6.9.1–6.9.3 (Chương 6, tr. 104)
 
+> **Mạch kiến thức:** Bước vào **Chương 6 (Đại số tuyến tính — Ma trận)**, **Định thức $\\det(A)$** và **Hạng $r(A)$** ở **Bài 14** là hai chìa khóa trực tiếp quyết định số nghiệm của **Hệ phương trình tuyến tính (Bài 15)**, sự tồn tại của **Ma trận nghịch đảo $A^{-1}$ (Bài 16)** và phép nhân ma trận không giao hoán trong **Biến đổi 2D thuần nhất (Bài 17)**!
+
+### Quy trình chuẩn tìm Định thức & Hạng + Kiểm tra Casio fx-880BTG PLUS
+1. **Nhân ma trận $A_{m\\times p} \\cdot B_{p\\times n}$:** chỉ nhân được khi số cột của $A$ bằng số hàng của $B$; nhớ **$AB \\neq BA$** và **$(AB)^T = B^T A^T$** (đảo thứ tự!).
+2. **Biến đổi sơ cấp trên hàng (Gauss):** đổi chỗ 2 hàng làm **đổi dấu $\\det$**; cộng bội của hàng này vào hàng khác **không đổi $\\det$ lẫn hạng**; số hàng khác $0$ sau khi đưa về bậc thang chính là hạng $r(A)$.
+3. **Kiểm tra 5 giây trên Casio fx-880BTG PLUS:** \`HOME → Matrix → TOOLS → Define\` nhập ma trận $A$, rồi \`CATALOG → Matrix → Matrix Calc → Determinant\` tính ngay $\\det(A)$!
+
 ### 6.1–6.3. Phép toán ma trận & Tính không giao hoán
 - **Cộng/trừ:** cùng cỡ; nhân với số $k$: nhân $k$ vào **mọi phần tử**.
 - **Nhân hai ma trận $A_{m\\times p} \\cdot B_{p\\times n} = C_{m\\times n}$:** số cột $A$ = số dòng $B$. Phần tử $c_{ij}$ là tích vô hướng hàng $i$ của $A$ với cột $j$ của $B$.
@@ -1101,6 +1192,21 @@ Bước 3 (Kết luận khả nghịch — 0,25đ):
         output: 'det(A) = 0, rank(A) = 1, không có A⁻¹',
         explanation:
           'Luôn ghi ký hiệu phép BĐSC hàng rõ ràng ($h_2 \\leftarrow h_2 - 2h_1$) để người chấm thấy tư duy và giữ trọn điểm.',
+      },
+      {
+        title: 'Ví dụ 2: Tìm hạng của ma trận 3×3 bằng biến đổi sơ cấp bậc thang',
+        scenario: 'Tìm hạng $r(A)$ của ma trận $A = \\begin{pmatrix} 1 & 2 & 3 \\\\ 2 & 4 & 6 \\\\ 1 & 3 & 5 \\end{pmatrix}$.',
+        code: `Bước 1: Khử cột 1 dưới a₁₁ = 1:
+  h₂ ← h₂ - 2h₁  => (0, 0, 0)
+  h₃ ← h₃ - h₁   => (0, 1, 2)
+Bước 2: Đổi chỗ h₂ và h₃ để đưa hàng toàn 0 xuống đáy:
+  [ 1  2  3 ]
+  [ 0  1  2 ]
+  [ 0  0  0 ]
+Bước 3: Đếm số hàng khác 0 => r(A) = 2 (và det(A) = 0).`,
+        output: 'r(A) = 2 (hạng 2, không khả nghịch).',
+        explanation:
+          'Nhớ: phép biến đổi sơ cấp giữ nguyên hạng $r(A)$, nhưng khi tính $\\det(A)$ thì mỗi lần đổi chỗ 2 hàng phải nhân dấu trừ $(-1)$!',
       },
     ],
     mindmapNodes: [
@@ -1217,6 +1323,8 @@ Bước 3 (Kết luận khả nghịch — 0,25đ):
     estimatedMinutes: 35,
     theoryMarkdown: `## Phạm vi C06 · Mục 6.6.1–6.6.7 & 6.9.4 (Chương 6, tr. 104)
 
+> **Mạch kiến thức:** Dùng ngay **Định thức $\\det(A)$** và **Hạng bậc thang $r(A), r(\\overline{A})$** từ **Bài 14**, **Bài 15** giải trọn vẹn mọi hệ phương trình tuyến tính bằng **Cramer** (khi $\\det A \\neq 0$) và **Gauss + Rouché–Capelli** (mọi trường hợp kể cả vô nghiệm hoặc có tham số $m$)!
+
 ### 6.6.1–6.6.4. Dạng ma trận & Hệ Cramer
 Hệ tuyến tính $n$ ẩn viết gọn $AX = B$, ma trận mở rộng $\\overline{A} = (A \\mid B)$.
 - **Điều kiện dùng Cramer:** $A$ phải **vuông ($n \\times n$)** VÀ **$\\det(A) \\neq 0$** (tức $A$ khả nghịch). Khi đó hệ có nghiệm duy nhất $x_j = \\frac{\\det(A_j)}{\\det(A)}$.
@@ -1268,6 +1376,20 @@ Bước 3 (Kết luận rõ — 0,5đ):
         output: 'm≠2: (2;0); m=2: (2-t; t), t∈ℝ',
         explanation:
           'Đây là ví dụ kinh điển phá tan ngộ nhận "$\\det(A)=0 \\implies$ vô nghiệm"!',
+      },
+      {
+        title: 'Ví dụ 2: Biện luận hệ có tham số m bằng Định lý Rouché–Capelli',
+        scenario: 'Tìm $m$ để hệ $\\begin{cases} x + y = 2 \\\\ 2x + 2y = m \\end{cases}$ có nghiệm (và chỉ ra số nghiệm).',
+        code: `Ma trận mở rộng Ā = [ 1  1 | 2 ]
+                    [ 2  2 | m ]
+Biến đổi h₂ ← h₂ - 2h₁:
+                    [ 1  1 |   2   ]
+                    [ 0  0 | m - 4 ]
+- Nếu m ≠ 4: r(A) = 1 < r(Ā) = 2 => Hệ VÔ NGHIỆM.
+- Nếu m = 4: r(A) = r(Ā) = 1 < n = 2 => Hệ có VÔ SỐ NGHIỆM (1 ẩn tự do: y = t, x = 2 - t).`,
+        output: 'm ≠ 4: vô nghiệm; m = 4: vô số nghiệm (x = 2 - t, y = t).',
+        explanation:
+          'Khi $\\det(A) = 0$, tuyệt đối không dùng quy tắc Cramer để kết luận vội vô nghiệm — phải đưa về bậc thang so sánh $r(A)$ với $r(\\overline{A})$!',
       },
     ],
     mindmapNodes: [
@@ -1385,6 +1507,8 @@ Bước 3 (Kết luận rõ — 0,5đ):
     estimatedMinutes: 35,
     theoryMarkdown: `## Phạm vi C06 · Mục 6.7–6.8 & 6.9.5–6.9.6 (Chương 6, tr. 104)
 
+> **Mạch kiến thức:** Khi $\\det(A) \\neq 0$ (**Bài 14**), hệ $AX = B$ (**Bài 15**) giải gọn trong 1 dòng bằng **Ma trận nghịch đảo $X = A^{-1}B$** — và phép nhân ma trận có thứ tự ($AX = B$ khác $XA = B$) chính là bước đệm cuối dẫn thẳng sang **Biến đổi hình học 2D tọa độ thuần nhất ở Bài 17**!
+
 ### 6.7. Ma trận nghịch đảo $A^{-1}$
 - $A$ vuông cấp $n$ khả nghịch $\\iff \\det(A) \\neq 0 \\iff \\text{rank}(A) = n$.
 - **Hai cách tìm (đều được công nhận nếu đề không chỉ định riêng):**
@@ -1437,6 +1561,21 @@ Bước 3 (Kết luận kèm đơn vị — 0,5đ):
         output: 'Cửa hàng 1: 2.750.000 đ; Cửa hàng 2: 4.200.000 đ',
         explanation:
           'Kiểm tra kích cỡ: $(2\\times 2)\\cdot(2\\times 1) = (2\\times 1)$ khớp chính xác ý nghĩa 2 cửa hàng. Có thể bấm lại ngay trong app \`Matrix\` của Casio fx-880BTG PLUS.',
+      },
+      {
+        title: 'Ví dụ 2: Giải phương trình ma trận AX = B và kiểm tra A · A⁻¹ = I',
+        scenario: 'Cho $A = \\begin{pmatrix} 2 & 1 \\\\ 5 & 3 \\end{pmatrix}$ và $B = \\begin{pmatrix} 1 \\\\ 2 \\end{pmatrix}$. Tìm $A^{-1}$ và giải $AX = B$.',
+        code: `Bước 1: det(A) = 2·3 - 1·5 = 1 ≠ 0 => A khả nghịch.
+Bước 2 (Công thức 2×2 — đổi chéo chính, đổi dấu chéo phụ):
+  A⁻¹ = (1/1) · [  3  -1 ] = [  3  -1 ]
+                [ -5   2 ]   [ -5   2 ]
+Bước 3 (Nhân trái vào B):
+  X = A⁻¹ · B = [  3  -1 ] [ 1 ] = [  1 ]
+                [ -5   2 ] [ 2 ]   [ -1 ]
+Kiểm tra: A · X = [2·1 + 1·(-1); 5·1 + 3·(-1)] = [1; 2] = B (chính xác!).`,
+        output: 'X = (1, -1)ᵀ.',
+        explanation:
+          'Luôn nhân thử $A \\cdot X$ xem có ra lại $B$ không — mất 5 giây nhưng đảm bảo không bao giờ nhầm thứ tự nhân trái/phải!',
       },
     ],
     mindmapNodes: [
@@ -1553,6 +1692,8 @@ Bước 3 (Kết luận kèm đơn vị — 0,5đ):
       'Vector cột M=(x,y,1)^T, nhân TRÁI: tịnh tiến rồi quay = R_α(TM); quay rồi tịnh tiến = T(R_αM). Bất biến x²+y² chỉ giữ qua bước quay quanh O!',
     estimatedMinutes: 35,
     theoryMarkdown: `## Phạm vi C06 · Mục 6.8 (Biến đổi hình học 2D) — Giảng viên bổ sung · Có trong đề mẫu 001
+
+> **Mạch kiến thức:** **Bài 17** là điểm hội tụ của cả **Lượng giác (C01: $\\cos \\alpha, \\sin \\alpha$)** và **Phép nhân ma trận không giao hoán (Bài 14 & 16)**: ghép tịnh tiến $T(t_x, t_y)$ và phép quay $R_\\alpha$ trong tọa độ thuần nhất $3 \\times 3$ — câu chắc chắn ra ở **Câu TL2 Đề mẫu K26-001**!
 
 > **Nguồn kiến thức:** Ba bài nhỏ thuộc mục ứng dụng **6.8** (tính vào tiến độ chính khóa C06, liên kết **6.9.6**). Gồm hai slide Chương 2 của bài giảng (**1.4.1** tịnh tiến, **1.4.2** quay quanh gốc $O$) và phần kết hợp theo **Câu 2 tự luận Đề mẫu K26 mã 001**. *Lưu ý: số slide không thay thế số mục giáo trình.*
 

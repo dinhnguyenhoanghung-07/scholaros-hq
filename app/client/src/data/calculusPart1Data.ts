@@ -23,6 +23,8 @@ export const CALCULUS_PART1_LESSONS: CurriculumLesson[] = [
     estimatedMinutes: 25,
     theoryMarkdown: `## Phạm vi C01 · Mục (1)–(2) (Phụ lục 10, tr. 224+)
 
+> **Mạch kiến thức:** **Lượng giác (C01)** là nền tảng tính toán cho toàn khóa Toán cao cấp: dấu của $\\sin, \\cos$ và các cung đặc biệt sẽ dùng lặp lại ở **đạo hàm/tích phân lượng giác (C02)**, **tích phân kép trong tọa độ cực (C04)** và **ma trận quay 2D $R_\\alpha$ (C06)**!
+
 > **Lưu ý bám sát đề cương:** Phần ôn tập không tách mục riêng về tổng $2\\pi$ và tính tuần hoàn (kể cả trong bảng tổng hợp).
 
 ### 1. Điều kiện xác định (ĐKXĐ) & Hệ thức cơ bản
@@ -95,6 +97,17 @@ Bước 4 (Thay số & Kết luận — 0,25đ):
         output: 'cos a = -4/5, tan a = -3/4, P = -6/5',
         explanation:
           'Luôn chốt dấu từ góc phần tư trước khi khai căn. Với $a = 0{,}37\\text{ rad}$, thử trên Casio thấy $\\sin(a+3\\pi) + \\cos(\\frac{\\pi}{2}+a) + 2\\sin a = 0$.',
+      },
+      {
+        title: 'Ví dụ 2: Tính nhanh các cung đặc biệt a + kπ và góc phần tư II–III',
+        scenario: 'Biết $\\cos a = -\\frac{3}{5}$ và $\\frac{\\pi}{2} < a < \\pi$. Tính $\\sin a$, $\\tan a$ và $\\cos(\\pi - a)$.',
+        code: `Bước 1: Vì π/2 < a < π (góc phần tư II) nên sin a > 0.
+Bước 2: sin a = +√(1 - cos²a) = √(1 - 9/25) = 4/5.
+Bước 3: tan a = sin a / cos a = (4/5) / (-3/5) = -4/3.
+Bước 4: Dùng cung bù: cos(π - a) = -cos a = 3/5.`,
+        output: 'sin a = 4/5; tan a = -4/3; cos(π - a) = 3/5.',
+        explanation:
+          'Luôn kiểm tra dấu theo góc phần tư TRƯỚC khi lấy căn bậc hai $\\pm\\sqrt{1 - \\cos^2 a}$ — đây là chỗ dễ mất điểm nhất ở trắc nghiệm C01!',
       },
     ],
     mindmapNodes: [
@@ -207,6 +220,8 @@ Bước 4 (Thay số & Kết luận — 0,25đ):
     estimatedMinutes: 35,
     theoryMarkdown: `## Phạm vi C01 · Mục (3)–(9) (Phụ lục 10, tr. 224+)
 
+> **Mạch kiến thức:** Nối tiếp **Bài 01 (Hệ thức & Cung đặc biệt)**, công thức **hạ bậc** ($\\sin^2 a, \\cos^2 a$) và **biến đổi tích thành tổng** ở bài này là vũ khí số 1 để tính **nguyên hàm & tích phân lượng giác ở Bài 04** cũng như **tích phân tọa độ cực ở Bài 10**!
+
 > **Lưu ý bám sát đề cương:** Phần công thức nhân ba **chỉ gồm $\\sin 3a$ và $\\cos 3a$** (không thêm $\\tan 3a, \\cot 3a$).
 
 ### 3. Công thức cộng và trừ
@@ -273,6 +288,17 @@ Phần B — Đo chiều cao (barem 1,0đ):
         output: 'E = cos(2x); h = 20√3/3 ≈ 11,55 m',
         explanation:
           'Phần A kiểm tra đúng dấu $a - b$ ở công thức tích thành tổng; Phần B rèn vẽ hình, ghi đơn vị m và phân biệt \`Deg\` / \`Rad\`.',
+      },
+      {
+        title: 'Ví dụ 2: Ứng dụng hạ bậc và tích thành tổng để chuẩn bị tính tích phân',
+        scenario: 'Rút gọn $A = \\sin^2 x + \\sin 3x \\cdot \\cos x$ về tổng các hàm bậc nhất theo $\\sin, \\cos$.',
+        code: `Bước 1 (Hạ bậc):   sin²x = (1 - cos 2x) / 2.
+Bước 2 (Tích→Tổng): sin 3x · cos x = 1/2 · [sin(3x + x) + sin(3x - x)]
+                                   = 1/2 · (sin 4x + sin 2x).
+Bước 3 (Gộp gọn):  A = 1/2 - (1/2)cos 2x + (1/2)sin 4x + (1/2)sin 2x.`,
+        output: 'A = 1/2 - (1/2)cos 2x + (1/2)sin 2x + (1/2)sin 4x.',
+        explanation:
+          'Sau khi hạ bậc và đổi tích thành tổng, mọi số hạng đều là bậc 1 nên ở Chương 2 bạn lấy nguyên hàm từng số hạng trong 5 giây!',
       },
     ],
     mindmapNodes: [
@@ -399,6 +425,13 @@ Phần B — Đo chiều cao (barem 1,0đ):
     estimatedMinutes: 30,
     theoryMarkdown: `## Phạm vi C02 · Mục 3.1–3.2 (tr. 44–49)
 
+> **Mạch kiến thức:** Bước vào **Chương 2 (Giải tích 1 biến)**, kỹ năng đạo hàm hàm hợp $(f(u))' = f'(u)\\cdot u'$ và vi phân $dy = y'dx$ không chỉ dùng cho bài tối ưu ở **Bài 05**, mà còn là nền tảng trực tiếp cho **đổi biến tích phân (Bài 04)** và **đạo hàm riêng hàm 2 biến (Bài 07)**!
+
+### Quy trình tính đạo hàm không bao giờ thiếu nhân tử $u'$ + Kiểm chứng Casio
+1. **Nhận diện vỏ ngoài cùng** (mũ $u^\\alpha$, $e^u$, $\\ln u$, $\\sin u$, $\\arctan u$) rồi "bóc từng lớp" từ ngoài vào trong, mỗi lớp nhân thêm đạo hàm phần ruột $u'$.
+2. **Đạo hàm cấp 2 & vi phân cấp 2:** $d^2 y = y''(x)\\,dx^2$ (khi $x$ là biến độc lập).
+3. **Kiểm tra nhanh trên Casio fx-880BTG PLUS:** \`CATALOG → Func Analysis → Derivative (d/dx)\`, bấm giá trị đạo hàm tại $x = 1.23$ rồi so với biểu thức bạn vừa tính tay (khóa chế độ Rad nếu có hàm lượng giác!).
+
 ### 3.1. Định nghĩa & Quy tắc tính đạo hàm
 - Định nghĩa tại $x_0$: $f'(x_0) = \\lim_{\\Delta x \\to 0} \\frac{f(x_0 + \\Delta x) - f(x_0)}{\\Delta x}$.
 - Tuyến tính & Tích/Thương: $(u \\pm v)' = u' \\pm v'$, $(ku)' = ku'$, $(uv)' = u'v + uv'$, $\\left(\\frac{u}{v}\\right)' = \\frac{u'v - uv'}{v^2}$ ($v \\neq 0$).
@@ -449,6 +482,21 @@ Bước 4 (Vi phân cấp 2 & Kiểm tra Casio — 0,25đ):
         output: "y' = (1+2x)e^(2x); d²y = 4(1+x)e^(2x) dx²",
         explanation:
           'Luôn gom nhân tử chung $e^{2x}$ trước khi tính tiếp đạo hàm cấp 2 để tránh nhân nhầm nhiều hạng tử.',
+      },
+      {
+        title: 'Ví dụ 2: Tính đạo hàm cấp 2 và vi phân cấp 2 của hàm hợp y = e^(2x) · sin x',
+        scenario: 'Áp dụng quy tắc tích $(uv)' + "'" + ' = u' + "'" + 'v + uv' + "'" + '$ kết hợp đạo hàm hàm hợp $(e^{2x})' + "'" + ' = 2e^{2x}$.',
+        code: `Bước 1 (Đạo hàm cấp 1):
+  y' = (e^(2x))'·sin x + e^(2x)·(sin x)'
+     = 2e^(2x)sin x + e^(2x)cos x = e^(2x)(2sin x + cos x).
+Bước 2 (Đạo hàm cấp 2):
+  y'' = 2e^(2x)(2sin x + cos x) + e^(2x)(2cos x - sin x)
+      = e^(2x)(3sin x + 4cos x).
+Bước 3 (Vi phân cấp 2):
+  d²y = y'' dx² = e^(2x)(3sin x + 4cos x) dx².`,
+        output: 'y′ = e^(2x)(2sin x + cos x); d²y = e^(2x)(3sin x + 4cos x) dx².',
+        explanation:
+          'Luôn đặt nhân tử chung `e^(2x)` ngay sau bước 1 để tính `y″` gọn gấp đôi và ít nhầm dấu!',
       },
     ],
     mindmapNodes: [
@@ -560,6 +608,8 @@ Bước 4 (Vi phân cấp 2 & Kiểm tra Casio — 0,25đ):
     estimatedMinutes: 35,
     theoryMarkdown: `## Phạm vi C02 · Mục 3.3–3.4 (tr. 51–55)
 
+> **Mạch kiến thức:** **Tích phân** là phép toán ngược của đạo hàm (**Bài 03**): dùng ngay vi phân $du = u'(x)dx$ cho phương pháp đổi biến và quy tắc tích cho tích phân từng phần. Thành thạo bài này là điều kiện bắt buộc để tính **tích phân lặp 2 lớp ở Chương 4 (Bài 08–10)** và **giải PTVP ở Chương 5 (Bài 11–13)**!
+
 ### 3.3. Nguyên hàm (Mục riêng biệt)
 - $F(x)$ là một nguyên hàm của $f(x)$ trên $K$ nếu $F'(x) = f(x),\\; \\forall x \\in K$. Họ tất cả nguyên hàm: $\\int f(x)\\,dx = F(x) + C$.
 - **Bảng cốt lõi bắt buộc thuộc:**
@@ -611,6 +661,19 @@ J = ∫₁ᵉ (ln x)/x dx (đổi biến + đổi cận — 1,0đ):
         output: 'I = 1, J = 1/2',
         explanation:
           'Thử lại bằng phím \`∫\` trên Casio fx-880BTG PLUS cho đúng $1$ và $0{,}5$.',
+      },
+      {
+        title: 'Ví dụ 2 (Từng phần theo quy tắc LIATE): Tính I = ∫₀¹ x · e^(2x) dx',
+        scenario: 'Chọn $u = x$ (đa thức) và $dv = e^{2x}dx$ (hàm mũ) để giảm bậc $x$ sau một bước.',
+        code: `Đặt: u = x         => du = dx
+     dv = e^(2x)dx => v = (1/2)e^(2x)
+Áp dụng công thức từng phần:
+I = [ (1/2)x·e^(2x) ]₀¹ - (1/2) ∫₀¹ e^(2x) dx
+  = (1/2)e² - (1/4)[ e^(2x) ]₀¹
+  = (1/2)e² - (1/4)(e² - 1) = (e² + 1) / 4 ≈ 2,0973.`,
+        output: 'I = (e² + 1) / 4 ≈ 2,0973.',
+        explanation:
+          'Kiểm tra 3 giây trên Casio fx-880 (`CATALOG → Func Analysis → Integration`): khớp chính xác `2.097264...`!',
       },
     ],
     mindmapNodes: [
@@ -732,6 +795,8 @@ J = ∫₁ᵉ (ln x)/x dx (đổi biến + đổi cận — 1,0đ):
     estimatedMinutes: 35,
     theoryMarkdown: `## Phạm vi C02 · Mục 3.5–3.6 (tr. 56–77)
 
+> **Mạch kiến thức:** **Bài 05** tổng hợp trọn bộ Chương 2: dùng vi phân (**Bài 03**) để xấp xỉ gần đúng, dùng đạo hàm tìm cực trị chi phí tối ưu và dùng tích phân (**Bài 04**) tính diện tích hình phẳng / thể tích tròn xoay — khép lại hàm 1 biến để mở sang **Hàm hai biến ở Chương 3 (Bài 06)**!
+
 ### 1. Tính gần đúng bằng vi phân cấp một
 $$f(x_0 + \\Delta x) \\approx f(x_0) + f'(x_0)\\,\\Delta x$$
 Chọn $x_0$ đẹp gần $x$ nhất (ví dụ tính $\\sqrt{16{,}08}$ chọn $x_0 = 16, \\Delta x = 0{,}08$).
@@ -782,6 +847,17 @@ Phần B — Thể tích tròn xoay quanh Ox (barem 1,0đ):
         output: '√16,08 ≈ 4,01; V = π/6 đvtt',
         explanation:
           'Chú ý $((\\sqrt{x})^2 - x^2) = x - x^2$, khác hoàn toàn $(\\sqrt{x} - x)^2 = x - 2x^{3/2} + x^2$ (sẽ cho $\\pi/30$ — sai!).',
+      },
+      {
+        title: 'Ví dụ 2: Tính diện tích hình phẳng giới hạn bởi y = x² và y = 2x',
+        scenario: 'Tìm giao điểm trước rồi lấy tích phân trị tuyệt đối $\\int |f(x) - g(x)|dx$.',
+        code: `Bước 1 (Giao điểm): x² = 2x <=> x(x - 2) = 0 => x = 0 hoặc x = 2.
+Bước 2 (Xét dấu trên [0, 2]): 2x ≥ x² nên |2x - x²| = 2x - x².
+Bước 3 (Tính diện tích):
+  S = ∫₀² (2x - x²) dx = [ x² - x³/3 ]₀² = 4 - 8/3 = 4/3 (đvdt).`,
+        output: 'S = 4/3 (đơn vị diện tích).',
+        explanation:
+          'Nhớ luôn kiểm tra xem hai đường có cắt nhau ở giữa đoạn hay không để không bị triệt tiêu phần diện tích âm/dương!',
       },
     ],
     mindmapNodes: [
@@ -904,6 +980,8 @@ Phần B — Thể tích tròn xoay quanh Ox (barem 1,0đ):
     estimatedMinutes: 25,
     theoryMarkdown: `## Phạm vi C03 · Mục 7.1–7.2 (Chương 7, tr. 167)
 
+> **Mạch kiến thức:** Chuyển từ hàm 1 biến $y = f(x)$ (Chương 2) sang **Hàm hai biến $z = f(x, y)$**: hình dung miền xác định $D \\subset \\mathbb{R}^2$ (đường biên liền vs nét đứt) là bước chuẩn bị trực tiếp cho việc **tính đạo hàm riêng ở Bài 07** và **vẽ miền phẳng $D$ ở Chương 4**!
+
 > **Lưu ý bám sát đề cương:** Chương C03 chỉ gồm định nghĩa, miền xác định, đồ thị và đạo hàm riêng (cấp 1–2). **Tích phân kép nằm riêng ở C04**, không đặt tại đây.
 
 ### 7.1. Định nghĩa & Miền xác định $D \\subset \\mathbb{R}^2$
@@ -956,6 +1034,19 @@ Bước 3 (Kiểm tra biên — 0,5đ):
         output: 'D = {(x,y) : x² + y² < 9, y > x} (biên nét đứt)',
         explanation:
           'Luôn kiểm tra một điểm thử (ví dụ $(0, 1)$: $1 > 0$ và $1 < 9$ nên thuộc $D$) để tránh gạch nhầm phía nửa mặt phẳng.',
+      },
+      {
+        title: 'Ví dụ 2: Xác định đường mức và hình dạng mặt cong z = x² + y²',
+        scenario: 'Mô tả các đường mức $z = c$ để hình dung mặt paraboloid tròn xoay trong không gian 3D.',
+        code: `- Miền xác định: D = R² (mọi (x, y)).
+- Tập giá trị: vì x² + y² ≥ 0 nên z ≥ 0.
+- Đường mức z = c:
+  • Với c < 0: không có điểm nào.
+  • Với c = 0: đúng 1 điểm là gốc tọa độ O(0, 0).
+  • Với c > 0: đường tròn tâm O(0, 0), bán kính R = √c.`,
+        output: 'Mặt paraboloid tròn xoay đỉnh O(0,0,0), mở lên trên.',
+        explanation:
+          'Kỹ thuật cắt lát theo đường mức $z = c$ giúp bạn đọc nhanh hình học mặt cong (hình tròn, elip, đường thẳng) mà không cần vẽ 3D phức tạp!',
       },
     ],
     mindmapNodes: [
@@ -1077,6 +1168,13 @@ Bước 3 (Kiểm tra biên — 0,5đ):
     estimatedMinutes: 30,
     theoryMarkdown: `## Phạm vi C03 · Mục 7.3–7.4 (Chương 7, tr. 167)
 
+> **Mạch kiến thức:** **Đạo hàm riêng** giữ 1 biến làm hằng rồi áp dụng nguyên vẹn bảng đạo hàm 1 biến ở **Bài 03**. Đặc biệt, kiểm tra chéo $z''_{xy} = z''_{yx}$ (Định lý Schwarz) chính là chiếc chìa khóa kiểm tra điều kiện $M'_y = N'_x$ của **Phương trình vi phân toàn phần ở Bài 12**!
+
+### Mẹo không bao giờ nhầm khi đạo hàm theo từng biến
+- Khi tính $z'_x$: hãy tự nhẩm *"mọi chữ $y$ lúc này chỉ là một con số như số 5!"* $\\Rightarrow (y^3)'_x = 0$, $(x^2 y)'_x = 2xy$.
+- Khi tính $z'_y$: ngược lại, coi toàn bộ $x$ là hằng số $\\Rightarrow (e^{xy})'_y = x\\,e^{xy}$.
+- **Tự kiểm tra bằng Định lý Schwarz:** nếu tính ra $z''_{xy} \\neq z''_{yx}$ với hàm sơ cấp trơn (đa thức, lượng giác, mũ) $\\Rightarrow$ chắc chắn đã tính nhầm ở 1 trong 2 nhánh!
+
 ### 7.3. Đạo hàm riêng cấp một và cấp hai
 - **Đạo hàm riêng cấp 1:**
   - $z'_x = \\frac{\\partial z}{\\partial x}$: coi **$y$ là hằng số**, lấy đạo hàm theo $x$.
@@ -1125,6 +1223,20 @@ Bước 3 (Hỗn hợp & Kiểm tra Schwarz — 0,75đ):
         output: 'z″_xy = z″_yx = 2x + (1 + xy)e^(xy)',
         explanation:
           'Để ý khi lấy $(y e^{xy})\'_y$ phải dùng quy tắc tích $(uv)\'$ vì cả $y$ và $e^{xy}$ đều chứa biến $y$!',
+      },
+      {
+        title: 'Ví dụ 2: Kiểm chứng Định lý Schwarz trên hàm mũ z = x · e^(xy)',
+        scenario: 'Tính đủ 4 đạo hàm riêng cấp 2 ($z^{\prime\prime}_{xx}, z^{\prime\prime}_{yy}, z^{\prime\prime}_{xy}, z^{\prime\prime}_{yx}$) và kiểm tra hai đạo hàm hỗn hợp bằng nhau.',
+        code: `Bước 1 (Cấp 1):
+  z'_x = e^(xy) + x·y·e^(xy) = (1 + xy)e^(xy)
+  z'_y = x·(x·e^(xy)) = x²·e^(xy)
+Bước 2 (Cấp 2 hỗn hợp):
+  z''_xy = (z'_x)'_y = x·e^(xy) + (1 + xy)·x·e^(xy) = (2x + x²y)e^(xy)
+  z''_yx = (z'_y)'_x = 2x·e^(xy) + x²·y·e^(xy)      = (2x + x²y)e^(xy)
+=> z''_xy = z''_yx (Khớp Định lý Schwarz 100%!).`,
+        output: 'z″_xy = z″_yx = (2x + x²y)e^(xy).',
+        explanation:
+          'Luôn dùng `z″_xy == z″_yx` làm phép thử bắt lỗi ngay trong phòng thi!',
       },
     ],
     mindmapNodes: [

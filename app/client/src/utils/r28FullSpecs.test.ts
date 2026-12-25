@@ -101,7 +101,7 @@ test('R28 MATH101: K26-001 numeric checks, T03, T04, T06', () => {
 });
 
 test('R28 MATH201: Discrete curriculum balance & RR03–RR10 strict validators', () => {
-  assert.equal(DISCRETE_CURRICULUM_LESSONS.length, 10);
+  assert.equal(DISCRETE_CURRICULUM_LESSONS.length, 12);
   const selfStudy = DISCRETE_CURRICULUM_LESSONS.filter((l) => l.isSelfStudy).map((l) => l.id);
   assert.deepEqual(selfStudy, ['disc-05-sets-mappings-self', 'disc-07-lexicographic-gen-self']);
 
@@ -113,7 +113,7 @@ test('R28 MATH201: Discrete curriculum balance & RR03–RR10 strict validators',
       keyCounts[ex.mcqExercise.correctIndex] += 1;
     }
   }
-  assert.deepEqual(keyCounts, [10, 10, 10, 10]);
+  assert.deepEqual(keyCounts, [12, 12, 12, 12]);
 
   // RR03 equivalence & converse counterexample
   assert.equal(compareLogicFormulas('p -> q', '!p | q').equivalent, true);
@@ -196,7 +196,7 @@ test('R28 MATH201 RR02: self-study lessons (3.1-3.2, 3.3.5) do not inflate requi
   });
   assert.equal(snap.overallPercent, 0);
   assert.equal(snap.completedLessonsCount, 0);
-  assert.equal(snap.totalLessonsCount, 8);
+  assert.equal(snap.totalLessonsCount, 10);
   assert.ok(
     snap.currentStatusLabel.includes('Tự học: 2/2'),
     `Expected Tự học: 2/2 in status label, got: ${snap.currentStatusLabel}`

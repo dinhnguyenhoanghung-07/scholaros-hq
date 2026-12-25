@@ -616,7 +616,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "id": "disc-01-propositions-connectives",
     "trackId": "discrete",
     "order": 1,
-    "title": "2.1–2.4 · Mệnh đề, Phép toán logic, Dạng mệnh đề & Tương đương",
+    "title": "Bài 01: Mệnh đề, 6 Phép toán logic, Dạng mệnh đề & Tương đương (2.1–2.4)",
     "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
     "estimatedMinutes": 30
   },
@@ -624,7 +624,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "id": "disc-02-logical-laws",
     "trackId": "discrete",
     "order": 2,
-    "title": "2.5 (2.5.1–2.5.13) · 13 Luật tương đương logic theo thứ tự giáo trình",
+    "title": "Bài 02: 13 Luật tương đương logic & Chứng minh không lập bảng chân trị (2.5)",
     "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
     "estimatedMinutes": 35
   },
@@ -632,7 +632,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "id": "disc-03-inference-rules",
     "trackId": "discrete",
     "order": 3,
-    "title": "2.6 (2.6.1–2.6.8) · 8 Quy tắc suy diễn & Bẫy ngụy biện khẳng định hệ quả",
+    "title": "Bài 03: 8 Quy tắc suy diễn & Bẫy ngụy biện khẳng định hệ quả (2.6)",
     "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
     "estimatedMinutes": 30
   },
@@ -640,7 +640,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "id": "disc-04-proof-methods",
     "trackId": "discrete",
     "order": 4,
-    "title": "2.7 (2.7.1–2.7.5) · 5 Phương pháp chứng minh & Quy nạp toán học",
+    "title": "Bài 04: 5 Phương pháp chứng minh & Quy nạp toán học (2.7)",
     "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
     "estimatedMinutes": 30
   },
@@ -648,7 +648,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "id": "disc-05-sets-mappings-self",
     "trackId": "discrete",
     "order": 5,
-    "title": "3.1–3.2 · Tập hợp & Ánh xạ [Tự học — không cộng tiến độ chính khóa]",
+    "title": "Bài 05: Tập hợp, Phần bù, Tập lũy thừa & Ánh xạ [Tự học · Có trong Câu 2.1 K26]",
     "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
     "estimatedMinutes": 25
   },
@@ -656,7 +656,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "id": "disc-06-counting-inclusion-exclusion",
     "trackId": "discrete",
     "order": 6,
-    "title": "3.3.1–3.3.4 · Nguyên lý cộng/nhân, Bù trừ & Hoán vị–Chỉnh hợp–Tổ hợp",
+    "title": "Bài 06: Nguyên lý Cộng/Nhân, Bù trừ & Hoán vị–Chỉnh hợp–Tổ hợp (3.3.1–3.3.4)",
     "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
     "estimatedMinutes": 35
   },
@@ -664,7 +664,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "id": "disc-07-lexicographic-gen-self",
     "trackId": "discrete",
     "order": 7,
-    "title": "3.3.5 · Sinh hoán vị & tổ hợp theo thứ tự từ điển [Tự học · C++]",
+    "title": "Bài 07: Sinh hoán vị & tổ hợp theo thứ tự từ điển (3.3.5) [Tự học · C++]",
     "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
     "estimatedMinutes": 20
   },
@@ -672,29 +672,45 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "id": "disc-08-dirichlet-pigeonhole",
     "trackId": "discrete",
     "order": 8,
-    "title": "3.3.6 · Nguyên lý Dirichlet cơ bản & tổng quát [Chính khóa]",
+    "title": "Bài 08: Nguyên lý Dirichlet cơ bản & tổng quát (3.3.6) [Trọng tâm Câu 2.3 K26]",
     "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
     "estimatedMinutes": 30
   },
   {
-    "id": "disc-09-graph-basics-representations",
+    "id": "disc-11-prob-total-bayes",
     "trackId": "discrete",
     "order": 9,
-    "title": "4.1–4.3 · Định nghĩa, Biểu diễn, Bậc đỉnh & Liên thông",
-    "chapterTitle": "C03 · Cơ bản về đồ thị (Chương 4, tr. 82–111 · Dự kiến)",
+    "title": "Bài 09: Xác suất cơ bản, Xác suất có điều kiện, Xác suất toàn phần & Định lý Bayes",
+    "chapterTitle": "C03 · Lý thuyết xác suất (Trọng tâm Câu 3 K26 · 2,5đ)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "disc-12-random-var-expectation",
+    "trackId": "discrete",
+    "order": 10,
+    "title": "Bài 10: Biến ngẫu nhiên rời rạc, Kỳ vọng E(X), Phương sai V(X) & Độ lệch chuẩn σ(X)",
+    "chapterTitle": "C03 · Lý thuyết xác suất (Trọng tâm Câu 3 K26 · 2,5đ)",
+    "estimatedMinutes": 35
+  },
+  {
+    "id": "disc-09-graph-basics-representations",
+    "trackId": "discrete",
+    "order": 11,
+    "title": "Bài 11: Định nghĩa đồ thị, Danh sách kề, Ma trận kề, Bậc đỉnh & Liên thông (4.1–4.3)",
+    "chapterTitle": "C04 · Cơ bản về đồ thị (Chương 4, tr. 82–111)",
     "estimatedMinutes": 30
   },
   {
     "id": "disc-10-dfs-bfs-euler-hamilton-dijkstra",
     "trackId": "discrete",
-    "order": 10,
-    "title": "4.4–4.6 · Duyệt DFS/BFS, Euler/Hamilton & Dijkstra",
-    "chapterTitle": "C03 · Cơ bản về đồ thị (Chương 4, tr. 82–111 · Dự kiến)",
+    "order": 12,
+    "title": "Bài 12: Duyệt DFS/BFS, Đồ thị Euler/Nửa Euler, Hamilton & Dijkstra (4.4–4.6)",
+    "chapterTitle": "C04 · Cơ bản về đồ thị (Chương 4, tr. 82–111)",
     "estimatedMinutes": 40
   }
 ];
 
-export const CATALOG_LESSON_COUNT = 85;
+export const CATALOG_LESSON_COUNT = 87;
 
 export const CATALOG_ARENA_PROBLEM_IDS: readonly string[] = [
   "cpp-s1-01",
