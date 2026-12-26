@@ -4715,25 +4715,19 @@ export default function App() {
                   }`}
                 >
                   <span className={`inline-flex items-center ${sidebarCollapsed ? '' : 'gap-2.5 truncate'}`}>
-                    {item.id === 'tutor' ? (
-                      <img
-                        src="/em-avatar.jpg"
-                        alt={displayCompanion}
-                        className="w-4 h-4 rounded-full object-cover ring-1 ring-amber-400/70 shrink-0"
-                      />
-                    ) : (
-                      <Icon
-                        className={`w-4 h-4 shrink-0 ${
-                          item.id === 'research'
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        item.id === 'tutor'
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : item.id === 'research'
                             ? 'text-violet-600 dark:text-violet-400'
                             : item.id === 'voice'
                               ? 'text-emerald-600 dark:text-emerald-400'
                               : active
                                 ? 'text-[#1C1917] dark:text-[#F2EFE9]'
                                 : 'text-[#78716C] dark:text-[#8E887F]'
-                        }`}
-                      />
-                    )}
+                      }`}
+                    />
                     {!sidebarCollapsed && <span className="truncate">{item.shortLabel}</span>}
                   </span>
 
@@ -5219,11 +5213,7 @@ export default function App() {
               aria-label={`Hỏi ${displayCompanion}`}
               className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#F7F6F2] dark:bg-indigo-600 dark:text-white text-xs font-medium hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
             >
-              <img
-                src="/em-avatar.jpg"
-                alt={displayCompanion}
-                className="w-5 h-5 rounded-full object-cover ring-1 ring-amber-300/85 shrink-0"
-              />
+              <Sparkles className="w-3.5 h-3.5 text-amber-400 dark:text-amber-200 shrink-0" />
               <span>Hỏi {displayCompanion}</span>
             </button>
           </div>

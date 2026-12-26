@@ -3,7 +3,7 @@
 const CACHE_NAME = 'scholaros-shell-v1';
 const SHELL_CACHE_PREFIX = 'scholaros-shell-';
 const PROTECTED_MEDIA_SYNC_CACHES = new Set(['scholaros-media-sync-wal-v1']);
-const SHELL_ASSETS = ['/', '/manifest.json', '/icon.svg', '/pwa-192x192.png', '/pwa-512x512.png', '/apple-touch-icon.png', '/em-avatar.jpg'];
+const SHELL_ASSETS = ['/', '/manifest.json', '/icon.svg', '/pwa-192x192.png', '/pwa-512x512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

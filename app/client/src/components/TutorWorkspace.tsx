@@ -2155,11 +2155,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                 <PanelLeftOpen className="w-4 h-4" />
               </button>
             )}
-            <img
-              src="/em-avatar.jpg"
-              alt={em}
-              className="w-7 h-7 rounded-full object-cover ring-1 ring-amber-400/70 shadow-xs shrink-0"
-            />
+            <MessageCircleHeart className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <h1 className="text-sm sm:text-base font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9] truncate">
               {activeThread.title}
             </h1>
@@ -2382,28 +2378,13 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
             <div ref={messagesContentRef} className="max-w-3xl mx-auto space-y-5">
             {displayMessages.length === 0 && (
               <div className="py-6 space-y-6">
-                <div className="p-5 sm:p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-3">
-                  <div className="flex items-center gap-3.5">
-                    <div className="relative shrink-0">
-                      <img
-                        src="/em-avatar.jpg"
-                        alt={em}
-                        className="w-14 h-14 rounded-full object-cover ring-2 ring-amber-300/85 dark:ring-amber-500/60 shadow-md"
-                      />
-                      <span
-                        className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-[#FFFFFF] dark:ring-[#1C1B19]"
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
-                        {em} · Gia sư riêng của {anhLower} ✨
-                      </p>
-                      <h2 className="text-xl sm:text-2xl font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
-                        Hôm nay {anhLower} muốn cùng {emLower} gỡ bài nào nè? ☕💛
-                      </h2>
-                    </div>
-                  </div>
+                <div className="p-5 sm:p-6 rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-2">
+                  <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                    {em} · Gia sư riêng của {anhLower} ✨
+                  </p>
+                  <h2 className="text-xl sm:text-2xl font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9]">
+                    Hôm nay {anhLower} muốn cùng {emLower} gỡ bài nào nè? ☕💛
+                  </h2>
                   <p className="text-sm text-[#6B655E] dark:text-[#9B958C] leading-relaxed">
                     Anh có thể chọn nhanh 4 chế độ gia sư, bật <strong>Tra cứu web 🌐</strong>, dán ảnh chụp màn hình bằng{' '}
                     <kbd className="inline-flex items-center px-1.5 py-0.5 rounded border border-[#D8D3C8] dark:border-[#3D3934] bg-[#FAF9F6] dark:bg-[#141312] text-[10px] font-mono font-semibold leading-none whitespace-nowrap align-baseline text-[#1C1917] dark:text-[#F2EFE9]">

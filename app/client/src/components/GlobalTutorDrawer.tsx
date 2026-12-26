@@ -1917,12 +1917,8 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
       >
         {/* Drawer Header — compact calm 1-row chrome */}
         <header className="px-3.5 py-2.5 border-b border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <img
-              src="/em-avatar.jpg"
-              alt={em}
-              className="w-7 h-7 rounded-full object-cover ring-1 ring-amber-400/70 shadow-xs shrink-0"
-            />
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            <MessageCircleHeart className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
             <h2 className="text-sm font-editorial font-medium text-[#1C1917] dark:text-[#F2EFE9] truncate">
               {em}
             </h2>
@@ -2196,27 +2192,9 @@ export const GlobalTutorDrawer: React.FC<GlobalTutorDrawerProps> = ({
             <div ref={messagesContentRef} className="space-y-4">
               {displayMessages.length === 0 && (
             <div className="p-4 rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="relative shrink-0">
-                  <img
-                    src="/em-avatar.jpg"
-                    alt={em}
-                    className="w-12 h-12 rounded-full object-cover ring-2 ring-amber-300/80 dark:ring-amber-500/60 shadow-sm"
-                  />
-                  <span
-                    className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-[#FFFFFF] dark:ring-[#1C1B19]"
-                    aria-hidden="true"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9]">
-                    {em} đang nghe đây {anhLower} ơi ☕✨
-                  </p>
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300">
-                    Gia sư riêng đồng hành cùng {anhLower}
-                  </p>
-                </div>
-              </div>
+              <p className="text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9]">
+                {em} đang nghe đây {anhLower} ơi ☕✨
+              </p>
               <p className="text-xs text-[#6B655E] dark:text-[#9B958C] leading-relaxed">
                 {activeContext
                   ? `${em} đang thấy anh mở “${activeContext.title}”. Anh cứ hỏi thẳng chỗ đang vướng, dán ảnh chụp màn hình (Ctrl+V) hoặc gửi tệp code nhé 💛`
