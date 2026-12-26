@@ -18,7 +18,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { Math3DPoint, Math3DSceneSpec } from '../types';
-import { evaluateMathExpression } from '../utils/math3dEngine';
+import { evaluateMathExpression, sanitizeMath3DScene } from '../utils/math3dEngine';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { playSoftTap } from '../utils/audio';
 
@@ -189,7 +189,7 @@ function getHeightHeatColor(tNorm: number, alpha: number): string {
 }
 
 export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
-  scene,
+  scene: rawScene,
   compact = false,
   workspaceMode = false,
   hideTheory = false,
@@ -197,6 +197,7 @@ export const Math3DViewerCanvas: React.FC<Math3DViewerCanvasProps> = ({
   onCaptureSnapshot,
   onExpandStudio,
 }) => {
+  const scene = useMemo(() => sanitizeMath3DScene(rawScene), [rawScene]);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fullscreenBtnRef = useRef<HTMLButtonElement | null>(null);

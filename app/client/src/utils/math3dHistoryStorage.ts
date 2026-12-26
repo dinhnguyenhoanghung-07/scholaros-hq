@@ -27,7 +27,8 @@ function formatCoord(n: number): string {
   return Number(n.toFixed(2)).toString();
 }
 
-export function computeSegmentMetrics(scene: Math3DSceneSpec): SegmentMetric[] {
+export function computeSegmentMetrics(rawScene: Math3DSceneSpec): SegmentMetric[] {
+  const scene = sanitizeMath3DScene(rawScene);
   const ptMap = new Map(scene.points.map((p) => [p.id, p]));
   const metrics: SegmentMetric[] = [];
 
@@ -72,7 +73,8 @@ export function computeSegmentMetrics(scene: Math3DSceneSpec): SegmentMetric[] {
   return metrics;
 }
 
-export function buildMath3DNoteMarkdown(scene: Math3DSceneSpec): string {
+export function buildMath3DNoteMarkdown(rawScene: Math3DSceneSpec): string {
+  const scene = sanitizeMath3DScene(rawScene);
   const lines: string[] = [];
   lines.push(`# ${scene.title}`);
   if (scene.prompt) {

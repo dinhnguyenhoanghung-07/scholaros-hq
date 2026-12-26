@@ -3972,7 +3972,14 @@ export default function App() {
   const handleCreateNewThread = useCallback(
     (domain: ChatSubjectFilter = 'it') => {
       const created = createNewChatThread(domain);
-      setChatThreads((prev) => [created, ...prev]);
+      setChatThreads((prev) => [
+        created,
+        ...prev.filter(
+          (t) =>
+            t.messages.length > 0 ||
+            (!t.title.startsWith('Cuộc trò chuyện mới') && !t.title.startsWith('Góc hỏi đáp'))
+        ),
+      ]);
       setActiveThreadId(created.id);
       setTutorError(null);
       return created;

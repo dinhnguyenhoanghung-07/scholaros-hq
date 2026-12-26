@@ -100,11 +100,21 @@ export function mergeChatThreadsWithDurable(
     }
   }
 
+  const incomingIds = new Set(
+    incoming
+      .filter((t): t is ChatThread => Boolean(t && typeof t.id === 'string'))
+      .map((t) => t.id)
+  );
   const nextList = Array.from(byId.values());
   const hasNonEmpty = nextList.some((t) => (t.messages?.length || 0) > 0);
   const filtered =
     hasNonEmpty && nextList.length > 1
-      ? nextList.filter((t) => (t.messages?.length || 0) > 0 || !isDefaultThreadTitle(t.title))
+      ? nextList.filter(
+          (t) =>
+            (t.messages?.length || 0) > 0 ||
+            !isDefaultThreadTitle(t.title) ||
+            incomingIds.has(t.id)
+        )
       : nextList;
   if (filtered.length === 0 && incoming.length > 0) {
     return incoming;
