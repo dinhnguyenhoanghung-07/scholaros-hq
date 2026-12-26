@@ -1237,9 +1237,13 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
             }}
             title={`Hỏi ${companionName} (Ctrl+J)`}
             aria-label={`Hỏi ${companionName}`}
-            className="h-8 px-2 rounded-lg border border-[#E6E2DA] dark:border-[#2E384B] bg-[#FAF9F6] dark:bg-[#1C2436] inline-flex items-center gap-1 text-xs font-medium text-[#1C1917] dark:text-[#F1F5F9] hover:bg-[#F3F1EC] dark:hover:bg-[#243049] transition-colors whitespace-nowrap cursor-pointer shrink-0"
+            className="h-8 px-2 rounded-lg border border-[#E6E2DA] dark:border-[#2E384B] bg-[#FAF9F6] dark:bg-[#1C2436] inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917] dark:text-[#F1F5F9] hover:bg-[#F3F1EC] dark:hover:bg-[#243049] transition-colors whitespace-nowrap cursor-pointer shrink-0"
           >
-            <MessageCircleHeart className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <img
+              src="/em-avatar.jpg"
+              alt={companionName}
+              className="w-4 h-4 rounded-full object-cover ring-1 ring-amber-400/75 shrink-0"
+            />
             <span className="hidden lg:inline">Hỏi {companionName}</span>
           </button>
 
