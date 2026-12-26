@@ -5071,7 +5071,7 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             {activeTab !== 'focus' && (studyAudio.isPlaying || studyAudio.hasSession) && (
               <div
-                className={`hidden sm:inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full border text-xs transition-colors ${
+                className={`hidden xl:inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full border text-xs transition-colors ${
                   studyAudio.isPlaying
                     ? 'border-amber-300/80 dark:border-amber-700/60 bg-amber-50/85 dark:bg-amber-950/35 text-[#1C1917] dark:text-[#F2EFE9]'
                     : 'border-[#E5E2D9] dark:border-[#2C2B28] bg-[#FFFFFF] dark:bg-[#1A1A18] text-[#6B655E] dark:text-[#9B958C]'
@@ -5155,8 +5155,8 @@ export default function App() {
               className="inline-flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#E5E2D9] dark:border-[#2C2B28] bg-[#FFFFFF] dark:bg-[#1A1A18] text-xs text-[#6B655E] dark:text-[#B8C4D6] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] shadow-[0_1px_2px_rgba(28,25,23,0.03)] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
             >
               <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Tìm nhanh</span>
-              <kbd className="hidden sm:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F3F1EC] text-[#44403C] border border-[#E5E2D9] dark:bg-white/10 dark:text-stone-200 dark:border-white/15">
+              <span className="hidden xl:inline">Tìm nhanh</span>
+              <kbd className="hidden xl:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F3F1EC] text-[#44403C] border border-[#E5E2D9] dark:bg-white/10 dark:text-stone-200 dark:border-white/15">
                 Ctrl+K
               </kbd>
             </button>

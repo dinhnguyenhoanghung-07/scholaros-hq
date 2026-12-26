@@ -31,15 +31,24 @@ import {
   TRR_K26_MAU01_META,
   TRR_K26_MAU01_PARTS,
 } from '../../data/discreteStudioData';
+import { DISCRETE_EXAM_PACKS, type DiscreteExamPack } from '../../data/discretePracticeExamsData';
 
 type DiscreteTab = 'k26_exam' | 'prob_lab' | 'logic' | 'counting' | 'graph' | 'casio_7q';
+
+interface TrrPerExamData {
+  drafts: Record<string, string>;
+  rubricChecks: Record<string, boolean[]>;
+  submittedAt?: string;
+}
 
 interface TrrExamState {
   active: boolean;
   submitted: boolean;
+  activeExamId?: string;
   deadlineMs: number;
-  drafts: Record<string, string>;
-  rubricChecks: Record<string, boolean[]>;
+  drafts: Record<string, string>; // legacy DeThiMau01 fallback
+  rubricChecks: Record<string, boolean[]>; // legacy DeThiMau01 fallback
+  byExam?: Record<string, TrrPerExamData>;
 }
 
 const TRR_EXAM_LS_KEY = 'scholaros_trr_k26_exam_v1';
@@ -70,14 +79,56 @@ function fmtClock(msLeft: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export const DiscreteMathStudio: React.FC = () => {
+function getPerExamData(state: TrrExamState | null, examId: string): TrrPerExamData {
+  if (!state) return { drafts: {}, rubricChecks: {} };
+  const bucket = state.byExam?.[examId];
+  if (bucket) return bucket;
+  if (examId === 'trr-k26-01') {
+    return { drafts: state.drafts ?? {}, rubricChecks: state.rubricChecks ?? {} };
+  }
+  return { drafts: {}, rubricChecks: {} };
+}
+
+function calcPackScore(pack: DiscreteExamPack, data: TrrPerExamData): number {
+  let sum = 0;
+  for (const part of pack.parts) {
+    const checks = data.rubricChecks[part.id] ?? [];
+    part.rubric.forEach((r, idx) => {
+      if (checks[idx]) sum += r.points;
+    });
+  }
+  return sum;
+}
+
+export interface DiscreteMathStudioProps {
+  onAskTutor?: (prompt: string) => void;
+}
+
+export const DiscreteMathStudio: React.FC<DiscreteMathStudioProps> = ({ onAskTutor }) => {
   const [tab, setTab] = useState<DiscreteTab>('k26_exam');
 
-  // ---- TAB 1: K26-Mau01 Default 90-min 4-question Essay Exam ----
+  // ---- TAB 1: 4 Parallel K26 Exams (90-min · 4 essay questions · scale 10) ----
   const [examState, setExamState] = useState<TrrExamState | null>(() => loadTrrExamState());
+  const [selectedExamId, setSelectedExamId] = useState<string>(() => {
+    const initial = loadTrrExamState();
+    if (initial?.active && !initial.submitted && initial.activeExamId) {
+      return initial.activeExamId;
+    }
+    return DISCRETE_EXAM_PACKS[0].id;
+  });
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [openSolutions, setOpenSolutions] = useState<Record<string, boolean>>({});
   const [onlyMissedParts, setOnlyMissedParts] = useState(false);
+
+  const activePack = useMemo(
+    () => DISCRETE_EXAM_PACKS.find((p) => p.id === selectedExamId) || DISCRETE_EXAM_PACKS[0],
+    [selectedExamId]
+  );
+
+  const activeExamData = useMemo(
+    () => getPerExamData(examState, activePack.id),
+    [examState, activePack.id]
+  );
 
   useEffect(() => {
     saveTrrExamState(examState);
@@ -102,12 +153,20 @@ export const DiscreteMathStudio: React.FC = () => {
     setNowMs(start);
     setOpenSolutions({});
     setOnlyMissedParts(false);
-    setExamState({
-      active: true,
-      submitted: false,
-      deadlineMs: start + TRR_K26_MAU01_META.minutes * 60 * 1000,
-      drafts: examState?.drafts ?? {},
-      rubricChecks: examState?.rubricChecks ?? {},
+    setExamState((prev) => {
+      const prevBucket = getPerExamData(prev, activePack.id);
+      return {
+        active: true,
+        submitted: false,
+        activeExamId: activePack.id,
+        deadlineMs: start + activePack.minutes * 60 * 1000,
+        drafts: prev?.drafts ?? {},
+        rubricChecks: prev?.rubricChecks ?? {},
+        byExam: {
+          ...(prev?.byExam ?? {}),
+          [activePack.id]: prevBucket,
+        },
+      };
     });
   };
 
@@ -119,8 +178,18 @@ export const DiscreteMathStudio: React.FC = () => {
         deadlineMs: 0,
         drafts: {},
         rubricChecks: {},
+        byExam: {},
       };
-      return { ...base, drafts: { ...base.drafts, [partId]: text } };
+      const curBucket = getPerExamData(base, activePack.id);
+      const nextBucket: TrrPerExamData = {
+        ...curBucket,
+        drafts: { ...curBucket.drafts, [partId]: text },
+      };
+      return {
+        ...base,
+        drafts: activePack.id === 'trr-k26-01' ? nextBucket.drafts : base.drafts,
+        byExam: { ...(base.byExam ?? {}), [activePack.id]: nextBucket },
+      };
     });
   };
 
@@ -132,32 +201,44 @@ export const DiscreteMathStudio: React.FC = () => {
         deadlineMs: 0,
         drafts: {},
         rubricChecks: {},
+        byExam: {},
       };
-      const cur = base.rubricChecks[partId] ?? Array.from({ length: totalItems }, () => false);
+      const curBucket = getPerExamData(base, activePack.id);
+      const cur = curBucket.rubricChecks[partId] ?? Array.from({ length: totalItems }, () => false);
       const nextArr = [...cur];
       nextArr[idx] = !nextArr[idx];
-      return { ...base, rubricChecks: { ...base.rubricChecks, [partId]: nextArr } };
+      const nextBucket: TrrPerExamData = {
+        ...curBucket,
+        rubricChecks: { ...curBucket.rubricChecks, [partId]: nextArr },
+      };
+      return {
+        ...base,
+        rubricChecks: activePack.id === 'trr-k26-01' ? nextBucket.rubricChecks : base.rubricChecks,
+        byExam: { ...(base.byExam ?? {}), [activePack.id]: nextBucket },
+      };
     });
   };
 
-  const totalSelfScore = useMemo(() => {
-    let sum = 0;
-    for (const part of TRR_K26_MAU01_PARTS) {
-      const checks = examState?.rubricChecks[part.id] ?? [];
-      part.rubric.forEach((r, idx) => {
-        if (checks[idx]) sum += r.points;
-      });
-    }
-    return sum;
-  }, [examState]);
+  const totalSelfScore = useMemo(
+    () => calcPackScore(activePack, activeExamData),
+    [activePack, activeExamData]
+  );
 
   const visibleExamParts = useMemo(() => {
-    if (!onlyMissedParts || examLocked) return TRR_K26_MAU01_PARTS;
-    return TRR_K26_MAU01_PARTS.filter((part) => {
-      const checks = examState?.rubricChecks[part.id] ?? [];
+    if (!onlyMissedParts || examLocked) return activePack.parts;
+    return activePack.parts.filter((part) => {
+      const checks = activeExamData.rubricChecks[part.id] ?? [];
       return part.rubric.some((_, idx) => !checks[idx]);
     });
-  }, [onlyMissedParts, examLocked, examState]);
+  }, [onlyMissedParts, examLocked, activePack, activeExamData]);
+
+  const msLeft = examLocked && examState ? examState.deadlineMs - nowMs : 0;
+  const timerTone =
+    msLeft <= 5 * 60 * 1000
+      ? 'bg-rose-100 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+      : msLeft <= 10 * 60 * 1000
+        ? 'bg-amber-100 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+        : 'bg-violet-50 dark:bg-violet-950/50 border-violet-300 dark:border-violet-800 text-violet-900 dark:text-violet-200';
 
   // ---- TAB 2: Probability, Bayes & Discrete Random Variable Lab ----
   const [pH1, setPH1] = useState(0.6);
@@ -302,7 +383,7 @@ export const DiscreteMathStudio: React.FC = () => {
   const [dirichletChecks, setDirichletChecks] = useState([false, false, false, false]);
 
   const TABS: Array<{ id: DiscreteTab; label: string; icon: React.ReactNode }> = [
-    { id: 'k26_exam', label: 'Đề mẫu K26 (90p · 4 câu)', icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
+    { id: 'k26_exam', label: 'Đề thi K26 (4 đề · 90p)', icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
     { id: 'prob_lab', label: 'Xác suất & Bayes Lab', icon: <BarChart3 className="w-3.5 h-3.5" /> },
     { id: 'logic', label: 'Logic & Suy diễn', icon: <Zap className="w-3.5 h-3.5" /> },
     { id: 'counting', label: 'Ánh xạ, Đếm & Dirichlet', icon: <GitBranch className="w-3.5 h-3.5" /> },
@@ -343,29 +424,83 @@ export const DiscreteMathStudio: React.FC = () => {
         ))}
       </div>
 
-      {/* ==================== TAB 1: K26-MAU01 DEFAULT 90-MIN 4-QUESTION EXAM ==================== */}
+      {/* ==================== TAB 1: 4 PARALLEL K26 EXAMS (90-MIN · 4 QUESTIONS) ==================== */}
       {tab === 'k26_exam' && (
         <div className="space-y-4 text-xs">
+          {/* Exam Switcher (4 complete exams) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            {DISCRETE_EXAM_PACKS.map((pack) => {
+              const selected = pack.id === activePack.id;
+              const pScore = calcPackScore(pack, getPerExamData(examState, pack.id));
+              const disabled = examLocked && !selected;
+              return (
+                <button
+                  key={pack.id}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    if (disabled) return;
+                    setSelectedExamId(pack.id);
+                    setOpenSolutions({});
+                    setOnlyMissedParts(false);
+                  }}
+                  className={`text-left rounded-xl border p-3 space-y-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed min-w-0 ${
+                    selected
+                      ? 'border-violet-600 bg-violet-50/80 dark:bg-violet-950/40'
+                      : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6]/60 dark:bg-[#141312] hover:border-violet-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-semibold text-[11px] text-[#1C1917] dark:text-[#F2EFE9] truncate">
+                      {pack.shortLabel}
+                    </span>
+                    <span className="text-[10px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
+                      {pScore.toFixed(2).replace('.', ',')}/10
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-[#6B655E] dark:text-[#9B958C] line-clamp-1">
+                    {pack.levelBadge} · {pack.minutes}p · {pack.parts.length} ý
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5 min-w-0">
               <p className="font-semibold text-sm text-[#1C1917] dark:text-[#F2EFE9]">
-                {TRR_K26_MAU01_META.code} · {TRR_K26_MAU01_META.minutes} phút · 4 câu tự luận (Thang 10)
+                {activePack.title} · {activePack.minutes} phút · 4 câu tự luận (Thang 10)
               </p>
               <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C]">
-                {TRR_K26_MAU01_META.school} · {TRR_K26_MAU01_META.classes} · Được dùng Casio fx-880BTG PLUS, không tài liệu.
+                {activePack.school} · {activePack.subtitle}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
               {examLocked && examState ? (
                 <>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-100 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-900 dark:text-rose-200 tabular-nums">
-                    <Lock className="w-3.5 h-3.5" /> Còn {fmtClock(examState.deadlineMs - nowMs)} (Đang khóa lời giải)
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold tabular-nums ${timerTone}`}>
+                    <Lock className="w-3.5 h-3.5" /> Còn {fmtClock(msLeft)} (Đang khóa lời giải)
                   </span>
                   <button
                     type="button"
                     onClick={() =>
-                      setExamState((prev) => (prev ? { ...prev, active: false, submitted: true } : null))
+                      setExamState((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              active: false,
+                              submitted: true,
+                              byExam: {
+                                ...(prev.byExam ?? {}),
+                                [activePack.id]: {
+                                  ...getPerExamData(prev, activePack.id),
+                                  submittedAt: new Date().toISOString(),
+                                },
+                              },
+                            }
+                          : null
+                      )
                     }
                     className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold cursor-pointer"
                   >
@@ -379,7 +514,7 @@ export const DiscreteMathStudio: React.FC = () => {
                     onClick={startK26Exam}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-700 text-white font-semibold hover:bg-violet-800 cursor-pointer"
                   >
-                    <Clock className="w-3.5 h-3.5" /> Bắt đầu thi thử 90 phút
+                    <Clock className="w-3.5 h-3.5" /> Bắt đầu thi thử {activePack.minutes}p
                   </button>
                   <button
                     type="button"
@@ -401,14 +536,22 @@ export const DiscreteMathStudio: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/25 p-3 flex items-start gap-2 text-[11px] text-amber-950 dark:text-amber-200">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{TRR_K26_MAU01_META.manualReviewNote}</span>
-          </div>
+          {activePack.manualReviewNote && (
+            <div className="rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/25 p-3 flex items-start gap-2 text-[11px] text-amber-950 dark:text-amber-200">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{activePack.manualReviewNote}</span>
+            </div>
+          )}
+
+          {visibleExamParts.length === 0 && (
+            <div className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 text-center text-emerald-800 dark:text-emerald-300 font-medium">
+              🎉 Anh đã tick đạt trọn vẹn 10,00/10,00đ cho {activePack.shortLabel}! Bấm lại nút lọc để xem toàn bộ đề.
+            </div>
+          )}
 
           <div className="space-y-3">
             {visibleExamParts.map((part) => {
-              const checks = examState?.rubricChecks[part.id] ?? [];
+              const checks = activeExamData.rubricChecks[part.id] ?? [];
               const partScore = part.rubric.reduce(
                 (acc, r, idx) => acc + (checks[idx] ? r.points : 0),
                 0
@@ -417,7 +560,7 @@ export const DiscreteMathStudio: React.FC = () => {
 
               return (
                 <article
-                  key={part.id}
+                  key={`${activePack.id}-${part.id}`}
                   className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6]/70 dark:bg-[#141312] p-4 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -430,7 +573,7 @@ export const DiscreteMathStudio: React.FC = () => {
                       </span>
                     </div>
                     {!examLocked && (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                           {partScore.toFixed(2).replace('.', ',')} / {part.maxPoints.toFixed(2).replace('.', ',')}đ
                         </span>
@@ -444,6 +587,19 @@ export const DiscreteMathStudio: React.FC = () => {
                           {solOpen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                           <span>{solOpen ? 'Ẩn lời giải' : 'Lời giải từng bước'}</span>
                         </button>
+                        {onAskTutor && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onAskTutor(
+                                `Chữa giúp anh Toán Rời Rạc ${activePack.code} · Ý ${part.id} (${part.topic}):\n${part.context ? part.context + '\n' : ''}${part.prompt}\nNháp của anh: ${activeExamData.drafts[part.id] || '(em gợi ý từng bước trước nhé)'}`
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700 text-[11px] font-medium text-amber-800 dark:text-amber-300 cursor-pointer"
+                          >
+                            Hỏi Em
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -459,7 +615,7 @@ export const DiscreteMathStudio: React.FC = () => {
 
                   <textarea
                     rows={3}
-                    value={examState?.drafts[part.id] ?? ''}
+                    value={activeExamData.drafts[part.id] ?? ''}
                     onChange={(e) => updateDraft(part.id, e.target.value)}
                     placeholder="Ghi dàn ý / lời giải tự luận của anh tại đây (tự động lưu an toàn)..."
                     className="w-full px-3 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-xs font-mono leading-relaxed"

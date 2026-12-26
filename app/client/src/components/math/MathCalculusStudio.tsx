@@ -24,6 +24,10 @@ import {
   searchFormulaCards,
 } from '../../data/calculusStudioData';
 import {
+  CALCULUS_EXAM_PACKS,
+  type CalculusExamPack,
+} from '../../data/calculusPracticeExamsData';
+import {
   analyzeMatrix2x2,
   computeHomogeneous2D,
   computeNewtonCooling,
@@ -60,7 +64,7 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
   onAskTutor,
   onPushFormulaToSm2,
 }) => {
-  const [tab, setTab] = useState<MathStudioTab>('lab');
+  const [tab, setTab] = useState<MathStudioTab>('k26_exam');
   const [studioState, setStudioState] = useState<MathStudioState>(() =>
     loadMathStudioState(MATH101_STUDIO_LS_KEY)
   );
@@ -136,12 +140,44 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
     [m00, m01, m10, m11]
   );
 
-  // ---- K26-001 Exam Config ----
-  const [examMode, setExamMode] = useState<'k26_001' | 'custom_10_5'>('k26_001');
-  const [customMinutes, setCustomMinutes] = useState(75);
+  // ---- 4 Parallel K26 Exams Config ----
+  const [selectedExamPackId, setSelectedExamPackId] = useState<string>(() => {
+    const activeId = loadMathStudioState(MATH101_STUDIO_LS_KEY).activeExam?.examId;
+    if (activeId && CALCULUS_EXAM_PACKS.some((p) => p.id === activeId)) return activeId;
+    return CALCULUS_EXAM_PACKS[0].id;
+  });
+  const [onlyMissedReview, setOnlyMissedReview] = useState(false);
   const [lastSubmitted, setLastSubmitted] = useState<MathExamSession | null>(null);
 
+  const activeExamPack: CalculusExamPack = useMemo(() => {
+    const targetId = studioState.activeExam?.examId || selectedExamPackId;
+    return CALCULUS_EXAM_PACKS.find((p) => p.id === targetId) || CALCULUS_EXAM_PACKS[0];
+  }, [studioState.activeExam?.examId, selectedExamPackId]);
+
+  const msLeftCalc =
+    examLocked && studioState.activeExam ? studioState.activeExam.deadlineMs - nowMs : 0;
+  const calcTimerTone =
+    msLeftCalc <= 5 * 60 * 1000
+      ? 'bg-rose-100 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+      : msLeftCalc <= 10 * 60 * 1000
+        ? 'bg-amber-100 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+        : 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-300 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200';
+
   // ---- Essay 5-step Hint Ladder ----
+  const allEssayChoices = useMemo(() => {
+    const seen = new Set<string>();
+    const out = [...MATH101_ESSAY_PROBLEMS];
+    for (const e of out) seen.add(e.id);
+    for (const pack of CALCULUS_EXAM_PACKS) {
+      for (const e of pack.essays) {
+        if (!seen.has(e.id)) {
+          seen.add(e.id);
+          out.push(e);
+        }
+      }
+    }
+    return out;
+  }, []);
   const [selectedEssayId, setSelectedEssayId] = useState(MATH101_ESSAY_PROBLEMS[0].id);
   const [revealedHintsByEssay, setRevealedHintsByEssay] = useState<Record<string, number>>({});
   const [essayChecksById, setEssayChecksById] = useState<Record<string, boolean[]>>({});
@@ -187,10 +223,11 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
   }, [transformResult, txOrder]);
 
   function startK26Exam() {
-    const dur = examMode === 'k26_001' ? 75 : Math.max(15, Math.min(180, customMinutes));
+    const pack = CALCULUS_EXAM_PACKS.find((p) => p.id === selectedExamPackId) || CALCULUS_EXAM_PACKS[0];
+    const dur = pack.durationMinutes;
     const started = Date.now();
     const session: MathExamSession = {
-      examId: examMode === 'k26_001' ? 'k26-001' : 'custom-10-5',
+      examId: pack.id,
       startedAt: new Date(started).toISOString(),
       deadlineMs: started + dur * 60 * 1000,
       durationMinutes: dur,
@@ -201,6 +238,7 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
       submitted: false,
     };
     setLastSubmitted(null);
+    setOnlyMissedReview(false);
     setNowMs(started);
     setStudioState((prev) => ({ ...prev, activeExam: session }));
   }
@@ -214,11 +252,33 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
       submissionId: `sub-${studioState.activeExam.examId}-${studioState.activeExam.startedAt}`,
     };
     setLastSubmitted(sealed);
+    setOnlyMissedReview(false);
     setStudioState((prev) => finalizeExamSessionOnce(prev, sealed));
   }
 
+  function toggleReviewEssayRubric(essayId: string, stepIdx: number, totalSteps: number) {
+    if (!lastSubmitted) return;
+    const curArr = lastSubmitted.essayRubricChecks[essayId] ?? Array.from({ length: totalSteps }, () => false);
+    const nextArr = [...curArr];
+    nextArr[stepIdx] = !nextArr[stepIdx];
+    const updated: MathExamSession = {
+      ...lastSubmitted,
+      essayRubricChecks: {
+        ...lastSubmitted.essayRubricChecks,
+        [essayId]: nextArr,
+      },
+    };
+    setLastSubmitted(updated);
+    setStudioState((prev) => ({
+      ...prev,
+      examHistory: prev.examHistory.map((h) =>
+        h.submissionId && h.submissionId === updated.submissionId ? updated : h
+      ),
+    }));
+  }
+
   const activeEssay =
-    MATH101_ESSAY_PROBLEMS.find((e) => e.id === selectedEssayId) || MATH101_ESSAY_PROBLEMS[0];
+    allEssayChoices.find((e) => e.id === selectedEssayId) || allEssayChoices[0];
   const curHintsShown = revealedHintsByEssay[activeEssay.id] ?? 0;
   const curRubricChecks =
     essayChecksById[activeEssay.id] ?? activeEssay.rubric.map(() => false);
@@ -229,56 +289,154 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
   const essayHistory = studioState.essayAttemptsByProblem[activeEssay.id] ?? [];
 
   const STUDIO_TABS: Array<{ id: MathStudioTab; label: string; icon: React.ReactNode }> = [
+    { id: 'k26_exam', label: 'Đề thi K26 (4 đề)', icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
     { id: 'lab', label: 'Math Lab 2D', icon: <Compass className="w-3.5 h-3.5" /> },
-    { id: 'k26_exam', label: 'Đề mẫu K26-001', icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
     { id: 'essays', label: 'Tự luận 5 nấc gợi ý', icon: <Lightbulb className="w-3.5 h-3.5" /> },
     { id: 'formulas', label: 'Sổ tay công thức', icon: <BookOpen className="w-3.5 h-3.5" /> },
     { id: 'casio', label: 'Casio fx-880BTG PLUS', icon: <Calculator className="w-3.5 h-3.5" /> },
   ];
 
   const renderExamReview = (session: MathExamSession) => {
-    const gradable = K26_001_MCQS.filter((q) => !q.pendingVerification);
+    const pack = CALCULUS_EXAM_PACKS.find((p) => p.id === session.examId) || CALCULUS_EXAM_PACKS[0];
+    const gradable = pack.mcqs.filter((q) => !q.pendingVerification);
     const correctCount = gradable.filter(
       (q) => session.mcqResponses[q.id] === q.correctIndex
     ).length;
+    const mcqPts =
+      gradable.length > 0 ? (correctCount / gradable.length) * pack.mcqPointsTotal : 0;
+    const essayPts = pack.essays.reduce((sum, es) => {
+      const checks = session.essayRubricChecks[es.id] ?? [];
+      return (
+        sum + es.rubric.reduce((s, r, i) => s + (checks[i] ? r.points : 0), 0)
+      );
+    }, 0);
+    const combinedPts = mcqPts + essayPts;
+
+    const shownMcqs = onlyMissedReview
+      ? pack.mcqs.filter((q) => q.pendingVerification || session.mcqResponses[q.id] !== q.correctIndex)
+      : pack.mcqs;
+    const shownEssays = onlyMissedReview
+      ? pack.essays.filter((es) => {
+          const checks = session.essayRubricChecks[es.id] ?? [];
+          return es.rubric.some((_, idx) => !checks[idx]);
+        })
+      : pack.essays;
+
     return (
-      <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 space-y-3">
+      <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-0.5">
             <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
-              Đã nộp bài thi thử ({session.durationMinutes} phút)
+              Kết quả {pack.code} ({session.durationMinutes} phút) · Tổng tạm tính: {combinedPts.toFixed(2).replace('.', ',')}/10,00đ
             </p>
             <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80">
-              Trắc nghiệm đã chấm tự động: <strong>{correctCount}/{gradable.length}</strong> câu (Câu 9 chờ đối chiếu bản in, <strong>không tính 0 điểm</strong>).
+              Trắc nghiệm: <strong>{correctCount}/{gradable.length}</strong> câu ({mcqPts.toFixed(2).replace('.', ',')}/{pack.mcqPointsTotal}đ)
+              {pack.mcqs.some((q) => q.pendingVerification) ? ' · Câu 9 chờ đối chiếu bản in, không tính 0đ' : ''} ·
+              Tự luận tự chấm: <strong>{essayPts.toFixed(2).replace('.', ',')}/{pack.essayPointsTotal}đ</strong>.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setLastSubmitted(null)}
-            className="px-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 text-xs font-medium text-emerald-900 dark:text-emerald-200 cursor-pointer"
-          >
-            Quay lại phòng chờ
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setOnlyMissedReview((v) => !v)}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                onlyMissedReview
+                  ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200'
+                  : 'border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+              }`}
+            >
+              {onlyMissedReview ? 'Đang lọc: Câu sai / chưa đạt' : 'Lọc câu sai / chưa đạt'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLastSubmitted(null);
+                setOnlyMissedReview(false);
+              }}
+              className="px-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 text-xs font-medium text-emerald-900 dark:text-emerald-200 cursor-pointer"
+            >
+              Quay lại chọn đề
+            </button>
+          </div>
         </div>
+
         <div className="space-y-2 pt-2 border-t border-emerald-200/70 dark:border-emerald-800/50">
-          {K26_001_MCQS.map((q) => {
+          <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">Phần Trắc nghiệm ({shownMcqs.length} câu)</p>
+          {shownMcqs.map((q) => {
             const picked = session.mcqResponses[q.id];
             const ok = !q.pendingVerification && picked === q.correctIndex;
             return (
               <div
                 key={q.id}
-                className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-3 text-xs space-y-1"
+                className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-3 text-xs space-y-1.5"
               >
-                <p className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                  Câu {q.number} ({q.chapter}) ·{' '}
-                  {q.pendingVerification
-                    ? '⏳ Chờ xác minh bản in (không chấm 0)'
-                    : ok
-                      ? '✅ Đúng'
-                      : '❌ Chưa đúng'}
-                </p>
-                <div className="text-[#57534E] dark:text-[#C7C2BA]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                    Câu {q.number} ({q.chapter}) ·{' '}
+                    {q.pendingVerification
+                      ? '⏳ Chờ xác minh bản in (không chấm 0)'
+                      : ok
+                        ? '✅ Đúng'
+                        : `❌ Chưa đúng (Đáp án ${String.fromCharCode(65 + q.correctIndex)})`}
+                  </p>
+                  {onAskTutor && !ok && !q.pendingVerification && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onAskTutor(
+                          `Giải thích giúp anh câu ${q.number} đề ${pack.code} (${q.chapter}): ${q.prompt}\nĐáp án đúng: ${String.fromCharCode(65 + q.correctIndex)}. ${q.options[q.correctIndex]}`
+                        )
+                      }
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3" /> Hỏi Em
+                    </button>
+                  )}
+                </div>
+                <div className="text-[#57534E] dark:text-[#C7C2BA] overflow-x-auto">
                   <InlineMathText text={q.explanation} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="space-y-2 pt-2 border-t border-emerald-200/70 dark:border-emerald-800/50">
+          <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">Phần Tự luận &amp; Barem tự chấm ({shownEssays.length} câu)</p>
+          {shownEssays.map((es) => {
+            const checks = session.essayRubricChecks[es.id] ?? [];
+            const score = es.rubric.reduce((s, r, i) => s + (checks[i] ? r.points : 0), 0);
+            return (
+              <div
+                key={es.id}
+                className="rounded-lg border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-3 text-xs space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                    {es.code} · {es.title}
+                  </p>
+                  <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                    {score.toFixed(2).replace('.', ',')}/{es.maxPoints.toFixed(2).replace('.', ',')}đ
+                  </span>
+                </div>
+                <div className="text-[#57534E] dark:text-[#C7C2BA] overflow-x-auto">
+                  <MarkdownRenderer content={es.solutionMarkdown} compact />
+                </div>
+                <div className="space-y-1 pt-1 border-t border-[#EFECE6] dark:border-[#2A2824]">
+                  {es.rubric.map((step, i) => (
+                    <label key={i} className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(checks[i])}
+                        onChange={() => toggleReviewEssayRubric(es.id, i, es.rubric.length)}
+                        className="mt-0.5"
+                      />
+                      <span className="text-[11px]">{step.label}</span>
+                      <span className="ml-auto font-mono text-[11px] text-[#6B655E] shrink-0">
+                        +{step.points.toFixed(2).replace('.', ',')}đ
+                      </span>
+                    </label>
+                  ))}
                 </div>
               </div>
             );
@@ -304,9 +462,9 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
           </h2>
         </div>
         {examLocked && studioState.activeExam && (
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-100 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-900 dark:text-rose-200 tabular-nums">
+          <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold tabular-nums ${calcTimerTone}`}>
             <Lock className="w-3.5 h-3.5" />
-            <span>Đang thi · Còn {formatTimer(studioState.activeExam.deadlineMs - nowMs)}</span>
+            <span>Đang thi {activeExamPack.code} · Còn {formatTimer(msLeftCalc)}</span>
           </div>
         )}
       </div>
@@ -691,44 +849,97 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
         </div>
       )}
 
-      {/* ==================== TAB 2: K26-001 EXAM ==================== */}
+      {/* ==================== TAB 2: 4 PARALLEL K26 EXAMS ==================== */}
       {tab === 'k26_exam' && (
         <div className="space-y-4">
           {lastSubmitted ? (
             renderExamReview(lastSubmitted)
           ) : !studioState.activeExam ? (
-            <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-5 space-y-4">
+            <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] p-4 sm:p-5 space-y-4">
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                  Đề mẫu K26 số 1 (Cao Thắng 2026–2027) & Thi thử tùy chỉnh
+                  Bộ 4 đề thi thử Toán Cao Cấp K26 (75 phút · 10 TN + 4 TL · Thang 10)
                 </h3>
                 <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
-                  Lưu ý: đây là <strong>cấu hình mô phỏng</strong> theo file <code>ScholarOS-ToanCaoCap-K26-001.md</code> (75p · 10 TN + 4 TL). Chưa phải cơ cấu chính thức cuối kỳ. Khi bắt đầu thi, hệ thống khóa gợi ý/sổ tay/AI trong ứng dụng; máy Casio cá nhân được phép.
+                  Gồm 1 đề mẫu gốc <code>K26-001</code> và 3 đề song song mới (<code>K26-002</code>, <code>K26-003</code>, <code>K26-004</code>) đã kiểm toán chính xác phân số &amp; đối chiếu chéo ChatGPT ↔ Gemini. Trong giờ thi, hệ thống khóa sổ tay, gợi ý và AI.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => setExamMode('k26_001')} className={`px-3 py-2 rounded-lg border text-xs font-medium cursor-pointer ${examMode === 'k26_001' ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40' : 'border-[#D8D3C8] dark:border-[#34322E]'}`}>
-                  Mẫu K26-001 · 75 phút (10 TN + 4 TL)
-                </button>
-                <button type="button" onClick={() => setExamMode('custom_10_5')} className={`px-3 py-2 rounded-lg border text-xs font-medium cursor-pointer ${examMode === 'custom_10_5' ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40' : 'border-[#D8D3C8] dark:border-[#34322E]'}`}>
-                  Tùy chỉnh (10 TN + 5 TL)
-                </button>
-                {examMode === 'custom_10_5' && (
-                  <label className="inline-flex items-center gap-1.5 text-xs">
-                    <span>Phút:</span>
-                    <input type="number" min={15} max={180} value={customMinutes} onChange={(e) => setCustomMinutes(Number(e.target.value))} className="w-16 px-2 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19]" />
-                  </label>
-                )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {CALCULUS_EXAM_PACKS.map((pack) => {
+                  const active = selectedExamPackId === pack.id;
+                  return (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      onClick={() => setSelectedExamPackId(pack.id)}
+                      className={`text-left rounded-xl border p-3.5 space-y-1 cursor-pointer transition-colors min-w-0 ${
+                        active
+                          ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40'
+                          : 'border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] hover:border-amber-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                          {pack.shortLabel}
+                        </span>
+                        <span className="text-[10px] font-mono text-amber-700 dark:text-amber-300">
+                          {pack.durationMinutes}p
+                        </span>
+                      </div>
+                      <p className="text-[11px] font-medium text-[#44403C] dark:text-[#D6D3CD]">
+                        {pack.code} · {pack.levelBadge}
+                      </p>
+                      <p className="text-[10px] text-[#6B655E] dark:text-[#9B958C] line-clamp-2">
+                        {pack.subtitle}
+                      </p>
+                    </button>
+                  );
+                })}
               </div>
-              <button type="button" onClick={startK26Exam} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold cursor-pointer">
+              <button
+                type="button"
+                onClick={startK26Exam}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-semibold cursor-pointer"
+              >
                 <Clock className="w-4 h-4" />
-                <span>Bắt đầu làm bài (khóa trợ giúp trong app)</span>
+                <span>Bắt đầu làm {activeExamPack.code} ({activeExamPack.durationMinutes} phút)</span>
               </button>
+
+              {studioState.examHistory.length > 0 && (
+                <div className="pt-3 border-t border-[#E6E2DA] dark:border-[#2D2B28] space-y-1.5">
+                  <p className="text-[11px] font-semibold text-[#6B655E] dark:text-[#9B958C]">
+                    Lịch sử thi gần đây ({studioState.examHistory.length} lượt):
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {studioState.examHistory.slice(0, 6).map((h) => {
+                      const p = CALCULUS_EXAM_PACKS.find((x) => x.id === h.examId) || CALCULUS_EXAM_PACKS[0];
+                      const grad = p.mcqs.filter((q) => !q.pendingVerification);
+                      const ok = grad.filter((q) => h.mcqResponses[q.id] === q.correctIndex).length;
+                      return (
+                        <button
+                          key={h.submissionId || h.startedAt}
+                          type="button"
+                          onClick={() => {
+                            setLastSubmitted(h);
+                            setOnlyMissedReview(false);
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#1C1B19] text-[11px] cursor-pointer hover:border-amber-400"
+                        >
+                          {p.code} · TN {ok}/{grad.length}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
               <div className="space-y-3">
-                {K26_001_MCQS.map((q) => {
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#6B655E] dark:text-[#9B958C]">
+                  Phần I · 10 câu Trắc nghiệm ({activeExamPack.mcqPointsTotal}đ · Chú ý chế độ Casio RAD)
+                </p>
+                {activeExamPack.mcqs.map((q) => {
                   const picked = studioState.activeExam!.mcqResponses[q.id];
                   const flagged = studioState.activeExam!.flaggedIds.includes(q.id);
                   return (
@@ -766,7 +977,7 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
                           <Flag className="w-3 h-3" /> {flagged ? 'Đã gắn cờ' : 'Đánh dấu'}
                         </button>
                       </div>
-                      <div className="text-xs sm:text-sm text-[#1C1917] dark:text-[#F2EFE9]">
+                      <div className="text-xs sm:text-sm text-[#1C1917] dark:text-[#F2EFE9] overflow-x-auto">
                         <InlineMathText text={q.prompt} />
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -787,7 +998,7 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
                                   : prev
                               )
                             }
-                            className={`text-left px-3 py-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                            className={`text-left px-3 py-2 rounded-lg border text-xs cursor-pointer transition-colors overflow-x-auto ${
                               picked === idx
                                 ? 'border-amber-600 bg-amber-50 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100 font-medium'
                                 : 'border-[#E6E2DA] dark:border-[#2D2B28] hover:bg-[#FAF9F6] dark:hover:bg-[#24221F]'
@@ -803,16 +1014,59 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
                 })}
               </div>
 
+              <div className="space-y-3 pt-3 border-t border-[#E6E2DA] dark:border-[#2D2B28]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#6B655E] dark:text-[#9B958C]">
+                  Phần II · 4 câu Tự luận ({activeExamPack.essayPointsTotal}đ · Nháp tự lưu, mở barem sau khi nộp)
+                </p>
+                {activeExamPack.essays.map((es) => (
+                  <div key={es.id} className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+                        {es.code} · {es.title}
+                      </span>
+                      <span className="text-[11px] font-mono text-amber-700 dark:text-amber-300">
+                        {es.maxPoints.toFixed(2).replace('.', ',')}đ {es.angleMode ? `· Casio ${es.angleMode}` : ''}
+                      </span>
+                    </div>
+                    <div className="text-xs text-[#292524] dark:text-[#E5E0D8] overflow-x-auto">
+                      <InlineMathText text={es.prompt} />
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={studioState.activeExam!.essayNotes[es.id] ?? ''}
+                      onChange={(e) =>
+                        setStudioState((prev) =>
+                          prev.activeExam
+                            ? {
+                                ...prev,
+                                activeExam: {
+                                  ...prev.activeExam,
+                                  essayNotes: {
+                                    ...prev.activeExam.essayNotes,
+                                    [es.id]: e.target.value,
+                                  },
+                                },
+                              }
+                            : prev
+                        )
+                      }
+                      placeholder="Ghi dàn ý hoặc đáp số làm trên giấy tại đây..."
+                      className="w-full px-3 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#141312] text-xs font-mono"
+                    />
+                  </div>
+                ))}
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E6E2DA] dark:border-[#2D2B28]">
                 <p className="text-xs text-[#6B655E] dark:text-[#9B958C]">
-                  Tự luận TL1–TL4 làm ra giấy song song (bấm Nộp bài để mở barem tự chấm).
+                  Bấm Nộp bài để chấm tự động TN &amp; mở barem tự chấm TL1–TL4.
                 </p>
                 <button
                   type="button"
                   onClick={submitActiveExam}
                   className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
                 >
-                  Nộp bài & Xem lời giải
+                  Nộp bài &amp; Xem lời giải
                 </button>
               </div>
             </div>
@@ -824,7 +1078,7 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
       {!examLocked && tab === 'essays' && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-1.5">
-            {MATH101_ESSAY_PROBLEMS.map((p) => (
+            {allEssayChoices.map((p) => (
               <button
                 key={p.id}
                 type="button"

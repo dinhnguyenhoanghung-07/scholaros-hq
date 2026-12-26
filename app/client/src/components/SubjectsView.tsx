@@ -4225,7 +4225,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         ? [
             {
               id: 'math_studio' as const,
-              label: '📐 Math Lab 2D & Đề K26-001',
+              label: '📐 Đề thi K26 (4 đề) & Math Lab',
               highlight: true,
             },
           ]
@@ -4234,7 +4234,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         ? [
             {
               id: 'discrete_studio' as const,
-              label: '🕸️ Logic, Đếm & Graph Lab',
+              label: '🕸️ Đề thi K26 (4 đề) & Phòng Lab',
               highlight: true,
             },
           ]
@@ -4421,7 +4421,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                   if (t.id === 'toeic_studio') setStudioEntry('learn');
                   setSubTab(t.id);
                 }}
-                className={`lg:flex-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl lg:rounded-full text-xs font-medium transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1C1917]/30 dark:focus-visible:ring-[#F2EFE9]/30 ${
+                className={`${t.highlight ? 'col-span-2 sm:col-span-1 ' : ''}min-w-0 max-w-full lg:flex-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl lg:rounded-full text-xs font-medium text-center leading-tight transition-all duration-150 lg:whitespace-nowrap lg:shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1C1917]/30 dark:focus-visible:ring-[#F2EFE9]/30 ${
                   active
                     ? 'bg-[#FFFFFF] dark:bg-[#2C2A26] text-[#1C1917] dark:text-[#F2EFE9] shadow-[0_1px_2px_rgba(28,25,23,0.08)] ring-1 ring-[#E6E2DA]/80 dark:ring-[#3A3732]'
                     : t.highlight
@@ -4475,7 +4475,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                     : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C]'
                 }`}
               >
-                🎯 Cầu nối Ôn học kỳ (N01–N20 + Đề 60p P01/P02)
+                🎯 Đề thi C++ (4 đề Mảng) &amp; Cầu nối N01–N20
               </button>
             </div>
             {cppArenaMode === 'bridge' ? (
@@ -4489,6 +4489,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                 <CppSemesterBridgePanel
                   initialProblemId={pendingBridgeProblemId}
                   onConsumeInitialProblemId={() => setPendingBridgeProblemId(null)}
+                  onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
                 />
               </React.Suspense>
             ) : (
@@ -4554,7 +4555,9 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
               </div>
             }
           >
-            <DiscreteMathStudio />
+            <DiscreteMathStudio
+              onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
+            />
           </React.Suspense>
         )}
 

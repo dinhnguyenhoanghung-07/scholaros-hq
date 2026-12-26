@@ -941,6 +941,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
   }, [selectedIdx, open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
