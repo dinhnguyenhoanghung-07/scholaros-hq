@@ -50,7 +50,7 @@ import { CURRICULUM_LESSONS, CURRICULUM_TRACKS } from '../data/curriculumData';
 import { GUIDE_CATEGORIES, type GuideCategoryId } from '../data/userGuideData';
 import { loadCustomLessons } from '../utils/customStudyPackStorage';
 import { isCardDue } from '../utils/sm2';
-import { MOOD_THEMES, MoodThemeId } from '../utils/moodTheme';
+import { BG_PATTERNS, BgPatternId, MOOD_THEMES, MoodThemeId } from '../utils/moodTheme';
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -60,6 +60,10 @@ export interface CommandPaletteProps {
   sidebarCollapsed: boolean;
   moodTheme?: MoodThemeId;
   onSelectMoodTheme?: (mood: MoodThemeId) => void;
+  bgPattern?: BgPatternId;
+  onSelectBgPattern?: (pattern: BgPatternId) => void;
+  dailyAutoMood?: boolean;
+  onToggleDailyAutoMood?: () => void;
   onNavigate: (tab: ActiveTab) => void;
   onSelectNote: (noteId: string) => void;
   onStartQuiz: (quizId: string) => void;
@@ -167,6 +171,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   sidebarCollapsed,
   moodTheme = 'paper',
   onSelectMoodTheme,
+  bgPattern = 'clean',
+  onSelectBgPattern,
+  dailyAutoMood = false,
+  onToggleDailyAutoMood,
   onNavigate,
   onSelectNote,
   onStartQuiz,
@@ -343,15 +351,47 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         ? MOOD_THEMES.map((mood) => ({
             id: `cmd-mood-${mood.id}`,
             group: 'Không gian màu sắc',
-            title: `${mood.emoji} Không gian ${mood.name}${moodTheme === mood.id ? ' (Đang dùng)' : ''}`,
+            title: `${mood.emoji} Nền ${mood.name}${moodTheme === mood.id ? ' (Đang dùng)' : ''}`,
             description: mood.description,
-            keywords: `mood mau sac doi gio khong gian theme ${mood.name} ${mood.description} ${mood.id}`,
+            keywords: `mood mau sac doi gio khong gian theme nen ${mood.name} ${mood.description} ${mood.id}`,
             icon: mood.isDark ? Moon : Palette,
             onSelect: () => {
               onSelectMoodTheme(mood.id);
               onClose();
             },
           }))
+        : []),
+      ...(onSelectBgPattern
+        ? BG_PATTERNS.map((pat) => ({
+            id: `cmd-bg-pattern-${pat.id}`,
+            group: 'Họa tiết bàn học',
+            title: `${pat.emoji} Họa tiết nền ${pat.name}${bgPattern === pat.id ? ' (Đang dùng)' : ''}`,
+            description: pat.description,
+            keywords: `hoa tiet nen pattern background giay cham bi o ly ke ngang anh diu giay co ${pat.name} ${pat.id}`,
+            icon: Palette,
+            onSelect: () => {
+              onSelectBgPattern(pat.id);
+              onClose();
+            },
+          }))
+        : []),
+      ...(onToggleDailyAutoMood
+        ? [
+            {
+              id: 'cmd-toggle-daily-auto-mood',
+              group: 'Không gian màu sắc',
+              title: dailyAutoMood
+                ? 'Tắt tự đổi nền mỗi ngày'
+                : 'Bật tự đổi nền mỗi ngày ✨',
+              description: 'Mỗi ngày mới ScholarOS tự xoay sang một tông nền dịu mắt (giữ nguyên nhóm Sáng/Tối)',
+              keywords: 'tu doi nen moi ngay auto daily theme rotation',
+              icon: Palette,
+              onSelect: () => {
+                onToggleDailyAutoMood();
+                onClose();
+              },
+            },
+          ]
         : []),
       {
         id: 'cmd-toggle-sidebar',
@@ -371,6 +411,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     data.settings.theme,
     moodTheme,
     onSelectMoodTheme,
+    bgPattern,
+    onSelectBgPattern,
+    dailyAutoMood,
+    onToggleDailyAutoMood,
     sidebarCollapsed,
     onClose,
     onStartFocus25,

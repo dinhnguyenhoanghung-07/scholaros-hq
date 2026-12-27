@@ -19,6 +19,7 @@ import {
   Microscope,
   Moon,
   Notebook,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Pause,
@@ -239,11 +240,24 @@ import {
   triggerCelebration,
 } from './utils/celebration';
 import {
+  BG_PATTERNS,
+  BgPatternId,
+  DARK_MOOD_THEMES,
+  LIGHT_MOOD_THEMES,
   MOOD_THEMES,
+  MOOD_THEME_MAP,
   MoodThemeId,
+  applyBgPatternToDocument,
   applyMoodThemeToDocument,
+  getDailySuggestedMood,
+  isDarkMoodTheme,
+  loadBgPattern,
+  loadDailyAutoMood,
+  loadLastDarkMood,
   loadLastLightMood,
   loadMoodTheme,
+  saveBgPattern,
+  saveDailyAutoMood,
   saveMoodTheme,
 } from './utils/moodTheme';
 import { resetDailySparkHistory } from './data/dailyMicroSparks';
@@ -961,6 +975,11 @@ export default function App() {
   }, []);
 
   const [moodTheme, setMoodTheme] = useState<MoodThemeId>(() => loadMoodTheme(data.settings.theme));
+  const [bgPattern, setBgPattern] = useState<BgPatternId>(() => loadBgPattern());
+  const [dailyAutoMood, setDailyAutoMood] = useState<boolean>(() => loadDailyAutoMood());
+  const [moodPopoverOpen, setMoodPopoverOpen] = useState(false);
+  const moodPopoverRef = useRef<HTMLDivElement | null>(null);
+  const lastAutoMoodDateRef = useRef<string | null>(null);
   const [celebrationSoundOn, setCelebrationSoundOn] = useState<boolean>(() =>
     isCelebrationSoundEnabled()
   );
@@ -1408,23 +1427,62 @@ export default function App() {
     return () => setAIFallbackHandler(null);
   }, [displayCompanion, displayUser, showToast]);
 
-  // Sync 4-Mood Theme & light/dark class on <html>
+  // Sync 10-Mood Theme (5 Light · 5 Dark) & light/dark class on <html>
   useEffect(() => {
-    if (data.settings.theme === 'dark' && moodTheme !== 'starlight') {
-      setMoodTheme('starlight');
-      saveMoodTheme('starlight');
-      applyMoodThemeToDocument('starlight');
+    if (data.settings.theme === 'dark' && !isDarkMoodTheme(moodTheme)) {
+      const restoredDark = loadLastDarkMood();
+      setMoodTheme(restoredDark);
+      saveMoodTheme(restoredDark);
+      applyMoodThemeToDocument(restoredDark);
       return;
     }
-    if (data.settings.theme === 'light' && moodTheme === 'starlight') {
-      const restored = loadLastLightMood();
-      setMoodTheme(restored);
-      saveMoodTheme(restored);
-      applyMoodThemeToDocument(restored);
+    if (data.settings.theme === 'light' && isDarkMoodTheme(moodTheme)) {
+      const restoredLight = loadLastLightMood();
+      setMoodTheme(restoredLight);
+      saveMoodTheme(restoredLight);
+      applyMoodThemeToDocument(restoredLight);
       return;
     }
     applyMoodThemeToDocument(moodTheme);
   }, [data.settings.theme, moodTheme]);
+
+  // Apply subtle background texture pattern on <html>
+  useEffect(() => {
+    applyBgPatternToDocument(bgPattern);
+  }, [bgPattern]);
+
+  // Auto-rotate background mood once per calendar day when user enables "Tự đổi nền mỗi ngày"
+  useEffect(() => {
+    if (!dailyAutoMood) return;
+    const today = getTodayDateStr();
+    if (lastAutoMoodDateRef.current === today) return;
+    lastAutoMoodDateRef.current = today;
+    const suggested = getDailySuggestedMood(today, data.settings.theme);
+    if (suggested !== moodTheme) {
+      setMoodTheme(suggested);
+      saveMoodTheme(suggested);
+      applyMoodThemeToDocument(suggested);
+    }
+  }, [dailyAutoMood, data.settings.theme, moodTheme]);
+
+  // Close sidebar mood & pattern popover on outside click / Escape
+  useEffect(() => {
+    if (!moodPopoverOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (moodPopoverRef.current && !moodPopoverRef.current.contains(e.target as Node)) {
+        setMoodPopoverOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoodPopoverOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [moodPopoverOpen]);
 
   // Apply Font Size & Heading Style preferences smoothly to root <html> and persist to localStorage
   useEffect(() => {
@@ -2383,7 +2441,7 @@ export default function App() {
       setMoodTheme(nextMood);
       saveMoodTheme(nextMood);
       applyMoodThemeToDocument(nextMood);
-      const nextThemeMode: 'light' | 'dark' = nextMood === 'starlight' ? 'dark' : 'light';
+      const nextThemeMode: 'light' | 'dark' = isDarkMoodTheme(nextMood) ? 'dark' : 'light';
       if (data.settings.theme !== nextThemeMode) {
         handleUpdateSettings({ theme: nextThemeMode });
       }
@@ -2391,12 +2449,39 @@ export default function App() {
     [data.settings.theme, handleUpdateSettings]
   );
 
+  const handleSelectBgPattern = useCallback((nextPattern: BgPatternId) => {
+    setBgPattern(nextPattern);
+    saveBgPattern(nextPattern);
+    applyBgPatternToDocument(nextPattern);
+  }, []);
+
+  const handleToggleDailyAutoMood = useCallback(() => {
+    setDailyAutoMood((prev) => {
+      const next = !prev;
+      saveDailyAutoMood(next);
+      if (next) {
+        const today = getTodayDateStr();
+        lastAutoMoodDateRef.current = today;
+        const suggested = getDailySuggestedMood(today, data.settings.theme);
+        setMoodTheme(suggested);
+        saveMoodTheme(suggested);
+        applyMoodThemeToDocument(suggested);
+        const def = MOOD_THEME_MAP[suggested];
+        showToast(`Đã bật tự đổi nền mỗi ngày · Hôm nay: ${def.emoji} ${def.name} ✨`);
+      } else {
+        showToast('Đã tắt tự đổi nền mỗi ngày — giữ cố định nền anh chọn.');
+      }
+      return next;
+    });
+  }, [data.settings.theme, showToast]);
+
   const handleToggleTheme = useCallback(() => {
-    const nextMood: MoodThemeId = data.settings.theme === 'light' ? 'starlight' : loadLastLightMood();
+    const nextMood: MoodThemeId =
+      data.settings.theme === 'light' ? loadLastDarkMood() : loadLastLightMood();
     setMoodTheme(nextMood);
     saveMoodTheme(nextMood);
     applyMoodThemeToDocument(nextMood);
-    handleUpdateSettings({ theme: nextMood === 'starlight' ? 'dark' : 'light' });
+    handleUpdateSettings({ theme: isDarkMoodTheme(nextMood) ? 'dark' : 'light' });
   }, [data.settings.theme, handleUpdateSettings]);
 
   const handleToggleCelebrationSound = useCallback(() => {
@@ -4875,87 +4960,259 @@ export default function App() {
           })()}
         </nav>
 
-        {/* Quiet Sidebar Footer Utilities + 4-Mood Daily Color Switcher */}
-        <div className="shrink-0 p-2 border-t border-[#E5E2D9] dark:border-[#262623] space-y-1.5">
-          {/* 4-Mood Quick Selector (Đổi gió mỗi ngày) */}
-          {sidebarCollapsed ? (
+        {/* Quiet Sidebar Footer Utilities + 10-Mood & 6-Pattern Studio Picker */}
+        <div ref={moodPopoverRef} className="relative shrink-0 p-2 border-t border-[#E5E2D9] dark:border-[#262623] space-y-1.5">
+          {/* Upward Popover: Full 10 Themes + 6 Patterns + Daily Auto-Rotation */}
+          {moodPopoverOpen && (
             <div
-              className="grid grid-cols-2 gap-1.5 w-10 mx-auto py-0.5"
-              role="group"
-              aria-label="Không gian màu sắc tâm trạng"
+              role="dialog"
+              aria-label="Chọn không gian màu nền và họa tiết"
+              className="absolute left-2 bottom-full mb-2 w-[272px] rounded-2xl border border-[#E2DDD4] dark:border-[#2E3238] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-2xl p-3 space-y-3 z-50"
             >
-              {MOOD_THEMES.map((mood) => {
-                const active = moodTheme === mood.id;
-                return (
-                  <button
-                    key={mood.id}
-                    type="button"
-                    onClick={() => {
-                      playSoftTap();
-                      handleSelectMoodTheme(mood.id);
-                    }}
-                    onMouseEnter={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      setRailTooltip({
-                        label: `${mood.emoji} ${mood.name}${active ? ' · Đang dùng' : ''}`,
-                        top: rect.top + rect.height / 2,
-                      });
-                    }}
-                    onMouseLeave={() => setRailTooltip(null)}
-                    onFocus={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      setRailTooltip({
-                        label: `${mood.emoji} ${mood.name}${active ? ' · Đang dùng' : ''}`,
-                        top: rect.top + rect.height / 2,
-                      });
-                    }}
-                    onBlur={() => setRailTooltip(null)}
-                    aria-label={`Chọn không gian màu ${mood.name}`}
-                    aria-pressed={active}
-                    className={`w-4 h-4 rounded-full border transition-transform cursor-pointer ${
-                      active
-                        ? 'scale-110 ring-2 ring-[#1C1917]/55 dark:ring-[#F2EFE9]/70 border-white dark:border-[#121211]'
-                        : 'border-[#C8C2B8] dark:border-[#3A3834] opacity-80 hover:opacity-100 hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: mood.swatchBg }}
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9] flex items-center gap-1.5">
+                    <Palette className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>Không gian &amp; Họa tiết</span>
+                  </p>
+                  <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] truncate">
+                    Đang dùng: {MOOD_THEME_MAP[moodTheme].emoji} {MOOD_THEME_MAP[moodTheme].name}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMoodPopoverOpen(false)}
+                  className="p-1 rounded-lg text-[#6B655E] dark:text-[#9B958C] hover:bg-[#F3F1EC] dark:hover:bg-[#262422] cursor-pointer"
+                  aria-label="Đóng bảng chọn nền"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-[10.5px] font-medium text-[#6B655E] dark:text-[#9B958C] flex items-center gap-1">
+                  <Sun className="w-3 h-3" />
+                  <span>Nền sáng dịu mắt (5)</span>
+                </p>
+                <div className="grid grid-cols-5 gap-1">
+                  {LIGHT_MOOD_THEMES.map((mood) => {
+                    const active = moodTheme === mood.id;
+                    return (
+                      <button
+                        key={mood.id}
+                        type="button"
+                        onClick={() => {
+                          playSoftTap();
+                          handleSelectMoodTheme(mood.id);
+                        }}
+                        title={`${mood.emoji} ${mood.name} — ${mood.description}`}
+                        aria-pressed={active}
+                        className={`py-1.5 px-0.5 rounded-lg border flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                          active
+                            ? 'border-[#1C1917] dark:border-[#F2EFE9] bg-[#FAF9F6] dark:bg-[#262422] font-semibold'
+                            : 'border-[#E6E2DA] dark:border-[#2D2B28] hover:bg-[#FAF9F6] dark:hover:bg-[#23211E]'
+                        }`}
+                      >
+                        <span
+                          className="w-5 h-5 rounded-full border flex items-center justify-center"
+                          style={{ backgroundColor: mood.swatchBg, borderColor: mood.swatchBorder }}
+                          aria-hidden="true"
+                        >
+                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: mood.swatchAccent }} />
+                        </span>
+                        <span className="text-[9.5px] leading-tight text-[#1C1917] dark:text-[#F2EFE9] truncate max-w-full">
+                          {mood.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-[10.5px] font-medium text-[#6B655E] dark:text-[#9B958C] flex items-center gap-1">
+                  <Moon className="w-3 h-3" />
+                  <span>Nền tối học đêm (5)</span>
+                </p>
+                <div className="grid grid-cols-5 gap-1">
+                  {DARK_MOOD_THEMES.map((mood) => {
+                    const active = moodTheme === mood.id;
+                    return (
+                      <button
+                        key={mood.id}
+                        type="button"
+                        onClick={() => {
+                          playSoftTap();
+                          handleSelectMoodTheme(mood.id);
+                        }}
+                        title={`${mood.emoji} ${mood.name} — ${mood.description}`}
+                        aria-pressed={active}
+                        className={`py-1.5 px-0.5 rounded-lg border flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                          active
+                            ? 'border-[#1C1917] dark:border-[#F2EFE9] bg-[#FAF9F6] dark:bg-[#262422] font-semibold'
+                            : 'border-[#E6E2DA] dark:border-[#2D2B28] hover:bg-[#FAF9F6] dark:hover:bg-[#23211E]'
+                        }`}
+                      >
+                        <span
+                          className="w-5 h-5 rounded-full border flex items-center justify-center"
+                          style={{ backgroundColor: mood.swatchBg, borderColor: mood.swatchBorder }}
+                          aria-hidden="true"
+                        >
+                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: mood.swatchAccent }} />
+                        </span>
+                        <span className="text-[9.5px] leading-tight text-[#1C1917] dark:text-[#F2EFE9] truncate max-w-full">
+                          {mood.name.replace(' Đêm', '')}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5 pt-2 border-t border-[#EFECE6] dark:border-[#262422]">
+                <p className="text-[10.5px] font-medium text-[#6B655E] dark:text-[#9B958C]">
+                  Họa tiết bàn học (6)
+                </p>
+                <div className="grid grid-cols-3 gap-1">
+                  {BG_PATTERNS.map((pat) => {
+                    const active = bgPattern === pat.id;
+                    return (
+                      <button
+                        key={pat.id}
+                        type="button"
+                        onClick={() => {
+                          playSoftTap();
+                          handleSelectBgPattern(pat.id);
+                        }}
+                        title={pat.description}
+                        aria-pressed={active}
+                        className={`py-1.5 px-1.5 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                          active
+                            ? 'border-[#1C1917] dark:border-[#F2EFE9] bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                            : 'border-[#E6E2DA] dark:border-[#2D2B28] text-[#6B655E] dark:text-[#9B958C] hover:bg-[#FAF9F6] dark:hover:bg-[#23211E]'
+                        }`}
+                      >
+                        <span className="mr-1" aria-hidden="true">{pat.emoji}</span>
+                        <span>{pat.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleToggleDailyAutoMood}
+                aria-pressed={dailyAutoMood}
+                className={`w-full py-2 px-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  dailyAutoMood
+                    ? 'border-amber-400/80 dark:border-amber-600/70 bg-amber-50 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
+                    : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#161514] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#23211E]'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>Tự đổi nền mỗi ngày</span>
+                </span>
+                <span className="text-[11px] font-semibold">
+                  {dailyAutoMood ? 'Bật' : 'Tắt'}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {/* Compact Sidebar Mood Swatch Strip */}
+          {sidebarCollapsed ? (
+            <div className="flex flex-col items-center py-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  playSoftTap();
+                  setMoodPopoverOpen((v) => !v);
+                }}
+                onMouseEnter={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setRailTooltip({
+                    label: `${MOOD_THEME_MAP[moodTheme].emoji} Nền ${MOOD_THEME_MAP[moodTheme].name} · Họa tiết`,
+                    top: rect.top + rect.height / 2,
+                  });
+                }}
+                onMouseLeave={() => setRailTooltip(null)}
+                aria-label="Mở bảng chọn 10 nền màu & 6 họa tiết"
+                aria-expanded={moodPopoverOpen}
+                className="w-9 h-9 rounded-xl border border-[#E5E2D9] dark:border-[#2E3238] bg-[#FFFFFF] dark:bg-[#1C1B19] flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
+              >
+                <span
+                  className="w-5 h-5 rounded-full border flex items-center justify-center"
+                  style={{
+                    backgroundColor: MOOD_THEME_MAP[moodTheme].swatchBg,
+                    borderColor: MOOD_THEME_MAP[moodTheme].swatchBorder,
+                  }}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ backgroundColor: MOOD_THEME_MAP[moodTheme].swatchAccent }}
                   />
-                );
-              })}
+                </span>
+              </button>
             </div>
           ) : (
             <div
-              className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#EAE8E1]/75 dark:bg-[#0D1320] border border-[#E5E2D9]/80 dark:border-[#243147]"
+              className="p-1.5 rounded-xl bg-[#EAE8E1]/75 dark:bg-[#0D1320] border border-[#E5E2D9]/80 dark:border-[#243147] space-y-1.5"
               role="group"
               aria-label="Không gian màu sắc tâm trạng"
             >
-              {MOOD_THEMES.map((mood) => {
-                const active = moodTheme === mood.id;
-                return (
-                  <button
-                    key={mood.id}
-                    type="button"
-                    onClick={() => {
-                      playSoftTap();
-                      handleSelectMoodTheme(mood.id);
-                    }}
-                    title={`${mood.emoji} ${mood.name} — ${mood.description}`}
-                    aria-label={`Không gian ${mood.name}`}
-                    aria-pressed={active}
-                    className={`py-1 px-1 rounded-lg flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
-                      active
-                        ? 'bg-[#FFFFFF] dark:bg-[#22304A] text-[#1C1917] dark:text-[#F1F5F9] shadow-[0_1px_2px_rgba(28,25,23,0.08)] dark:ring-1 dark:ring-[#394D70] font-medium'
-                        : 'bg-transparent dark:bg-[#121A2B] text-[#6B655E] dark:text-[#9AA8BE] hover:bg-[#FFFFFF]/55 dark:hover:bg-[#1B263B] hover:text-[#1C1917] dark:hover:text-[#F1F5F9]'
-                    }`}
-                  >
-                    <span className="text-xs leading-none" aria-hidden="true">
-                      {mood.emoji}
-                    </span>
-                    <span className="text-[9.5px] leading-tight whitespace-nowrap truncate max-w-full">
-                      {mood.name}
-                    </span>
-                  </button>
-                );
-              })}
+              <button
+                type="button"
+                onClick={() => {
+                  playSoftTap();
+                  setMoodPopoverOpen((v) => !v);
+                }}
+                aria-expanded={moodPopoverOpen}
+                className="w-full px-1 flex items-center justify-between gap-1 text-[10.5px] font-medium text-[#57534E] dark:text-[#C7C2BA] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] transition-colors cursor-pointer"
+              >
+                <span className="truncate">
+                  {MOOD_THEME_MAP[moodTheme].emoji} {MOOD_THEME_MAP[moodTheme].name}
+                </span>
+                <span className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 text-[10px]">
+                  <Palette className="w-3 h-3" />
+                  <span>10 nền{dailyAutoMood ? ' · Tự' : ''}</span>
+                </span>
+              </button>
+
+              <div className="grid grid-cols-5 gap-1 px-0.5">
+                {MOOD_THEMES.map((mood) => {
+                  const active = moodTheme === mood.id;
+                  return (
+                    <button
+                      key={mood.id}
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        handleSelectMoodTheme(mood.id);
+                      }}
+                      title={`${mood.emoji} ${mood.name} — ${mood.description}`}
+                      aria-label={`Không gian ${mood.name}`}
+                      aria-pressed={active}
+                      className={`h-5 rounded-md border flex items-center justify-center transition-all cursor-pointer ${
+                        active
+                          ? 'ring-2 ring-[#1C1917]/65 dark:ring-[#F2EFE9]/75 scale-105 border-white dark:border-[#121211]'
+                          : 'opacity-85 hover:opacity-100 hover:scale-105'
+                      }`}
+                      style={{
+                        backgroundColor: mood.swatchBg,
+                        borderColor: mood.swatchBorder,
+                      }}
+                    >
+                      <span
+                        className="w-1.5 h-1.5 rounded-full"
+                        style={{ backgroundColor: mood.swatchAccent }}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -5224,10 +5481,10 @@ export default function App() {
           ref={mainScrollRef}
           className={
             isTutorViewportLocked
-              ? `flex-1 min-w-0 min-h-0 overflow-hidden ${
+              ? `scholar-canvas-bg flex-1 min-w-0 min-h-0 overflow-hidden ${
                   activeTab === 'tutor' ? 'pb-[118px]' : 'pb-16'
                 } ${dockCollapsed ? 'md:pb-0' : 'md:pb-16'} flex flex-col`
-              : `flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain ${
+              : `scholar-canvas-bg flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain ${
                   activeTab === 'focus'
                     ? 'pb-20 md:pb-8'
                     : dockCollapsed
@@ -5311,6 +5568,10 @@ export default function App() {
               showOnboardingBanner={!onboardingBannerDismissed}
               onOpenOnboarding={() => setOnboardingOpen(true)}
               onDismissOnboardingBanner={handleDismissOnboardingBanner}
+              moodTheme={moodTheme}
+              bgPattern={bgPattern}
+              onSelectMoodTheme={handleSelectMoodTheme}
+              onSelectBgPattern={handleSelectBgPattern}
             />
           )}
 
@@ -6088,12 +6349,29 @@ export default function App() {
                 );
               })}
 
-              {/* 4-Mood Color Spaces (Mobile Quick Switcher) */}
-              <div className="col-span-2 pt-1">
-                <p className="text-[11px] font-medium text-[#6B655E] dark:text-[#9B958C] mb-1.5 px-0.5">
-                  Đổi gió mỗi ngày · Không gian màu
-                </p>
-                <div className="grid grid-cols-4 gap-1.5">
+              {/* 10-Mood Color Spaces & 6 Desk Patterns (Mobile Quick Switcher) */}
+              <div className="col-span-2 pt-1 space-y-2">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <p className="text-[11px] font-medium text-[#6B655E] dark:text-[#9B958C]">
+                    Đổi gió · 10 nền &amp; họa tiết
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSoftTap();
+                      handleToggleDailyAutoMood();
+                    }}
+                    aria-pressed={dailyAutoMood}
+                    className={`px-2 py-0.5 rounded-full border text-[10.5px] font-medium transition-colors cursor-pointer ${
+                      dailyAutoMood
+                        ? 'border-amber-400/80 dark:border-amber-600/70 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200'
+                        : 'border-[#E5E2D9] dark:border-[#2E3238] text-[#6B655E] dark:text-[#9B958C]'
+                    }`}
+                  >
+                    {dailyAutoMood ? '✨ Tự đổi: Bật' : 'Tự đổi/ngày'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
                   {MOOD_THEMES.map((mood) => {
                     const active = moodTheme === mood.id;
                     return (
@@ -6103,21 +6381,48 @@ export default function App() {
                         onClick={() => {
                           playSoftTap();
                           handleSelectMoodTheme(mood.id);
-                          setMobileMoreOpen(false);
                         }}
                         aria-pressed={active}
-                        className={`min-h-[48px] px-2 py-2 rounded-xl border flex flex-col items-center justify-center gap-0.5 text-center transition-all cursor-pointer ${
+                        className={`min-h-[48px] px-1 py-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 text-center transition-all cursor-pointer ${
                           active
                             ? 'border-[#1C1917] dark:border-[#6079A3] bg-[#FFFFFF] dark:bg-[#22304A] text-[#1C1917] dark:text-[#F1F5F9] font-semibold'
                             : 'border-[#E5E2D9] dark:border-[#243147] bg-[#FFFFFF]/80 dark:bg-[#131B2C] text-[#6B655E] dark:text-[#9AA8BE]'
                         }`}
                       >
-                        <span className="text-sm leading-none" aria-hidden="true">
-                          {mood.emoji}
+                        <span
+                          className="w-4 h-4 rounded-full border flex items-center justify-center"
+                          style={{ backgroundColor: mood.swatchBg, borderColor: mood.swatchBorder }}
+                          aria-hidden="true"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: mood.swatchAccent }} />
                         </span>
-                        <span className="text-[10.5px] leading-tight whitespace-nowrap">
-                          {mood.name}
+                        <span className="text-[9.5px] leading-tight whitespace-nowrap truncate max-w-full">
+                          {mood.name.replace(' Đêm', '')}
                         </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {BG_PATTERNS.map((pat) => {
+                    const active = bgPattern === pat.id;
+                    return (
+                      <button
+                        key={pat.id}
+                        type="button"
+                        onClick={() => {
+                          playSoftTap();
+                          handleSelectBgPattern(pat.id);
+                        }}
+                        aria-pressed={active}
+                        className={`min-h-[36px] px-2 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                          active
+                            ? 'border-[#1C1917] dark:border-[#F2EFE9] bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                            : 'border-[#E5E2D9] dark:border-[#243147] bg-[#FFFFFF]/80 dark:bg-[#131B2C] text-[#6B655E] dark:text-[#9AA8BE]'
+                        }`}
+                      >
+                        <span className="mr-1" aria-hidden="true">{pat.emoji}</span>
+                        <span>{pat.name}</span>
                       </button>
                     );
                   })}
@@ -6339,6 +6644,10 @@ export default function App() {
             sidebarCollapsed={sidebarCollapsed}
             moodTheme={moodTheme}
             onSelectMoodTheme={handleSelectMoodTheme}
+            bgPattern={bgPattern}
+            onSelectBgPattern={handleSelectBgPattern}
+            dailyAutoMood={dailyAutoMood}
+            onToggleDailyAutoMood={handleToggleDailyAutoMood}
             onNavigate={handleNavigateTab}
             onSelectNote={setSelectedNoteId}
             onStartQuiz={(quizId) => {
@@ -6497,6 +6806,12 @@ export default function App() {
             onCleanSlateReset={handleCleanSlateReset}
             onOpenOnboarding={() => setOnboardingOpen(true)}
             onLockNow={() => setIsLocked(true)}
+            moodTheme={moodTheme}
+            onSelectMoodTheme={handleSelectMoodTheme}
+            bgPattern={bgPattern}
+            onSelectBgPattern={handleSelectBgPattern}
+            dailyAutoMood={dailyAutoMood}
+            onToggleDailyAutoMood={handleToggleDailyAutoMood}
           />
         </Suspense>
       )}

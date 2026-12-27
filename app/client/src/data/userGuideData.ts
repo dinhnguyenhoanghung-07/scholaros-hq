@@ -679,17 +679,17 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
     items: [
       {
         id: 'system-themes-typography',
-        title: '4 không gian màu, Đổi phông tiêu đề & Cỡ chữ dễ đọc',
-        badge: 'Khuyên dùng',
+        title: '10 không gian màu, 6 họa tiết bàn học & Điều mới mỗi ngày',
+        badge: 'Mới',
         summary:
-          'Tùy biến không gian học theo thời điểm trong ngày và thói quen đọc để mắt luôn thư thái suốt nhiều giờ.',
+          'Tùy biến không gian học theo tâm trạng và thời điểm trong ngày, bật tự đổi nền theo lịch và khám phá 1 điều mới mỗi sáng.',
         steps: [
-          'Đổi nhanh 4 không gian màu ngay dưới chân thanh bên: ☕ Giấy Ấm (thư viện sáng dịu) · 🌲 Rừng Rêu (dịu mắt học C++/Toán) · 🌅 Hổ Phách (nắng chiều ấm) · 🌌 Đêm Sao (chế độ tối sâu).',
-          'Mở Cài đặt để chuyển kiểu chữ tiêu đề giữa Lora (cảm giác sách in biên tập) và Be Vietnam Pro (hiện đại đồng bộ).',
-          'Điều chỉnh cỡ chữ Gọn · Chuẩn · Lớn tùy kích thước màn hình laptop hay điện thoại của bạn.',
+          'Chọn nhanh 10 không gian màu ngay dưới chân thanh bên — 5 nền sáng dịu mắt (☕ Giấy Ấm · 🌲 Rừng Rêu · 🌅 Hổ Phách · 🌊 Biển Sớm · 🌸 Anh Đào) và 5 nền tối học đêm (🌌 Đêm Sao · 🌿 Rừng Đêm · 🕯️ Cà Phê Đêm · 🪐 Tinh Vân · 🌑 Than Chì).',
+          'Mở bảng "Không gian & Họa tiết" (hoặc trong Cài đặt) để chọn thêm 6 họa tiết bàn học: Trơn · Chấm bi · Ô ly · Kẻ ngang · Ánh dịu · Giấy cổ, và bật "Tự đổi nền mỗi ngày".',
+          'Mỗi ngày mở trang Hôm nay, thẻ "Điều mới hôm nay" tự xoay sang 1 kiến thức mới (C++ · Toán · TOEIC · Khoa học học tập · Chuyện khoa học) kèm đố nhanh 1 chạm và nền gợi ý.',
         ],
-        tip: 'Bạn cũng có thể đổi nhanh 4 không gian màu bằng Ctrl+K rồi gõ "Rừng Rêu", "Hổ Phách" hay "Đêm Sao".',
-        keywords: ['khong gian mau', 'giay am', 'rung reu', 'ho phach', 'dem sao', 'lora', 'be vietnam pro', 'co chu', 'cai dat'],
+        tip: 'Bạn có thể đổi nhanh bất kỳ nền màu hay họa tiết nào bằng Ctrl+K (gõ tên nền như "Biển Sớm", "Tinh Vân", "Chấm bi" hoặc "tự đổi nền").',
+        keywords: ['khong gian mau', 'giay am', 'rung reu', 'ho phach', 'bien som', 'anh dao', 'dem sao', 'rung dem', 'ca phe', 'tinh van', 'than chi', 'hoa tiet', 'cham bi', 'o ly', 'dieu moi moi ngay', 'co chu', 'cai dat'],
       },
       {
         id: 'system-backup-security',

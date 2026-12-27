@@ -66,6 +66,11 @@
   --mood-ink: #1c1917;
   --mood-ink-muted: #57534e;
   --mood-accent: #1c1917;
+  --mood-accent-ink: #faf9f6;
+  --mood-hover: #ebe8e0;
+  --mood-pattern-ink: rgba(28, 25, 23, 0.085);
+  --mood-aurora-a: rgba(217, 165, 92, 0.14);
+  --mood-aurora-b: rgba(120, 148, 134, 0.11);
 }
 
 .dark {
@@ -80,14 +85,17 @@
   --mood-ink: #f1f5f9;
   --mood-ink-muted: #b6c2d4;
   --mood-accent: #e5c07b;
+  --mood-accent-ink: #101520;
+  --mood-hover: #212c42;
+  --mood-pattern-ink: rgba(226, 232, 240, 0.065);
+  --mood-aurora-a: rgba(96, 132, 214, 0.16);
+  --mood-aurora-b: rgba(229, 192, 123, 0.09);
 }
 
 /* ============================================================================
-   4 Daily Mood Spaces ("Đổi gió mỗi ngày")
-   1. paper (default ☕ Giấy Ấm) — Warm library cream
-   2. moss (🌲 Rừng Rêu) — Calm light sage paper for deep C++ & Math focus
-   3. amber (🌅 Hổ Phách) — Warm sunlit afternoon honey-cream
-   4. starlight (🌌 Đêm Sao) — Deep midnight sapphire dark mode
+   10 Daily Mood Spaces ("Đổi gió mỗi ngày")
+   5 Light: paper · moss · amber · sea · sakura
+   5 Dark:  starlight · pine · espresso · nebula · graphite
    ============================================================================ */
 
 html[data-mood="moss"] {
@@ -102,6 +110,11 @@ html[data-mood="moss"] {
   --mood-ink: #13251b;
   --mood-ink-muted: #3b5547;
   --mood-accent: #1f4e37;
+  --mood-accent-ink: #f4faf6;
+  --mood-hover: #dce8e0;
+  --mood-pattern-ink: rgba(31, 78, 55, 0.09);
+  --mood-aurora-a: rgba(74, 160, 114, 0.14);
+  --mood-aurora-b: rgba(182, 206, 148, 0.16);
 }
 
 html[data-mood="amber"] {
@@ -116,6 +129,49 @@ html[data-mood="amber"] {
   --mood-ink: #271a0e;
   --mood-ink-muted: #664c36;
   --mood-accent: #8f4612;
+  --mood-accent-ink: #fffbf5;
+  --mood-hover: #efdfc7;
+  --mood-pattern-ink: rgba(143, 70, 18, 0.085);
+  --mood-aurora-a: rgba(240, 173, 78, 0.18);
+  --mood-aurora-b: rgba(217, 130, 88, 0.11);
+}
+
+html[data-mood="sea"] {
+  --text-secondary-readable: #335466;
+  --mood-canvas: #edf5f9;
+  --mood-sidebar: #e2edf4;
+  --mood-surface: #f9fcfe;
+  --mood-surface-soft: #f2f8fb;
+  --mood-surface-muted: #e3eff5;
+  --mood-border: #c6dbe6;
+  --mood-border-soft: #d7e7ef;
+  --mood-ink: #102633;
+  --mood-ink-muted: #335466;
+  --mood-accent: #15506b;
+  --mood-accent-ink: #f3fafe;
+  --mood-hover: #d6e6ef;
+  --mood-pattern-ink: rgba(21, 80, 107, 0.085);
+  --mood-aurora-a: rgba(56, 163, 210, 0.14);
+  --mood-aurora-b: rgba(112, 201, 195, 0.13);
+}
+
+html[data-mood="sakura"] {
+  --text-secondary-readable: #684452;
+  --mood-canvas: #fbf2f4;
+  --mood-sidebar: #f5e6ea;
+  --mood-surface: #fffbfc;
+  --mood-surface-soft: #fdf6f8;
+  --mood-surface-muted: #f5e7eb;
+  --mood-border: #e5ccd4;
+  --mood-border-soft: #efdde2;
+  --mood-ink: #2c1620;
+  --mood-ink-muted: #684452;
+  --mood-accent: #8c3350;
+  --mood-accent-ink: #fff8fa;
+  --mood-hover: #efdbe1;
+  --mood-pattern-ink: rgba(140, 51, 80, 0.08);
+  --mood-aurora-a: rgba(235, 148, 174, 0.18);
+  --mood-aurora-b: rgba(244, 194, 152, 0.13);
 }
 
 html[data-mood="starlight"] {
@@ -130,6 +186,87 @@ html[data-mood="starlight"] {
   --mood-ink: #f1f5f9;
   --mood-ink-muted: #b8c4d6;
   --mood-accent: #e5c07b;
+  --mood-accent-ink: #101520;
+  --mood-hover: #212c42;
+  --mood-pattern-ink: rgba(190, 210, 240, 0.07);
+  --mood-aurora-a: rgba(82, 128, 224, 0.18);
+  --mood-aurora-b: rgba(229, 192, 123, 0.09);
+}
+
+html[data-mood="pine"] {
+  --text-secondary-readable: #b4cec2;
+  --mood-canvas: #0d1714;
+  --mood-sidebar: #101d19;
+  --mood-surface: #152520;
+  --mood-surface-soft: #111f1b;
+  --mood-surface-muted: #1b2f28;
+  --mood-border: #243d34;
+  --mood-border-soft: #1d332c;
+  --mood-ink: #ecf5f1;
+  --mood-ink-muted: #b4cec2;
+  --mood-accent: #86c9a3;
+  --mood-accent-ink: #0d1914;
+  --mood-hover: #213830;
+  --mood-pattern-ink: rgba(154, 214, 184, 0.07);
+  --mood-aurora-a: rgba(56, 168, 122, 0.15);
+  --mood-aurora-b: rgba(212, 186, 114, 0.08);
+}
+
+html[data-mood="espresso"] {
+  --text-secondary-readable: #cfc0ae;
+  --mood-canvas: #171310;
+  --mood-sidebar: #1c1713;
+  --mood-surface: #231d18;
+  --mood-surface-soft: #1e1915;
+  --mood-surface-muted: #2c241d;
+  --mood-border: #3a3027;
+  --mood-border-soft: #312820;
+  --mood-ink: #f5ede2;
+  --mood-ink-muted: #cfc0ae;
+  --mood-accent: #e2b67e;
+  --mood-accent-ink: #1a140f;
+  --mood-hover: #352b22;
+  --mood-pattern-ink: rgba(236, 206, 168, 0.07);
+  --mood-aurora-a: rgba(218, 148, 74, 0.15);
+  --mood-aurora-b: rgba(164, 102, 72, 0.11);
+}
+
+html[data-mood="nebula"] {
+  --text-secondary-readable: #c7bde2;
+  --mood-canvas: #141020;
+  --mood-sidebar: #181327;
+  --mood-surface: #201933;
+  --mood-surface-soft: #1b152c;
+  --mood-surface-muted: #28203f;
+  --mood-border: #372b54;
+  --mood-border-soft: #2e2447;
+  --mood-ink: #f4f1fc;
+  --mood-ink-muted: #c7bde2;
+  --mood-accent: #c4b5fd;
+  --mood-accent-ink: #171029;
+  --mood-hover: #30264c;
+  --mood-pattern-ink: rgba(206, 194, 250, 0.07);
+  --mood-aurora-a: rgba(139, 92, 246, 0.18);
+  --mood-aurora-b: rgba(236, 114, 168, 0.1);
+}
+
+html[data-mood="graphite"] {
+  --text-secondary-readable: #c0c4cc;
+  --mood-canvas: #111214;
+  --mood-sidebar: #151619;
+  --mood-surface: #1b1d21;
+  --mood-surface-soft: #17181c;
+  --mood-surface-muted: #23262b;
+  --mood-border: #2e3238;
+  --mood-border-soft: #26292e;
+  --mood-ink: #f4f4f5;
+  --mood-ink-muted: #c0c4cc;
+  --mood-accent: #e4e4e7;
+  --mood-accent-ink: #111214;
+  --mood-hover: #2a2d33;
+  --mood-pattern-ink: rgba(228, 228, 231, 0.06);
+  --mood-aurora-a: rgba(161, 161, 170, 0.12);
+  --mood-aurora-b: rgba(113, 113, 122, 0.08);
 }
 
 /* Crisp WCAG AA secondary & caption text contrast across light and dark modes */
@@ -163,7 +300,8 @@ html[data-mood="paper"]:not(.dark) .bg-\[\#F7F6F2\]\/95 {
   background-color: var(--mood-canvas);
 }
 
-html[data-mood="paper"]:not(.dark) .bg-\[\#F2F0EA\] {
+html[data-mood="paper"]:not(.dark) .bg-\[\#F2F0EA\],
+html[data-mood="paper"]:not(.dark) .bg-\[\#F1EFE9\] {
   background-color: var(--mood-sidebar);
 }
 
@@ -176,183 +314,190 @@ html[data-mood="paper"]:not(.dark) .text-\[\#1C1917\] {
   color: var(--mood-ink);
 }
 
-/* Moss (🌲 Rừng Rêu — Light sage paper) cohesive surface & contrast mapping */
-html[data-mood="moss"] body,
-html[data-mood="moss"] .bg-\[\#F7F6F2\],
-html[data-mood="moss"] .bg-\[\#F7F6F2\]\/95 {
+/* Unified light mood spaces (moss · amber · sea · sakura) */
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) body,
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#F7F6F2\],
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#F7F6F2\]\/95 {
   background-color: var(--mood-canvas);
 }
 
-html[data-mood="moss"] .bg-\[\#F2F0EA\] {
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#F2F0EA\],
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#F1EFE9\] {
   background-color: var(--mood-sidebar);
 }
 
-html[data-mood="moss"] .bg-\[\#FFFFFF\],
-html[data-mood="moss"] .bg-white {
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#FFFFFF\],
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-white {
   background-color: var(--mood-surface);
 }
 
-html[data-mood="moss"] .bg-\[\#FAF9F6\],
-html[data-mood="moss"] .bg-\[\#F7F4EE\] {
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#FAF9F6\],
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#F7F4EE\] {
   background-color: var(--mood-surface-soft);
 }
 
-html[data-mood="moss"] .bg-\[\#F3F1EC\],
-html[data-mood="moss"] .bg-\[\#EFECE6\],
-html[data-mood="moss"] .bg-\[\#EAE6DE\] {
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#F3F1EC\],
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#EFECE6\],
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#EAE6DE\],
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#EAE8E1\]\/75 {
   background-color: var(--mood-surface-muted);
 }
 
-html[data-mood="moss"] .border-\[\#E5E2D9\],
-html[data-mood="moss"] .border-\[\#E6E2DA\],
-html[data-mood="moss"] .border-\[\#D8D3C8\] {
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .border-\[\#E5E2D9\],
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .border-\[\#E6E2DA\],
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .border-\[\#E2DDD4\],
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .border-\[\#D8D3C8\] {
   border-color: var(--mood-border);
 }
 
-html[data-mood="moss"] .border-\[\#EFECE6\],
-html[data-mood="moss"] .divide-\[\#EFECE6\] > :not(:last-child) {
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .border-\[\#EFECE6\],
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .divide-\[\#EFECE6\] > :not(:last-child) {
   border-color: var(--mood-border-soft);
 }
 
-html[data-mood="moss"] .text-\[\#1C1917\] {
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .text-\[\#1C1917\] {
   color: var(--mood-ink);
 }
 
-html[data-mood="moss"] .text-stone-600,
-html[data-mood="moss"] .text-stone-700,
-html[data-mood="moss"] .text-\[\#5E5851\] {
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .text-stone-600,
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .text-stone-700,
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .text-\[\#5E5851\] {
   color: var(--mood-ink-muted);
 }
 
-html[data-mood="moss"] .bg-\[\#1C1917\] {
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .bg-\[\#1C1917\] {
   background-color: var(--mood-accent);
-  color: #f4faf6;
+  color: var(--mood-accent-ink);
 }
 
-html[data-mood="moss"] .hover\:bg-\[\#F3F1EC\]:hover,
-html[data-mood="moss"] .hover\:bg-\[\#E7E4DC\]\/65:hover,
-html[data-mood="moss"] .hover\:bg-\[\#FAF9F6\]:hover {
-  background-color: #dce8e0;
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .hover\:bg-\[\#F3F1EC\]:hover,
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .hover\:bg-\[\#E7E4DC\]\/65:hover,
+html:is([data-mood="moss"], [data-mood="amber"], [data-mood="sea"], [data-mood="sakura"]) .hover\:bg-\[\#FAF9F6\]:hover {
+  background-color: var(--mood-hover);
 }
 
-/* Amber (🌅 Hổ Phách — Warm sunlit afternoon) cohesive surface & contrast mapping */
-html[data-mood="amber"] body,
-html[data-mood="amber"] .bg-\[\#F7F6F2\],
-html[data-mood="amber"] .bg-\[\#F7F6F2\]\/95 {
+/* Unified dark mood spaces (starlight · pine · espresso · nebula · graphite) */
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) body,
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#121211\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#121211\]\/95,
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#141312\] {
   background-color: var(--mood-canvas);
 }
 
-html[data-mood="amber"] .bg-\[\#F2F0EA\] {
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#161614\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#151513\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#0D1320\] {
   background-color: var(--mood-sidebar);
 }
 
-html[data-mood="amber"] .bg-\[\#FFFFFF\],
-html[data-mood="amber"] .bg-white {
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#1A1A18\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#1C1B19\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .bg-white:not([class*="dark:bg-"]),
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .bg-\[\#FFFFFF\]:not([class*="dark:bg-"]),
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .bg-\[\#FAF9F6\]:not([class*="dark:bg-"]) {
   background-color: var(--mood-surface);
 }
 
-html[data-mood="amber"] .bg-\[\#FAF9F6\],
-html[data-mood="amber"] .bg-\[\#F7F4EE\] {
-  background-color: var(--mood-surface-soft);
-}
-
-html[data-mood="amber"] .bg-\[\#F3F1EC\],
-html[data-mood="amber"] .bg-\[\#EFECE6\],
-html[data-mood="amber"] .bg-\[\#EAE6DE\] {
-  background-color: var(--mood-surface-muted);
-}
-
-html[data-mood="amber"] .border-\[\#E5E2D9\],
-html[data-mood="amber"] .border-\[\#E6E2DA\],
-html[data-mood="amber"] .border-\[\#D8D3C8\] {
-  border-color: var(--mood-border);
-}
-
-html[data-mood="amber"] .border-\[\#EFECE6\],
-html[data-mood="amber"] .divide-\[\#EFECE6\] > :not(:last-child) {
-  border-color: var(--mood-border-soft);
-}
-
-html[data-mood="amber"] .text-\[\#1C1917\] {
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .text-\[\#1C1917\]:not(.dark\:text-\[\#121211\]):not(.dark\:text-\[\#141312\]) {
   color: var(--mood-ink);
 }
 
-html[data-mood="amber"] .text-stone-600,
-html[data-mood="amber"] .text-stone-700,
-html[data-mood="amber"] .text-\[\#5E5851\] {
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#1E1C19\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#23211E\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#22201E\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#24221F\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#262421\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#262422\] {
+  background-color: var(--mood-surface-muted);
+}
+
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:border-\[\#262623\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:border-\[\#2D2B28\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:border-\[\#2E2C28\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:border-\[\#2C2B28\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:border-\[\#2E2D29\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:border-\[\#34322E\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:border-\[\#243147\] {
+  border-color: var(--mood-border);
+}
+
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:border-\[\#262422\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:divide-\[\#262422\] > :not(:last-child) {
+  border-color: var(--mood-border-soft);
+}
+
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:text-\[\#F2EFE9\] {
+  color: var(--mood-ink);
+}
+
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:text-stone-300 {
   color: var(--mood-ink-muted);
 }
 
-html[data-mood="amber"] .bg-\[\#1C1917\] {
-  background-color: var(--mood-accent);
-  color: #fffbf5;
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:hover\:bg-\[\#1F1F1C\]:hover,
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:hover\:bg-\[\#22201E\]:hover,
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:hover\:bg-\[\#24221F\]:hover,
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:hover\:bg-\[\#262422\]:hover,
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:hover\:bg-\[\#2A2825\]:hover {
+  background-color: var(--mood-hover);
 }
 
-html[data-mood="amber"] .hover\:bg-\[\#F3F1EC\]:hover,
-html[data-mood="amber"] .hover\:bg-\[\#E7E4DC\]\/65:hover,
-html[data-mood="amber"] .hover\:bg-\[\#FAF9F6\]:hover {
-  background-color: #efdfc7;
-}
+/* ============================================================================
+   6 Subtle Study Desk Background Patterns (pure CSS, zero image bloat)
+   Applied to .scholar-canvas-bg (<main>) so cards stay opaque and razor-sharp
+   ============================================================================ */
 
-/* Starlight (🌌 Đêm Sao — Deep midnight dark) cohesive sapphire-slate surface & contrast mapping */
-html[data-mood="starlight"].dark body,
-html[data-mood="starlight"].dark .dark\:bg-\[\#121211\],
-html[data-mood="starlight"].dark .dark\:bg-\[\#121211\]\/95,
-html[data-mood="starlight"].dark .dark\:bg-\[\#141312\] {
+.scholar-canvas-bg {
   background-color: var(--mood-canvas);
 }
 
-html[data-mood="starlight"].dark .dark\:bg-\[\#161614\],
-html[data-mood="starlight"].dark .dark\:bg-\[\#151513\] {
-  background-color: var(--mood-sidebar);
+html[data-bg-pattern="dots"] .scholar-canvas-bg {
+  background-image: radial-gradient(var(--mood-pattern-ink) 1.15px, transparent 1.15px);
+  background-size: 22px 22px;
+  background-attachment: local;
 }
 
-html[data-mood="starlight"].dark .dark\:bg-\[\#1A1A18\],
-html[data-mood="starlight"].dark .dark\:bg-\[\#1C1B19\],
-html[data-mood="starlight"].dark .bg-white:not([class*="dark:bg-"]),
-html[data-mood="starlight"].dark .bg-\[\#FFFFFF\]:not([class*="dark:bg-"]),
-html[data-mood="starlight"].dark .bg-\[\#FAF9F6\]:not([class*="dark:bg-"]) {
-  background-color: var(--mood-surface);
+html[data-bg-pattern="grid"] .scholar-canvas-bg {
+  background-image:
+    linear-gradient(to right, var(--mood-pattern-ink) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--mood-pattern-ink) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-attachment: local;
 }
 
-html[data-mood="starlight"].dark .text-\[\#1C1917\]:not(.dark\:text-\[\#121211\]):not(.dark\:text-\[\#141312\]) {
-  color: var(--mood-ink);
+html[data-bg-pattern="lined"] .scholar-canvas-bg {
+  background-image: linear-gradient(
+    to bottom,
+    transparent 27px,
+    var(--mood-pattern-ink) 28px
+  );
+  background-size: 100% 28px;
+  background-attachment: local;
 }
 
-html[data-mood="starlight"].dark .dark\:bg-\[\#1E1C19\],
-html[data-mood="starlight"].dark .dark\:bg-\[\#23211E\],
-html[data-mood="starlight"].dark .dark\:bg-\[\#22201E\],
-html[data-mood="starlight"].dark .dark\:bg-\[\#24221F\] {
-  background-color: var(--mood-surface-muted);
+html[data-bg-pattern="aurora"] .scholar-canvas-bg {
+  background-image:
+    radial-gradient(64% 52% at 88% 4%, var(--mood-aurora-a), transparent 70%),
+    radial-gradient(56% 48% at 10% 94%, var(--mood-aurora-b), transparent 72%);
+  background-attachment: local;
 }
 
-html[data-mood="starlight"].dark .dark\:border-\[\#262623\],
-html[data-mood="starlight"].dark .dark\:border-\[\#2D2B28\],
-html[data-mood="starlight"].dark .dark\:border-\[\#2C2B28\],
-html[data-mood="starlight"].dark .dark\:border-\[\#2E2D29\],
-html[data-mood="starlight"].dark .dark\:border-\[\#34322E\] {
-  border-color: var(--mood-border);
-}
-
-html[data-mood="starlight"].dark .dark\:border-\[\#262422\],
-html[data-mood="starlight"].dark .dark\:divide-\[\#262422\] > :not(:last-child) {
-  border-color: var(--mood-border-soft);
-}
-
-html[data-mood="starlight"].dark .dark\:text-\[\#F2EFE9\] {
-  color: var(--mood-ink);
-}
-
-html[data-mood="starlight"].dark .dark\:text-stone-300 {
-  color: #cbd5e1;
-}
-
-html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#1F1F1C\]:hover,
-html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#22201E\]:hover,
-html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#24221F\]:hover,
-html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#262422\]:hover,
-html[data-mood="starlight"].dark .dark\:hover\:bg-\[\#2A2825\]:hover {
-  background-color: #212c42;
+html[data-bg-pattern="grain"] .scholar-canvas-bg {
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 10px,
+      var(--mood-pattern-ink) 10px,
+      var(--mood-pattern-ink) 11px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent,
+      transparent 10px,
+      var(--mood-pattern-ink) 10px,
+      var(--mood-pattern-ink) 11px
+    );
 }
 
 html.theme-switching *,

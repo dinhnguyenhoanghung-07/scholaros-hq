@@ -94,6 +94,13 @@ import {
   validateBackupFileAsync,
 } from '../utils/backupStorage';
 import { getBootState } from '../storage/bootstrap';
+import {
+  BG_PATTERNS,
+  BgPatternId,
+  DARK_MOOD_THEMES,
+  LIGHT_MOOD_THEMES,
+  MoodThemeId,
+} from '../utils/moodTheme';
 
 interface SettingsModalProps {
   open: boolean;
@@ -107,6 +114,12 @@ interface SettingsModalProps {
   onCleanSlateReset: () => void;
   onOpenOnboarding: () => void;
   onLockNow?: () => void;
+  moodTheme?: MoodThemeId;
+  onSelectMoodTheme?: (mood: MoodThemeId) => void;
+  bgPattern?: BgPatternId;
+  onSelectBgPattern?: (pattern: BgPatternId) => void;
+  dailyAutoMood?: boolean;
+  onToggleDailyAutoMood?: () => void;
 }
 
 type SettingsTabId = 'general' | 'ai' | 'data' | 'security';
@@ -136,6 +149,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onCleanSlateReset,
   onOpenOnboarding,
   onLockNow,
+  moodTheme = 'paper',
+  onSelectMoodTheme,
+  bgPattern = 'clean',
+  onSelectBgPattern,
+  dailyAutoMood = false,
+  onToggleDailyAutoMood,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
   const [showGeminiKey, setShowGeminiKey] = useState(false);
@@ -658,42 +677,153 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <span className="block text-xs text-[#6B655E] dark:text-[#9B958C]">
-                      Chủ đề màu sắc
-                    </span>
-                    <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#F3F1EC] dark:bg-[#141312] border border-[#E6E2DA] dark:border-[#2D2B28]">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSoftTap();
-                          onUpdateSettings({ theme: 'light' });
-                        }}
-                        className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                          settings.theme === 'light'
-                            ? 'bg-[#FFFFFF] text-[#1C1917] shadow-[0_1px_2px_rgba(28,25,23,0.08)]'
-                            : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
-                        }`}
-                      >
-                        <Sun className="w-3.5 h-3.5" />
-                        <span>Giấy ấm</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSoftTap();
-                          onUpdateSettings({ theme: 'dark' });
-                        }}
-                        className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                          settings.theme === 'dark'
-                            ? 'bg-[#262422] text-[#F2EFE9] shadow-[0_1px_2px_rgba(0,0,0,0.3)]'
-                            : 'text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
-                        }`}
-                      >
-                        <Moon className="w-3.5 h-3.5" />
-                        <span>Đêm sao</span>
-                      </button>
+                  <div className="space-y-2.5 sm:col-span-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="block text-xs text-[#6B655E] dark:text-[#9B958C]">
+                        Không gian màu nền (5 Sáng · 5 Tối)
+                      </span>
+                      {onToggleDailyAutoMood && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSoftTap();
+                            onToggleDailyAutoMood();
+                          }}
+                          aria-pressed={dailyAutoMood}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium transition-colors cursor-pointer ${
+                            dailyAutoMood
+                              ? 'border-amber-400/80 dark:border-amber-600/70 bg-amber-50 dark:bg-amber-950/35 text-amber-800 dark:text-amber-200'
+                              : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+                          }`}
+                        >
+                          <Sparkles className="w-3 h-3 shrink-0" />
+                          <span>{dailyAutoMood ? 'Đang tự đổi nền mỗi ngày' : 'Tự đổi nền mỗi ngày'}</span>
+                        </button>
+                      )}
                     </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B655E] dark:text-[#9B958C]">
+                          <Sun className="w-3 h-3" />
+                          <span>Nền sáng dịu mắt</span>
+                        </span>
+                        <div className="grid grid-cols-5 gap-1.5">
+                          {LIGHT_MOOD_THEMES.map((mood) => {
+                            const active = moodTheme === mood.id;
+                            return (
+                              <button
+                                key={mood.id}
+                                type="button"
+                                onClick={() => {
+                                  playSoftTap();
+                                  if (onSelectMoodTheme) onSelectMoodTheme(mood.id);
+                                  else onUpdateSettings({ theme: 'light' });
+                                }}
+                                aria-pressed={active}
+                                title={`${mood.emoji} ${mood.name} — ${mood.description}`}
+                                className={`py-2 px-1 rounded-xl border flex flex-col items-center justify-center gap-1 text-center transition-all cursor-pointer ${
+                                  active
+                                    ? 'border-[#1C1917] dark:border-[#F2EFE9] bg-[#FFFFFF] dark:bg-[#262422] text-[#1C1917] dark:text-[#F2EFE9] ring-1 ring-[#1C1917]/15 dark:ring-[#F2EFE9]/25 font-medium'
+                                    : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#161514] text-[#6B655E] dark:text-[#9B958C] hover:bg-[#FFFFFF] dark:hover:bg-[#1F1E1C]'
+                                }`}
+                              >
+                                <span
+                                  className="w-5 h-5 rounded-full border flex items-center justify-center"
+                                  style={{ backgroundColor: mood.swatchBg, borderColor: mood.swatchBorder }}
+                                  aria-hidden="true"
+                                >
+                                  <span
+                                    className="w-2 h-2 rounded-full"
+                                    style={{ backgroundColor: mood.swatchAccent }}
+                                  />
+                                </span>
+                                <span className="text-[10.5px] leading-tight truncate max-w-full">
+                                  {mood.name}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B655E] dark:text-[#9B958C]">
+                          <Moon className="w-3 h-3" />
+                          <span>Nền tối học đêm</span>
+                        </span>
+                        <div className="grid grid-cols-5 gap-1.5">
+                          {DARK_MOOD_THEMES.map((mood) => {
+                            const active = moodTheme === mood.id;
+                            return (
+                              <button
+                                key={mood.id}
+                                type="button"
+                                onClick={() => {
+                                  playSoftTap();
+                                  if (onSelectMoodTheme) onSelectMoodTheme(mood.id);
+                                  else onUpdateSettings({ theme: 'dark' });
+                                }}
+                                aria-pressed={active}
+                                title={`${mood.emoji} ${mood.name} — ${mood.description}`}
+                                className={`py-2 px-1 rounded-xl border flex flex-col items-center justify-center gap-1 text-center transition-all cursor-pointer ${
+                                  active
+                                    ? 'border-[#1C1917] dark:border-[#F2EFE9] bg-[#FFFFFF] dark:bg-[#262422] text-[#1C1917] dark:text-[#F2EFE9] ring-1 ring-[#1C1917]/15 dark:ring-[#F2EFE9]/25 font-medium'
+                                    : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#161514] text-[#6B655E] dark:text-[#9B958C] hover:bg-[#FFFFFF] dark:hover:bg-[#1F1E1C]'
+                                }`}
+                              >
+                                <span
+                                  className="w-5 h-5 rounded-full border flex items-center justify-center"
+                                  style={{ backgroundColor: mood.swatchBg, borderColor: mood.swatchBorder }}
+                                  aria-hidden="true"
+                                >
+                                  <span
+                                    className="w-2 h-2 rounded-full"
+                                    style={{ backgroundColor: mood.swatchAccent }}
+                                  />
+                                </span>
+                                <span className="text-[10.5px] leading-tight truncate max-w-full">
+                                  {mood.name.replace(' Đêm', '')}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {onSelectBgPattern && (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="block text-[11px] font-medium text-[#6B655E] dark:text-[#9B958C]">
+                          Họa tiết nền bàn học
+                        </span>
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                          {BG_PATTERNS.map((pat) => {
+                            const active = bgPattern === pat.id;
+                            return (
+                              <button
+                                key={pat.id}
+                                type="button"
+                                onClick={() => {
+                                  playSoftTap();
+                                  onSelectBgPattern(pat.id);
+                                }}
+                                aria-pressed={active}
+                                title={pat.description}
+                                className={`py-2 px-2 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                                  active
+                                    ? 'border-[#1C1917] dark:border-[#F2EFE9] bg-[#FFFFFF] dark:bg-[#262422] text-[#1C1917] dark:text-[#F2EFE9]'
+                                    : 'border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FAF9F6] dark:bg-[#141312] text-[#6B655E] dark:text-[#9B958C] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+                                }`}
+                              >
+                                <span className="mr-1" aria-hidden="true">{pat.emoji}</span>
+                                <span>{pat.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">

@@ -89,6 +89,10 @@ const GuidedSessionModal = React.lazy(() =>
 const TwoMinuteIgnitionModal = React.lazy(() =>
   import('./TwoMinuteIgnitionModal').then((m) => ({ default: m.TwoMinuteIgnitionModal }))
 );
+const DailyDiscoveryCard = React.lazy(() =>
+  import('./DailyDiscoveryCard').then((m) => ({ default: m.DailyDiscoveryCard }))
+);
+import type { BgPatternId, MoodThemeId } from '../utils/moodTheme';
 import { computeResumeTarget } from '../features/today/todaySummary';
 import {
   ACTIVITY_UPDATED_EVENT,
@@ -160,6 +164,10 @@ interface TodayHubProps {
   showOnboardingBanner?: boolean;
   onOpenOnboarding?: () => void;
   onDismissOnboardingBanner?: () => void;
+  moodTheme?: MoodThemeId;
+  bgPattern?: BgPatternId;
+  onSelectMoodTheme?: (mood: MoodThemeId) => void;
+  onSelectBgPattern?: (pattern: BgPatternId) => void;
 }
 
 const HEATMAP_WEEKS = 14;
@@ -187,6 +195,10 @@ export const TodayHub: React.FC<TodayHubProps> = ({
   showOnboardingBanner = false,
   onOpenOnboarding,
   onDismissOnboardingBanner,
+  moodTheme = 'paper',
+  bgPattern = 'clean',
+  onSelectMoodTheme,
+  onSelectBgPattern,
 }) => {
   const todayStr = getTodayDateStr();
   const anh = data.settings.userName || 'Anh';
@@ -910,6 +922,19 @@ export const TodayHub: React.FC<TodayHubProps> = ({
           </div>
         </div>
       )}
+
+      {/* 1b. Daily Discovery Card ("Điều mới mỗi ngày") — visible immediately above the fold */}
+      <React.Suspense fallback={null}>
+        <DailyDiscoveryCard
+          todayStr={todayStr}
+          moodTheme={moodTheme}
+          bgPattern={bgPattern}
+          onSelectMoodTheme={onSelectMoodTheme}
+          onSelectBgPattern={onSelectBgPattern}
+          onNavigate={onNavigate}
+          onSaveNote={onSaveNote}
+        />
+      </React.Suspense>
 
       {/* 2. Resume Hero Card (Y = 80–260px above the fold) */}
       <section
