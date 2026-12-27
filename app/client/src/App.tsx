@@ -4967,7 +4967,7 @@ export default function App() {
             <div
               role="dialog"
               aria-label="Chọn không gian màu nền và họa tiết"
-              className="absolute left-2 bottom-full mb-2 w-[272px] rounded-2xl border border-[#E2DDD4] dark:border-[#2E3238] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-2xl p-3 space-y-3 z-50"
+              className="absolute left-2 bottom-full mb-2 w-[356px] max-w-[calc(100vw-24px)] rounded-2xl border border-[#E2DDD4] dark:border-[#2E3238] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-2xl p-3.5 space-y-3 z-50"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -5020,7 +5020,7 @@ export default function App() {
                         >
                           <span className="w-2 h-2 rounded-full" style={{ backgroundColor: mood.swatchAccent }} />
                         </span>
-                        <span className="text-[9.5px] leading-tight text-[#1C1917] dark:text-[#F2EFE9] truncate max-w-full">
+                        <span className="text-[10.5px] leading-tight text-[#1C1917] dark:text-[#F2EFE9] whitespace-nowrap">
                           {mood.name}
                         </span>
                       </button>
@@ -5060,8 +5060,8 @@ export default function App() {
                         >
                           <span className="w-2 h-2 rounded-full" style={{ backgroundColor: mood.swatchAccent }} />
                         </span>
-                        <span className="text-[9.5px] leading-tight text-[#1C1917] dark:text-[#F2EFE9] truncate max-w-full">
-                          {mood.name.replace(' Đêm', '')}
+                        <span className="text-[10.5px] leading-tight text-[#1C1917] dark:text-[#F2EFE9] whitespace-nowrap">
+                          {mood.id === 'espresso' ? 'Cà Phê' : mood.name}
                         </span>
                       </button>
                     );
@@ -6396,8 +6396,8 @@ export default function App() {
                         >
                           <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: mood.swatchAccent }} />
                         </span>
-                        <span className="text-[9.5px] leading-tight whitespace-nowrap truncate max-w-full">
-                          {mood.name.replace(' Đêm', '')}
+                        <span className="text-[10px] leading-tight whitespace-nowrap truncate max-w-full">
+                          {mood.id === 'espresso' ? 'Cà Phê' : mood.name}
                         </span>
                       </button>
                     );

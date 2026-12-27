@@ -782,8 +782,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                     style={{ backgroundColor: mood.swatchAccent }}
                                   />
                                 </span>
-                                <span className="text-[10.5px] leading-tight truncate max-w-full">
-                                  {mood.name.replace(' Đêm', '')}
+                                <span className="text-[10.5px] leading-tight whitespace-nowrap">
+                                  {mood.id === 'espresso' ? 'Cà Phê' : mood.name}
                                 </span>
                               </button>
                             );
