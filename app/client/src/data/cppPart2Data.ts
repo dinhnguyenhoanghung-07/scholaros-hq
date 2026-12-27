@@ -32,6 +32,10 @@ Khi bài toán dài hơn vài chục dòng, nhồi mọi thứ vào \`main()\` s
 Một hàm trong C++ gồm 4 phần: **kiểu trả về**, **tên hàm**, **danh sách tham số** và **thân hàm**.
 
 \`\`\`cpp
+#include <iostream>
+#include <string>
+using namespace std;
+
 // Nguyên mẫu hàm (Function Prototype) khai báo trước main()
 int congHaiSo(int a, int b);
 void inChao(string ten);

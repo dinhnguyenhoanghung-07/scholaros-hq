@@ -141,21 +141,31 @@ function renderInline(
       );
     } else if (token.startsWith('$') && token.endsWith('$') && token.length > 2) {
       const expr = token.slice(1, -1);
-      // Guard against currency patterns like "$5 và $10" where first char is digit and contains Vietnamese/plain words
-      const looksLikeCurrencyRange =
-        /^\d[\d.,]*\s+[a-zA-ZÀ-ỹ]{2,}/.test(expr) && !/[\\^_=+\-*/()[\]{}]/.test(expr);
-      if (looksLikeCurrencyRange) {
-        nodes.push(token);
-      } else {
-        const html = renderKatexHtml(expr, false);
-        nodes.push(
-          <span
-            key={`mi-${keyIdx++}`}
-            className="inline-block align-baseline text-[#1C1917] dark:text-[#F2EFE9]"
-            dangerouslySetInnerHTML={{ __html: html }}
-          />
-        );
+      // Guard against currency patterns (e.g. "$45 x 2 = $90", "$8 · 5 days) | Express ($15", "$100 trở lên")
+      // When rejected, emit literal '$' and rewind tokenRegex so bold/code spans inside are still parsed.
+      const looksLikeCurrencyOrProse =
+        !expr.includes('\\') &&
+        (/^\d[\d.,]*(?:\/[a-zA-Z]+)?\s+[a-zA-ZÀ-ỹ]/.test(expr) ||
+          /^\d[\d.,]*(?:\/[a-zA-Z]+)?\s*[·—–\-]\s*\S/.test(expr) ||
+          /^\d[\d.,]*\)\s*[+|—–\-]/.test(expr) ||
+          /^\d[\d.,]*\s*->\s*/.test(expr) ||
+          /^\d[\d.,]*"/.test(expr) ||
+          /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i.test(expr) ||
+          expr.includes(' | '));
+      if (looksLikeCurrencyOrProse) {
+        nodes.push('$');
+        lastIndex = match.index + 1;
+        tokenRegex.lastIndex = match.index + 1;
+        continue;
       }
+      const html = renderKatexHtml(expr, false);
+      nodes.push(
+        <span
+          key={`mi-${keyIdx++}`}
+          className="inline-block align-baseline text-[#1C1917] dark:text-[#F2EFE9]"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      );
     } else if (token.startsWith('**') && token.endsWith('**')) {
       const inner = token.slice(2, -2);
       nodes.push(
