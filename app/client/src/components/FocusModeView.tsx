@@ -40,14 +40,25 @@ import {
   Youtube,
 } from 'lucide-react';
 import {
+  ActiveTab,
   AppSettings,
   DOMAIN_MAP,
   DOMAINS,
   DomainId,
+  Note,
   StudySession,
   StudyTask,
   SubjectItem,
 } from '../types';
+import {
+  STUDY_METHOD_RHYTHMS,
+  type StudyMethodId,
+  type StudyMethodTimerPreset,
+} from '../data/studyMethodsData';
+
+const StudyMethodsPanel = React.lazy(() =>
+  import('./StudyMethodsPanel').then((m) => ({ default: m.StudyMethodsPanel }))
+);
 import { triggerCelebration } from '../utils/celebration';
 import {
   AmbientSoundType,
@@ -147,6 +158,11 @@ interface FocusModeViewProps {
   isFullscreen: boolean;
   requestedAiTrackId?: string | null;
   onClearRequestedAiTrack?: () => void;
+  initialMethodId?: StudyMethodId | null;
+  onConsumeInitialMethodId?: () => void;
+  onSaveNote?: (note: Note, openAfter?: boolean) => void;
+  onQuickAskTutor?: (prompt: string) => void;
+  onNavigate?: (tab: ActiveTab) => void;
   onToggleFullscreen: () => void;
   onUpdatePomodoro: (patch: Partial<PomodoroState>) => void;
   onSwitchPhase: (phase: PomodoroPhase) => void;
@@ -310,6 +326,11 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   isFullscreen,
   requestedAiTrackId,
   onClearRequestedAiTrack,
+  initialMethodId = null,
+  onConsumeInitialMethodId,
+  onSaveNote,
+  onQuickAskTutor,
+  onNavigate,
   onToggleFullscreen,
   onUpdatePomodoro,
   onSwitchPhase,
@@ -332,6 +353,8 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
   onLogManualSession,
 }) => {
   const [scratchOpen, setScratchOpen] = useState(true);
+  const [methodsOpen, setMethodsOpen] = useState(false);
+  const [selectedMethodId, setSelectedMethodId] = useState<StudyMethodId>('feynman');
   const [sideTab, setSideTab] = useState<'scratchpad' | 'breathing'>('scratchpad');
   const [customMinutesOpen, setCustomMinutesOpen] = useState(false);
   const [customMinutesInput, setCustomMinutesInput] = useState<string>(
@@ -533,6 +556,63 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
       setSideTab('breathing');
     }
   }, [pomodoro.phase]);
+
+  // Open Study Methods panel when requested from TodayHub or Command Palette
+  useEffect(() => {
+    if (!initialMethodId) return;
+    setSelectedMethodId(initialMethodId);
+    setMethodsOpen(true);
+    onConsumeInitialMethodId?.();
+  }, [initialMethodId, onConsumeInitialMethodId]);
+
+  const applyMethodTimerPreset = useCallback(
+    (preset: StudyMethodTimerPreset, methodName: string) => {
+      playSoftTap();
+      if (preset.mode === 'flow') {
+        onSwitchPhase('flow');
+        setSavedNotice(`Đã chuyển sang nhịp ${methodName} (đếm xuôi tự do)`);
+      } else {
+        const autoCyclePresetId: AutoCyclePresetId =
+          preset.focusMinutes === 25 &&
+          preset.shortBreakMinutes === 5 &&
+          preset.longBreakMinutes === 15 &&
+          preset.sessionsPerCycle === 4
+            ? '25-5'
+            : preset.focusMinutes === 45 &&
+                preset.shortBreakMinutes === 10 &&
+                preset.longBreakMinutes === 20 &&
+                preset.sessionsPerCycle === 2
+              ? '45-10'
+              : preset.focusMinutes === 50 &&
+                  preset.shortBreakMinutes === 10 &&
+                  preset.longBreakMinutes === 20 &&
+                  preset.sessionsPerCycle === 2
+                ? '50-10'
+                : 'custom';
+        onUpdatePomodoro({
+          phase: 'focus',
+          autoCyclePresetId,
+          focusMinutes: preset.focusMinutes,
+          shortBreakMinutes: preset.shortBreakMinutes,
+          longBreakMinutes: preset.longBreakMinutes,
+          sessionsPerCycle: preset.sessionsPerCycle,
+          autoCycleEnabled: preset.autoCycleEnabled,
+          totalPhaseSeconds: preset.focusMinutes * 60,
+          secondsLeft: preset.focusMinutes * 60,
+          elapsedSeconds: 0,
+          activeStudySeconds: 0,
+          isRunning: false,
+          distractionCount: 0,
+          pendingTransition: null,
+        });
+        setSavedNotice(
+          `Đã áp dụng ${methodName}: ${preset.focusMinutes}p học · ${preset.shortBreakMinutes}p nghỉ ngắn`
+        );
+      }
+      setTimeout(() => setSavedNotice(null), 2800);
+    },
+    [onSwitchPhase, onUpdatePomodoro]
+  );
 
   const isFlowMode = pomodoro.phase === 'flow';
   const totalPhaseSeconds = Math.max(
@@ -1103,6 +1183,22 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 type="button"
                 onClick={() => {
                   playSoftTap();
+                  setMethodsOpen((v) => !v);
+                }}
+                aria-expanded={methodsOpen}
+                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border text-xs font-medium active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer ${
+                  methodsOpen
+                    ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF9F6] dark:border-[#F2EFE9] dark:bg-[#F2EFE9] dark:text-[#141312]'
+                    : 'border-[#D8D3C8] dark:border-[#34322E] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#22201E]'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>Phương pháp học (12)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSoftTap();
                   setScratchOpen(true);
                   setSideTab('breathing');
                 }}
@@ -1470,11 +1566,32 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
         /* =====================================================================
            STANDARD FOCUS STUDIO ULTRA STAGE
            ===================================================================== */
-        <div
-          className={`grid grid-cols-1 ${
-            scratchOpen ? 'lg:grid-cols-12' : ''
-          } gap-6 items-stretch`}
-        >
+        <div className="space-y-6">
+          {methodsOpen && (
+            <React.Suspense
+              fallback={
+                <div className="rounded-2xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-6 text-center text-xs text-stone-600 dark:text-stone-300">
+                  Đang mở kho 12 phương pháp học tập...
+                </div>
+              }
+            >
+              <StudyMethodsPanel
+                activeFocusMinutes={pomodoro.focusMinutes}
+                isFlowMode={isFlowMode}
+                initialMethodId={selectedMethodId}
+                onApplyTimerPreset={applyMethodTimerPreset}
+                onSaveNote={onSaveNote}
+                onQuickAskTutor={onQuickAskTutor}
+                onNavigate={onNavigate}
+                onClose={() => setMethodsOpen(false)}
+              />
+            </React.Suspense>
+          )}
+          <div
+            className={`grid grid-cols-1 ${
+              scratchOpen ? 'lg:grid-cols-12' : ''
+            } gap-6 items-stretch`}
+          >
           {/* Main Focus Timer Studio Card */}
           <div
             className={`${
@@ -1667,6 +1784,49 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
                 <p className="text-center text-xs text-[#57524C] dark:text-[#B5AFA5] tabular-nums">
                   {autoCycleSummary.full}
                 </p>
+
+                {/* Quick 1-Tap Study Method Rhythm Switcher */}
+                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                  {STUDY_METHOD_RHYTHMS.map((method) => {
+                    const preset = method.timerPreset!;
+                    const isActive =
+                      preset.mode === 'flow'
+                        ? isFlowMode
+                        : !isFlowMode &&
+                          pomodoro.phase === 'focus' &&
+                          pomodoro.focusMinutes === preset.focusMinutes &&
+                          pomodoro.shortBreakMinutes === preset.shortBreakMinutes;
+                    return (
+                      <button
+                        key={method.id}
+                        type="button"
+                        onClick={() => applyMethodTimerPreset(preset, method.name)}
+                        title={method.tagline}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                          isActive
+                            ? 'border-[#3F6B4E] bg-[#3F6B4E]/12 text-[#244731] dark:border-[#7EA88B] dark:bg-[#7EA88B]/18 dark:text-[#B4DBC0]'
+                            : 'border-[#E6E2DA] dark:border-[#2D2B28] text-stone-600 dark:text-stone-300 hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] hover:text-[#1C1917] dark:hover:text-[#F2EFE9]'
+                        }`}
+                      >
+                        <span aria-hidden="true">{method.emoji}</span>
+                        <span className="tabular-nums">{method.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSoftTap();
+                      setSelectedMethodId('feynman');
+                      setMethodsOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-[#D8D3C8] dark:border-[#3A3732] text-[11px] font-medium text-stone-600 dark:text-stone-300 hover:bg-[#F3F1EC] dark:hover:bg-[#24221F] hover:text-[#1C1917] dark:hover:text-[#F2EFE9] whitespace-nowrap cursor-pointer"
+                    title="Mở kho 12 phương pháp: Feynman, Blurting, Cornell, SQ3R, Học xen kẽ..."
+                  >
+                    <span aria-hidden="true">📚</span>
+                    <span>Khác (7)</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -2336,6 +2496,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
               )}
             </div>
           )}
+          </div>
         </div>
       )}
 

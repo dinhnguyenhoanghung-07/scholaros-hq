@@ -51,6 +51,7 @@ import { GUIDE_CATEGORIES, type GuideCategoryId } from '../data/userGuideData';
 import { loadCustomLessons } from '../utils/customStudyPackStorage';
 import { isCardDue } from '../utils/sm2';
 import { BG_PATTERNS, BgPatternId, MOOD_THEMES, MoodThemeId } from '../utils/moodTheme';
+import { STUDY_METHODS, type StudyMethodId } from '../data/studyMethodsData';
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -75,6 +76,7 @@ export interface CommandPaletteProps {
   onOpenTutorDrawer: () => void;
   onOpenStudyPackImporter: () => void;
   onStartFocus25: () => void;
+  onOpenStudyMethod?: (methodId: StudyMethodId) => void;
   onOpenLectureTranscriber: () => void;
   onOpenVoiceEng101: () => void;
   onDownloadBackup: () => void;
@@ -186,6 +188,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onOpenTutorDrawer,
   onOpenStudyPackImporter,
   onStartFocus25,
+  onOpenStudyMethod,
   onOpenLectureTranscriber,
   onOpenVoiceEng101,
   onDownloadBackup,
@@ -287,6 +290,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onStartFocus25();
         },
       },
+      ...(onOpenStudyMethod
+        ? STUDY_METHODS.map((method) => ({
+            id: `cmd-method-${method.id}`,
+            group: 'Phương pháp học',
+            title: `${method.emoji} ${method.name}`,
+            description: method.tagline,
+            keywords: `phuong phap hoc ${method.shortLabel} ${method.name} ${method.bestFor} ${method.category === 'rhythm' ? 'pomodoro nhip thoi gian' : method.category === 'active_tool' ? 'active recall ghi chep' : 'chien luoc on thi'}`,
+            icon: method.category === 'rhythm' ? Timer : BookOpen,
+            onSelect: () => {
+              onClose();
+              onOpenStudyMethod(method.id);
+            },
+          }))
+        : []),
       {
         id: 'cmd-import-pdf',
         group: 'Lệnh nhanh',
@@ -418,6 +435,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     sidebarCollapsed,
     onClose,
     onStartFocus25,
+    onOpenStudyMethod,
     onOpenStudyPackImporter,
     onOpenLectureTranscriber,
     onOpenVoiceEng101,

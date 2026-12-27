@@ -230,6 +230,7 @@ import type {
   SaveResearchStudyPackPayload,
 } from './components/DeepResearchView';
 import type { VoiceImprovementSavePayload } from './components/VoicePracticeView';
+import type { StudyMethodId } from './data/studyMethodsData';
 import type { CppArenaTopicId } from './data/cppPracticeArenaData';
 import { CelebrationOverlay } from './components/CelebrationOverlay';
 import { saveRegionCaptureRecord } from './utils/regionCaptureHistoryStorage';
@@ -4302,6 +4303,7 @@ export default function App() {
   }, [displayCompanion, displayUser]);
 
   const [requestedFocusAiTrackId, setRequestedFocusAiTrackId] = useState<string | null>(null);
+  const [requestedFocusMethodId, setRequestedFocusMethodId] = useState<StudyMethodId | null>(null);
 
   useEffect(() => {
     const handleOpenFocusMusic = (ev: Event) => {
@@ -4617,6 +4619,11 @@ export default function App() {
             isFullscreen
             requestedAiTrackId={requestedFocusAiTrackId}
             onClearRequestedAiTrack={() => setRequestedFocusAiTrackId(null)}
+            initialMethodId={requestedFocusMethodId}
+            onConsumeInitialMethodId={() => setRequestedFocusMethodId(null)}
+            onSaveNote={handleSaveNote}
+            onQuickAskTutor={handleQuickAskToday}
+            onNavigate={handleNavigateTab}
             onToggleFullscreen={() => setFocusFullscreen(false)}
             onUpdatePomodoro={(patch) => setPomodoro((p) => ({ ...p, ...patch }))}
             onSwitchPhase={handleSwitchPhase}
@@ -5552,6 +5559,10 @@ export default function App() {
                 );
                 handleNavigateTab('focus');
               }}
+              onOpenStudyMethods={() => {
+                setRequestedFocusMethodId('feynman');
+                handleNavigateTab('focus');
+              }}
               onOpenExams={() => {
                 setPlannerInitialSubTab('exams');
                 handleNavigateTab('planner');
@@ -5945,6 +5956,11 @@ export default function App() {
               isFullscreen={false}
               requestedAiTrackId={requestedFocusAiTrackId}
               onClearRequestedAiTrack={() => setRequestedFocusAiTrackId(null)}
+              initialMethodId={requestedFocusMethodId}
+              onConsumeInitialMethodId={() => setRequestedFocusMethodId(null)}
+              onSaveNote={handleSaveNote}
+              onQuickAskTutor={handleQuickAskToday}
+              onNavigate={handleNavigateTab}
               onToggleFullscreen={() => setFocusFullscreen(true)}
               onUpdatePomodoro={(patch) => setPomodoro((p) => ({ ...p, ...patch }))}
               onSwitchPhase={handleSwitchPhase}
@@ -6671,6 +6687,10 @@ export default function App() {
             onOpenTutorDrawer={() => setDrawerOpen(true)}
             onOpenStudyPackImporter={() => handleOpenStudyPackImporter()}
             onStartFocus25={handleStartFocus25}
+            onOpenStudyMethod={(methodId) => {
+              setRequestedFocusMethodId(methodId);
+              handleNavigateTab('focus');
+            }}
             onOpenLectureTranscriber={() => {
               setActiveTab('notes');
               setLectureTranscriberKey((k) => k + 1);

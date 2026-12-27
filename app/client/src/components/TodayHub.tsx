@@ -144,6 +144,7 @@ interface TodayHubProps {
   onNavigate: (tab: ActiveTab) => void;
   onOpenSubjectLesson?: (subjectId: string, lessonId: string) => void;
   onStartQuickFocus?: () => void;
+  onOpenStudyMethods?: () => void;
   onOpenExams?: () => void;
   onOpenNote: (noteId: string) => void;
   onScheduleNoteReview: (noteId: string, intervalDays: number) => void;
@@ -185,6 +186,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
   onNavigate,
   onOpenSubjectLesson,
   onStartQuickFocus,
+  onOpenStudyMethods,
   onOpenExams,
   onOpenNote,
   onScheduleNoteReview,
@@ -891,6 +893,20 @@ export const TodayHub: React.FC<TodayHubProps> = ({
                   <Play className="w-3.5 h-3.5 text-stone-600 dark:text-stone-300 shrink-0" />
                   <span>Khởi động nhẹ 2 phút</span>
                 </button>
+                {onOpenStudyMethods && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setToolsMenuOpen(false);
+                      onOpenStudyMethods();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[13px] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#262422] transition-colors cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-stone-600 dark:text-stone-300 shrink-0" />
+                    <span>Phương pháp học (12)</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"
