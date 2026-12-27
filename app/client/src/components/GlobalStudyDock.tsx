@@ -1106,7 +1106,7 @@ export const GlobalStudyDock: React.FC<GlobalStudyDockProps> = ({
             }`}
           >
             <span aria-hidden="true">🕰️</span>
-            <span className="hidden xl:inline">Tích-tắc</span>
+            <span className="hidden 2xl:inline">Tích-tắc</span>
           </button>
 
           <div className="inline-flex items-center rounded-lg border border-[#E6E2DA] dark:border-[#2E2D29] overflow-hidden">

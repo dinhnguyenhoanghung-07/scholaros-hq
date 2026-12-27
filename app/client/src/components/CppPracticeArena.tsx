@@ -2261,7 +2261,7 @@ export const CppPracticeArena: React.FC<CppPracticeArenaProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B655E] dark:text-[#9B958C] font-mono tabular-nums">
-                  {runResult.status === 'WA' && onSaveMistake && (
+                  {runResult.status !== 'AC' && onSaveMistake && (
                     savedMistakeForRun ? (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-300/80 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 font-sans text-[11.5px] font-medium text-emerald-800 dark:text-emerald-300">
                         <CheckCircle2 className="w-3.5 h-3.5" />

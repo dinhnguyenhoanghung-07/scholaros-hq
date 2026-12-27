@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BookmarkPlus,
   AlertCircle,
+  Check,
   CheckCircle2,
   Clock,
   Code2,
@@ -22,7 +24,14 @@ import {
   type CppCuratedExamSet,
 } from '../../data/cppExamSetsData';
 import { runCodeRemote } from '../../services/aiClient';
-import type { CodeRunResponse } from '../../types';
+import type { CodeRunResponse, MistakeItem } from '../../types';
+import {
+  ExamAttemptRecord,
+  buildMistakeItemFromTopic,
+  loadExamAttemptHistory,
+  recordExamAttempt,
+} from '../../utils/examWeaknessStorage';
+import { ExamWeaknessStrip } from '../ExamWeaknessStrip';
 import { InlineMathText } from '../MarkdownRenderer';
 import {
   CppBridgeExamState,
@@ -93,13 +102,19 @@ export interface CppSemesterBridgePanelProps {
   initialProblemId?: string | null;
   onConsumeInitialProblemId?: () => void;
   onAskTutor?: (prompt: string) => void;
+  onSaveMistake?: (item: MistakeItem) => void;
 }
 
 export const CppSemesterBridgePanel: React.FC<CppSemesterBridgePanelProps> = ({
   initialProblemId,
   onConsumeInitialProblemId,
   onAskTutor,
+  onSaveMistake,
 }) => {
+  const [attemptRecords, setAttemptRecords] = useState<ExamAttemptRecord[]>(() =>
+    loadExamAttemptHistory()
+  );
+  const [savedPitfallIds, setSavedPitfallIds] = useState<string[]>([]);
   const [panelMode, setPanelMode] = useState<PanelMode>(() =>
     initialProblemId ? 'bridge' : 'curated_exams'
   );
@@ -461,6 +476,12 @@ export const CppSemesterBridgePanel: React.FC<CppSemesterBridgePanelProps> = ({
       {/* ==================== MODE A: 4 CURATED ARRAY-PRIORITIZED EXAMS ==================== */}
       {panelMode === 'curated_exams' && (
         <div className="space-y-4">
+          <ExamWeaknessStrip
+            subjectCode="CS101"
+            domain="it"
+            records={attemptRecords}
+            onSaveMistake={onSaveMistake}
+          />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             {CPP_CURATED_EXAM_SETS.map((set) => {
               const selected = set.id === activeCuratedSet.id;
@@ -517,7 +538,25 @@ export const CppSemesterBridgePanel: React.FC<CppSemesterBridgePanelProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const missedTopics = activeCuratedSet.problems.flatMap((p) => {
+                      const checks = curatedState.rubricsByProblem[p.id] ?? [];
+                      return p.rubric.some((_, idx) => !checks[idx])
+                        ? [{ topic: p.arrayFocusTag, detail: `${p.title}: ${p.pitfall}` }]
+                        : [];
+                    });
+                    const score = calcCuratedSetScore(activeCuratedSet, curatedState.rubricsByProblem);
+                    setAttemptRecords(
+                      recordExamAttempt({
+                        subjectCode: 'CS101',
+                        examId: activeCuratedSet.id,
+                        examLabel: activeCuratedSet.code,
+                        score,
+                        maxScore: 10,
+                        submittedAt: new Date().toISOString(),
+                        missedTopics,
+                      })
+                    );
                     setCuratedState((prev) =>
                       prev.activeSession
                         ? {
@@ -530,8 +569,8 @@ export const CppSemesterBridgePanel: React.FC<CppSemesterBridgePanelProps> = ({
                             },
                           }
                         : prev
-                    )
-                  }
+                    );
+                  }}
                   className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
                 >
                   Nộp bài &amp; Mở lời giải
@@ -607,9 +646,46 @@ export const CppSemesterBridgePanel: React.FC<CppSemesterBridgePanelProps> = ({
                   </div>
                 </div>
                 {!curatedLocked && (
-                  <p className="text-[11px] text-rose-700 dark:text-rose-300">
-                    <strong>Bẫy hay mất điểm:</strong> {activeCuratedProb.pitfall}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <p className="text-[11px] text-rose-700 dark:text-rose-300 flex-1 min-w-0">
+                      <strong>Bẫy hay mất điểm:</strong> {activeCuratedProb.pitfall}
+                    </p>
+                    {onSaveMistake && (
+                      <button
+                        type="button"
+                        disabled={savedPitfallIds.includes(activeCuratedProb.id)}
+                        onClick={() => {
+                          if (savedPitfallIds.includes(activeCuratedProb.id)) return;
+                          onSaveMistake(
+                            buildMistakeItemFromTopic({
+                              domain: 'it',
+                              topic: `CS101 · ${activeCuratedProb.arrayFocusTag}`,
+                              question: `${activeCuratedProb.label}: ${activeCuratedProb.title}`,
+                              correction: activeCuratedProb.pitfall,
+                              explanation: `Độ phức tạp chuẩn: ${activeCuratedProb.complexity}. ${activeCuratedProb.pitfall}`,
+                            })
+                          );
+                          setSavedPitfallIds((prev) => [...prev, activeCuratedProb.id]);
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors ${
+                          savedPitfallIds.includes(activeCuratedProb.id)
+                            ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300 cursor-default'
+                            : 'border-rose-300 dark:border-rose-700/70 bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950/55 cursor-pointer'
+                        }`}
+                      >
+                        {savedPitfallIds.includes(activeCuratedProb.id) ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <BookmarkPlus className="w-3 h-3" />
+                        )}
+                        <span>
+                          {savedPitfallIds.includes(activeCuratedProb.id)
+                            ? 'Đã lưu SM-2'
+                            : 'Lưu bẫy → SM-2'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 

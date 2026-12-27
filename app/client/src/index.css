@@ -386,6 +386,8 @@ html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"]
 
 html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#161614\],
 html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#151513\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#171614\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#181715\],
 html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#0D1320\] {
   background-color: var(--mood-sidebar);
 }
@@ -407,7 +409,9 @@ html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"]
 html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#22201E\],
 html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#24221F\],
 html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#262421\],
-html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#262422\] {
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#262422\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#2A2825\],
+html.dark:is([data-mood="starlight"], [data-mood="pine"], [data-mood="espresso"], [data-mood="nebula"], [data-mood="graphite"]) .dark\:bg-\[\#2A2824\] {
   background-color: var(--mood-surface-muted);
 }
 
@@ -564,12 +568,12 @@ kbd {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(107, 101, 94, 0.25);
+  background: color-mix(in srgb, var(--mood-ink-muted) 28%, transparent);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(107, 101, 94, 0.45);
+  background: color-mix(in srgb, var(--mood-ink-muted) 48%, transparent);
 }
 
 /* Crisp GPU-accelerated 180ms tab transition & drawer slide */

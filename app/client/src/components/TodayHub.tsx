@@ -971,26 +971,12 @@ export const TodayHub: React.FC<TodayHubProps> = ({
         </div>
       )}
 
-      {/* 1b. Daily Discovery Card ("Điều mới mỗi ngày") — visible immediately above the fold */}
-      <React.Suspense fallback={null}>
-        <DailyDiscoveryCard
-          todayStr={todayStr}
-          moodTheme={moodTheme}
-          bgPattern={bgPattern}
-          onSelectMoodTheme={onSelectMoodTheme}
-          onSelectBgPattern={onSelectBgPattern}
-          onNavigate={onNavigate}
-          onSaveNote={onSaveNote}
-          onCreateFlashcard={handleCreateDiscoveryFlashcard}
-        />
-      </React.Suspense>
-
-      {/* 2. Resume Hero Card (Y = 80–260px above the fold) */}
+      {/* 2. HERO ACTION: Tiếp tục học hôm nay (PRIMARY focus right above the fold) */}
       <section
         aria-label="Tiếp tục học hôm nay"
-        className="rounded-2xl border border-[#E2DDD4] dark:border-[#2E2C28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-3.5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-5 shadow-[0_2px_10px_rgba(28,25,23,0.03)]"
+        className="rounded-2xl border border-[#E2DDD4] dark:border-[#2E2C28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-5 shadow-[0_2px_10px_rgba(28,25,23,0.03)]"
       >
-        <div className="min-w-0 flex-1 space-y-1 sm:space-y-1.5">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#6B655E] dark:text-[#9B958C]">
             <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
               <Sparkles className="w-3.5 h-3.5" />
@@ -1002,7 +988,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
               </span>
             )}
           </div>
-          <h2 className="text-lg sm:text-2xl font-editorial font-semibold tracking-tight text-[#1C1917] dark:text-[#F2EFE9] leading-snug line-clamp-2">
+          <h2 className="text-lg sm:text-xl font-editorial font-semibold tracking-tight text-[#1C1917] dark:text-[#F2EFE9] leading-snug line-clamp-2">
             {resumeTarget.title}
           </h2>
           <p className="text-[13px] text-stone-600 dark:text-stone-300 line-clamp-1">
@@ -1010,7 +996,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -1021,7 +1007,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
                 onNavigate(resumeTarget.targetTab);
               }
             }}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
+            className="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
           >
             <span>{resumeTarget.ctaLabel}</span>
             <ArrowRight className="w-4 h-4 shrink-0" />
@@ -1034,39 +1020,34 @@ export const TodayHub: React.FC<TodayHubProps> = ({
               if (onStartQuickFocus) onStartQuickFocus();
               else onNavigate('focus');
             }}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors whitespace-nowrap cursor-pointer"
+            className="min-h-[42px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-sm font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors whitespace-nowrap cursor-pointer"
           >
             <Timer className="w-4 h-4 shrink-0" />
-            <span>Vào Focus 25p</span>
+            <span>Focus 25p</span>
           </button>
         </div>
       </section>
 
-      {/* 2b. Smart 30-Minute Daily Study Plan (Auto-ordered by SM-2 + nearest exam) */}
-      <React.Suspense fallback={null}>
-        <DailyStudyPlanCard plan={dailyStudyPlan} onExecuteStep={handleExecutePlanStep} />
-      </React.Suspense>
-
-      {/* 3. Three Focused Daily Action Cards (Ôn tập đến hạn | Lịch & Deadline | Tiến độ thật) */}
+      {/* 3. SLIM 3-COLUMN KPI STRIP (Ôn tập | Deadline & Việc | Tiến độ thật) */}
       <section
         aria-label="Ba trọng tâm hôm nay"
-        className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch"
+        className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch"
       >
         {/* Module A: Ôn tập đến hạn */}
-        <article className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 flex flex-col justify-between gap-4 min-w-0">
-          <div className="space-y-2">
+        <article className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 flex flex-col justify-between gap-3 min-w-0">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs font-medium text-stone-600 dark:text-stone-300">
               <span>Ôn tập đến hạn</span>
-              <Layers className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <Layers className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
             </div>
-            <p className="text-2xl font-sans font-semibold tabular-nums text-[#1C1917] dark:text-[#F2EFE9]">
+            <p className="text-xl font-sans font-semibold tabular-nums text-[#1C1917] dark:text-[#F2EFE9]">
               {dueCards.length}{' '}
               <span className="text-xs font-normal text-stone-600 dark:text-stone-300">
                 thẻ SM-2
               </span>
             </p>
-            <p className="text-xs text-stone-600 dark:text-stone-300 tabular-nums leading-relaxed">
-              {unresolvedMistakesCount} lỗi sai đang mở · {dueReviewNotes.length} ghi chú cần đọc lại
+            <p className="text-[11.5px] text-stone-600 dark:text-stone-300 tabular-nums">
+              {unresolvedMistakesCount} lỗi mở · {dueReviewNotes.length} ghi chú cần ôn
             </p>
           </div>
           <button
@@ -1081,7 +1062,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
                     : 'flashcards'
               );
             }}
-            className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors cursor-pointer"
+            className="min-h-[36px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors cursor-pointer"
           >
             <span>
               {dueCards.length > 0
@@ -1095,36 +1076,36 @@ export const TodayHub: React.FC<TodayHubProps> = ({
         </article>
 
         {/* Module B: Deadline & Ưu tiên hôm nay */}
-        <article className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 flex flex-col justify-between gap-3 min-w-0">
-          <div className="space-y-2.5">
+        <article className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 flex flex-col justify-between gap-2.5 min-w-0">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs font-medium text-stone-600 dark:text-stone-300">
-              <span>Deadline &amp; Việc hôm nay</span>
-              <span className="tabular-nums">
+              <span>Deadline &amp; Việc</span>
+              <span className="tabular-nums truncate max-w-[170px]">
                 {nearestExam
                   ? nearestExam.daysLeft === 0
                     ? 'Thi hôm nay'
-                    : `${nearestExam.title} · Còn ${nearestExam.daysLeft} ngày`
+                    : `${nearestExam.title} · ${nearestExam.daysLeft}n`
                   : 'Chưa đặt lịch thi'}
               </span>
             </div>
 
             {priorityTasks.length === 0 ? (
-              <p className="text-xs text-stone-600 dark:text-stone-300 py-2">
+              <p className="text-[11.5px] text-stone-600 dark:text-stone-300 py-1">
                 {data.tasks.length === 0
-                  ? 'Chưa có nhiệm vụ nào hôm nay — có thể thêm ở Kế hoạch.'
+                  ? 'Chưa có nhiệm vụ hôm nay — thêm tại Kế hoạch.'
                   : `${anh} đã hoàn thành hết đầu việc hôm nay rồi.`}
               </p>
             ) : (
-              <ul className="space-y-1.5">
-                {priorityTasks.slice(0, 3).map((task) => (
-                  <li key={task.id} className="flex items-start gap-2.5">
+              <ul className="space-y-1">
+                {priorityTasks.slice(0, 2).map((task) => (
+                  <li key={task.id} className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => onToggleTaskDone(task.id)}
-                      className="min-w-[24px] min-h-[24px] mt-0.5 flex items-center justify-center shrink-0 cursor-pointer group"
+                      className="min-w-[20px] min-h-[20px] flex items-center justify-center shrink-0 cursor-pointer group"
                       aria-label={`Hoàn thành nhiệm vụ: ${task.title}`}
                     >
-                      <span className="w-4 h-4 rounded border border-stone-500 dark:border-stone-400 group-hover:border-[#1C1917] dark:group-hover:border-[#F2EFE9] transition-colors block" />
+                      <span className="w-3.5 h-3.5 rounded border border-stone-500 dark:border-stone-400 group-hover:border-[#1C1917] dark:group-hover:border-[#F2EFE9] transition-colors block" />
                     </button>
                     <span className="text-xs text-[#1C1917] dark:text-[#F2EFE9] leading-snug line-clamp-1">
                       {task.title}
@@ -1141,34 +1122,34 @@ export const TodayHub: React.FC<TodayHubProps> = ({
               playSoftTap();
               onNavigate('planner');
             }}
-            className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors cursor-pointer"
+            className="min-h-[36px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors cursor-pointer"
           >
-            <span>Mở Kế hoạch &amp; Lịch thi</span>
+            <span>Mở Kế hoạch</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </article>
 
         {/* Module C: Tóm tắt tiến độ thật */}
-        <article className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 flex flex-col justify-between gap-4 min-w-0">
-          <div className="space-y-2.5">
+        <article className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-4 flex flex-col justify-between gap-3 min-w-0">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs font-medium text-stone-600 dark:text-stone-300">
-              <span>Tiến độ thật hôm nay</span>
+              <span>Tiến độ hôm nay</span>
               <span className="tabular-nums font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
                 🔥 {effectiveStreak} ngày
               </span>
             </div>
             <div className="flex items-baseline justify-between gap-2">
-              <p className="text-2xl font-sans font-semibold tabular-nums text-[#1C1917] dark:text-[#F2EFE9]">
+              <p className="text-xl font-sans font-semibold tabular-nums text-[#1C1917] dark:text-[#F2EFE9]">
                 {todayMinutes}
                 <span className="text-xs font-normal text-stone-600 dark:text-stone-300">
-                  {' '}/ {targetMinutes} phút
+                  {' '}/ {targetMinutes}p
                 </span>
               </p>
-              <span className="text-xs tabular-nums text-stone-600 dark:text-stone-300">
+              <span className="text-[11.5px] tabular-nums text-stone-600 dark:text-stone-300">
                 {activeCompletedIds.length}/{CATALOG_LESSON_COUNT} bài
               </span>
             </div>
-            <div className="h-2 w-full rounded-full bg-[#EAE6DE] dark:bg-[#2A2825] overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-[#EAE6DE] dark:bg-[#2A2825] overflow-hidden">
               <div
                 className="h-full rounded-full bg-[#1C1917] dark:bg-[#F2EFE9] transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
@@ -1182,15 +1163,39 @@ export const TodayHub: React.FC<TodayHubProps> = ({
               playSoftTap();
               onNavigate('subjects');
             }}
-            className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors cursor-pointer"
+            className="min-h-[36px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] transition-colors cursor-pointer"
           >
-            <span>Xem toàn bộ Giáo trình</span>
+            <span>Xem Giáo trình</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </article>
       </section>
 
-      {/* 4. On-Demand Disclosure for Extended Workspace (Mood, Knowledge Tree, Hỏi Em, AI Inbox, Charts) */}
+      {/* 4. BALANCED 2-COLUMN WORKSPACE: Lộ trình 30 phút (Trái) | Điều mới hôm nay (Phải) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        <div className="xl:col-span-6 min-w-0">
+          <React.Suspense fallback={null}>
+            <DailyStudyPlanCard plan={dailyStudyPlan} onExecuteStep={handleExecutePlanStep} />
+          </React.Suspense>
+        </div>
+
+        <div className="xl:col-span-6 min-w-0">
+          <React.Suspense fallback={null}>
+            <DailyDiscoveryCard
+              todayStr={todayStr}
+              moodTheme={moodTheme}
+              bgPattern={bgPattern}
+              onSelectMoodTheme={onSelectMoodTheme}
+              onSelectBgPattern={onSelectBgPattern}
+              onNavigate={onNavigate}
+              onSaveNote={onSaveNote}
+              onCreateFlashcard={handleCreateDiscoveryFlashcard}
+            />
+          </React.Suspense>
+        </div>
+      </div>
+
+      {/* 5. On-Demand Disclosure for Extended Workspace (Mood, Knowledge Tree, Hỏi Em, AI Inbox, Charts) */}
       <div className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19]">
         <button
           type="button"

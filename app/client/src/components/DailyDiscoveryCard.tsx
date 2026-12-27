@@ -199,7 +199,7 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
   return (
     <section
       aria-label="Điều mới mỗi ngày"
-      className="rounded-2xl border border-[#E2DDD4] dark:border-[#2E2C28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-[0_2px_10px_rgba(28,25,23,0.03)] overflow-hidden"
+      className="h-full rounded-2xl border border-[#E2DDD4] dark:border-[#2E2C28] bg-[#FFFFFF] dark:bg-[#1C1B19] shadow-[0_2px_10px_rgba(28,25,23,0.03)] overflow-hidden flex flex-col"
     >
       {/* Compact Header Strip */}
       <div className="px-4 sm:px-5 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 bg-[#FAF9F6] dark:bg-[#171614] border-b border-[#EFECE6] dark:border-[#262422]">
@@ -267,32 +267,88 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
           </button>
         </div>
       ) : (
-        <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
-          {/* Left: Daily Curated Knowledge Bit */}
-          <div className="lg:col-span-7 space-y-3 min-w-0">
-            <h3 className="text-base sm:text-lg font-editorial font-semibold text-[#1C1917] dark:text-[#F2EFE9] leading-snug">
+        <div className="flex-1 p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+          {/* Knowledge Bit */}
+          <div className="space-y-2.5 min-w-0">
+            <h3 className="text-[15px] sm:text-base font-editorial font-semibold text-[#1C1917] dark:text-[#F2EFE9] leading-snug">
               {item.title}
             </h3>
-            <p className="text-[13px] sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
+            <p className="text-[12.5px] sm:text-[13px] text-stone-600 dark:text-stone-300 leading-relaxed">
               {item.fact}
             </p>
             <div className="px-3 py-2 rounded-xl bg-[#FAF9F6] dark:bg-[#22201E] border border-[#EFECE6] dark:border-[#2E2C28] text-xs text-[#1C1917] dark:text-[#F2EFE9] leading-relaxed">
               <strong className="font-semibold">Áp dụng ngay:</strong> {item.takeaway}
             </div>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          {/* Interactive 1-Tap Micro-Quiz */}
+          <div className="space-y-2 pt-2.5 border-t border-[#EFECE6] dark:border-[#262422]">
+            <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
+              Đố nhanh 1 chạm
+            </p>
+            <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
+              {item.quiz.question}
+            </p>
+            <div className="space-y-1.5">
+              {item.quiz.options.map((opt, idx) => {
+                const chosen = activeAnswer?.chosen === idx;
+                const isCorrectOpt = idx === item.quiz.correctIndex;
+                let cls =
+                  'border-[#E2DDD4] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#22201E] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] cursor-pointer';
+                if (activeAnswer) {
+                  if (isCorrectOpt) {
+                    cls =
+                      'border-[#7BB591] dark:border-[#3A7E5B] bg-[#EDF5EF] dark:bg-[#193227] text-[#1E4F33] dark:text-[#9FD7B6] font-medium cursor-default';
+                  } else if (chosen) {
+                    cls =
+                      'border-rose-300 dark:border-rose-700/70 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 cursor-default';
+                  } else {
+                    cls =
+                      'border-[#EFECE6] dark:border-[#282624] bg-[#FAF9F6]/60 dark:bg-[#1E1C1A] text-stone-500 dark:text-stone-400 cursor-default';
+                  }
+                }
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    disabled={Boolean(activeAnswer)}
+                    onClick={() => handleChooseOption(idx)}
+                    className={`w-full min-h-[34px] px-3 py-1.5 rounded-lg border text-left text-xs flex items-center justify-between gap-2 transition-colors ${cls}`}
+                  >
+                    <span className="min-w-0 leading-snug">{opt}</span>
+                    {activeAnswer && isCorrectOpt && (
+                      <Check className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeAnswer && (
+              <p className="text-[11.5px] text-stone-600 dark:text-stone-300 leading-relaxed pt-0.5">
+                <strong className="text-[#1C1917] dark:text-[#F2EFE9]">
+                  {activeAnswer.correct ? 'Chính xác! 🎉 ' : 'Gần đúng rồi — '}
+                </strong>
+                {item.quiz.explanation}
+              </p>
+            )}
+          </div>
+
+          {/* Actions + Suggested Backdrop */}
+          <div className="space-y-2.5 pt-2.5 border-t border-[#EFECE6] dark:border-[#262422]">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleSaveToNotebook}
                 disabled={isSaved}
-                className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   isSaved
                     ? 'border-[#CBE0D1] dark:border-[#284E3C] bg-[#EDF5EF] dark:bg-[#193227] text-[#2F6B48] dark:text-[#86C9A3] cursor-default'
                     : 'border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] cursor-pointer'
                 }`}
               >
                 {isSaved ? <Check className="w-3.5 h-3.5" /> : <BookmarkPlus className="w-3.5 h-3.5" />}
-                <span>{savedNotice ? 'Đã lưu!' : isSaved ? 'Đã lưu Sổ tay' : 'Lưu vào Sổ tay'}</span>
+                <span>{savedNotice ? 'Đã lưu!' : isSaved ? 'Đã lưu Sổ tay' : 'Lưu Sổ tay'}</span>
               </button>
 
               {onCreateFlashcard && (
@@ -300,14 +356,14 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
                   type="button"
                   onClick={handleCreateSm2Card}
                   disabled={isCardSaved}
-                  className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     isCardSaved
                       ? 'border-[#CBE0D1] dark:border-[#284E3C] bg-[#EDF5EF] dark:bg-[#193227] text-[#2F6B48] dark:text-[#86C9A3] cursor-default'
                       : 'border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] cursor-pointer'
                   }`}
                 >
                   {isCardSaved ? <Check className="w-3.5 h-3.5" /> : <Layers className="w-3.5 h-3.5" />}
-                  <span>{cardNotice ? 'Đã tạo thẻ!' : isCardSaved ? 'Đã thêm SM-2' : 'Tạo thẻ SM-2'}</span>
+                  <span>{cardNotice ? 'Đã tạo!' : isCardSaved ? 'Đã thêm SM-2' : 'Tạo thẻ SM-2'}</span>
                 </button>
               )}
 
@@ -317,17 +373,17 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
                   playSoftTap();
                   onNavigate(item.targetTab);
                 }}
-                className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1C1917] text-[#FAF9F6] dark:bg-[#F2EFE9] dark:text-[#141312] text-xs font-medium hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>{item.actionLabel}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3 h-3" />
               </button>
             </div>
 
             {reviewRecall && reviewRecall.item.id !== item.id && (
-              <div className="pt-1 flex items-center justify-between gap-2 text-[11.5px] text-stone-600 dark:text-stone-300">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-stone-600 dark:text-stone-300">
                 <span className="truncate">
-                  Gợi nhớ từ {reviewRecall.daysAgo} ngày trước:{' '}
+                  Gợi nhớ ({reviewRecall.daysAgo} ngày trước):{' '}
                   <strong className="font-medium text-[#1C1917] dark:text-[#F2EFE9]">
                     {reviewRecall.item.title}
                   </strong>
@@ -348,68 +404,12 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
                 </button>
               </div>
             )}
-          </div>
 
-          {/* Right: 1-Tap Micro-Quiz + Suggested Daily Backdrop */}
-          <div className="lg:col-span-5 lg:pl-6 lg:border-l border-[#EFECE6] dark:border-[#262422] space-y-3.5 min-w-0">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
-                Đố nhanh 1 chạm
-              </p>
-              <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
-                {item.quiz.question}
-              </p>
-              <div className="space-y-1.5">
-                {item.quiz.options.map((opt, idx) => {
-                  const chosen = activeAnswer?.chosen === idx;
-                  const isCorrectOpt = idx === item.quiz.correctIndex;
-                  let cls =
-                    'border-[#E2DDD4] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#22201E] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] cursor-pointer';
-                  if (activeAnswer) {
-                    if (isCorrectOpt) {
-                      cls =
-                        'border-[#7BB591] dark:border-[#3A7E5B] bg-[#EDF5EF] dark:bg-[#193227] text-[#1E4F33] dark:text-[#9FD7B6] font-medium cursor-default';
-                    } else if (chosen) {
-                      cls =
-                        'border-rose-300 dark:border-rose-700/70 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 cursor-default';
-                    } else {
-                      cls =
-                        'border-[#EFECE6] dark:border-[#282624] bg-[#FAF9F6]/60 dark:bg-[#1E1C1A] text-stone-500 dark:text-stone-400 cursor-default';
-                    }
-                  }
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      disabled={Boolean(activeAnswer)}
-                      onClick={() => handleChooseOption(idx)}
-                      className={`w-full min-h-[36px] px-3 py-1.5 rounded-lg border text-left text-xs flex items-center justify-between gap-2 transition-colors ${cls}`}
-                    >
-                      <span className="min-w-0 leading-snug">{opt}</span>
-                      {activeAnswer && isCorrectOpt && (
-                        <Check className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {activeAnswer && (
-                <p className="text-[11px] sm:text-xs text-stone-600 dark:text-stone-300 leading-relaxed pt-0.5">
-                  <strong className="text-[#1C1917] dark:text-[#F2EFE9]">
-                    {activeAnswer.correct ? 'Chính xác! 🎉 ' : 'Gần đúng rồi — '}
-                  </strong>
-                  {item.quiz.explanation}
-                </p>
-              )}
-            </div>
-
-            {/* Suggested Backdrop Combo for Today */}
             {onSelectMoodTheme && onSelectBgPattern && (
-              <div className="pt-2.5 border-t border-[#EFECE6] dark:border-[#262422] flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 pt-1">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
-                    className="w-6 h-6 rounded-full border shrink-0 flex items-center justify-center shadow-xs"
+                    className="w-5 h-5 rounded-full border shrink-0 flex items-center justify-center shadow-xs"
                     style={{
                       backgroundColor: suggestedMood.swatchBg,
                       borderColor: suggestedMood.swatchBorder,
@@ -417,25 +417,23 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
                     aria-hidden="true"
                   >
                     <span
-                      className="w-2.5 h-2.5 rounded-full"
+                      className="w-2 h-2 rounded-full"
                       style={{ backgroundColor: suggestedMood.swatchAccent }}
                     />
                   </span>
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-stone-600 dark:text-stone-300 leading-tight">
-                      Nền gợi ý hôm nay
-                    </p>
-                    <p className="text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] truncate">
+                  <p className="text-[11.5px] text-stone-600 dark:text-stone-300 truncate">
+                    Nền gợi ý:{' '}
+                    <strong className="font-medium text-[#1C1917] dark:text-[#F2EFE9]">
                       {suggestedMood.emoji} {suggestedMood.name} · {suggestedPattern.name}
-                    </p>
-                  </div>
+                    </strong>
+                  </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={handleApplyDailyBackdrop}
                   disabled={isSuggestedComboActive}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors ${
                     isSuggestedComboActive
                       ? 'border-[#CBE0D1] dark:border-[#284E3C] bg-[#EDF5EF] dark:bg-[#193227] text-[#2F6B48] dark:text-[#86C9A3] cursor-default'
                       : 'border-[#D8D3C8] dark:border-[#34322E] bg-[#FFFFFF] dark:bg-[#22201E] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] cursor-pointer'

@@ -4490,6 +4490,13 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                   initialProblemId={pendingBridgeProblemId}
                   onConsumeInitialProblemId={() => setPendingBridgeProblemId(null)}
                   onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
+                  onSaveMistake={
+                    onSaveMistakesAndCreateFlashcards
+                      ? (item) => {
+                          onSaveMistakesAndCreateFlashcards([item]);
+                        }
+                      : undefined
+                  }
                 />
               </React.Suspense>
             ) : (
@@ -4542,6 +4549,13 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             <MathCalculusStudio
               onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
               onPushFormulaToSm2={onAddFlashcardsDirect ? pushMathFormulaToSm2 : undefined}
+              onSaveMistake={
+                onSaveMistakesAndCreateFlashcards
+                  ? (item) => {
+                      onSaveMistakesAndCreateFlashcards([item]);
+                    }
+                  : undefined
+              }
             />
           </React.Suspense>
         )}
@@ -4557,6 +4571,13 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
           >
             <DiscreteMathStudio
               onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
+              onSaveMistake={
+                onSaveMistakesAndCreateFlashcards
+                  ? (item) => {
+                      onSaveMistakesAndCreateFlashcards([item]);
+                    }
+                  : undefined
+              }
             />
           </React.Suspense>
         )}

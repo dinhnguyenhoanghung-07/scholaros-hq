@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
+  BookmarkPlus,
   BookOpen,
   Calculator,
+  Check,
   CheckCircle2,
   ClipboardCheck,
   Clock,
@@ -45,12 +47,21 @@ import {
   saveMathStudioState,
 } from '../../utils/mathStudioStorage';
 import { MarkdownRenderer, InlineMathText } from '../MarkdownRenderer';
+import type { MistakeItem } from '../../types';
+import {
+  ExamAttemptRecord,
+  buildMistakeItemFromTopic,
+  loadExamAttemptHistory,
+  recordExamAttempt,
+} from '../../utils/examWeaknessStorage';
+import { ExamWeaknessStrip } from '../ExamWeaknessStrip';
 
 export type MathStudioTab = 'lab' | 'k26_exam' | 'essays' | 'formulas' | 'casio';
 
 export interface MathCalculusStudioProps {
   onAskTutor?: (prompt: string) => void;
   onPushFormulaToSm2?: (card: { front: string; back: string; tags: string[] }) => void;
+  onSaveMistake?: (item: MistakeItem) => void;
 }
 
 function formatTimer(msLeft: number): string {
@@ -63,7 +74,12 @@ function formatTimer(msLeft: number): string {
 export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
   onAskTutor,
   onPushFormulaToSm2,
+  onSaveMistake,
 }) => {
+  const [attemptRecords, setAttemptRecords] = useState<ExamAttemptRecord[]>(() =>
+    loadExamAttemptHistory()
+  );
+  const [savedMistakeKeys, setSavedMistakeKeys] = useState<string[]>([]);
   const [tab, setTab] = useState<MathStudioTab>('k26_exam');
   const [studioState, setStudioState] = useState<MathStudioState>(() =>
     loadMathStudioState(MATH101_STUDIO_LS_KEY)
@@ -245,6 +261,41 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
 
   function submitActiveExam() {
     if (!studioState.activeExam) return;
+    const pack =
+      CALCULUS_EXAM_PACKS.find((p) => p.id === studioState.activeExam!.examId) ||
+      CALCULUS_EXAM_PACKS[0];
+    const gradable = pack.mcqs.filter((q) => !q.pendingVerification);
+    const correctCount = gradable.filter(
+      (q) => studioState.activeExam!.mcqResponses[q.id] === q.correctIndex
+    ).length;
+    const mcqPts =
+      gradable.length > 0 ? (correctCount / gradable.length) * pack.mcqPointsTotal : 0;
+    const essayPts = pack.essays.reduce((sum, es) => {
+      const checks = studioState.activeExam!.essayRubricChecks[es.id] ?? [];
+      return sum + es.rubric.reduce((s, r, i) => s + (checks[i] ? r.points : 0), 0);
+    }, 0);
+    const missedTopics = [
+      ...gradable
+        .filter((q) => studioState.activeExam!.mcqResponses[q.id] !== q.correctIndex)
+        .map((q) => ({ topic: `TN ${q.chapter}`, detail: q.explanation })),
+      ...pack.essays
+        .filter((es) => {
+          const checks = studioState.activeExam!.essayRubricChecks[es.id] ?? [];
+          return es.rubric.some((_, i) => !checks[i]);
+        })
+        .map((es) => ({ topic: `TL ${es.code}`, detail: es.title })),
+    ];
+    setAttemptRecords(
+      recordExamAttempt({
+        subjectCode: 'MATH101',
+        examId: pack.id,
+        examLabel: pack.code,
+        score: mcqPts + essayPts,
+        maxScore: 10,
+        submittedAt: new Date().toISOString(),
+        missedTopics,
+      })
+    );
     const sealed = {
       ...studioState.activeExam,
       submitted: true,
@@ -379,19 +430,53 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
                         ? '✅ Đúng'
                         : `❌ Chưa đúng (Đáp án ${String.fromCharCode(65 + q.correctIndex)})`}
                   </p>
-                  {onAskTutor && !ok && !q.pendingVerification && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAskTutor(
-                          `Giải thích giúp anh câu ${q.number} đề ${pack.code} (${q.chapter}): ${q.prompt}\nĐáp án đúng: ${String.fromCharCode(65 + q.correctIndex)}. ${q.options[q.correctIndex]}`
-                        )
-                      }
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 cursor-pointer"
-                    >
-                      <Sparkles className="w-3 h-3" /> Hỏi Em
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {onSaveMistake && !ok && !q.pendingVerification && (
+                      <button
+                        type="button"
+                        disabled={savedMistakeKeys.includes(`mcq-${q.id}`)}
+                        onClick={() => {
+                          const key = `mcq-${q.id}`;
+                          if (savedMistakeKeys.includes(key)) return;
+                          onSaveMistake(
+                            buildMistakeItemFromTopic({
+                              domain: 'exam',
+                              topic: `MATH101 · ${q.chapter}`,
+                              question: `${pack.code} Câu ${q.number}: ${q.prompt}`,
+                              correction: `${String.fromCharCode(65 + q.correctIndex)}. ${q.options[q.correctIndex]}`,
+                              explanation: q.explanation,
+                            })
+                          );
+                          setSavedMistakeKeys((prev) => [...prev, key]);
+                        }}
+                        className={`inline-flex items-center gap-1 text-[11px] font-medium whitespace-nowrap ${
+                          savedMistakeKeys.includes(`mcq-${q.id}`)
+                            ? 'text-emerald-700 dark:text-emerald-300 cursor-default'
+                            : 'text-rose-700 dark:text-rose-300 underline underline-offset-2 cursor-pointer'
+                        }`}
+                      >
+                        {savedMistakeKeys.includes(`mcq-${q.id}`) ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <BookmarkPlus className="w-3 h-3" />
+                        )}
+                        <span>{savedMistakeKeys.includes(`mcq-${q.id}`) ? 'SM-2' : 'Lưu SM-2'}</span>
+                      </button>
+                    )}
+                    {onAskTutor && !ok && !q.pendingVerification && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAskTutor(
+                            `Giải thích giúp anh câu ${q.number} đề ${pack.code} (${q.chapter}): ${q.prompt}\nĐáp án đúng: ${String.fromCharCode(65 + q.correctIndex)}. ${q.options[q.correctIndex]}`
+                          )
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 cursor-pointer"
+                      >
+                        <Sparkles className="w-3 h-3" /> Hỏi Em
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="text-[#57534E] dark:text-[#C7C2BA] overflow-x-auto">
                   <InlineMathText text={q.explanation} />
@@ -415,9 +500,47 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
                   <p className="font-semibold text-[#1C1917] dark:text-[#F2EFE9]">
                     {es.code} · {es.title}
                   </p>
-                  <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                    {score.toFixed(2).replace('.', ',')}/{es.maxPoints.toFixed(2).replace('.', ',')}đ
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {onSaveMistake && score < es.maxPoints && (
+                      <button
+                        type="button"
+                        disabled={savedMistakeKeys.includes(`es-${es.id}`)}
+                        onClick={() => {
+                          const key = `es-${es.id}`;
+                          if (savedMistakeKeys.includes(key)) return;
+                          const missedSteps = es.rubric
+                            .filter((_, i) => !checks[i])
+                            .map((r) => r.label)
+                            .join(' · ');
+                          onSaveMistake(
+                            buildMistakeItemFromTopic({
+                              domain: 'exam',
+                              topic: `MATH101 · ${es.code}`,
+                              question: `${pack.code} ${es.code}: ${es.title}`,
+                              correction: missedSteps || es.title,
+                              explanation: `Tự luận ${es.code} — Các ý chưa đạt: ${missedSteps}`,
+                            })
+                          );
+                          setSavedMistakeKeys((prev) => [...prev, key]);
+                        }}
+                        className={`inline-flex items-center gap-1 text-[11px] font-medium whitespace-nowrap ${
+                          savedMistakeKeys.includes(`es-${es.id}`)
+                            ? 'text-emerald-700 dark:text-emerald-300 cursor-default'
+                            : 'text-rose-700 dark:text-rose-300 underline underline-offset-2 cursor-pointer'
+                        }`}
+                      >
+                        {savedMistakeKeys.includes(`es-${es.id}`) ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <BookmarkPlus className="w-3 h-3" />
+                        )}
+                        <span>{savedMistakeKeys.includes(`es-${es.id}`) ? 'SM-2' : 'Lưu bẫy'}</span>
+                      </button>
+                    )}
+                    <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                      {score.toFixed(2).replace('.', ',')}/{es.maxPoints.toFixed(2).replace('.', ',')}đ
+                    </span>
+                  </div>
                 </div>
                 <div className="text-[#57534E] dark:text-[#C7C2BA] overflow-x-auto">
                   <MarkdownRenderer content={es.solutionMarkdown} compact />
@@ -852,6 +975,14 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
       {/* ==================== TAB 2: 4 PARALLEL K26 EXAMS ==================== */}
       {tab === 'k26_exam' && (
         <div className="space-y-4">
+          {!examLocked && (
+            <ExamWeaknessStrip
+              subjectCode="MATH101"
+              domain="exam"
+              records={attemptRecords}
+              onSaveMistake={onSaveMistake}
+            />
+          )}
           {lastSubmitted ? (
             renderExamReview(lastSubmitted)
           ) : !studioState.activeExam ? (

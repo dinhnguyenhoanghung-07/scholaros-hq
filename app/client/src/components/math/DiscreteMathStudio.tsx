@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
+  BookmarkPlus,
   Calculator,
+  Check,
   CheckCircle2,
   ClipboardCheck,
   Clock,
@@ -32,6 +34,14 @@ import {
   TRR_K26_MAU01_PARTS,
 } from '../../data/discreteStudioData';
 import { DISCRETE_EXAM_PACKS, type DiscreteExamPack } from '../../data/discretePracticeExamsData';
+import type { MistakeItem } from '../../types';
+import {
+  ExamAttemptRecord,
+  buildMistakeItemFromTopic,
+  loadExamAttemptHistory,
+  recordExamAttempt,
+} from '../../utils/examWeaknessStorage';
+import { ExamWeaknessStrip } from '../ExamWeaknessStrip';
 
 type DiscreteTab = 'k26_exam' | 'prob_lab' | 'logic' | 'counting' | 'graph' | 'casio_7q';
 
@@ -102,9 +112,17 @@ function calcPackScore(pack: DiscreteExamPack, data: TrrPerExamData): number {
 
 export interface DiscreteMathStudioProps {
   onAskTutor?: (prompt: string) => void;
+  onSaveMistake?: (item: MistakeItem) => void;
 }
 
-export const DiscreteMathStudio: React.FC<DiscreteMathStudioProps> = ({ onAskTutor }) => {
+export const DiscreteMathStudio: React.FC<DiscreteMathStudioProps> = ({
+  onAskTutor,
+  onSaveMistake,
+}) => {
+  const [attemptRecords, setAttemptRecords] = useState<ExamAttemptRecord[]>(() =>
+    loadExamAttemptHistory()
+  );
+  const [savedPartIds, setSavedPartIds] = useState<string[]>([]);
   const [tab, setTab] = useState<DiscreteTab>('k26_exam');
 
   // ---- TAB 1: 4 Parallel K26 Exams (90-min · 4 essay questions · scale 10) ----
@@ -427,6 +445,12 @@ export const DiscreteMathStudio: React.FC<DiscreteMathStudioProps> = ({ onAskTut
       {/* ==================== TAB 1: 4 PARALLEL K26 EXAMS (90-MIN · 4 QUESTIONS) ==================== */}
       {tab === 'k26_exam' && (
         <div className="space-y-4 text-xs">
+          <ExamWeaknessStrip
+            subjectCode="MATH201"
+            domain="exam"
+            records={attemptRecords}
+            onSaveMistake={onSaveMistake}
+          />
           {/* Exam Switcher (4 complete exams) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             {DISCRETE_EXAM_PACKS.map((pack) => {
@@ -484,7 +508,24 @@ export const DiscreteMathStudio: React.FC<DiscreteMathStudioProps> = ({ onAskTut
                   </span>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const missedTopics = activePack.parts.flatMap((part) => {
+                        const checks = activeExamData.rubricChecks[part.id] ?? [];
+                        return part.rubric.some((_, idx) => !checks[idx])
+                          ? [{ topic: part.topic, detail: `Ý ${part.id}: ${part.answerSummary}` }]
+                          : [];
+                      });
+                      setAttemptRecords(
+                        recordExamAttempt({
+                          subjectCode: 'MATH201',
+                          examId: activePack.id,
+                          examLabel: activePack.code,
+                          score: totalSelfScore,
+                          maxScore: 10,
+                          submittedAt: new Date().toISOString(),
+                          missedTopics,
+                        })
+                      );
                       setExamState((prev) =>
                         prev
                           ? {
@@ -500,8 +541,8 @@ export const DiscreteMathStudio: React.FC<DiscreteMathStudioProps> = ({ onAskTut
                               },
                             }
                           : null
-                      )
-                    }
+                      );
+                    }}
                     className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold cursor-pointer"
                   >
                     Nộp bài &amp; Mở barem chấm
@@ -587,6 +628,42 @@ export const DiscreteMathStudio: React.FC<DiscreteMathStudioProps> = ({ onAskTut
                           {solOpen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                           <span>{solOpen ? 'Ẩn lời giải' : 'Lời giải từng bước'}</span>
                         </button>
+                        {onSaveMistake && partScore < part.maxPoints && (
+                          <button
+                            type="button"
+                            disabled={savedPartIds.includes(`${activePack.id}-${part.id}`)}
+                            onClick={() => {
+                              const key = `${activePack.id}-${part.id}`;
+                              if (savedPartIds.includes(key)) return;
+                              onSaveMistake(
+                                buildMistakeItemFromTopic({
+                                  domain: 'exam',
+                                  topic: `MATH201 · ${part.topic}`,
+                                  question: `${activePack.code} Ý ${part.id}: ${part.prompt}`,
+                                  correction: part.answerSummary,
+                                  explanation: part.stepByStepSolution,
+                                })
+                              );
+                              setSavedPartIds((prev) => [...prev, key]);
+                            }}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap ${
+                              savedPartIds.includes(`${activePack.id}-${part.id}`)
+                                ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300 cursor-default'
+                                : 'border-rose-300 dark:border-rose-700/70 bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-200 cursor-pointer'
+                            }`}
+                          >
+                            {savedPartIds.includes(`${activePack.id}-${part.id}`) ? (
+                              <Check className="w-3 h-3" />
+                            ) : (
+                              <BookmarkPlus className="w-3 h-3" />
+                            )}
+                            <span>
+                              {savedPartIds.includes(`${activePack.id}-${part.id}`)
+                                ? 'Đã lưu SM-2'
+                                : 'Lưu bẫy → SM-2'}
+                            </span>
+                          </button>
+                        )}
                         {onAskTutor && (
                           <button
                             type="button"

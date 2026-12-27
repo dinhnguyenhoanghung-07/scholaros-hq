@@ -190,7 +190,9 @@ import {
   setActiveGeminiApiKey,
   setActiveGeminiModel,
 } from './services/aiClient';
-import { TodayHub } from './components/TodayHub';
+const TodayHub = lazy(() =>
+  import('./components/TodayHub').then((m) => ({ default: m.TodayHub }))
+);
 import type {
   AutoCyclePresetId,
   LastCompletedFocusInfo,
