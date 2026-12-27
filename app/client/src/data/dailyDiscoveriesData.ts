@@ -28,6 +28,7 @@ export interface DailyDiscoveryState {
   seenDates: string[];
   answeredByDate: Record<string, { id: string; chosen: number; correct: boolean }>;
   savedIds: string[];
+  savedCardIds: string[];
 }
 
 export const DAILY_DISCOVERY_STORAGE_KEY = 'scholaros_daily_discovery_v1';
@@ -703,6 +704,7 @@ export function loadDailyDiscoveryState(): DailyDiscoveryState {
     seenDates: [],
     answeredByDate: {},
     savedIds: [],
+    savedCardIds: [],
   };
   if (typeof window === 'undefined') return empty;
   try {
@@ -715,6 +717,9 @@ export function loadDailyDiscoveryState(): DailyDiscoveryState {
       : [];
     const savedIds = Array.isArray(parsed.savedIds)
       ? parsed.savedIds.filter((s: unknown): s is string => typeof s === 'string')
+      : [];
+    const savedCardIds = Array.isArray(parsed.savedCardIds)
+      ? parsed.savedCardIds.filter((s: unknown): s is string => typeof s === 'string')
       : [];
     const answeredByDate: DailyDiscoveryState['answeredByDate'] = {};
     if (parsed.answeredByDate && typeof parsed.answeredByDate === 'object') {
@@ -731,7 +736,7 @@ export function loadDailyDiscoveryState(): DailyDiscoveryState {
         }
       }
     }
-    return { seenDates, answeredByDate, savedIds };
+    return { seenDates, answeredByDate, savedIds, savedCardIds };
   } catch {
     return empty;
   }
@@ -744,9 +749,41 @@ export function saveDailyDiscoveryState(state: DailyDiscoveryState): void {
       seenDates: Array.from(new Set(state.seenDates)).slice(-120),
       answeredByDate: state.answeredByDate,
       savedIds: Array.from(new Set(state.savedIds)).slice(-120),
+      savedCardIds: Array.from(new Set(state.savedCardIds)).slice(-120),
     };
     window.localStorage.setItem(DAILY_DISCOVERY_STORAGE_KEY, JSON.stringify(trimmed));
   } catch {
     // Ignore storage write errors
   }
+}
+
+function parseUtcDayNumber(dateStr: string): number | null {
+  const m = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000);
+}
+
+/**
+ * Surfaces a previously answered discovery from 3–14 days ago for gentle spaced recall.
+ */
+export function getDiscoveryToReview(
+  state: DailyDiscoveryState,
+  todayStr: string = getTodayDateStr()
+): { discoveryIndex: number; daysAgo: number; item: DailyDiscoveryItem } | null {
+  const todayNum = parseUtcDayNumber(todayStr);
+  if (todayNum === null) return null;
+  const candidates: Array<{ discoveryIndex: number; daysAgo: number; item: DailyDiscoveryItem }> = [];
+  for (const [dateKey, entry] of Object.entries(state.answeredByDate)) {
+    const dayNum = parseUtcDayNumber(dateKey);
+    if (dayNum === null) continue;
+    const diff = todayNum - dayNum;
+    if (diff < 3 || diff > 14) continue;
+    const idx = DAILY_DISCOVERIES.findIndex((d) => d.id === entry.id);
+    if (idx === -1) continue;
+    candidates.push({ discoveryIndex: idx, daysAgo: diff, item: DAILY_DISCOVERIES[idx] });
+  }
+  if (candidates.length === 0) return null;
+  // Prefer the entry closest to 7 days ago for ideal spaced recall
+  candidates.sort((a, b) => Math.abs(a.daysAgo - 7) - Math.abs(b.daysAgo - 7));
+  return candidates[0];
 }

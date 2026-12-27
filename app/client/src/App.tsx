@@ -5565,7 +5565,11 @@ export default function App() {
               onSaveReflection={handleSaveReflection}
               onQuickAskTutor={handleQuickAskToday}
               onOpenWeeklyReview={() => setWeeklyReviewOpen(true)}
-              showOnboardingBanner={!onboardingBannerDismissed}
+              showOnboardingBanner={
+                !onboardingBannerDismissed &&
+                data.sessions.length === 0 &&
+                completedCurriculumIds.length === 0
+              }
               onOpenOnboarding={() => setOnboardingOpen(true)}
               onDismissOnboardingBanner={handleDismissOnboardingBanner}
               moodTheme={moodTheme}

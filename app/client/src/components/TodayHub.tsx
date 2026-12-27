@@ -92,6 +92,11 @@ const TwoMinuteIgnitionModal = React.lazy(() =>
 const DailyDiscoveryCard = React.lazy(() =>
   import('./DailyDiscoveryCard').then((m) => ({ default: m.DailyDiscoveryCard }))
 );
+const DailyStudyPlanCard = React.lazy(() =>
+  import('./DailyStudyPlanCard').then((m) => ({ default: m.DailyStudyPlanCard }))
+);
+import { buildDailyStudyPlan, type DailyStudyPlanStep } from '../utils/dailyStudyPlan';
+import type { DailyDiscoveryItem } from '../data/dailyDiscoveriesData';
 import type { BgPatternId, MoodThemeId } from '../utils/moodTheme';
 import { computeResumeTarget } from '../features/today/todaySummary';
 import {
@@ -793,6 +798,49 @@ export const TodayHub: React.FC<TodayHubProps> = ({
     ? data.decks.find((d) => d.id === currentMicroCard.deckId)
     : undefined;
 
+  const dailyStudyPlan = useMemo(
+    () =>
+      buildDailyStudyPlan({
+        dateStr: todayStr,
+        dueCardsCount: dueCards.length,
+        unresolvedMistakesCount,
+        nearestExam,
+        resumeTarget,
+        subjects: activeSubjects,
+      }),
+    [dueCards.length, activeSubjects, nearestExam, resumeTarget, todayStr, unresolvedMistakesCount]
+  );
+
+  const handleExecutePlanStep = (step: DailyStudyPlanStep) => {
+    if (step.subjectId && step.lessonId && onOpenSubjectLesson) {
+      onOpenSubjectLesson(step.subjectId, step.lessonId);
+      return;
+    }
+    if (step.subjectId && onOpenSubjectLesson) {
+      onOpenSubjectLesson(step.subjectId, '');
+      return;
+    }
+    onNavigate(step.targetTab);
+  };
+
+  const handleCreateDiscoveryFlashcard = (item: DailyDiscoveryItem) => {
+    const existingDeck = data.decks.find(
+      (d) => d.title.trim().toLowerCase() === 'điều mới mỗi ngày'
+    );
+    onSaveFlashcardsDraft(
+      existingDeck ? existingDeck.id : '__new__',
+      'Điều mới mỗi ngày',
+      item.domain,
+      [
+        {
+          front: `${item.categoryEmoji} ${item.quiz.question}`,
+          back: `${item.quiz.options[item.quiz.correctIndex]} — ${item.quiz.explanation}`,
+          example: item.takeaway,
+        },
+      ]
+    );
+  };
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-8 py-2.5 sm:py-8 space-y-2.5 sm:space-y-6">
       {/* 1. Slim 1-Row Greeting + Tiện ích Dropdown */}
@@ -933,6 +981,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
           onSelectBgPattern={onSelectBgPattern}
           onNavigate={onNavigate}
           onSaveNote={onSaveNote}
+          onCreateFlashcard={handleCreateDiscoveryFlashcard}
         />
       </React.Suspense>
 
@@ -992,6 +1041,11 @@ export const TodayHub: React.FC<TodayHubProps> = ({
           </button>
         </div>
       </section>
+
+      {/* 2b. Smart 30-Minute Daily Study Plan (Auto-ordered by SM-2 + nearest exam) */}
+      <React.Suspense fallback={null}>
+        <DailyStudyPlanCard plan={dailyStudyPlan} onExecuteStep={handleExecutePlanStep} />
+      </React.Suspense>
 
       {/* 3. Three Focused Daily Action Cards (Ôn tập đến hạn | Lịch & Deadline | Tiến độ thật) */}
       <section
@@ -1469,9 +1523,9 @@ export const TodayHub: React.FC<TodayHubProps> = ({
         </div>
       </section>
 
-      {/* Mới mẻ hôm nay · Daily Micro-Spark (Auto-rotates by YYYY-MM-DD) */}
+      {/* Thử thách 3 phút & Cảm hứng ngày · Daily Micro-Spark (Auto-rotates by YYYY-MM-DD) */}
       <section
-        aria-label="Mới mẻ hôm nay · Daily Micro-Spark"
+        aria-label="Thử thách 3 phút và cảm hứng ngày"
         className="rounded-xl border border-[#E6E2DA] dark:border-[#2D2B28] bg-[#FFFFFF] dark:bg-[#1C1B19] p-5 sm:p-6"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
@@ -1480,7 +1534,7 @@ export const TodayHub: React.FC<TodayHubProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 dark:text-stone-300">
                 <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>Mới mẻ hôm nay</span>
+                <span>Cảm hứng &amp; Nhịp học ngày</span>
                 <span aria-hidden="true">·</span>
                 <span>{activeSpark.theme}</span>
               </div>

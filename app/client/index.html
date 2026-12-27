@@ -9,12 +9,46 @@
     <meta property="og:description" content="Hệ điều hành học tập cá nhân tối giản tích hợp ghi chú tri thức, Flashcard SM-2, Quiz tự luyện, Pomodoro và Gia sư Gemini AI." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#FAF9F6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#141312" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F7F6F2" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="ScholarOS" />
+    <script>
+      (function () {
+        try {
+          var bg = {
+            paper: '#F7F6F2',
+            moss: '#EDF3EE',
+            amber: '#FBF3E6',
+            sea: '#EDF5F9',
+            sakura: '#FBF2F4',
+            starlight: '#0E131D',
+            pine: '#0D1714',
+            espresso: '#171310',
+            nebula: '#141020',
+            graphite: '#111214'
+          };
+          var darks = { starlight: 1, pine: 1, espresso: 1, nebula: 1, graphite: 1 };
+          var mood = localStorage.getItem('scholaros_mood_theme_v1') || 'paper';
+          if (!Object.prototype.hasOwnProperty.call(bg, mood)) mood = 'paper';
+          var isDark = !!darks[mood];
+          var root = document.documentElement;
+          root.setAttribute('data-mood', mood);
+          root.classList.toggle('dark', isDark);
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          var pat = localStorage.getItem('scholaros_bg_pattern_v1') || 'clean';
+          if ({ clean: 1, dots: 1, grid: 1, lined: 1, aurora: 1, grain: 1 }[pat]) {
+            root.setAttribute('data-bg-pattern', pat);
+          }
+          var fs = localStorage.getItem('scholaros_font_size_v1');
+          if (fs === 'small') root.style.fontSize = '14px';
+          else if (fs === 'large') root.style.fontSize = '18px';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', bg[mood]);
+        } catch (e) {}
+      })();
+    </script>
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />

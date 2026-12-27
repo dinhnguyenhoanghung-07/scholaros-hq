@@ -363,6 +363,16 @@ export function applyMoodThemeToDocument(mood: MoodThemeId): void {
   const isDark = isDarkMoodTheme(mood);
   root.classList.toggle('dark', isDark);
   root.style.colorScheme = isDark ? 'dark' : 'light';
+  const def = MOOD_THEME_MAP[mood];
+  if (def) {
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', def.swatchBg);
+  }
   if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {

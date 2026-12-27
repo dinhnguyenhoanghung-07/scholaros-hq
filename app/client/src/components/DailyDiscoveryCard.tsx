@@ -4,15 +4,19 @@ import {
   BookmarkPlus,
   Check,
   ChevronDown,
+  Layers,
   Palette,
   RefreshCw,
+  RotateCcw,
   Sparkles,
 } from 'lucide-react';
 import { ActiveTab, Note } from '../types';
 import {
   DAILY_DISCOVERIES,
+  DailyDiscoveryItem,
   DailyDiscoveryState,
   getDailyDiscoveryIndex,
+  getDiscoveryToReview,
   loadDailyDiscoveryState,
   saveDailyDiscoveryState,
 } from '../data/dailyDiscoveriesData';
@@ -35,6 +39,7 @@ interface DailyDiscoveryCardProps {
   onSelectBgPattern?: (pattern: BgPatternId) => void;
   onNavigate: (tab: ActiveTab) => void;
   onSaveNote: (note: Note, openAfter?: boolean) => void;
+  onCreateFlashcard?: (item: DailyDiscoveryItem) => void;
 }
 
 function formatDayMonth(dateStr: string): string {
@@ -51,12 +56,14 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
   onSelectBgPattern,
   onNavigate,
   onSaveNote,
+  onCreateFlashcard,
 }) => {
   const [discoveryIdx, setDiscoveryIdx] = useState<number>(() => getDailyDiscoveryIndex(todayStr));
   const [state, setState] = useState<DailyDiscoveryState>(() => loadDailyDiscoveryState());
   const [expanded, setExpanded] = useState<boolean>(true);
   const [peekAnswer, setPeekAnswer] = useState<{ chosen: number; correct: boolean } | null>(null);
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
+  const [cardNotice, setCardNotice] = useState<boolean>(false);
 
   useEffect(() => {
     setDiscoveryIdx(getDailyDiscoveryIndex(todayStr));
@@ -75,7 +82,12 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
   }, [isTodayPrimary, item.id, peekAnswer, state.answeredByDate, todayStr]);
 
   const isSaved = state.savedIds.includes(item.id);
+  const isCardSaved = state.savedCardIds.includes(item.id);
   const exploredToday = state.seenDates.includes(todayStr);
+  const reviewRecall = useMemo(
+    () => getDiscoveryToReview(state, todayStr),
+    [state, todayStr]
+  );
 
   // Suggested background mood + subtle pattern rotating deterministically every calendar day
   const polarity: 'light' | 'dark' = MOOD_THEME_MAP[moodTheme].isDark ? 'dark' : 'light';
@@ -96,12 +108,12 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
 
     if (isTodayPrimary) {
       const next: DailyDiscoveryState = {
+        ...state,
         seenDates: Array.from(new Set([...state.seenDates, todayStr])),
         answeredByDate: {
           ...state.answeredByDate,
           [todayStr]: { id: item.id, chosen: idx, correct },
         },
-        savedIds: state.savedIds,
       };
       setState(next);
       saveDailyDiscoveryState(next);
@@ -122,8 +134,24 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
     playSoftTap();
     setPeekAnswer(null);
     setSavedNotice(false);
+    setCardNotice(false);
     // Step by 1 so the next discovery is always a different category
     setDiscoveryIdx((prev) => (prev + 1) % DAILY_DISCOVERIES.length);
+  };
+
+  const handleCreateSm2Card = () => {
+    if (!onCreateFlashcard || isCardSaved) return;
+    playSuccessChime();
+    onCreateFlashcard(item);
+    const next: DailyDiscoveryState = {
+      ...state,
+      seenDates: Array.from(new Set([...state.seenDates, todayStr])),
+      savedCardIds: Array.from(new Set([...state.savedCardIds, item.id])),
+    };
+    setState(next);
+    saveDailyDiscoveryState(next);
+    setCardNotice(true);
+    window.setTimeout(() => setCardNotice(false), 2600);
   };
 
   const handleSaveToNotebook = () => {
@@ -267,6 +295,22 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
                 <span>{savedNotice ? 'Đã lưu!' : isSaved ? 'Đã lưu Sổ tay' : 'Lưu vào Sổ tay'}</span>
               </button>
 
+              {onCreateFlashcard && (
+                <button
+                  type="button"
+                  onClick={handleCreateSm2Card}
+                  disabled={isCardSaved}
+                  className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    isCardSaved
+                      ? 'border-[#CBE0D1] dark:border-[#284E3C] bg-[#EDF5EF] dark:bg-[#193227] text-[#2F6B48] dark:text-[#86C9A3] cursor-default'
+                      : 'border-[#D8D3C8] dark:border-[#34322E] bg-[#FAF9F6] dark:bg-[#23211E] text-[#1C1917] dark:text-[#F2EFE9] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2825] cursor-pointer'
+                  }`}
+                >
+                  {isCardSaved ? <Check className="w-3.5 h-3.5" /> : <Layers className="w-3.5 h-3.5" />}
+                  <span>{cardNotice ? 'Đã tạo thẻ!' : isCardSaved ? 'Đã thêm SM-2' : 'Tạo thẻ SM-2'}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -279,6 +323,31 @@ export const DailyDiscoveryCard: React.FC<DailyDiscoveryCardProps> = ({
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
+
+            {reviewRecall && reviewRecall.item.id !== item.id && (
+              <div className="pt-1 flex items-center justify-between gap-2 text-[11.5px] text-stone-600 dark:text-stone-300">
+                <span className="truncate">
+                  Gợi nhớ từ {reviewRecall.daysAgo} ngày trước:{' '}
+                  <strong className="font-medium text-[#1C1917] dark:text-[#F2EFE9]">
+                    {reviewRecall.item.title}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSoftTap();
+                    setPeekAnswer(null);
+                    setSavedNotice(false);
+                    setCardNotice(false);
+                    setDiscoveryIdx(reviewRecall.discoveryIndex);
+                  }}
+                  className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Ôn lại</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Right: 1-Tap Micro-Quiz + Suggested Daily Backdrop */}
