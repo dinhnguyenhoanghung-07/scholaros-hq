@@ -147,6 +147,9 @@ const FALLBACK_CATALOG: ToeicCatalogTest[] = [
 
 export interface ToeicListeningStudioProps {
   initialTab?: StudioTab;
+  initialTabRequestKey?: number;
+  initialTestId?: string | null;
+  onConsumeInitialTestId?: () => void;
   onAskTutor: (prompt: string) => void;
   onPushVocabToSm2?: (item: ToeicVocabFoundationItem) => void;
   onPushVocabPackToSm2?: (
@@ -157,6 +160,9 @@ export interface ToeicListeningStudioProps {
 
 export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
   initialTab = 'learn',
+  initialTabRequestKey,
+  initialTestId = null,
+  onConsumeInitialTestId,
   onAskTutor,
   onPushVocabToSm2,
   onPushVocabPackToSm2,
@@ -255,6 +261,29 @@ export const ToeicListeningStudio: React.FC<ToeicListeningStudioProps> = ({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (initialTabRequestKey === undefined) return;
+    setStudioTab(initialTab);
+  }, [initialTab, initialTabRequestKey]);
+
+  useEffect(() => {
+    if (!initialTestId || !b1Loaded) return;
+    const target = testCatalog.find((t) => t.id === initialTestId);
+    if (target) {
+      setStudioTab('exam');
+      if (target.id !== selectedTestId) {
+        setAudioError(null);
+        toeicAudioController.stop();
+        submittedRef.current = false;
+        setReviewWrong(false);
+        setSelectedTestId(target.id);
+        setMiniTestSession(loadDraftForTest(target));
+        setV3Snapshot(loadProgressV3State());
+      }
+    }
+    onConsumeInitialTestId?.();
+  }, [initialTestId, b1Loaded, testCatalog, selectedTestId, onConsumeInitialTestId]);
 
   const filteredListeningSets = useMemo(() => {
     if (listeningPartFilter === 'all') return listeningSets;

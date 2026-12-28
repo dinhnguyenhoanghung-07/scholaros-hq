@@ -101,6 +101,9 @@ function calcCuratedSetScore(set: CppCuratedExamSet, rubrics: Record<string, boo
 export interface CppSemesterBridgePanelProps {
   initialProblemId?: string | null;
   onConsumeInitialProblemId?: () => void;
+  initialMode?: PanelMode | null;
+  initialExamSetId?: string | null;
+  onConsumeInitialExam?: () => void;
   onAskTutor?: (prompt: string) => void;
   onSaveMistake?: (item: MistakeItem) => void;
 }
@@ -108,6 +111,9 @@ export interface CppSemesterBridgePanelProps {
 export const CppSemesterBridgePanel: React.FC<CppSemesterBridgePanelProps> = ({
   initialProblemId,
   onConsumeInitialProblemId,
+  initialMode = null,
+  initialExamSetId = null,
+  onConsumeInitialExam,
   onAskTutor,
   onSaveMistake,
 }) => {
@@ -190,6 +196,23 @@ export const CppSemesterBridgePanel: React.FC<CppSemesterBridgePanelProps> = ({
     curatedState.activeSession?.active && !curatedState.activeSession.submitted
   );
   const bridgeLocked = Boolean(bridgeExam?.active && !bridgeExam.submitted);
+
+  useEffect(() => {
+    if (!initialMode && !initialExamSetId) return;
+    if (initialMode === 'bridge') {
+      setPanelMode('bridge');
+    } else if (initialExamSetId) {
+      setPanelMode('curated_exams');
+      const target = CPP_CURATED_EXAM_SETS.find((s) => s.id === initialExamSetId);
+      if (target && !curatedLocked) {
+        setSelectedSetId(target.id);
+        setSelectedCuratedProbId(target.problems[0].id);
+      }
+    } else if (initialMode === 'curated_exams') {
+      setPanelMode('curated_exams');
+    }
+    onConsumeInitialExam?.();
+  }, [initialMode, initialExamSetId, curatedLocked, onConsumeInitialExam]);
 
   // Live countdown timer for whichever exam is active
   useEffect(() => {

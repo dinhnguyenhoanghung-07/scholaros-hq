@@ -43,7 +43,7 @@ import {
 } from '../../utils/examWeaknessStorage';
 import { ExamWeaknessStrip } from '../ExamWeaknessStrip';
 
-type DiscreteTab = 'k26_exam' | 'prob_lab' | 'logic' | 'counting' | 'graph' | 'casio_7q';
+export type DiscreteTab = 'k26_exam' | 'prob_lab' | 'logic' | 'counting' | 'graph' | 'casio_7q';
 
 interface TrrPerExamData {
   drafts: Record<string, string>;
@@ -111,11 +111,17 @@ function calcPackScore(pack: DiscreteExamPack, data: TrrPerExamData): number {
 }
 
 export interface DiscreteMathStudioProps {
+  initialTab?: DiscreteTab | null;
+  initialExamId?: string | null;
+  onConsumeInitialTarget?: () => void;
   onAskTutor?: (prompt: string) => void;
   onSaveMistake?: (item: MistakeItem) => void;
 }
 
 export const DiscreteMathStudio: React.FC<DiscreteMathStudioProps> = ({
+  initialTab = null,
+  initialExamId = null,
+  onConsumeInitialTarget,
   onAskTutor,
   onSaveMistake,
 }) => {
@@ -165,6 +171,19 @@ export const DiscreteMathStudio: React.FC<DiscreteMathStudioProps> = ({
   }, [examState]);
 
   const examLocked = Boolean(examState && examState.active && !examState.submitted);
+
+  useEffect(() => {
+    if (!initialTab && !initialExamId) return;
+    if (initialTab) setTab(initialTab);
+    if (
+      initialExamId &&
+      !examLocked &&
+      DISCRETE_EXAM_PACKS.some((p) => p.id === initialExamId)
+    ) {
+      setSelectedExamId(initialExamId);
+    }
+    onConsumeInitialTarget?.();
+  }, [initialTab, initialExamId, examLocked, onConsumeInitialTarget]);
 
   const startK26Exam = () => {
     const start = Date.now();

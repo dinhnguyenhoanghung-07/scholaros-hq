@@ -59,6 +59,9 @@ import { ExamWeaknessStrip } from '../ExamWeaknessStrip';
 export type MathStudioTab = 'lab' | 'k26_exam' | 'essays' | 'formulas' | 'casio';
 
 export interface MathCalculusStudioProps {
+  initialTab?: MathStudioTab | null;
+  initialExamPackId?: string | null;
+  onConsumeInitialTarget?: () => void;
   onAskTutor?: (prompt: string) => void;
   onPushFormulaToSm2?: (card: { front: string; back: string; tags: string[] }) => void;
   onSaveMistake?: (item: MistakeItem) => void;
@@ -72,6 +75,9 @@ function formatTimer(msLeft: number): string {
 }
 
 export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
+  initialTab = null,
+  initialExamPackId = null,
+  onConsumeInitialTarget,
   onAskTutor,
   onPushFormulaToSm2,
   onSaveMistake,
@@ -169,6 +175,19 @@ export const MathCalculusStudio: React.FC<MathCalculusStudioProps> = ({
     const targetId = studioState.activeExam?.examId || selectedExamPackId;
     return CALCULUS_EXAM_PACKS.find((p) => p.id === targetId) || CALCULUS_EXAM_PACKS[0];
   }, [studioState.activeExam?.examId, selectedExamPackId]);
+
+  useEffect(() => {
+    if (!initialTab && !initialExamPackId) return;
+    if (initialTab) setTab(initialTab);
+    if (
+      initialExamPackId &&
+      !examLocked &&
+      CALCULUS_EXAM_PACKS.some((p) => p.id === initialExamPackId)
+    ) {
+      setSelectedExamPackId(initialExamPackId);
+    }
+    onConsumeInitialTarget?.();
+  }, [initialTab, initialExamPackId, examLocked, onConsumeInitialTarget]);
 
   const msLeftCalc =
     examLocked && studioState.activeExam ? studioState.activeExam.deadlineMs - nowMs : 0;

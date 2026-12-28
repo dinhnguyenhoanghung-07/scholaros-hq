@@ -181,6 +181,12 @@ import { LessonMicroStepper } from './learning/LessonMicroStepper';
 import { InteractiveTraceBox } from './cpp/InteractiveTraceBox';
 import { buildTrapPrompt } from './learning/AskTrapButton';
 import type { StudioTab } from './toeic/ToeicListeningStudio';
+import type { MathStudioTab } from './math/MathCalculusStudio';
+import type { DiscreteTab } from './math/DiscreteMathStudio';
+import {
+  getSubjectExamChapter,
+  type SubjectExamChapterItem,
+} from '../data/subjectExamChapters';
 import { HintLadder } from './cpp/HintLadder';
 import { CPP_TRACE_SAMPLES } from '../data/cppV3FoundationData';
 import { ToeicVocabFoundationItem } from '../data/toeicV3FoundationData';
@@ -1320,9 +1326,17 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     () => initialLessonTarget?.subTab || 'lessons'
   );
   const [studioEntry, setStudioEntry] = useState<StudioTab>('learn');
+  const [studioTabRequestKey, setStudioTabRequestKey] = useState<number>(0);
+  const [pendingToeicTestId, setPendingToeicTestId] = useState<string | null>(null);
   const [cppRoadmapMode, setCppRoadmapMode] = useState<CppRoadmapMode>(() => loadCppRoadmapMode());
   const [cppArenaMode, setCppArenaMode] = useState<'arena' | 'bridge'>('arena');
   const [pendingBridgeProblemId, setPendingBridgeProblemId] = useState<string | null>(null);
+  const [pendingCppExamMode, setPendingCppExamMode] = useState<'curated_exams' | 'bridge' | null>(null);
+  const [pendingCppExamSetId, setPendingCppExamSetId] = useState<string | null>(null);
+  const [pendingMathTab, setPendingMathTab] = useState<MathStudioTab | null>(null);
+  const [pendingMathExamId, setPendingMathExamId] = useState<string | null>(null);
+  const [pendingDiscreteTab, setPendingDiscreteTab] = useState<DiscreteTab | null>(null);
+  const [pendingDiscreteExamId, setPendingDiscreteExamId] = useState<string | null>(null);
   const [cppGraph, setCppGraph] = useState<Record<string, CppLessonLinkMeta> | null>(null);
   const [cppGraphFailed, setCppGraphFailed] = useState(false);
   const [cppGraphRetry, setCppGraphRetry] = useState(0);
@@ -3765,6 +3779,76 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         : undefined;
     const nextMathLessonId = activeMathMeta?.unlocks[0]?.id ?? null;
 
+    const examChapter = getSubjectExamChapter(
+      activeSubject.curriculumTrackId,
+      activeSubject.code,
+      activeSubject.name
+    );
+    const examChapterKey = `${activeSubject.id}::__exam_synthesis__`;
+    const isExamChapterOpen = normalizedRoadmapSearch
+      ? true
+      : Object.prototype.hasOwnProperty.call(chapterOpenMap, examChapterKey)
+        ? chapterOpenMap[examChapterKey]
+        : true;
+    const toggleExamChapterOpen = () => {
+      setChapterOpenMap((prev) => {
+        const next = { ...prev, [examChapterKey]: !isExamChapterOpen };
+        saveChapterOpenMap(next);
+        return next;
+      });
+    };
+    const filteredExamItems = examChapter.items.filter((item) => {
+      if (!normalizedRoadmapSearch) return true;
+      return `${examChapter.chapterTitle} ${item.title} ${item.subtitle}`
+        .toLowerCase()
+        .includes(normalizedRoadmapSearch);
+    });
+    const showExamChapter =
+      lessonFilter !== 'done' &&
+      (normalizedRoadmapSearch ? filteredExamItems.length > 0 : true);
+
+    const handleOpenExamChapterItem = (
+      item: SubjectExamChapterItem,
+      isMobileDrawer = false
+    ) => {
+      playSoftTap();
+      if (isMobileDrawer) setMobileRoadmapOpen(false);
+      if (item.action === 'cpp_curated_exam') {
+        setCppArenaMode('bridge');
+        setPendingCppExamMode('curated_exams');
+        setPendingCppExamSetId(item.targetId || null);
+        setSubTab('cpp_arena');
+      } else if (item.action === 'cpp_bridge_mode') {
+        setCppArenaMode('bridge');
+        setPendingCppExamMode('bridge');
+        setPendingCppExamSetId(null);
+        setSubTab('cpp_arena');
+      } else if (item.action === 'cpp_arena') {
+        setCppArenaMode('arena');
+        setSubTab('cpp_arena');
+      } else if (item.action === 'math_studio') {
+        setPendingMathTab((item.targetTab as MathStudioTab) || 'k26_exam');
+        setPendingMathExamId(item.targetId || null);
+        setSubTab('math_studio');
+      } else if (item.action === 'discrete_studio') {
+        setPendingDiscreteTab((item.targetTab as DiscreteTab) || 'k26_exam');
+        setPendingDiscreteExamId(item.targetId || null);
+        setSubTab('discrete_studio');
+      } else if (item.action === 'toeic_studio') {
+        const nextTab = (item.targetTab as StudioTab) || 'exam';
+        setStudioEntry(nextTab);
+        setStudioTabRequestKey((k) => k + 1);
+        setPendingToeicTestId(item.targetId || null);
+        setSubTab('toeic_studio');
+      } else if (item.action === 'subtab' && item.targetTab) {
+        setSubTab(item.targetTab as SubjectDetailSubTab);
+      }
+      window.setTimeout(() => {
+        const el = document.getElementById('subject-practice-start');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    };
+
     const jumpCppLesson = (targetId: string) => {
       const target = readerLessons.find(
         (l) => l.kind === 'curriculum' && l.id === targetId
@@ -3927,7 +4011,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             isMobileDrawer ? 'max-h-[68dvh]' : 'lg:flex-1 lg:min-h-0'
           }`}
         >
-          {chapterGroups.length === 0 ? (
+          {chapterGroups.length === 0 && !showExamChapter ? (
             <div className="py-8 px-4 text-center space-y-2.5">
               <p className="text-xs text-[#6B655E] dark:text-[#9B958C] leading-relaxed">
                 {normalizedRoadmapSearch
@@ -4151,6 +4235,85 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
               );
             })
           )}
+
+          {/* Dedicated Pinned Chapter: Tổng hợp & Thi thử (Visible directly inside every subject's lessons list!) */}
+          {showExamChapter && (
+            <div className="rounded-xl border border-amber-300/90 dark:border-amber-700/70 overflow-hidden shadow-[0_1px_4px_rgba(180,83,9,0.06)]">
+              <button
+                type="button"
+                onClick={toggleExamChapterOpen}
+                aria-expanded={isExamChapterOpen}
+                className={`w-full px-3 py-2.5 text-left flex items-center gap-2 transition-colors cursor-pointer ${
+                  isExamChapterOpen
+                    ? 'bg-amber-50/95 dark:bg-amber-950/40 border-b border-amber-200/80 dark:border-amber-800/60'
+                    : 'bg-amber-50/55 dark:bg-amber-950/20 hover:bg-amber-50 dark:hover:bg-amber-950/35'
+                }`}
+              >
+                <ChevronRight
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ease-out text-amber-800 dark:text-amber-300 ${
+                    isExamChapterOpen ? 'rotate-90' : ''
+                  }`}
+                />
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12.5px] font-semibold leading-snug text-amber-950 dark:text-amber-200 truncate">
+                      {examChapter.chapterTitle}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-amber-200/75 dark:bg-amber-900/60 text-amber-950 dark:text-amber-100 text-[10px] font-semibold tabular-nums shrink-0 whitespace-nowrap">
+                      {examChapter.chapterBadge}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-amber-900/80 dark:text-amber-300/85 line-clamp-1">
+                    {examChapter.helperText}
+                  </p>
+                </div>
+              </button>
+
+              <div
+                aria-hidden={!isExamChapterOpen}
+                className={`grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  isExamChapterOpen
+                    ? 'grid-rows-[1fr] opacity-100'
+                    : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div className="divide-y divide-amber-100/80 dark:divide-amber-950/60 bg-[#FFFFFF] dark:bg-[#1C1B19]">
+                    {filteredExamItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        tabIndex={isExamChapterOpen ? 0 : -1}
+                        onClick={() => handleOpenExamChapterItem(item, isMobileDrawer)}
+                        className="group w-full px-3 py-2.5 text-left flex items-center gap-2.5 hover:bg-amber-50/75 dark:hover:bg-amber-950/25 transition-colors cursor-pointer"
+                      >
+                        <span
+                          className={`w-6 h-6 rounded-md text-[10px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
+                            item.kind === 'exam'
+                              ? 'bg-amber-500 text-white dark:bg-amber-400 dark:text-[#141312]'
+                              : item.kind === 'synthesis'
+                                ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-200'
+                                : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[12.5px] font-semibold leading-snug text-[#1C1917] dark:text-[#F2EFE9] line-clamp-2 group-hover:text-amber-900 dark:group-hover:text-amber-200">
+                            {item.title}
+                          </p>
+                          <p className="text-[11px] text-[#6B655E] dark:text-[#9B958C] line-clamp-1 mt-0.5">
+                            {item.subtitle}
+                          </p>
+                        </div>
+                        <ArrowRight className="w-3.5 h-3.5 text-amber-700/70 dark:text-amber-300/70 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -4205,7 +4368,7 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         ? [
             {
               id: 'cpp_arena' as const,
-              label: '💻 Phòng luyện C++',
+              label: '💻 4 Đề C++ & Arena',
               count: CPP_ARENA_PROBLEMS.length,
               highlight: true,
             },
@@ -4215,8 +4378,8 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
         ? [
             {
               id: 'toeic_studio' as const,
-              label: '🎧 Listening Studio & Mini-Test',
-              count: 14,
+              label: '🎧 4 Đề TOEIC & Studio',
+              count: 4,
               highlight: true,
             },
           ]
@@ -4489,6 +4652,12 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                 <CppSemesterBridgePanel
                   initialProblemId={pendingBridgeProblemId}
                   onConsumeInitialProblemId={() => setPendingBridgeProblemId(null)}
+                  initialMode={pendingCppExamMode}
+                  initialExamSetId={pendingCppExamSetId}
+                  onConsumeInitialExam={() => {
+                    setPendingCppExamMode(null);
+                    setPendingCppExamSetId(null);
+                  }}
                   onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
                   onSaveMistake={
                     onSaveMistakesAndCreateFlashcards
@@ -4530,6 +4699,9 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
           >
             <ToeicListeningStudio
               initialTab={studioEntry}
+              initialTabRequestKey={studioTabRequestKey}
+              initialTestId={pendingToeicTestId}
+              onConsumeInitialTestId={() => setPendingToeicTestId(null)}
               onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
               onPushVocabToSm2={pushToeicVocabToSm2}
               onPushVocabPackToSm2={pushToeicVocabPackToSm2}
@@ -4547,6 +4719,12 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             }
           >
             <MathCalculusStudio
+              initialTab={pendingMathTab}
+              initialExamPackId={pendingMathExamId}
+              onConsumeInitialTarget={() => {
+                setPendingMathTab(null);
+                setPendingMathExamId(null);
+              }}
               onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
               onPushFormulaToSm2={onAddFlashcardsDirect ? pushMathFormulaToSm2 : undefined}
               onSaveMistake={
@@ -4570,6 +4748,12 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
             }
           >
             <DiscreteMathStudio
+              initialTab={pendingDiscreteTab}
+              initialExamId={pendingDiscreteExamId}
+              onConsumeInitialTarget={() => {
+                setPendingDiscreteTab(null);
+                setPendingDiscreteExamId(null);
+              }}
               onAskTutor={(prompt) => onAskTutorAboutSubject(activeSubject, prompt)}
               onSaveMistake={
                 onSaveMistakesAndCreateFlashcards
@@ -4591,6 +4775,23 @@ Công thức / Đề cương tóm tắt:\n${activeSubject.cheatSheetMarkdown.sli
                 Trình đọc giáo trình tương tác · Chọn bài bên trái để học từng khối lý thuyết, sơ đồ, ví dụ & bài tập.
               </p>
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const firstExamItem =
+                      examChapter.items.find((i) => i.kind === 'exam') ||
+                      examChapter.items[0];
+                    if (firstExamItem) handleOpenExamChapterItem(firstExamItem, false);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-400/90 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/40 text-xs font-semibold text-amber-950 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950/60 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Target className="w-3.5 h-3.5" />
+                  <span>
+                    {examChapter.examCount > 0
+                      ? `Tổng hợp & Thi thử (${examChapter.examCount} đề)`
+                      : 'Tổng hợp & Ôn tập'}
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={toggleDesktopRoadmapCollapsed}
