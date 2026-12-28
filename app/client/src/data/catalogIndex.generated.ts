@@ -17,7 +17,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 1,
     "title": "Bài 01: Làm quen C++17, Đọc thông báo lỗi & Bẫy số nguyên",
-    "chapterTitle": "Chặng 0: Khởi động & Tư duy Debug",
+    "chapterTitle": "C0 · Làm quen & Debug",
     "estimatedMinutes": 18
   },
   {
@@ -25,7 +25,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 2,
     "title": "Bài 02: Tư duy Dry-Run — Trace tay từng dòng biến đổi RAM",
-    "chapterTitle": "Chặng 0: Khởi động & Tư duy Debug",
+    "chapterTitle": "C0 · Làm quen & Debug",
     "estimatedMinutes": 18
   },
   {
@@ -33,7 +33,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 3,
     "title": "Bài 03: Mini-Project 1 — Máy tính điểm CLI an toàn chia 0",
-    "chapterTitle": "Chặng 0: Khởi động & Tư duy Debug",
+    "chapterTitle": "C0 · Làm quen & Debug",
     "estimatedMinutes": 20
   },
   {
@@ -41,7 +41,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 4,
     "title": "Bài 04: Cấu trúc chương trình C++, Nhập/Xuất (cin/cout) & Fast I/O",
-    "chapterTitle": "Chặng 1: Nền tảng C++17",
+    "chapterTitle": "C1 · Nền tảng C++17",
     "estimatedMinutes": 15
   },
   {
@@ -49,7 +49,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 5,
     "title": "Bài 05: Biến, Hằng số (const) & Hệ thống Kiểu dữ liệu C++",
-    "chapterTitle": "Chặng 1: Nền tảng C++17",
+    "chapterTitle": "C1 · Nền tảng C++17",
     "estimatedMinutes": 20
   },
   {
@@ -57,7 +57,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 6,
     "title": "Bài 06: Tràn số nguyên (int vs long long) & Chia nguyên làm tròn lên",
-    "chapterTitle": "Chặng 1: Nền tảng C++17",
+    "chapterTitle": "C1 · Nền tảng C++17",
     "estimatedMinutes": 18
   },
   {
@@ -65,7 +65,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 7,
     "title": "Bài 07: Toán tử, Biểu thức & Độ ưu tiên trong C++",
-    "chapterTitle": "Chặng 1: Nền tảng C++17",
+    "chapterTitle": "C1 · Nền tảng C++17",
     "estimatedMinutes": 20
   },
   {
@@ -73,7 +73,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 8,
     "title": "Bài 08: Cấu trúc rẽ nhánh (if/else, switch-case, Toán tử 3 ngôi ?:)",
-    "chapterTitle": "Chặng 2: Điều khiển luồng",
+    "chapterTitle": "C2 · Rẽ nhánh & Vòng lặp",
     "estimatedMinutes": 20
   },
   {
@@ -81,7 +81,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 9,
     "title": "Bài 09: Vòng lặp (for, while, do-while), break/continue & Vòng lặp lồng",
-    "chapterTitle": "Chặng 2: Điều khiển luồng",
+    "chapterTitle": "C2 · Rẽ nhánh & Vòng lặp",
     "estimatedMinutes": 25
   },
   {
@@ -89,7 +89,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 10,
     "title": "Bài 10: Hàm (Function), Phạm vi biến & Đệ quy cơ bản",
-    "chapterTitle": "Chặng 3: Hàm, Tham chiếu & Đệ quy",
+    "chapterTitle": "C3 · Hàm & Đệ quy",
     "estimatedMinutes": 25
   },
   {
@@ -97,7 +97,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 11,
     "title": "Bài 11: Bộ nhớ RAM, Tham trị vs Tham chiếu (&) & const T&",
-    "chapterTitle": "Chặng 3: Hàm, Tham chiếu & Đệ quy",
+    "chapterTitle": "C3 · Hàm & Đệ quy",
     "estimatedMinutes": 18
   },
   {
@@ -105,7 +105,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 12,
     "title": "Bài 12: Tư duy chỉ số 0-based, Off-by-One & Mảng động vector",
-    "chapterTitle": "Chặng 4: Mảng 1D & Ma trận 2D",
+    "chapterTitle": "C4 · Mảng 1D & Ma trận 2D",
     "estimatedMinutes": 18
   },
   {
@@ -113,7 +113,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 13,
     "title": "Bài 13: Mảng 1 chiều (1D Array) Toàn tập & 7 Thuật toán nền tảng",
-    "chapterTitle": "Chặng 4: Mảng 1D & Ma trận 2D",
+    "chapterTitle": "C4 · Mảng 1D & Ma trận 2D",
     "estimatedMinutes": 35
   },
   {
@@ -121,7 +121,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 14,
     "title": "Bài 14: Mảng 2 chiều (2D Array / Ma trận) Toàn tập",
-    "chapterTitle": "Chặng 4: Mảng 1D & Ma trận 2D",
+    "chapterTitle": "C4 · Mảng 1D & Ma trận 2D",
     "estimatedMinutes": 35
   },
   {
@@ -129,7 +129,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 15,
     "title": "Bài 15: Chuỗi ký tự (std::string & char[]) & Xử lý văn bản",
-    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
+    "chapterTitle": "C5 · Chuỗi, STL & Struct",
     "estimatedMinutes": 25
   },
   {
@@ -137,7 +137,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 16,
     "title": "Bài 16: Làm chủ Input/Output: getline() sau cin >>, Đọc EOF & Định dạng sạch",
-    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
+    "chapterTitle": "C5 · Chuỗi, STL & Struct",
     "estimatedMinutes": 20
   },
   {
@@ -145,7 +145,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 17,
     "title": "Bài 17: Phân tích Big-O thực chiến & Chiến lược né TLE trong 1 giây",
-    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
+    "chapterTitle": "C5 · Chuỗi, STL & Struct",
     "estimatedMinutes": 20
   },
   {
@@ -153,7 +153,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 18,
     "title": "Bài 18: Con trỏ & Thư viện STL cốt lõi (vector, set, map, sort)",
-    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
+    "chapterTitle": "C5 · Chuỗi, STL & Struct",
     "estimatedMinutes": 30
   },
   {
@@ -161,7 +161,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 19,
     "title": "Bài 19: Struct, vector<Struct> & Lambda Comparator chuẩn Strict Weak Ordering",
-    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
+    "chapterTitle": "C5 · Chuỗi, STL & Struct",
     "estimatedMinutes": 22
   },
   {
@@ -169,7 +169,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 20,
     "title": "Bài 20: Mini-Project 2 — Bảng xếp hạng Sinh viên (Struct + Sort 3 tiêu chí)",
-    "chapterTitle": "Chặng 5: Chuỗi, Big-O, STL & Struct",
+    "chapterTitle": "C5 · Chuỗi, STL & Struct",
     "estimatedMinutes": 25
   },
   {
@@ -177,7 +177,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 21,
     "title": "Bài 21: Hash Table, Bẫy unordered_map & Custom Hash splitmix64",
-    "chapterTitle": "Chặng 6: Hash Table, Quay lui & Quy hoạch động",
+    "chapterTitle": "C6 · Hash, Quay lui & DP",
     "estimatedMinutes": 30
   },
   {
@@ -185,7 +185,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "cpp",
     "order": 22,
     "title": "Bài 22: Quay lui (Backtracking), Đệ quy có nhớ & Quy hoạch động (DP)",
-    "chapterTitle": "Chặng 6: Hash Table, Quay lui & Quy hoạch động",
+    "chapterTitle": "C6 · Hash, Quay lui & DP",
     "estimatedMinutes": 35
   },
   {
@@ -193,7 +193,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 0.1,
     "title": "Bài 0.1: Phát âm nền (/iː/-/ɪ/, -ed) + Khung câu S-V-O & 40 từ sinh tồn (Nhóm 1)",
-    "chapterTitle": "Chặng 0 — Mất gốc tuyệt đối (Mục tiêu 0 → 250)",
+    "chapterTitle": "C0 · Gốc 0 → 250",
     "estimatedMinutes": 18
   },
   {
@@ -201,7 +201,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 0.2,
     "title": "Bài 0.2: Động từ To be, Thì Hiện tại/Quá khứ đơn & Đuôi -ed/-s (Nhóm 2)",
-    "chapterTitle": "Chặng 0 — Mất gốc tuyệt đối (Mục tiêu 0 → 250)",
+    "chapterTitle": "C0 · Gốc 0 → 250",
     "estimatedMinutes": 18
   },
   {
@@ -209,7 +209,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 0.3,
     "title": "Bài 0.3: Bẫy Số đếm (-teen vs -ty), Ngày giờ & Từ nối âm trong Nghe sơ cấp",
-    "chapterTitle": "Chặng 0 — Mất gốc tuyệt đối (Mục tiêu 0 → 250)",
+    "chapterTitle": "C0 · Gốc 0 → 250",
     "estimatedMinutes": 16
   },
   {
@@ -217,7 +217,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 0.4,
     "title": "Bài 0.4: Hậu tố từ loại Part 5 (-tion / -ment / -ity / -ive / -ly)",
-    "chapterTitle": "Chặng 0 — Mất gốc tuyệt đối (Mục tiêu 0 → 250)",
+    "chapterTitle": "C0 · Gốc 0 → 250",
     "estimatedMinutes": 20
   },
   {
@@ -225,7 +225,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 0.5,
     "title": "Bài 0.5: Đuôi -s / -es (Phát âm 3 nhóm & Hòa hợp Chủ-Vị)",
-    "chapterTitle": "Chặng 0 — Mất gốc tuyệt đối (Mục tiêu 0 → 250)",
+    "chapterTitle": "C0 · Gốc 0 → 250",
     "estimatedMinutes": 18
   },
   {
@@ -233,7 +233,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 0.6,
     "title": "Bài 0.6: Đuôi -ed (/t/, /d/, /ɪd/) & Tính từ -ed vs -ing",
-    "chapterTitle": "Chặng 0 — Mất gốc tuyệt đối (Mục tiêu 0 → 250)",
+    "chapterTitle": "C0 · Gốc 0 → 250",
     "estimatedMinutes": 18
   },
   {
@@ -241,7 +241,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 0.7,
     "title": "Bài 0.7: Nối âm (Linking) & Nghe theo cụm từ (Chunk Listening) Part 1–3",
-    "chapterTitle": "Chặng 0 — Mất gốc tuyệt đối (Mục tiêu 0 → 250)",
+    "chapterTitle": "C0 · Gốc 0 → 250",
     "estimatedMinutes": 20
   },
   {
@@ -249,7 +249,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 1,
     "title": "Bài 1: 12 Thì cốt lõi & Cấu trúc câu S-V-O chuẩn đề TOEIC",
-    "chapterTitle": "Chặng 1 — Lấy lại gốc & Xây nền (Mục tiêu 0 → 450)",
+    "chapterTitle": "C1 · Nền 0 → 450",
     "estimatedMinutes": 30
   },
   {
@@ -257,7 +257,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 2,
     "title": "Bài 2: Từ loại (Danh–Động–Tính–Trạng) & Quy tắc giải nhanh Part 5 trong 5 giây",
-    "chapterTitle": "Chặng 1 — Lấy lại gốc & Xây nền (Mục tiêu 0 → 450)",
+    "chapterTitle": "C1 · Nền 0 → 450",
     "estimatedMinutes": 30
   },
   {
@@ -265,7 +265,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 3,
     "title": "Bài 3: Ngữ âm nền tảng, Nối âm & Chiến thuật tránh bẫy Part 1 (Tranh) + Part 2 (Hỏi–Đáp)",
-    "chapterTitle": "Chặng 1 — Lấy lại gốc & Xây nền (Mục tiêu 0 → 450)",
+    "chapterTitle": "C1 · Nền 0 → 450",
     "estimatedMinutes": 30
   },
   {
@@ -273,7 +273,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 13,
     "title": "Kiểm tra qua Chặng 1 · Mốc 450 TOEIC (8 câu Tổng hợp Nền tảng)",
-    "chapterTitle": "Chặng 1 — Lấy lại gốc & Xây nền (Mục tiêu 0 → 450)",
+    "chapterTitle": "C1 · Nền 0 → 450",
     "estimatedMinutes": 15
   },
   {
@@ -281,7 +281,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 4,
     "title": "Bài 4: Mệnh đề quan hệ, Rút gọn mệnh đề & Câu bị động trọng tâm Part 5–6",
-    "chapterTitle": "Chặng 2 — Tăng tốc Ngữ pháp & Đọc hiểu (Mục tiêu 450 → 650)",
+    "chapterTitle": "C2 · Ngữ pháp 450 → 650",
     "estimatedMinutes": 35
   },
   {
@@ -289,7 +289,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 5,
     "title": "Bài 5: Liên từ, Giới từ & Chiến thuật điền đoạn Email/Thông báo (Part 6)",
-    "chapterTitle": "Chặng 2 — Tăng tốc Ngữ pháp & Đọc hiểu (Mục tiêu 450 → 650)",
+    "chapterTitle": "C2 · Ngữ pháp 450 → 650",
     "estimatedMinutes": 35
   },
   {
@@ -297,7 +297,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 6,
     "title": "Bài 6: Kỹ thuật Skimming, Scanning & Paraphrasing chinh phục Part 7 Đoạn đơn",
-    "chapterTitle": "Chặng 2 — Tăng tốc Ngữ pháp & Đọc hiểu (Mục tiêu 450 → 650)",
+    "chapterTitle": "C2 · Ngữ pháp 450 → 650",
     "estimatedMinutes": 35
   },
   {
@@ -305,7 +305,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 14,
     "title": "Kiểm tra qua Chặng 2 · Mốc 650 TOEIC (8 câu Ngữ pháp khung & Đọc–Nghe)",
-    "chapterTitle": "Chặng 2 — Xây khung ngữ pháp & Phản xạ công sở (450 → 650)",
+    "chapterTitle": "C2 · Ngữ pháp 450 → 650",
     "estimatedMinutes": 16
   },
   {
@@ -313,7 +313,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 7,
     "title": "Bài 7: Chiến thuật Part 3 (Hội thoại) & Part 4 (Bài nói ngắn) — Bẫy đổi ý, Hàm ý & Biểu đồ",
-    "chapterTitle": "Chặng 3 — Bứt phá Nghe sâu & Đọc đa đoạn (Mục tiêu 650 → 750)",
+    "chapterTitle": "C3 · Nghe/Đọc 650 → 750",
     "estimatedMinutes": 35
   },
   {
@@ -321,7 +321,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 8,
     "title": "Bài 8: Part 7 Đoạn kép & Đoạn ba (Double & Triple Passages) — Nối thông tin & Câu NOT/TRUE",
-    "chapterTitle": "Chặng 3 — Bứt phá Nghe sâu & Đọc đa đoạn (Mục tiêu 650 → 750)",
+    "chapterTitle": "C3 · Nghe/Đọc 650 → 750",
     "estimatedMinutes": 40
   },
   {
@@ -329,7 +329,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 9,
     "title": "Bài 9: Từ vựng công sở & Collocations ăn điểm cao (Nhân sự, Hợp đồng, Logistics, Tài chính, Marketing)",
-    "chapterTitle": "Chặng 3 — Bứt phá Nghe sâu & Đọc đa đoạn (Mục tiêu 650 → 750)",
+    "chapterTitle": "C3 · Nghe/Đọc 650 → 750",
     "estimatedMinutes": 35
   },
   {
@@ -337,7 +337,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 15,
     "title": "Kiểm tra qua Chặng 3 · Mốc 750 TOEIC (8 câu Paraphrase, Collocation & Part 3–7)",
-    "chapterTitle": "Chặng 3 — Bứt tốc Từ vựng & Paraphrase (650 → 750)",
+    "chapterTitle": "C3 · Nghe/Đọc 650 → 750",
     "estimatedMinutes": 18
   },
   {
@@ -345,7 +345,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 10,
     "title": "Bài 10: Ngữ pháp nâng cao 800+ (Đảo ngữ, Câu điều kiện hỗn hợp, Giả định & Phân từ)",
-    "chapterTitle": "Chặng 4 — Về đích 800+ & Phòng thi thực chiến (Mục tiêu 750 → 800+)",
+    "chapterTitle": "C4 · Về đích 750 → 800+",
     "estimatedMinutes": 35
   },
   {
@@ -353,7 +353,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 11,
     "title": "Bài 11: Giải mã bẫy nâng cao Part 3–4–7 & Chiến thuật chia 120 phút (45p Nghe · 10p P5 · 10p P6 · 55p P7)",
-    "chapterTitle": "Chặng 4 — Về đích 800+ & Phòng thi thực chiến (Mục tiêu 750 → 800+)",
+    "chapterTitle": "C4 · Về đích 750 → 800+",
     "estimatedMinutes": 30
   },
   {
@@ -361,7 +361,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 12,
     "title": "Bài 12: Tổng ôn chiến lược & Mô phỏng phòng thi chinh phục 800+ TOEIC",
-    "chapterTitle": "Chặng 4 — Về đích 800+ & Phòng thi thực chiến (Mục tiêu 750 → 800+)",
+    "chapterTitle": "C4 · Về đích 750 → 800+",
     "estimatedMinutes": 40
   },
   {
@@ -369,7 +369,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "toeic",
     "order": 16,
     "title": "Thi thử Về đích Chặng 4 · Mốc 800+ TOEIC (8 câu Nâng cao & Reading 75p)",
-    "chapterTitle": "Chặng 4 — Tổng ôn đề & Chiến thuật phòng thi (750 → 800+)",
+    "chapterTitle": "C4 · Về đích 750 → 800+",
     "estimatedMinutes": 18
   },
   {
@@ -377,7 +377,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "web",
     "order": 1,
     "title": "Bài 1: HTML5 Ngữ nghĩa (Semantic HTML) & Khả năng truy cập (Accessibility)",
-    "chapterTitle": "Chặng 1 — Nền tảng Giao diện (HTML5 & CSS3)",
+    "chapterTitle": "C1 · HTML5 & CSS3",
     "estimatedMinutes": 25
   },
   {
@@ -385,7 +385,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "web",
     "order": 2,
     "title": "Bài 2: CSS3 Flexbox, CSS Grid & Thiết kế Responsive Mobile-First",
-    "chapterTitle": "Chặng 1 — Nền tảng Giao diện (HTML5 & CSS3)",
+    "chapterTitle": "C1 · HTML5 & CSS3",
     "estimatedMinutes": 30
   },
   {
@@ -393,7 +393,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "web",
     "order": 3,
     "title": "Bài 3: JavaScript ES6+, Closure, Async/Await & Kiến trúc Event Loop",
-    "chapterTitle": "Chặng 2 — JavaScript Hiện đại & Hiệu năng Trình duyệt",
+    "chapterTitle": "C2 · JavaScript hiện đại",
     "estimatedMinutes": 35
   },
   {
@@ -401,7 +401,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "web",
     "order": 4,
     "title": "Bài 4: DOM, Event Delegation, Chu trình Render & Core Web Vitals",
-    "chapterTitle": "Chặng 2 — JavaScript Hiện đại & Hiệu năng Trình duyệt",
+    "chapterTitle": "C2 · JavaScript hiện đại",
     "estimatedMinutes": 30
   },
   {
@@ -409,7 +409,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "web",
     "order": 5,
     "title": "Bài 5: TypeScript An toàn kiểu, Discriminated Unions & Generics",
-    "chapterTitle": "Chặng 3 — TypeScript & Kiến trúc React Hiện đại",
+    "chapterTitle": "C3 · TypeScript & React",
     "estimatedMinutes": 35
   },
   {
@@ -417,7 +417,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "web",
     "order": 6,
     "title": "Bài 6: React Component, Hooks (`useState / useEffect / useMemo`) & Quản lý State",
-    "chapterTitle": "Chặng 3 — TypeScript & Kiến trúc React Hiện đại",
+    "chapterTitle": "C3 · TypeScript & React",
     "estimatedMinutes": 35
   },
   {
@@ -425,7 +425,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "web",
     "order": 7,
     "title": "Bài 7: Thiết kế REST API, Xác thực (JWT/Cookie) & Bảo mật Web (OWASP)",
-    "chapterTitle": "Chặng 4 — Backend API, Cơ sở dữ liệu & Triển khai Production",
+    "chapterTitle": "C4 · Backend & Triển khai",
     "estimatedMinutes": 35
   },
   {
@@ -433,7 +433,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "web",
     "order": 8,
     "title": "Bài 8: SQL / PostgreSQL B-Tree Index & Triển khai Production Tin cậy",
-    "chapterTitle": "Chặng 4 — Backend API, Cơ sở dữ liệu & Triển khai Production",
+    "chapterTitle": "C4 · Backend & Triển khai",
     "estimatedMinutes": 35
   },
   {
@@ -441,7 +441,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "self",
     "order": 1,
     "title": "Bài 1: Kỹ thuật Feynman & Chủ động gợi nhớ (Active Recall)",
-    "chapterTitle": "Chặng 1 — Cơ chế Hiểu sâu & Ghi nhớ Dài hạn",
+    "chapterTitle": "C1 · Hiểu sâu & Nhớ lâu",
     "estimatedMinutes": 20
   },
   {
@@ -449,7 +449,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "self",
     "order": 2,
     "title": "Bài 2: Lặp lại ngắt quãng (Spaced Repetition) & Thuật toán SM-2",
-    "chapterTitle": "Chặng 1 — Cơ chế Hiểu sâu & Ghi nhớ Dài hạn",
+    "chapterTitle": "C1 · Hiểu sâu & Nhớ lâu",
     "estimatedMinutes": 20
   },
   {
@@ -457,7 +457,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "self",
     "order": 3,
     "title": "Bài 3: Ghi chép Cornell & Mạng tri thức Zettelkasten (`[[Liên kết]]`)",
-    "chapterTitle": "Chặng 2 — Hệ thống Ghi chép & Tập trung Sâu",
+    "chapterTitle": "C2 · Ghi chép & Tập trung",
     "estimatedMinutes": 25
   },
   {
@@ -465,7 +465,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "self",
     "order": 4,
     "title": "Bài 4: Deep Work 90 phút & Quản trị Năng lượng Tập trung",
-    "chapterTitle": "Chặng 2 — Hệ thống Ghi chép & Tập trung Sâu",
+    "chapterTitle": "C2 · Ghi chép & Tập trung",
     "estimatedMinutes": 20
   },
   {
@@ -473,7 +473,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "self",
     "order": 5,
     "title": "Bài 5: Đọc sách Phân tích (4 Cấp độ) & Hệ thống Thói quen 1% (Atomic Habits)",
-    "chapterTitle": "Chặng 3 — Đọc sách Phân tích & Kỷ luật Bền bỉ 1%",
+    "chapterTitle": "C3 · Đọc sâu & Kỷ luật",
     "estimatedMinutes": 25
   },
   {
@@ -481,7 +481,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 1,
     "title": "Hệ thức lượng giác cơ bản & Cung liên quan đặc biệt",
-    "chapterTitle": "C01 · Lượng giác (Phụ lục 10, tr. 224+)",
+    "chapterTitle": "C1 · Lượng giác",
     "estimatedMinutes": 25
   },
   {
@@ -489,7 +489,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 2,
     "title": "Công thức biến đổi lượng giác & Ứng dụng thực tế",
-    "chapterTitle": "C01 · Lượng giác (Phụ lục 10, tr. 224+)",
+    "chapterTitle": "C1 · Lượng giác",
     "estimatedMinutes": 35
   },
   {
@@ -497,7 +497,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 3,
     "title": "3.1–3.2 · Đạo hàm (Cơ bản ↔ Hàm hợp, Cấp cao) & Vi phân",
-    "chapterTitle": "C02 · Hàm số một biến (Chương 3, tr. 43)",
+    "chapterTitle": "C2 · Hàm một biến",
     "estimatedMinutes": 30
   },
   {
@@ -505,7 +505,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 4,
     "title": "3.3–3.4 · Nguyên hàm & Tích phân xác định (Đổi biến, Từng phần)",
-    "chapterTitle": "C02 · Hàm số một biến (Chương 3, tr. 43)",
+    "chapterTitle": "C2 · Hàm một biến",
     "estimatedMinutes": 35
   },
   {
@@ -513,7 +513,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 5,
     "title": "3.5–3.6 · Ứng dụng đạo hàm, vi phân, tích phân & Tổng ôn",
-    "chapterTitle": "C02 · Hàm số một biến (Chương 3, tr. 43)",
+    "chapterTitle": "C2 · Hàm một biến",
     "estimatedMinutes": 35
   },
   {
@@ -521,7 +521,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 6,
     "title": "7.1–7.2 · Định nghĩa, Miền xác định & Đồ thị mặt cong",
-    "chapterTitle": "C03 · Hàm số hai biến (Chương 7, tr. 167)",
+    "chapterTitle": "C3 · Hàm hai biến",
     "estimatedMinutes": 25
   },
   {
@@ -529,7 +529,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 7,
     "title": "7.3–7.4 · Đạo hàm riêng cấp 1–2 (Định lý Schwarz) & Bài tập",
-    "chapterTitle": "C03 · Hàm số hai biến (Chương 7, tr. 167)",
+    "chapterTitle": "C3 · Hàm hai biến",
     "estimatedMinutes": 30
   },
   {
@@ -537,7 +537,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 8,
     "title": "8.1–8.4 · Thể tích trụ cong, Định nghĩa & Hệ tọa độ Descartes",
-    "chapterTitle": "C04 · Tích phân kép (Chương 8, tr. 175)",
+    "chapterTitle": "C4 · Tích phân kép",
     "estimatedMinutes": 30
   },
   {
@@ -545,7 +545,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 9,
     "title": "8.6 (nhóm 1–2) · Đổi thứ tự tích phân & Bài tập Descartes",
-    "chapterTitle": "C04 · Tích phân kép (Chương 8, tr. 175)",
+    "chapterTitle": "C4 · Tích phân kép",
     "estimatedMinutes": 30
   },
   {
@@ -553,7 +553,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 10,
     "title": "8.5 & 8.6 (nhóm 3) · Tích phân kép trong tọa độ cực",
-    "chapterTitle": "C04 · Tích phân kép (Chương 8, tr. 175)",
+    "chapterTitle": "C4 · Tích phân kép",
     "estimatedMinutes": 35
   },
   {
@@ -561,7 +561,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 11,
     "title": "9.1, 9.2.1–9.2.3 · Đại cương, PT Phân ly & Tuyến tính cấp 1",
-    "chapterTitle": "C05 · Phương trình vi phân (Chương 9, tr. 202)",
+    "chapterTitle": "C5 · PT vi phân",
     "estimatedMinutes": 35
   },
   {
@@ -569,7 +569,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 12,
     "title": "9.2.4 & 9.4 · PT vi phân toàn phần & Ma trận nhận dạng 4 dạng PTVP",
-    "chapterTitle": "C05 · Phương trình vi phân (Chương 9, tr. 202)",
+    "chapterTitle": "C5 · PT vi phân",
     "estimatedMinutes": 30
   },
   {
@@ -577,7 +577,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 13,
     "title": "9.3–9.4 · Ứng dụng PTVP & Nguội dần Newton (Giảng viên bổ sung)",
-    "chapterTitle": "C05 · Phương trình vi phân (Chương 9, tr. 202)",
+    "chapterTitle": "C5 · PT vi phân",
     "estimatedMinutes": 35
   },
   {
@@ -585,7 +585,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 14,
     "title": "6.1–6.5 & 6.9.1–6.9.3 · Phép toán, Chuyển vị, Định thức & Hạng",
-    "chapterTitle": "C06 · Ma trận (Chương 6, tr. 104)",
+    "chapterTitle": "C6 · Ma trận",
     "estimatedMinutes": 35
   },
   {
@@ -593,7 +593,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 15,
     "title": "6.6.1–6.6.7 & 6.9.4 · Hệ PT tuyến tính: Cramer, Gauss & Thuần nhất",
-    "chapterTitle": "C06 · Ma trận (Chương 6, tr. 104)",
+    "chapterTitle": "C6 · Ma trận",
     "estimatedMinutes": 35
   },
   {
@@ -601,7 +601,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 16,
     "title": "6.7–6.8 & 6.9.5–6.9.6 · Ma trận nghịch đảo & Bài tập ứng dụng",
-    "chapterTitle": "C06 · Ma trận (Chương 6, tr. 104)",
+    "chapterTitle": "C6 · Ma trận",
     "estimatedMinutes": 35
   },
   {
@@ -609,7 +609,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "calculus",
     "order": 17,
     "title": "6.8 & 6.9.6 · Biến đổi hình học 2D tọa độ thuần nhất (Giảng viên bổ sung)",
-    "chapterTitle": "C06 · Ma trận (Chương 6, tr. 104)",
+    "chapterTitle": "C6 · Ma trận",
     "estimatedMinutes": 35
   },
   {
@@ -617,7 +617,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 1,
     "title": "Bài 01: Mệnh đề, 6 Phép toán logic, Dạng mệnh đề & Tương đương (2.1–2.4)",
-    "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
+    "chapterTitle": "C1 · Cơ sở logic",
     "estimatedMinutes": 30
   },
   {
@@ -625,7 +625,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 2,
     "title": "Bài 02: 13 Luật tương đương logic & Chứng minh không lập bảng chân trị (2.5)",
-    "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
+    "chapterTitle": "C1 · Cơ sở logic",
     "estimatedMinutes": 35
   },
   {
@@ -633,7 +633,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 3,
     "title": "Bài 03: 8 Quy tắc suy diễn & Bẫy ngụy biện khẳng định hệ quả (2.6)",
-    "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
+    "chapterTitle": "C1 · Cơ sở logic",
     "estimatedMinutes": 30
   },
   {
@@ -641,7 +641,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 4,
     "title": "Bài 04: 5 Phương pháp chứng minh & Quy nạp toán học (2.7)",
-    "chapterTitle": "C01 · Cơ sở logic (Chương 2, tr. 22–41)",
+    "chapterTitle": "C1 · Cơ sở logic",
     "estimatedMinutes": 30
   },
   {
@@ -649,7 +649,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 5,
     "title": "Bài 05: Tập hợp, Phần bù, Tập lũy thừa & Ánh xạ [Tự học · Có trong Câu 2.1 K26]",
-    "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
+    "chapterTitle": "C2 · Tập hợp & Phép đếm",
     "estimatedMinutes": 25
   },
   {
@@ -657,7 +657,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 6,
     "title": "Bài 06: Nguyên lý Cộng/Nhân, Bù trừ & Hoán vị–Chỉnh hợp–Tổ hợp (3.3.1–3.3.4)",
-    "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
+    "chapterTitle": "C2 · Tập hợp & Phép đếm",
     "estimatedMinutes": 35
   },
   {
@@ -665,7 +665,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 7,
     "title": "Bài 07: Sinh hoán vị & tổ hợp theo thứ tự từ điển (3.3.5) [Tự học · C++]",
-    "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
+    "chapterTitle": "C2 · Tập hợp & Phép đếm",
     "estimatedMinutes": 20
   },
   {
@@ -673,7 +673,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 8,
     "title": "Bài 08: Nguyên lý Dirichlet cơ bản & tổng quát (3.3.6) [Trọng tâm Câu 2.3 K26]",
-    "chapterTitle": "C02 · Tập hợp, ánh xạ & Phép đếm (Chương 3, tr. 44+)",
+    "chapterTitle": "C2 · Tập hợp & Phép đếm",
     "estimatedMinutes": 30
   },
   {
@@ -681,7 +681,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 9,
     "title": "Bài 09: Xác suất cơ bản, Xác suất có điều kiện, Xác suất toàn phần & Định lý Bayes",
-    "chapterTitle": "C03 · Lý thuyết xác suất (Trọng tâm Câu 3 K26 · 2,5đ)",
+    "chapterTitle": "C3 · Xác suất",
     "estimatedMinutes": 35
   },
   {
@@ -689,7 +689,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 10,
     "title": "Bài 10: Biến ngẫu nhiên rời rạc, Kỳ vọng E(X), Phương sai V(X) & Độ lệch chuẩn σ(X)",
-    "chapterTitle": "C03 · Lý thuyết xác suất (Trọng tâm Câu 3 K26 · 2,5đ)",
+    "chapterTitle": "C3 · Xác suất",
     "estimatedMinutes": 35
   },
   {
@@ -697,7 +697,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 11,
     "title": "Bài 11: Định nghĩa đồ thị, Danh sách kề, Ma trận kề, Bậc đỉnh & Liên thông (4.1–4.3)",
-    "chapterTitle": "C04 · Cơ bản về đồ thị (Chương 4, tr. 82–111)",
+    "chapterTitle": "C4 · Đồ thị",
     "estimatedMinutes": 30
   },
   {
@@ -705,7 +705,7 @@ export const CATALOG_LESSON_SUMMARIES: readonly CatalogLessonSummary[] = [
     "trackId": "discrete",
     "order": 12,
     "title": "Bài 12: Duyệt DFS/BFS, Đồ thị Euler/Nửa Euler, Hamilton & Dijkstra (4.4–4.6)",
-    "chapterTitle": "C04 · Cơ bản về đồ thị (Chương 4, tr. 82–111)",
+    "chapterTitle": "C4 · Đồ thị",
     "estimatedMinutes": 40
   }
 ];

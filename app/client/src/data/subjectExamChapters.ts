@@ -30,10 +30,10 @@ export interface SubjectExamChapterGroup {
 }
 
 const CPP_EXAM_CHAPTER: SubjectExamChapterGroup = {
-  chapterTitle: 'Chương Tổng hợp & Thi thử (C++)',
-  chapterBadge: '4 đề · 60p',
+  chapterTitle: 'Tổng hợp & Thi thử',
+  chapterBadge: '4 đề',
   examCount: 4,
-  helperText: 'Đề chuẩn ưu tiên Mảng 1D/2D & Hàm (tự chấm + rubric + code mẫu).',
+  helperText: '4 đề 60p (ưu tiên Mảng 1D/2D & Hàm).',
   items: [
     {
       id: 'cs101-synth-sheet',
@@ -92,10 +92,10 @@ const CPP_EXAM_CHAPTER: SubjectExamChapterGroup = {
 };
 
 const CALCULUS_EXAM_CHAPTER: SubjectExamChapterGroup = {
-  chapterTitle: 'Chương Tổng hợp & Thi thử (K26)',
-  chapterBadge: '4 đề · K26',
+  chapterTitle: 'Tổng hợp & Thi thử',
+  chapterBadge: '4 đề K26',
   examCount: 4,
-  helperText: '1 đề mẫu gốc K26-001 + 3 đề song song kèm đáp án & tự luận có barem.',
+  helperText: '1 đề mẫu gốc + 3 đề song song kèm barem.',
   items: [
     {
       id: 'calc-synth-formulas',
@@ -159,10 +159,10 @@ const CALCULUS_EXAM_CHAPTER: SubjectExamChapterGroup = {
 };
 
 const DISCRETE_EXAM_CHAPTER: SubjectExamChapterGroup = {
-  chapterTitle: 'Chương Tổng hợp & Thi thử (K26)',
-  chapterBadge: '4 đề · 90p',
+  chapterTitle: 'Tổng hợp & Thi thử',
+  chapterBadge: '4 đề K26',
   examCount: 4,
-  helperText: '4 đề tự luận 90 phút kèm rubric từng ý nhỏ & lời giải chi tiết.',
+  helperText: '4 đề tự luận 90p kèm barem từng ý.',
   items: [
     {
       id: 'disc-synth-7q',
@@ -226,10 +226,10 @@ const DISCRETE_EXAM_CHAPTER: SubjectExamChapterGroup = {
 };
 
 const TOEIC_EXAM_CHAPTER: SubjectExamChapterGroup = {
-  chapterTitle: 'Chương Tổng hợp & Thi thử (TOEIC)',
-  chapterBadge: '4 đề · P1–7',
+  chapterTitle: 'Tổng hợp & Thi thử',
+  chapterBadge: '4 đề',
   examCount: 4,
-  helperText: 'Kho 4 đề Mini-Test bấm giờ + 75 câu Đọc + 144 từ vựng SM-2.',
+  helperText: '4 đề Mini-Test + 75 câu Đọc + 144 từ vựng.',
   items: [
     {
       id: 'toeic-synth-vocab',
@@ -294,10 +294,10 @@ const TOEIC_EXAM_CHAPTER: SubjectExamChapterGroup = {
 
 function buildGenericExamChapter(subjectLabel: string): SubjectExamChapterGroup {
   return {
-    chapterTitle: `Chương Tổng hợp & Ôn tập`,
+    chapterTitle: 'Tổng hợp & Ôn tập',
     chapterBadge: 'Ôn thi',
     examCount: 0,
-    helperText: `Tổng hợp kiến thức trọng tâm, thẻ SM-2 và Quiz tự kiểm tra môn ${subjectLabel}.`,
+    helperText: `Tóm tắt, thẻ SM-2 & Quiz môn ${subjectLabel}.`,
     items: [
       {
         id: 'gen-synth-cheatsheet',

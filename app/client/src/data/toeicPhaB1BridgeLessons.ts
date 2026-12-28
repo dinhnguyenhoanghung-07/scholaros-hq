@@ -33,7 +33,7 @@ function mcq(
 const CHAPTER_META = {
   trackId: 'toeic' as const,
   chapterId: 'toeic-ch0',
-  chapterTitle: 'Chặng 0 — Mất gốc tuyệt đối (Mục tiêu 0 → 250)',
+  chapterTitle: 'C0 · Gốc 0 → 250',
   chapterLabel: 'Chặng 0 · Khởi động 0 → 250',
   chapterAccent: 'teal' as const,
   difficulty: 'Cơ bản' as const,

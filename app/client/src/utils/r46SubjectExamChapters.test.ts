@@ -8,6 +8,7 @@ import { CPP_CURATED_EXAM_SETS } from '../data/cppExamSetsData';
 import { CALCULUS_EXAM_PACKS } from '../data/calculusPracticeExamsData';
 import { DISCRETE_EXAM_PACKS } from '../data/discretePracticeExamsData';
 import { TOEIC_MINI_TEST_CATALOG } from '../data/toeicPhaB1TestsData';
+import { CURRICULUM_LESSONS } from '../data/curriculumData';
 
 test('R46: All 4 core subjects expose a Tổng hợp & Thi thử chapter with 4 verified mock exams each', () => {
   const cpp = getSubjectExamChapter('cpp', 'CS101', 'C++');
@@ -59,4 +60,19 @@ test('R46: Web, Self-study and custom subjects also expose a Tổng hợp & Ôn 
     assert.ok(ch.items.some((i) => i.action === 'subtab' && i.targetTab === 'cheatsheet'));
     assert.ok(ch.items.some((i) => i.action === 'subtab' && i.targetTab === 'practice'));
   }
+});
+
+test('R47: Every chapter title across all 6 subjects and exam chapters is short and memorable (<= 26 chars)', () => {
+  for (const lesson of CURRICULUM_LESSONS) {
+    const t = lesson.chapterTitle || '';
+    assert.ok(t.length > 0 && t.length <= 26, `Chapter title too long (${t.length}): "${t}" (${lesson.id})`);
+  }
+  for (const ch of ALL_CORE_EXAM_CHAPTERS) {
+    assert.ok(
+      ch.chapterTitle.length > 0 && ch.chapterTitle.length <= 26,
+      `Exam chapter title too long (${ch.chapterTitle.length}): "${ch.chapterTitle}"`
+    );
+  }
+  const gen = getSubjectExamChapter(undefined, 'PHYS101', 'Vật lý');
+  assert.ok(gen.chapterTitle.length <= 26);
 });
