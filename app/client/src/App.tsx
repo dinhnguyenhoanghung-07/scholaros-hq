@@ -13,6 +13,7 @@ import {
   Layers,
   LayoutGrid,
   LifeBuoy,
+  Loader2,
   Lock,
   MessageCircleHeart,
   Mic,
@@ -231,6 +232,12 @@ import type {
 } from './components/DeepResearchView';
 import type { VoiceImprovementSavePayload } from './components/VoicePracticeView';
 import type { StudyMethodId } from './data/studyMethodsData';
+import {
+  getActiveTutorStreams,
+  subscribeTutorStreamCompletions,
+  subscribeTutorStreams,
+  type ActiveTutorStreamState,
+} from './utils/tutorStreamManager';
 import type { CppArenaTopicId } from './data/cppPracticeArenaData';
 import { CelebrationOverlay } from './components/CelebrationOverlay';
 import { saveRegionCaptureRecord } from './utils/regionCaptureHistoryStorage';
@@ -683,6 +690,15 @@ export default function App() {
   const [activeThreadId, setActiveThreadId] = useState<string>(initialChatBoot.activeId);
   const [tutorMemories, setTutorMemories] = useState<TutorMemoryItem[]>(() => loadTutorMemories());
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerOpenRef = useRef(drawerOpen);
+  drawerOpenRef.current = drawerOpen;
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const activeThreadIdRef = useRef(activeThreadId);
+  activeThreadIdRef.current = activeThreadId;
+  const [bgTutorStreams, setBgTutorStreams] = useState<ActiveTutorStreamState[]>(() =>
+    getActiveTutorStreams()
+  );
   const [tutorSending, setTutorSending] = useState(false);
   const [tutorError, setTutorError] = useState<string | null>(null);
   const [tutorHintMode, setTutorHintMode] = useState<boolean>(() => {
@@ -4252,6 +4268,18 @@ export default function App() {
           )
         );
         playReceiveChime();
+        if (
+          (!drawerOpenRef.current && activeTabRef.current !== 'tutor') ||
+          activeThreadIdRef.current !== thread.id
+        ) {
+          showToast(`${displayCompanion} đã trả lời xong ✨`, {
+            label: 'Xem ngay',
+            onClick: () => {
+              setActiveThreadId(thread.id);
+              setDrawerOpen(true);
+            },
+          });
+        }
       } catch (err) {
         setTutorError(
           err instanceof Error
@@ -4319,6 +4347,47 @@ export default function App() {
     window.addEventListener('scholaros:open-focus-music', handleOpenFocusMusic);
     return () => window.removeEventListener('scholaros:open-focus-music', handleOpenFocusMusic);
   }, []);
+
+  // Track background streaming Tutor replies across drawer close, tab switches, and thread switches.
+  useEffect(() => {
+    const syncStreams = () => setBgTutorStreams(getActiveTutorStreams());
+    syncStreams();
+    const unsubState = subscribeTutorStreams(syncStreams);
+    const unsubDone = subscribeTutorStreamCompletions((event) => {
+      if (event.status === 'done') {
+        playReceiveChime();
+        const isViewingSameThread =
+          (drawerOpenRef.current || activeTabRef.current === 'tutor') &&
+          activeThreadIdRef.current === event.threadId;
+        if (!isViewingSameThread) {
+          showToast(`${event.companionName} đã trả lời xong ✨`, {
+            label: 'Xem ngay',
+            onClick: () => {
+              setActiveThreadId(event.threadId);
+              if (activeTabRef.current !== 'tutor') setDrawerOpen(true);
+            },
+          });
+        }
+      } else if (event.status === 'error') {
+        const isViewingSameThread =
+          (drawerOpenRef.current || activeTabRef.current === 'tutor') &&
+          activeThreadIdRef.current === event.threadId;
+        if (!isViewingSameThread) {
+          showToast(`${event.companionName} chưa trả lời được — bấm để thử lại`, {
+            label: 'Mở xem',
+            onClick: () => {
+              setActiveThreadId(event.threadId);
+              if (activeTabRef.current !== 'tutor') setDrawerOpen(true);
+            },
+          });
+        }
+      }
+    });
+    return () => {
+      unsubState();
+      unsubDone();
+    };
+  }, [showToast]);
 
   const handleQuickAskToday = useCallback(
     (prompt: string) => {
@@ -6947,6 +7016,30 @@ export default function App() {
             onCaptured={handleRegionCaptured}
           />
         </Suspense>
+      )}
+
+      {/* Global Subtle Floating Indicator while Em keeps replying in the background */}
+      {bgTutorStreams.length > 0 && !drawerOpen && activeTab !== 'tutor' && (
+        <button
+          type="button"
+          onClick={() => {
+            playSoftTap();
+            setActiveThreadId(bgTutorStreams[0].threadId);
+            setDrawerOpen(true);
+          }}
+          className="fixed bottom-20 right-4 z-[85] inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-amber-300/90 dark:border-amber-700/80 bg-[#FFFFFF]/95 dark:bg-[#1C1B19]/95 backdrop-blur-xs shadow-lg text-xs font-medium text-[#1C1917] dark:text-[#F2EFE9] hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+          title="Nhấn để mở lại khung Hỏi Em — câu trả lời vẫn đang được tạo ngầm"
+        >
+          <Loader2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 animate-spin shrink-0" />
+          <span>
+            {bgTutorStreams.length > 1
+              ? `${displayCompanion} đang trả lời (${bgTutorStreams.length})...`
+              : `${displayCompanion} đang trả lời...`}
+          </span>
+          <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 underline underline-offset-2">
+            Mở xem
+          </span>
+        </button>
       )}
 
       {/* Global Subtle Celebration Canvas + Warm Toast from Companion */}

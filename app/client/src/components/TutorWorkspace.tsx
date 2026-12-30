@@ -76,7 +76,6 @@ import {
   generateAIMusic,
   generateAIVideo,
   illustrateConcept,
-  streamTutorChat,
 } from '../services/aiClient';
 import { AIModelAdvisorModal, ModelAdvisorToast } from './AIModelAdvisorModal';
 import { AIModelPicker } from './AIModelPicker';
@@ -112,6 +111,16 @@ import {
   nextMonotonicIso,
   updateTutorOverlayThread,
 } from '../utils/tutorOverlayStore';
+import {
+  clearTutorStreamError,
+  getTutorDraft,
+  getTutorStreamSnapshot,
+  retryTutorStream,
+  setTutorDraft,
+  startTutorStream,
+  stopTutorStream,
+  subscribeTutorStreams,
+} from '../utils/tutorStreamManager';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -415,13 +424,24 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
   const [overlayMessagesByThread, setOverlayMessagesByThread] = useState<
     Record<string, ChatThreadMessage[]>
   >(() => getTutorOverlaySnapshot());
-  const [localSending, setLocalSending] = useState(false);
-  const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
-  const [localError, setLocalError] = useState<string | null>(null);
-  const streamAbortRef = useRef<AbortController | null>(null);
+  const [, setStreamTick] = useState(0);
+  useEffect(() => {
+    return subscribeTutorStreams(() => setStreamTick((t) => t + 1));
+  }, []);
+  const activeStreamSnap = getTutorStreamSnapshot(activeThread.id);
+  const localSending = activeStreamSnap.isStreaming;
+  const streamingMsgId = activeStreamSnap.streamingMsgId;
+  const localError = activeStreamSnap.error;
 
   // Composer, attachments & pasted screenshots (Ctrl+V)
-  const [draft, setDraft] = useState('');
+  const [draft, setDraftState] = useState(() => getTutorDraft(activeThread.id));
+  const setDraft = (next: string | ((prev: string) => string)) => {
+    setDraftState((prev) => {
+      const value = typeof next === 'function' ? next(prev) : next;
+      setTutorDraft(activeThread.id, value);
+      return value;
+    });
+  };
   const [attachment, setAttachment] = useState<ChatAttachment | null>(null);
   const [pastedImages, setPastedImages] = useState<PastedImageItem[]>([]);
   const [regionCaptureMeta, setRegionCaptureMeta] = useState<{
@@ -475,9 +495,6 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
   const toolsMenuRef = useRef<HTMLDivElement | null>(null);
   const activeThreadIdRef = useRef(activeThread.id);
   activeThreadIdRef.current = activeThread.id;
-  const activeRequestIdRef = useRef<string | null>(null);
-  const sendingLockRef = useRef(false);
-  const chunkFlushTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return subscribeAudioPrefs(() => {
@@ -557,19 +574,8 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
     setImagePromptOpen(false);
     setVideoModalOpen(false);
     setMusicModalOpen(false);
-    setLocalError(null);
-    activeRequestIdRef.current = null;
-    if (chunkFlushTimerRef.current !== null) {
-      window.clearTimeout(chunkFlushTimerRef.current);
-      chunkFlushTimerRef.current = null;
-    }
-    if (streamAbortRef.current) {
-      streamAbortRef.current.abort();
-      streamAbortRef.current = null;
-    }
-    setStreamingMsgId(null);
-    setLocalSending(false);
-    sendingLockRef.current = false;
+    setDraftState(getTutorDraft(activeThread.id));
+    setStreamTick((t) => t + 1);
   }, [activeThread.id]);
 
   useEffect(() => {
@@ -599,7 +605,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
       } catch {
         // ignore
       }
-      streamAbortRef.current?.abort();
+      // Deliberately keep background tutor streams alive across tab switches!
       stopTutorSpeech();
     };
   }, []);
@@ -928,71 +934,20 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
 
   const handleStopStreaming = () => {
     playSoftTap();
-    streamAbortRef.current?.abort();
+    stopTutorStream(activeThread.id);
   };
 
-  const sendStreamingMessage = async (options: {
+  const sendStreamingMessage = (options: {
     text: string;
     attachment?: ChatAttachment;
     pastedList?: PastedImageItem[];
     regionMeta?: { id: string; sourceLabel: string; extractedText: string } | null;
     includeContext: boolean;
   }) => {
-    if (isBusySending || sendingLockRef.current) return;
-    sendingLockRef.current = true;
-    const requestId = createId('req');
-    activeRequestIdRef.current = requestId;
     const targetThreadId = activeThread.id;
     const contextInfo = options.includeContext ? activeContext : null;
-    const activeAttachment = options.attachment;
     const activePasted = options.pastedList || [];
     const activeRegion = options.regionMeta || null;
-
-    const nowIso = nextMonotonicIso();
-    const assistantIso = nextMonotonicIso();
-    const timeLabel = new Date().toLocaleTimeString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    const isImageAttachment = Boolean(
-      activeAttachment &&
-        (activeAttachment.kind === 'image' || activeAttachment.mimeType.startsWith('image/'))
-    );
-
-    const userMsg: ChatThreadMessage = {
-      id: createId('msg'),
-      role: 'user',
-      content: options.text,
-      timestamp: timeLabel,
-      createdAt: nowIso,
-      contextLabel: contextInfo?.label,
-      attachmentName: activeAttachment?.name,
-      attachmentMimeType: activeAttachment?.mimeType,
-      attachmentPreviewUrl:
-        activeAttachment && isImageAttachment && activeAttachment.data
-          ? `data:${activeAttachment.mimeType};base64,${activeAttachment.data}`
-          : undefined,
-      pastedImages:
-        activePasted.length > 0 ? activePasted.map((img) => img.previewUrl) : undefined,
-      regionCaptureSnippet: activeRegion
-        ? {
-            sourceLabel: activeRegion.sourceLabel,
-            extractedText: activeRegion.extractedText,
-          }
-        : undefined,
-      tutorMode,
-    };
-
-    const assistantMsgId = createId('msg');
-    const initialAssistantMsg: ChatThreadMessage = {
-      id: assistantMsgId,
-      role: 'assistant',
-      content: '',
-      timestamp: timeLabel,
-      createdAt: assistantIso,
-      tutorMode,
-    };
 
     const isDefaultTitle =
       displayMessages.length === 0 &&
@@ -1036,234 +991,52 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
       })
       .filter((m) => m.content.trim().length > 0);
 
-    updateOverlayForThread(
-      targetThreadId,
-      (prev) => [...prev, userMsg, initialAssistantMsg],
-      true
-    );
-
-    setLocalSending(true);
-    setStreamingMsgId(assistantMsgId);
-    setLocalError(null);
-    onClearError();
-    playSendWhoosh();
-    forcePinToBottom('auto');
-
-    const controller = new AbortController();
-    streamAbortRef.current = controller;
-    let latestChunkText = '';
-    let lastChunkFlushAt = 0;
-
-    const flushChunkNow = (textToFlush: string) => {
-      if (
-        activeRequestIdRef.current !== requestId ||
-        activeThreadIdRef.current !== targetThreadId
-      ) {
-        return;
-      }
-      lastChunkFlushAt = performance.now();
-      updateOverlayForThread(
-        targetThreadId,
-        (prev) =>
-          prev.map((m) =>
-            m.id === assistantMsgId ? { ...m, content: textToFlush } : m
-          ),
-        false
-      );
-    };
-
     const messageForAI = activeRegion
       ? `${options.text}\n\n[Vùng anh vừa khoanh trên màn hình · ${activeRegion.sourceLabel}]:\n${activeRegion.extractedText || '(Xem ảnh chụp vùng khoanh đính kèm)'}`
       : options.text;
 
-    try {
-      const result = await streamTutorChat(
-        {
-          action: 'chat',
-          message: messageForAI,
-          noteTitle: contextInfo?.title || '',
-          noteContent: contextInfo?.content || '',
-          history: priorHistory,
-          longTermMemory: memories.map((m) => m.text),
-          userName: anh,
-          companionName: em,
-          model: aiModel,
-          tutorMode,
-          hintMode: tutorMode === 'socratic',
-          enableWebSearch,
-          attachments: activeAttachment
-            ? [
-                {
-                  mimeType: activeAttachment.mimeType,
-                  data: activeAttachment.data,
-                  fileName: activeAttachment.name,
-                  textContent: activeAttachment.textContent,
-                },
-              ]
-            : undefined,
-          pastedImages:
-            activePasted.length > 0
-              ? activePasted.map((img) => ({
-                  mimeType: img.mimeType,
-                  data: img.data,
-                  name: img.name,
-                }))
-              : undefined,
-        },
-        {
-          signal: controller.signal,
-          onMeta: (meta) => {
-            if (
-              activeRequestIdRef.current !== requestId ||
-              activeThreadIdRef.current !== targetThreadId
-            ) {
-              return;
-            }
-            updateOverlayForThread(
-              targetThreadId,
-              (prev) =>
-                prev.map((m) =>
-                  m.id === assistantMsgId
-                    ? {
-                        ...m,
-                        usedModel: meta.usedModel || m.usedModel,
-                        resolvedModel: meta.resolvedModel || m.resolvedModel,
-                        routingReason: meta.routingReason ?? m.routingReason,
-                        fallbackUsed: meta.fallbackUsed ?? m.fallbackUsed,
-                        fallbackReason: meta.fallbackReason ?? m.fallbackReason,
-                        fallbackNotice: meta.fallbackNotice ?? m.fallbackNotice,
-                      }
-                    : m
-                ),
-              false
-            );
-          },
-          onChunk: (_delta, fullText) => {
-            if (
-              activeRequestIdRef.current !== requestId ||
-              activeThreadIdRef.current !== targetThreadId
-            ) {
-              return;
-            }
-            latestChunkText = fullText;
-            const elapsed = performance.now() - lastChunkFlushAt;
-            if (elapsed >= 40) {
-              if (chunkFlushTimerRef.current !== null) {
-                window.clearTimeout(chunkFlushTimerRef.current);
-                chunkFlushTimerRef.current = null;
-              }
-              flushChunkNow(latestChunkText);
-            } else if (chunkFlushTimerRef.current === null) {
-              chunkFlushTimerRef.current = window.setTimeout(() => {
-                chunkFlushTimerRef.current = null;
-                flushChunkNow(latestChunkText);
-              }, Math.max(8, 40 - elapsed));
-            }
-          },
-          onSources: (sources) => {
-            if (
-              activeRequestIdRef.current !== requestId ||
-              activeThreadIdRef.current !== targetThreadId
-            ) {
-              return;
-            }
-            updateOverlayForThread(
-              targetThreadId,
-              (prev) =>
-                prev.map((m) =>
-                  m.id === assistantMsgId ? { ...m, sources } : m
-                ),
-              false
-            );
-          },
-        }
-      );
+    const { started } = startTutorStream({
+      threadId: targetThreadId,
+      text: options.text,
+      messageForAI,
+      noteTitle: contextInfo?.title || '',
+      noteContent: contextInfo?.content || '',
+      contextLabel: contextInfo?.label,
+      history: priorHistory,
+      longTermMemory: memories.map((m) => m.text),
+      userName: anh,
+      companionName: em,
+      model: aiModel,
+      tutorMode,
+      enableWebSearch,
+      attachment: options.attachment,
+      pastedImages:
+        activePasted.length > 0
+          ? activePasted.map((img) => ({
+              mimeType: img.mimeType,
+              data: img.data,
+              name: img.name,
+              previewUrl: img.previewUrl,
+            }))
+          : undefined,
+      regionCaptureSnippet: activeRegion
+        ? {
+            sourceLabel: activeRegion.sourceLabel,
+            extractedText: activeRegion.extractedText,
+          }
+        : undefined,
+    });
 
-      if (chunkFlushTimerRef.current !== null) {
-        window.clearTimeout(chunkFlushTimerRef.current);
-        chunkFlushTimerRef.current = null;
-      }
-      if (
-        activeRequestIdRef.current !== requestId ||
-        activeThreadIdRef.current !== targetThreadId
-      ) {
-        return;
-      }
-
-      const doneTime = new Date().toLocaleTimeString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-
-      updateOverlayForThread(
-        targetThreadId,
-        (prev) =>
-          prev.map((m) =>
-            m.id === assistantMsgId
-              ? {
-                  ...m,
-                  content: result.reply || result.text || m.content,
-                  timestamp: doneTime,
-                  usedModel: result.usedModel || m.usedModel,
-                  resolvedModel: result.resolvedModel || m.resolvedModel,
-                  routingReason: result.routingReason ?? m.routingReason,
-                  sources:
-                    result.sources && result.sources.length > 0
-                      ? result.sources
-                      : m.sources,
-                  fallbackUsed: result.fallbackUsed ?? m.fallbackUsed,
-                  fallbackReason: result.fallbackReason ?? m.fallbackReason,
-                  fallbackNotice: result.fallbackNotice ?? m.fallbackNotice,
-                }
-              : m
-          ),
-        true
-      );
-      playReceiveChime();
-    } catch (err) {
-      const isAbort =
-        controller.signal.aborted ||
-        (err instanceof DOMException && err.name === 'AbortError');
-      if (isAbort) {
-        updateOverlayForThread(
-          targetThreadId,
-          (prev) =>
-            prev.filter((m) => !(m.id === assistantMsgId && !m.content.trim())),
-          true
-        );
-      } else {
-        updateOverlayForThread(
-          targetThreadId,
-          (prev) =>
-            prev.filter((m) => !(m.id === assistantMsgId && !m.content.trim())),
-          true
-        );
-        setLocalError(
-          err instanceof Error
-            ? err.message
-            : `${em} chưa kết nối được AI lúc này, ${anhLower} thử gửi lại nhé.`
-        );
-      }
-    } finally {
-      if (chunkFlushTimerRef.current !== null) {
-        window.clearTimeout(chunkFlushTimerRef.current);
-        chunkFlushTimerRef.current = null;
-      }
-      if (streamAbortRef.current === controller) {
-        streamAbortRef.current = null;
-      }
-      if (activeRequestIdRef.current === requestId) {
-        activeRequestIdRef.current = null;
-      }
-      sendingLockRef.current = false;
-      setLocalSending(false);
-      setStreamingMsgId((cur) => (cur === assistantMsgId ? null : cur));
+    if (started) {
+      onClearError();
+      playSendWhoosh();
+      forcePinToBottom('auto');
     }
   };
 
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (isBusySending || sendingLockRef.current) return;
+    if (isBusySending) return;
     const cleanText = draft.trim();
     if (!cleanText && !attachment && pastedImages.length === 0 && !regionCaptureMeta) return;
     if (isListening) {
@@ -1275,7 +1048,7 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
       setIsListening(false);
     }
     onClearError();
-    setLocalError(null);
+    clearTutorStreamError(activeThread.id);
 
     const fallbackAttachMsg = regionCaptureMeta
       ? 'Em giải thích chi tiết vùng anh vừa khoanh này giúp anh nhé ✨'
@@ -2916,21 +2689,37 @@ export const TutorWorkspace: React.FC<TutorWorkspaceProps> = ({
                 <span className="min-w-0 break-words">
                   {errorMsg || localError || attachError || voiceNote || illustrateError || videoError || musicError}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClearError();
-                    setLocalError(null);
-                    setAttachError(null);
-                    setVoiceNote(null);
-                    setIllustrateError(null);
-                    setVideoError(null);
-                    setMusicError(null);
-                  }}
-                  className="underline shrink-0 cursor-pointer"
-                >
-                  Đóng
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  {localError && activeStreamSnap.canRetry && !localSending && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftTap();
+                        const res = retryTutorStream(activeThread.id);
+                        if (res.started) forcePinToBottom('auto');
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-medium hover:bg-red-700 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Thử lại</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClearError();
+                      clearTutorStreamError(activeThread.id);
+                      setAttachError(null);
+                      setVoiceNote(null);
+                      setIllustrateError(null);
+                      setVideoError(null);
+                      setMusicError(null);
+                    }}
+                    className="underline shrink-0 cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                </div>
               </div>
             )}
 
