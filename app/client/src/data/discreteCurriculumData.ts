@@ -1,4 +1,6 @@
 import type { CurriculumLesson } from './curriculumData';
+import { DISCRETE_R49_PART_A } from './discreteR49PartA';
+import { DISCRETE_R49_PART_B } from './discreteR49PartB';
 
 /**
  * MATH201 — Toán Rời Rạc (v1.1 · 4 chương đầy đủ C01–C04, 12 bài học chuẩn hóa theo giáo trình
@@ -14,7 +16,7 @@ import type { CurriculumLesson } from './curriculumData';
  *   C04 Cơ bản về đồ thị (2 bài: disc-09, disc-10)
  * - Đáp án 48 câu MCQ cân bằng hoàn hảo: [12, 12, 12, 12].
  */
-export const DISCRETE_CURRICULUM_LESSONS: CurriculumLesson[] = [
+const DISCRETE_BASE_LESSONS: CurriculumLesson[] = [
   // ==================== C01 · CƠ SỞ LOGIC (4 bài: 2.1–2.7) ====================
   {
     id: 'disc-01-propositions-connectives',
@@ -1959,3 +1961,25 @@ Tự kiểm tra số cạnh: (2,1), (1,3), (3,5), (5,2), (2,4), (4,6), (6,5), (5
     ],
   },
 ];
+
+const DISCRETE_R49_MAP = {
+  ...DISCRETE_R49_PART_A,
+  ...DISCRETE_R49_PART_B,
+};
+
+export const DISCRETE_CURRICULUM_LESSONS: CurriculumLesson[] = DISCRETE_BASE_LESSONS.map(
+  (lesson) => {
+    const ext = DISCRETE_R49_MAP[lesson.id];
+    if (!ext) return lesson;
+    return {
+      ...lesson,
+      theoryMarkdown: `${lesson.theoryMarkdown}\n\n${ext.theoryExtraMarkdown}`,
+      mindmapNodes: ext.mindmapNodes,
+      workedExamples: [...(lesson.workedExamples || []), ...ext.extraWorkedExamples],
+      commonPitfalls: ext.extraPitfalls
+        ? [...(lesson.commonPitfalls || []), ...ext.extraPitfalls]
+        : lesson.commonPitfalls,
+      exercises: [...lesson.exercises, ...ext.extraExercises],
+    };
+  }
+);

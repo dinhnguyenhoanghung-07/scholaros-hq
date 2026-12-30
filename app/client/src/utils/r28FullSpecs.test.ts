@@ -107,13 +107,13 @@ test('R28 MATH201: Discrete curriculum balance & RR03–RR10 strict validators',
 
   const keyCounts = [0, 0, 0, 0];
   for (const l of DISCRETE_CURRICULUM_LESSONS) {
-    assert.equal(l.exercises.length, 4);
+    assert.equal(l.exercises.length, 8);
     for (const ex of l.exercises) {
       assert.ok(ex.mcqExercise);
       keyCounts[ex.mcqExercise.correctIndex] += 1;
     }
   }
-  assert.deepEqual(keyCounts, [12, 12, 12, 12]);
+  assert.deepEqual(keyCounts, [24, 24, 24, 24]);
 
   // RR03 equivalence & converse counterexample
   assert.equal(compareLogicFormulas('p -> q', '!p | q').equivalent, true);
